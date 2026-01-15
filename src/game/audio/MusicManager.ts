@@ -29,17 +29,33 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     }).connect(sfxOutput);
     revSynth.volume.value = -5;
 
-    // TECH GRAZE SYNTH (FMSynth for electric chirp)
-    const graze = new Tone.FMSynth({
-        harmonicity: 3.0,
-        modulationIndex: 10,
-        oscillator: { type: "sine" },
-        envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.1 },
-        modulation: { type: "square" },
-        modulationEnvelope: { attack: 0.002, decay: 0.1, sustain: 0, release: 0.1 }
-    }).connect(sfxOutput);
-    // Remove Filter (Direct connect)
-    graze.volume.value = -4; // Loud and clear
+    // LAYER 1: Base Trigger (Immediate)
+    const grazeBase = new Tone.NoiseSynth({
+        noise: { type: "pink" },
+        envelope: { attack: 0.001, decay: 0.1, sustain: 0 }
+    });
+    const grazeBaseFilter = new Tone.Filter(3000, "highpass").connect(sfxOutput);
+    grazeBase.connect(grazeBaseFilter);
+    grazeBase.volume.value = -6;
+
+    // LAYER 2: Crisp & Long (+0.1s)
+    const grazeCrisp = new Tone.NoiseSynth({
+        noise: { type: "white" }, // White noise is crispest
+        envelope: { attack: 0.02, decay: 0.2, sustain: 0 } // Longer tail
+    });
+    const grazeCrispFilter = new Tone.Filter(5000, "highpass").connect(sfxOutput);
+    grazeCrisp.connect(grazeCrispFilter);
+    grazeCrisp.volume.value = -4; // Loud
+
+    // LAYER 3: Low & Thick (+0.2s) - Soft Deep Rumble
+    const grazeHeavy = new Tone.NoiseSynth({
+        noise: { type: "brown" },
+        envelope: { attack: 0.1, decay: 0.5, sustain: 0 } // Slow fade out (Deep Reverb)
+    });
+    // Lowpass to keep only the deep rumble, remove any fizz
+    const heavyFilter = new Tone.Filter(800, "lowpass").connect(sfxOutput);
+    grazeHeavy.connect(heavyFilter);
+    grazeHeavy.volume.value = -2; // Loud Body
 
     const uiHover = new Tone.FMSynth({
         harmonicity: 8,
@@ -127,7 +143,7 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     gearSynth.volume.value = 2; // Loud to cut through mix
 
     return {
-        riser, revSynth, graze, uiHover, uiConfirm, uiSwipe, uiSparks, zap, flash, flashFilter, freezeSynth, freezeFilter, shatterSynth, gearSynth
+        riser, revSynth, grazeBase, grazeCrisp, grazeHeavy, uiHover, uiConfirm, uiSwipe, uiSparks, zap, flash, flashFilter, freezeSynth, freezeFilter, shatterSynth, gearSynth
     };
 };
 // END OF ROUTING
@@ -345,12 +361,21 @@ class MusicManager {
         }
     }
     public playGrazeSound() {
-        if (this.instruments && this.instruments.graze) {
-            // Electric Spark: High pitch, very short
-            // Randomize pitch slightly for "arcing" effect
-            const notes = ["C6", "D6", "E6", "G6"];
-            const note = notes[Math.floor(Math.random() * notes.length)];
-            this.instruments.graze.triggerAttackRelease(note, "32n");
+        if (this.instruments) {
+            const now = Tone.now();
+
+            // 1. Immediate (T=0)
+            if (this.instruments.grazeBase) {
+                this.instruments.grazeBase.triggerAttackRelease("16n", now);
+            }
+            // 2. Crisp & Long (T+0.1)
+            if (this.instruments.grazeCrisp) {
+                this.instruments.grazeCrisp.triggerAttackRelease("8n", now + 0.1);
+            }
+            // 3. Low & Thick (T+0.2)
+            if (this.instruments.grazeHeavy) {
+                this.instruments.grazeHeavy.triggerAttackRelease("8n", now + 0.2);
+            }
         }
     }
     public playUIClick() {

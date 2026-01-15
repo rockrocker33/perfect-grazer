@@ -21,9 +21,9 @@ interface Track {
 
 // We start with the procedural option, then load others from manifest
 const DEFAULT_TRACKS: Track[] = [
-    { id: 'neon_space', title: 'Neon Space', type: 'DEFAULT_TRACK', desc: 'Synthesized Ambience', color: 'from-purple-500 to-pink-500', file: '/music/Neon Space.mp3' },
-    { id: 'across_the_city', title: 'Across the City', type: 'DEFAULT_TRACK', desc: 'Urban Night Drive', color: 'from-blue-500 to-cyan-500', file: '/music/Across the city.mp3' },
-    { id: 'tokkun99', title: 'Tokkun 99', type: 'DEFAULT_TRACK', desc: 'High Intensity Training', color: 'from-orange-500 to-red-500', file: '/music/Tokkun99.mp3' },
+    { id: 'neon_space', title: '01.Neon Space', type: 'DEFAULT_TRACK', desc: 'Synthesized Ambience', color: 'from-purple-500 to-pink-500', file: '/music/01.Neon Space.mp3' },
+    { id: 'across_the_city', title: '02.Across the city', type: 'DEFAULT_TRACK', desc: 'Urban Night Drive', color: 'from-blue-500 to-cyan-500', file: '/music/02.Across the city.mp3' },
+    { id: 'tokkun99', title: '03.Tokkun99', type: 'DEFAULT_TRACK', desc: 'High Intensity Training', color: 'from-orange-500 to-red-500', file: '/music/03.Tokkun99.mp3' },
 ];
 
 interface MusicSelectMenuProps {

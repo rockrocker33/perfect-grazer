@@ -49,6 +49,7 @@ function App() {
   console.log("App Component Rendering...");
   const [view, setView] = useState<ViewState>('MENU');
   const [showQuitModal, setShowQuitModal] = useState(false);
+  const [returnToSettlement, setReturnToSettlement] = useState(false); // Navigation State
 
   // Audio sync with heat
   const heat = useGameStore(state => state.heat);
@@ -84,8 +85,30 @@ function App() {
     return () => window.removeEventListener('game:return-menu', onReturn);
   }, []);
 
-  const handleStartGame = () => setView('MUSIC_SELECT');
-  const handleUpgrade = () => setView('UPGRADE');
+  // Navigation Handlers
+  const handleStartGame = () => {
+    setReturnToSettlement(false); // Reset
+    setView('MUSIC_SELECT');
+  };
+
+  const handleUpgradeFromMenu = () => {
+    setReturnToSettlement(false);
+    setView('UPGRADE');
+  };
+
+  const handleUpgradeFromGame = () => {
+    setReturnToSettlement(true);
+    setView('UPGRADE');
+  };
+
+  const handleCloseUpgrade = () => {
+    if (returnToSettlement) {
+      setView('GAME'); // Will use 'initialMode' prop to restore
+    } else {
+      setView('MENU');
+    }
+  };
+
   const handleSettings = () => {
     // alert("SYSTEM SETTINGS: ACCESS DENIED (Not Implemented Yet)"); // OLD
     setView('SETTINGS');
@@ -119,7 +142,7 @@ function App() {
 
             <MainMenu
               onStart={handleStartGame}
-              onUpgrade={handleUpgrade}
+              onUpgrade={handleUpgradeFromMenu}
               onSettings={handleSettings}
               onQuit={handleQuit}
             />
@@ -144,7 +167,11 @@ function App() {
         {/* GAME VIEW */}
         {view === 'GAME' && (
           <>
-            <GameCanvas onReturnToMenu={handleBackToMenu} onUpgrade={handleUpgrade} />
+            <GameCanvas
+              onReturnToMenu={handleBackToMenu}
+              onUpgrade={handleUpgradeFromGame}
+              initialMode={returnToSettlement ? 'SETTLEMENT' : 'PLAY'}
+            />
             <AudioBorder />
 
 
@@ -154,7 +181,7 @@ function App() {
 
         {/* UPGRADE VIEW (StarMap) */}
         {view === 'UPGRADE' && (
-          <StarMap onClose={handleBackToMenu} />
+          <StarMap onClose={handleCloseUpgrade} />
         )}
 
       </div>

@@ -36,6 +36,7 @@ export default class MainScene extends Phaser.Scene {
 
     // VFX
     private grazeParticles!: Phaser.GameObjects.Particles.ParticleEmitter;
+    private grazeCore!: Phaser.GameObjects.Particles.ParticleEmitter;
     private plasmaGraphics!: Phaser.GameObjects.Graphics;
     private flashGraphics!: Phaser.GameObjects.Graphics;
     private goldOrbs!: Phaser.Physics.Arcade.Group;
@@ -298,6 +299,31 @@ export default class MainScene extends Phaser.Scene {
                 graphics.destroy(); // Clean up graphics object
             }
 
+            if (!this.textures.exists('spark_line')) {
+                const graphics = this.make.graphics({ x: 0, y: 0 });
+                graphics.fillStyle(0xffffff, 1);
+                // Draw a thin line (horizontal, centered-ish)
+                graphics.fillRect(0, 0, 16, 2);
+                graphics.generateTexture('spark_line', 16, 2);
+                graphics.destroy();
+            }
+
+            if (!this.textures.exists('flare_core')) {
+                const graphics = this.make.graphics({ x: 0, y: 0 });
+                graphics.fillStyle(0xffffff, 1);
+                graphics.fillCircle(8, 8, 8); // Simple white circle for core
+                graphics.generateTexture('flare_core', 16, 16);
+                graphics.destroy();
+            }
+
+            if (!this.textures.exists('flare_fringe')) {
+                const graphics = this.make.graphics({ x: 0, y: 0 });
+                graphics.fillStyle(0xffffff, 1);
+                graphics.fillCircle(2, 2, 2); // Larger dot (was 2x2 px, now 4x4 px approx with radius 2)
+                graphics.generateTexture('flare_fringe', 4, 4);
+                graphics.destroy();
+            }
+
             if (!this.textures.exists('spindle')) {
                 const graphics = this.make.graphics({ x: 0, y: 0 });
                 graphics.fillStyle(0x00ffff, 1);
@@ -317,15 +343,30 @@ export default class MainScene extends Phaser.Scene {
             this.heatManager = new HeatManager();
             this.difficultyManager = new DifficultyManager();
 
-            // VFX: Graze Sparks
-            // VFX: Graze Sparks
-            this.grazeParticles = this.add.particles(0, 0, 'flare', {
-                speed: { min: 200, max: 600 }, // Faster explosion
+            // VFX: Beautiful Graze Sparks (Composite)
+
+            // 1. The Hot Core (Instant Flash)
+            this.grazeCore = this.add.particles(0, 0, 'flare_core', {
+                speed: 0,
+                scale: { start: 1.5, end: 0 }, // Big flash shrinking fast
+                alpha: { start: 1, end: 0 },
+                lifespan: 100, // Very short
+                blendMode: 'ADD',
+                tint: 0xffffff, // White hot
+                emitting: false
+            });
+
+            // 2. The Flying Sparks (Shower)
+            this.grazeParticles = this.add.particles(0, 0, 'flare_fringe', {
+                speed: { min: 350, max: 750 }, // Faster initial burst
+                angle: { min: 0, max: 360 },
                 scale: { start: 1.0, end: 0 },
                 alpha: { start: 1, end: 0 },
-                lifespan: 250, // Short & Sharp (Sparks)
+                lifespan: { min: 400, max: 700 }, // Longer life
+                gravityY: 500, // Heavy metal falls fast
                 blendMode: 'ADD',
-                tint: [0xff3300, 0xffd700, 0xffff00], // Metallic: Red-Orange, Gold, Yellow
+                // High contrast metallic palette: White -> Gold -> Deep Orange
+                tint: [0xffffff, 0xffff00, 0xff8800],
                 emitting: false
             });
 
@@ -612,8 +653,14 @@ export default class MainScene extends Phaser.Scene {
             // Use this.time.now for pausable timing
             const now = this.time.now;
             if (now - this.lastGrazeVfxTime > 20) {
+                // Core Flash
+                this.grazeCore.setPosition(bullet.x, bullet.y);
+                this.grazeCore.explode(1);
+
+                // Shower
                 this.grazeParticles.setPosition(bullet.x, bullet.y);
-                this.grazeParticles.explode(8); // More particles (was 4)
+                this.grazeParticles.explode(12); // More sparks!
+
                 this.lastGrazeVfxTime = now;
             }
 
@@ -652,7 +699,25 @@ export default class MainScene extends Phaser.Scene {
         const survivalTime = this.getSurvivalTime(); // Use the robust survival time calculation
         const score = this.heatManager.getScore();
         const { survival: survivalScore, graze: grazeScore } = this.heatManager.getSplitScores();
-        window.dispatchEvent(new CustomEvent('game:over', { detail: { survivalTime, score, survivalScore, grazeScore } }));
+
+        // SAVE SCORE & CHECK NEW RECORD
+        const trackId = musicManager.getCurrentTrackId();
+        const savedScores = useGameSaveStore.getState().scores;
+        const currentHighScore = savedScores[trackId]?.highScore || 0;
+        const currentMaxTime = savedScores[trackId]?.maxSurvivalTime || 0;
+
+        const isNewRecord = score > currentHighScore;
+        const isNewTimeRecord = survivalTime > currentMaxTime;
+
+        // Persist
+        if (score > 0 || survivalTime > 0) {
+            useGameSaveStore.getState().saveScore(trackId, score, survivalTime);
+            console.log(`[MainScene] Score Saved for ${trackId}: ${score} (New? ${isNewRecord}) | Time: ${survivalTime} (New? ${isNewTimeRecord})`);
+        }
+
+        window.dispatchEvent(new CustomEvent('game:over', {
+            detail: { survivalTime, score, survivalScore, grazeScore, isNewRecord, isNewTimeRecord }
+        }));
 
         // Defined handlers for cleanup
         const onRestart = () => {

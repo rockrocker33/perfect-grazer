@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
-import { Play, RotateCcw, Home, Star, ArrowUpCircle, FastForward, Triangle } from 'lucide-react';
+import { Play, RotateCcw, Home, Star, ArrowUpCircle, FastForward, Triangle, Keyboard } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
@@ -18,6 +18,8 @@ interface SettlementScreenProps {
     onMainMenu: () => void;
     onUpgrade: () => void; // Go to Tech Tree
     onNextLevel?: () => void; // Optional if exists
+    isNewRecord?: boolean;
+    isNewTimeRecord?: boolean;
 }
 
 // Helper for Time Formatting
@@ -35,7 +37,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     onRetry,
     onMainMenu,
     onUpgrade,
-    onNextLevel
+    onNextLevel,
+    isNewRecord,
+    isNewTimeRecord
 }) => {
     const { t } = useLanguageStore();
     const [isSkipped, setIsSkipped] = useState(false);
@@ -171,20 +175,56 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     }, [isSkipped]); // Run once on mount (unless skipped changes)
 
 
+    // Navigation Refs
+    const upgradeRef = useRef<HTMLButtonElement>(null);
+    const retryRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLButtonElement>(null);
+    const [navIndex, setNavIndex] = useState(0); // 0: Upgrade, 1: Retry, 2: Menu
+
     // Handle Skip
     const handleSkip = () => {
         if (phase !== 'DONE') {
             setIsSkipped(true);
             musicManager.playMenuConfirm();
-            // Ensure resources are added immediately if skipped mid-way
-            // Safety check to prevent double-add? 
-            // Better: 'addResearchPoints' should be called ONLY ONCE. 
-            // In skip, we call it here.
-            // In loop, we call it at end of RESOURCE phase.
-            // Simplified: Just calculate and add once at mount? No, that's bad if user closes game.
-            // Let's rely on 'DONE' phase useEffect?
         }
     };
+
+    // Keyboard Logic
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // SKIP Logic: If not done, any key triggering skip
+            if (phase !== 'DONE') {
+                e.preventDefault(); // Prevent accidental interactions
+                handleSkip();
+                return;
+            }
+
+            // NAVIGATION Logic (Only when DONE)
+            if (phase === 'DONE') {
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+                    e.preventDefault();
+                    setNavIndex(prev => Math.max(0, prev - 1));
+                    musicManager.playUISwipe();
+                } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                    e.preventDefault();
+                    setNavIndex(prev => Math.min(2, prev + 1));
+                    musicManager.playUISwipe();
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [phase]);
+
+    // Focus Effect
+    useEffect(() => {
+        if (phase === 'DONE') {
+            if (navIndex === 0) upgradeRef.current?.focus();
+            if (navIndex === 1) retryRef.current?.focus();
+            if (navIndex === 2) menuRef.current?.focus();
+        }
+    }, [navIndex, phase]);
 
     // Add resources ONCE when reaching DONE (either naturally or skipped)
     useEffect(() => {
@@ -223,9 +263,15 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                 </h1>
 
                 {/* SURVIVAL TIME / STARS */}
-                <div className="mb-12">
+                <div className="mb-12 relative">
                     <div className="flex items-center gap-4 mb-2">
                         <span className="text-gray-500 font-mono tracking-widest text-sm">SURVIVAL TIME</span>
+                        {/* NEW TIME RECORD BADGE */}
+                        {isNewTimeRecord && (phase === 'TIME' || phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
+                            <span className="bg-yellow-500 text-black font-black text-[10px] px-2 py-0.5 rounded shadow shadow-yellow-500/50 animate-bounce transform -rotate-12">
+                                NEW
+                            </span>
+                        )}
                     </div>
                     <div className="flex items-baseline gap-6">
                         <span className="text-7xl font-mono font-bold text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">
@@ -261,8 +307,16 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         <span className="text-gray-400 font-mono">GRAZE SCORE</span>
                         <span className="text-2xl font-mono text-pink-400">{displayGrazeScore.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between items-end pt-2">
-                        <span className="text-cyan-500 font-bold font-mono text-lg">TOTAL SCORE</span>
+                    <div className="flex justify-between items-end pt-2 relative">
+                        <div className="flex flex-col">
+                            <span className="text-cyan-500 font-bold font-mono text-lg">TOTAL SCORE</span>
+                            {/* NEW RECORD BADGE - Adjusted Position (-top-4 to move down) */}
+                            {isNewRecord && (phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
+                                <span className="absolute -top-4 -left-8 bg-yellow-500 text-black font-black text-xs px-2 py-1 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform -rotate-12">
+                                    NEW
+                                </span>
+                            )}
+                        </div>
                         <span className="text-4xl font-mono font-bold text-white tracking-tight">{displayTotalScore.toLocaleString()}</span>
                     </div>
                 </div>
@@ -295,8 +349,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                 {/* Skip Hint */}
                 {phase !== 'DONE' && (
                     <div className="absolute top-12 right-12 flex items-center gap-2 text-gray-600 animate-pulse">
-                        <FastForward size={16} />
-                        <span className="text-xs font-mono">CLICK TO SKIP SEQUENCE</span>
+                        <Keyboard size={16} />
+                        <span className="text-xs font-mono">PRESS ANY KEY TO SKIP</span>
                     </div>
                 )}
 
@@ -321,17 +375,20 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
                 {/* UPGRADE BUTTON - PRIMARY CTA */}
                 <button
-                    onMouseEnter={() => musicManager.playUISwipe()}
+                    ref={upgradeRef}
+                    onMouseEnter={() => { if (phase === 'DONE') setNavIndex(0); musicManager.playUISwipe(); }}
                     onClick={(e) => {
                         e.stopPropagation();
                         musicManager.playMenuConfirm();
                         onUpgrade();
                     }}
                     className={clsx(
-                        "w-80 px-8 py-6 rounded-xl transition-all duration-500 flex flex-col items-center gap-2 group",
+                        "w-80 px-8 py-6 rounded-xl transition-all duration-500 flex flex-col items-center gap-2 group ring-onset focus:outline-none",
                         phase === 'DONE'
-                            ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-lg scale-100 opacity-100 cursor-pointer"
-                            : "bg-gray-800 scale-90 opacity-50 cursor-not-allowed grayscale"
+                            ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-lg cursor-pointer"
+                            : "bg-gray-800 scale-90 opacity-50 cursor-not-allowed grayscale",
+                        // Focus State
+                        phase === 'DONE' && navIndex === 0 ? "ring-4 ring-white scale-110 z-10" : ""
                     )}
                     disabled={phase !== 'DONE'}
                 >
@@ -354,26 +411,34 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     phase === 'DONE' ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
                 )}>
                     <button
-                        onMouseEnter={() => musicManager.playUISwipe()}
+                        ref={retryRef}
+                        onMouseEnter={() => { setNavIndex(1); musicManager.playUISwipe(); }}
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
                             onRetry();
                         }}
-                        className="w-64 px-6 py-3 border border-gray-700 hover:border-white hover:bg-white/5 text-gray-400 hover:text-white rounded-lg transition-colors flex items-center justify-center gap-3"
+                        className={clsx(
+                            "w-64 px-6 py-3 border hover:border-white hover:bg-white/5 text-gray-400 hover:text-white rounded-lg transition-colors flex items-center justify-center gap-3 focus:outline-none",
+                            navIndex === 1 ? "border-white bg-white/10 text-white ring-2 ring-white/50" : "border-gray-700"
+                        )}
                     >
                         <RotateCcw size={18} />
                         <span className="font-mono font-bold">RETRY LEVEL</span>
                     </button>
 
                     <button
-                        onMouseEnter={() => musicManager.playUISwipe()}
+                        ref={menuRef}
+                        onMouseEnter={() => { setNavIndex(2); musicManager.playUISwipe(); }}
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
                             onMainMenu();
                         }}
-                        className="w-64 px-6 py-3 hover:bg-red-500/10 text-gray-600 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm"
+                        className={clsx(
+                            "w-64 px-6 py-3 hover:bg-red-500/10 text-gray-600 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm focus:outline-none",
+                            navIndex === 2 ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
+                        )}
                     >
                         <Home size={16} />
                         <span className="font-mono">ABORT TO MENU</span>

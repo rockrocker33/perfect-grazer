@@ -7,16 +7,18 @@ import { GameOverOverlay } from './GameOverOverlay';
 import { PauseMenu } from './PauseMenu';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
+import { useGameStore } from '../game/managers/HeatManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 
 import { SettlementScreen } from './SettlementScreen';
-import { useMenuNavigation } from '../hooks/useMenuNavigation'; // Assuming I might need this, or just standard state.
-// Actually standard state is fine since SettlementScreen handles its own internal flow or we pass handlers.
-// Let's just user standard React state.
 
 // ... imports remain ...
 
-export const GameCanvas: React.FC<{ onReturnToMenu: () => void, onUpgrade: () => void }> = ({ onReturnToMenu, onUpgrade }) => {
+export const GameCanvas: React.FC<{
+    onReturnToMenu: () => void;
+    onUpgrade: () => void;
+    initialMode?: 'PLAY' | 'SETTLEMENT';
+}> = ({ onReturnToMenu, onUpgrade, initialMode = 'PLAY' }) => {
     const gameRef = useRef<Phaser.Game | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -30,21 +32,65 @@ export const GameCanvas: React.FC<{ onReturnToMenu: () => void, onUpgrade: () =>
         survivalTime: number;
         survivalScore: number;
         grazeScore: number;
+        isNewRecord: boolean; // Score Record
+        isNewTimeRecord: boolean; // Time Record
     } | null>(null);
 
     const { t } = useLanguageStore();
-    const { tutorials, markTutorialSeen } = useGameSaveStore();
+    const { tutorials, markTutorialSeen, setLastSettlementResult, lastSettlementResult } = useGameSaveStore();
+
+    // Helper to Reset UI Store (Heat/Score/etc)
+    const resetGameStore = () => {
+        useGameStore.getState().setHeat(0);
+        useGameStore.getState().setScore(0);
+        useGameStore.getState().setSplitScores(0, 0);
+        useGameStore.getState().setMultiplier(1.0);
+    };
+
+    // Start Game Helper
+    const handleStartGame = () => {
+        // Block if Settlement
+        if (settlementData) return;
+
+        // RESET STORE AGAIN ON START (Double safety for Buffer Screen exit)
+        resetGameStore();
+
+        if (waitingForStart && !grazeTutorialActive && !introTutorialActive) {
+            if (gameRef.current) {
+                const mainScene = gameRef.current.scene.getScene('MainScene') as any;
+                if (mainScene && mainScene.startGame) {
+                    mainScene.startGame();
+                    setWaitingForStart(false);
+                }
+            }
+        }
+    };
 
     useEffect(() => {
+        // Restore Settlement if requested
+        if (initialMode === 'SETTLEMENT' && lastSettlementResult) {
+            console.log("Restoring Settlement Data...");
+            setSettlementData(lastSettlementResult);
+        }
+
         // Game Over Listener
         const handleGameOver = (e: CustomEvent) => {
             console.log("Game Over Event Received:", e.detail);
-            const { survivalTime, survivalScore, grazeScore } = e.detail;
-            setSettlementData({
+            const { survivalTime, survivalScore, grazeScore, isNewRecord, isNewTimeRecord } = e.detail;
+
+            const result = {
                 survivalTime: survivalTime || 0,
                 survivalScore: survivalScore || 0,
-                grazeScore: grazeScore || 0
-            });
+                grazeScore: grazeScore || 0,
+                isNewRecord: !!isNewRecord,
+                isNewTimeRecord: !!isNewTimeRecord
+            };
+
+            setSettlementData(result);
+            setLastSettlementResult(result); // Persist for Upgrade Return
+
+            // RESET STORE ON ENTERING SETTLEMENT
+            resetGameStore();
         };
         window.addEventListener('game:over', handleGameOver as EventListener);
 
@@ -77,16 +123,7 @@ export const GameCanvas: React.FC<{ onReturnToMenu: () => void, onUpgrade: () =>
 
         // Global Key Listener for Start
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (waitingForStart && !grazeTutorialActive && !introTutorialActive) {
-                // If game ref exists, trigger start
-                if (gameRef.current) {
-                    const mainScene = gameRef.current.scene.getScene('MainScene') as any;
-                    if (mainScene && mainScene.startGame) {
-                        mainScene.startGame();
-                        setWaitingForStart(false);
-                    }
-                }
-            }
+            handleStartGame();
         };
         window.addEventListener('keydown', handleKeyDown);
 
@@ -97,7 +134,7 @@ export const GameCanvas: React.FC<{ onReturnToMenu: () => void, onUpgrade: () =>
             window.removeEventListener('game:return-menu', handleReturnMenu);
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [waitingForStart, grazeTutorialActive, introTutorialActive, tutorials.introSeen, onReturnToMenu]);
+    }, [waitingForStart, grazeTutorialActive, introTutorialActive, tutorials.introSeen, onReturnToMenu, settlementData]);
 
     // Handlers
     const handleRetry = () => {
@@ -175,6 +212,8 @@ export const GameCanvas: React.FC<{ onReturnToMenu: () => void, onUpgrade: () =>
                     survivalTimeMs={settlementData.survivalTime}
                     survivalScore={settlementData.survivalScore}
                     grazeScore={settlementData.grazeScore}
+                    isNewRecord={settlementData.isNewRecord}
+                    isNewTimeRecord={settlementData.isNewTimeRecord}
                     onRetry={handleRetry}
                     onMainMenu={handleMainMenu}
                     onUpgrade={handleUpgrade}
@@ -187,7 +226,10 @@ export const GameCanvas: React.FC<{ onReturnToMenu: () => void, onUpgrade: () =>
 
             {/* Start Overlay */}
             {waitingForStart && !grazeTutorialActive && !introTutorialActive && (
-                <div className="absolute inset-0 z-[50] flex flex-col items-center justify-center pointer-events-none bg-black/40 backdrop-blur-[2px]">
+                <div
+                    onClick={handleStartGame}
+                    className="absolute inset-0 z-[50] flex flex-col items-center justify-center cursor-pointer bg-black/40 backdrop-blur-[2px]"
+                >
                     {/* Decorative Box */}
                     <div className="relative border-y-2 border-cyan-500/50 bg-black/60 p-12 w-full max-w-3xl flex flex-col items-center shadow-[0_0_50px_rgba(6,182,212,0.2)]">
                         {/* Scanline BG */}

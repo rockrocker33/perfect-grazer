@@ -34,8 +34,18 @@ export interface GameSaveState {
     };
     achievements: string[];
 
+    // Transient / Session Data (Persisted for simplicity)
+    lastSettlementResult: {
+        survivalTime: number;
+        survivalScore: number;
+        grazeScore: number;
+        isNewRecord: boolean; // Score Record
+        isNewTimeRecord: boolean; // Time Record
+    } | null;
+
     // Actions
     setSettings: (settings: Partial<GameSaveState['settings']>) => void;
+    setLastSettlementResult: (result: GameSaveState['lastSettlementResult']) => void;
     saveScore: (trackId: string, score: number, time: number) => void;
     unlockNode: (nodeId: string) => void;
     visitNode: (nodeId: string) => void;
@@ -64,12 +74,15 @@ export const useGameSaveStore = create<GameSaveState>()(
             resources: { blue: 0, yellow: 0, red: 0 },
             tutorials: { grazeSeen: false, introSeen: false },
             achievements: [],
+            lastSettlementResult: null,
 
             // ... (settings actions)
 
             setSettings: (newSettings) => set((state) => ({
                 settings: { ...state.settings, ...newSettings }
             })),
+
+            setLastSettlementResult: (result) => set({ lastSettlementResult: result }),
 
             // ... (score actions)
             saveScore: (trackId, score, time) => set((state) => {
