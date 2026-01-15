@@ -1,0 +1,531 @@
+{
+  "nodes": [
+    {
+      "id": "plasma_unlock_transfer",
+      "type": "plasma_transfer",
+      "x": 200,
+      "y": -100,
+      "label": "ENERGY CONVERSION",
+      "description": "Plasma converts bullets into Gold Orbs",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "plasma_unlock",
+          "reqLevel": 1
+        },
+        {
+          "nodeId": "burst_unlock",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "Grazer",
+      "type": "start",
+      "x": 0,
+      "y": 0,
+      "label": "GRAZER",
+      "description": "Unlock Graze System",
+      "cost": 1,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "heat_1",
+      "type": "stat_heat_decay",
+      "x": 0,
+      "y": -200,
+      "label": "Provide HEAT I",
+      "description": "Heat Decay +10%",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        },
+        {
+          "nodeId": "heat_unlock",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "graze_1",
+      "type": "stat_graze_range",
+      "x": 0,
+      "y": 100,
+      "label": "Sensors I",
+      "description": "Graze Range +5",
+      "cost": 10,
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "heat_unlock",
+      "type": "passive_mechanic",
+      "x": 0,
+      "y": -100,
+      "label": "HEAT",
+      "description": "Unlock Heat System",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "burst_unlock",
+      "type": "passive_mechanic",
+      "x": 100,
+      "y": -100,
+      "label": "PLASMA",
+      "description": "Unlock PLASMA System",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        },
+        {
+          "nodeId": "heat_unlock",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "size_reduction_1",
+      "type": "stat_size_reduction",
+      "x": 100,
+      "y": 0,
+      "label": "Compact Frame",
+      "description": "Size -15% / Hitbox 7px",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "flash_unlock",
+      "type": "passive_mechanic",
+      "x": -100,
+      "y": -100,
+      "label": "FLASH",
+      "description": "Unlock FLASH System",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        },
+        {
+          "nodeId": "heat_unlock",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "freeze_unlock",
+      "type": "passive_mechanic",
+      "x": -100,
+      "y": 0,
+      "label": "FREEZE",
+      "description": "Unlock FREEZE System",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "unlock_gear",
+      "type": "passive_mechanic",
+      "x": 100,
+      "y": 100,
+      "label": "GEAR",
+      "description": "Unlock Manual Gear Shifting (Gear 2-3)",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "unlock_gear_1",
+      "type": "stat_speed",
+      "x": 100,
+      "y": 200,
+      "label": "Low Gear",
+      "description": "Unlock Gear 1 (Precision)",
+      "cost": 20,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "unlock_gear",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "unlock_gear_4",
+      "type": "stat_speed",
+      "x": 200,
+      "y": 100,
+      "label": "High Gear I",
+      "description": "Unlock Gear 4 (Speed)",
+      "cost": 30,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "unlock_gear",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "unlock_gear_5",
+      "type": "stat_speed",
+      "x": 300,
+      "y": 100,
+      "label": "High Gear II",
+      "description": "Unlock Gear 5 (Overdrive)",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "prerequisites": [
+        {
+          "nodeId": "unlock_gear_4",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "graze_score_1",
+      "type": "stat_graze_score",
+      "x": 0,
+      "y": 200,
+      "label": "Data Miner",
+      "description": "Graze Score +50",
+      "cost": 5,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "graze_1",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "score_rate_1",
+      "type": "stat_score_rate",
+      "x": -100,
+      "y": 100,
+      "label": "Survivor",
+      "description": "Survival Score +5/0.1s",
+      "cost": 5,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "Grazer",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "graze_heat_1",
+      "type": "stat_graze_heat",
+      "x": -100,
+      "y": 200,
+      "label": "Thermal Syphon",
+      "description": "Graze Heat +5",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "graze_1",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "heat_capacity_1",
+      "type": "stat_heat_capacity",
+      "x": 0,
+      "y": -300,
+      "label": "Heat Sink I",
+      "description": "Max Heat +100%",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 2,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "heat_unlock",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "heat_capacity_2",
+      "type": "stat_heat_capacity",
+      "x": 0,
+      "y": -400,
+      "label": "Heat Sink II",
+      "description": "Max Heat +100%",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "heat_capacity_1",
+          "reqLevel": 2
+        }
+      ]
+    },
+    {
+      "id": "heat_capacity_3",
+      "type": "stat_heat_capacity",
+      "x": 0,
+      "y": -500,
+      "label": "Heat Sink III",
+      "description": "Max Heat +100%",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "heat_capacity_2",
+          "reqLevel": 3
+        }
+      ]
+    },
+    {
+      "id": "overload_unlock",
+      "type": "passive_mechanic",
+      "x": 0,
+      "y": -600,
+      "label": "Overload System",
+      "description": "Unlock Overload Zone (900-1000%)",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "heat_capacity_3",
+          "reqLevel": 3
+        }
+      ]
+    },
+    {
+      "id": "heat_maintain_1",
+      "type": "stat_heat_maintain",
+      "x": 100,
+      "y": -200,
+      "label": "Stabilizer I",
+      "description": "Heat Hold +0.5s",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "heat_unlock",
+          "reqLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "heat_multiplier_1",
+      "type": "stat_heat_multiplier",
+      "x": -100,
+      "y": -200,
+      "label": "Score Booster",
+      "description": "Multiplier Gain +10%",
+      "cost": 10,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5,
+      "scalingCost": false,
+      "prerequisites": [
+        {
+          "nodeId": "heat_unlock",
+          "reqLevel": 1
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "plasma_unlock",
+      "to": "plasma_unlock_transfer"
+    },
+    {
+      "from": "Grazer",
+      "to": "size_reduction_1"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "heat_capacity_1"
+    },
+    {
+      "from": "heat_capacity_1",
+      "to": "heat_capacity_2"
+    },
+    {
+      "from": "heat_capacity_3",
+      "to": "overload_unlock"
+    },
+    {
+      "from": "heat_capacity_2",
+      "to": "heat_capacity_3"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "heat_maintain_1"
+    },
+    {
+      "from": "graze_1",
+      "to": "graze_heat_1"
+    },
+    {
+      "from": "Grazer",
+      "to": "score_rate_1"
+    },
+    {
+      "from": "graze_1",
+      "to": "graze_score_1"
+    },
+    {
+      "from": "Grazer",
+      "to": "heat_unlock"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "flash_unlock"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "burst_unlock"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "heat_1"
+    },
+    {
+      "from": "Grazer",
+      "to": "graze_1"
+    },
+    {
+      "from": "Grazer",
+      "to": "freeze_unlock"
+    },
+    {
+      "from": "Grazer",
+      "to": "unlock_gear"
+    },
+    {
+      "from": "unlock_gear",
+      "to": "unlock_gear_1"
+    },
+    {
+      "from": "unlock_gear",
+      "to": "unlock_gear_4"
+    },
+    {
+      "from": "unlock_gear_4",
+      "to": "unlock_gear_5"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "heat_multiplier_1"
+    },
+    {
+      "from": "burst_unlock",
+      "to": "plasma_unlock_transfer"
+    }
+  ]
+}

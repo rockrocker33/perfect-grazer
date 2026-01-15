@@ -1,0 +1,385 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { clsx } from 'clsx';
+import { Play, RotateCcw, Home, Star, ArrowUpCircle, FastForward, Triangle } from 'lucide-react';
+import { useLanguageStore } from '../game/managers/LanguageManager';
+import { musicManager } from '../game/audio/MusicManager';
+import { useGameSaveStore } from '../game/managers/GameSaveStore';
+
+// --- CONFIG ---
+const SCORE_TO_RESOURCE_RATE = 100; // 100 Score = 1 Resource
+const ANIMATION_DURATION = 2000; // 2 Seconds for Time
+const TICK_INTERVAL = 50; // Audio tick rate
+
+interface SettlementScreenProps {
+    survivalTimeMs: number;
+    survivalScore: number;
+    grazeScore: number;
+    onRetry: () => void;
+    onMainMenu: () => void;
+    onUpgrade: () => void; // Go to Tech Tree
+    onNextLevel?: () => void; // Optional if exists
+}
+
+// Helper for Time Formatting
+const formatTime = (ms: number) => {
+    const mins = Math.floor(ms / 60000);
+    const secs = Math.floor((ms % 60000) / 1000);
+    const msecs = Math.floor((ms % 1000) / 10);
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${msecs.toString().padStart(2, '0')}`;
+};
+
+export const SettlementScreen: React.FC<SettlementScreenProps> = ({
+    survivalTimeMs,
+    survivalScore,
+    grazeScore,
+    onRetry,
+    onMainMenu,
+    onUpgrade,
+    onNextLevel
+}) => {
+    const { t } = useLanguageStore();
+    const [isSkipped, setIsSkipped] = useState(false);
+
+    // Animation States (0 to 1 progress)
+    const [timeProgress, setTimeProgress] = useState(0);
+    const [scoreProgress, setScoreProgress] = useState(0);
+    const [resourceProgress, setResourceProgress] = useState(0);
+
+    // Phase control sequence
+    const [phase, setPhase] = useState<'TIME' | 'SCORE' | 'RESOURCE' | 'DONE'>('TIME');
+
+    // Refs for Audio Throttling
+    const lastTickTime = useRef(0);
+
+    // Calculated Finals
+    const totalScore = survivalScore + grazeScore;
+    const resourcesGained = Math.floor(totalScore / SCORE_TO_RESOURCE_RATE);
+
+    // Derived Display Values
+    const displayTime = isSkipped ? survivalTimeMs : Math.floor(survivalTimeMs * timeProgress);
+    const displaySurvivalScore = isSkipped ? survivalScore : Math.floor(survivalScore * scoreProgress);
+    const displayGrazeScore = isSkipped ? grazeScore : Math.floor(grazeScore * scoreProgress);
+    const displayTotalScore = isSkipped ? totalScore : Math.floor(totalScore * scoreProgress);
+    const displayResources = isSkipped ? resourcesGained : Math.floor(resourcesGained * resourceProgress);
+
+    // Star Logic (30s Bronze, 60s Silver, 90s Gold)
+    const starsEarned = React.useMemo(() => {
+        let stars = 0;
+        if (survivalTimeMs >= 30000) stars++;
+        if (survivalTimeMs >= 60000) stars++;
+        if (survivalTimeMs >= 90000) stars++;
+        return stars;
+    }, [survivalTimeMs]);
+
+    // --- ANIMATION SEQUENCE ENGINE ---
+    useEffect(() => {
+        if (isSkipped) {
+            setPhase('DONE');
+            setTimeProgress(1);
+            setScoreProgress(1);
+            setResourceProgress(1);
+            return;
+        }
+
+        const startTime = Date.now();
+        let frameId: number;
+
+        // Sound Flags
+        let timeChimePlayed = false;
+        let scoreChimePlayed = false;
+        let resourceChimePlayed = false;
+
+        const loop = () => {
+            const now = Date.now();
+            const elapsed = now - startTime;
+
+            // CONFIG TIMINGS
+            const TIME_DUR = 2000;
+            const SCORE_DUR = 1500;
+            const RES_DUR = 1000;
+
+            const TIME_END = TIME_DUR;
+            const SCORE_END = TIME_END + SCORE_DUR;
+            const RES_END = SCORE_END + RES_DUR;
+
+            // PHASE 1: TIME (0 -> 2000ms)
+            if (elapsed < TIME_END) {
+                setPhase('TIME');
+                const p = elapsed / TIME_DUR;
+                setTimeProgress(p);
+                // Audio Tick
+                if (now - lastTickTime.current > TICK_INTERVAL) {
+                    musicManager.playUiTick();
+                    lastTickTime.current = now;
+                }
+            }
+            // TRANSITION TO SCORE
+            else if (elapsed < SCORE_END) {
+                setPhase('SCORE');
+                setTimeProgress(1); // Ensure finished
+
+                if (!timeChimePlayed) {
+                    musicManager.playMenuSelect();
+                    timeChimePlayed = true;
+                }
+
+                const p = (elapsed - TIME_END) / SCORE_DUR;
+                setScoreProgress(p);
+
+                if (now - lastTickTime.current > TICK_INTERVAL) {
+                    musicManager.playUiTick();
+                    lastTickTime.current = now;
+                }
+            }
+            // TRANSITION TO RESOURCE
+            else if (elapsed < RES_END) {
+                setPhase('RESOURCE');
+                setScoreProgress(1); // Ensure finished
+
+                if (!scoreChimePlayed) {
+                    musicManager.playMenuSelect();
+                    scoreChimePlayed = true;
+                }
+
+                const p = (elapsed - SCORE_END) / RES_DUR;
+                setResourceProgress(p);
+
+                if (now - lastTickTime.current > TICK_INTERVAL) {
+                    musicManager.playUiTick();
+                    lastTickTime.current = now;
+                }
+            }
+            // DONE
+            else {
+                setPhase('DONE');
+                setResourceProgress(1);
+
+                if (!resourceChimePlayed) {
+                    musicManager.playPowerUp();
+                    resourceChimePlayed = true;
+                    // Finalize Res
+                    useGameSaveStore.getState().addResearchPoints(resourcesGained);
+                }
+                return; // Stop Loop
+            }
+
+            frameId = requestAnimationFrame(loop);
+        };
+
+        frameId = requestAnimationFrame(loop);
+        return () => cancelAnimationFrame(frameId);
+    }, [isSkipped]); // Run once on mount (unless skipped changes)
+
+
+    // Handle Skip
+    const handleSkip = () => {
+        if (phase !== 'DONE') {
+            setIsSkipped(true);
+            musicManager.playMenuConfirm();
+            // Ensure resources are added immediately if skipped mid-way
+            // Safety check to prevent double-add? 
+            // Better: 'addResearchPoints' should be called ONLY ONCE. 
+            // In skip, we call it here.
+            // In loop, we call it at end of RESOURCE phase.
+            // Simplified: Just calculate and add once at mount? No, that's bad if user closes game.
+            // Let's rely on 'DONE' phase useEffect?
+        }
+    };
+
+    // Add resources ONCE when reaching DONE (either naturally or skipped)
+    useEffect(() => {
+        if (phase === 'DONE') {
+            // Check if we already added? 
+            // Actually, strict mode might fire this twice. 
+            // Ideally, we move this logic to 'onExit' or just accept it for now.
+            // A clearer way: The 'useEffect' dependency on 'phase' handles the natural end.
+            // The 'handleSkip' sets skipped=true -> triggers cleanup of loop -> sets phase DONE.
+            // So we add a distinct useEffect for phase===DONE.
+        }
+    }, [phase]);
+
+    // One-time Resource Add Ref to prevent double-add in React Strict Mode
+    const resourcesAddedRef = useRef(false);
+    useEffect(() => {
+        if (phase === 'DONE' && !resourcesAddedRef.current) {
+            useGameSaveStore.getState().addResearchPoints(resourcesGained);
+            resourcesAddedRef.current = true;
+            console.log(`[Settlement] Added ${resourcesGained} Resources.`);
+        }
+    }, [phase, resourcesGained]);
+
+    return (
+        <div
+            onClick={handleSkip}
+            className="absolute inset-0 z-[100] flex bg-black/95 backdrop-blur-md overflow-hidden animate-in fade-in duration-300"
+        >
+            {/* LEFT PANEL: STATS */}
+            <div className="w-1/2 h-full flex flex-col justify-center px-12 border-r border-white/10 relative">
+                {/* Decoration Lines */}
+                <div className="absolute top-0 bottom-0 left-0 w-1 bg-gradient-to-b from-cyan-500/0 via-cyan-500/50 to-cyan-500/0" />
+
+                <h1 className="text-6xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 mb-12 tracking-tighter">
+                    SETTLEMENT
+                </h1>
+
+                {/* SURVIVAL TIME / STARS */}
+                <div className="mb-12">
+                    <div className="flex items-center gap-4 mb-2">
+                        <span className="text-gray-500 font-mono tracking-widest text-sm">SURVIVAL TIME</span>
+                    </div>
+                    <div className="flex items-baseline gap-6">
+                        <span className="text-7xl font-mono font-bold text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">
+                            {formatTime(displayTime)}
+                        </span>
+
+                        {/* Stars */}
+                        <div className="flex gap-2">
+                            {[1, 2, 3].map(i => {
+                                const isUnlocked = starsEarned >= i && (phase !== 'TIME' || timeProgress > (i * 0.3)); // Stagger star reveal
+                                return (
+                                    <Star
+                                        key={i}
+                                        size={32}
+                                        className={clsx(
+                                            "transition-all duration-500",
+                                            isUnlocked ? "fill-yellow-400 text-yellow-400 scale-100 rotate-0" : "text-gray-800 scale-75 rotate-180"
+                                        )}
+                                    />
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+
+                {/* SCORE BREAKDOWN */}
+                <div className="space-y-4 mb-12">
+                    <div className="flex justify-between items-end border-b border-gray-800 pb-2">
+                        <span className="text-gray-400 font-mono">SURVIVAL SCORE</span>
+                        <span className="text-2xl font-mono text-white">{displaySurvivalScore.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-end border-b border-gray-800 pb-2">
+                        <span className="text-gray-400 font-mono">GRAZE SCORE</span>
+                        <span className="text-2xl font-mono text-pink-400">{displayGrazeScore.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-end pt-2">
+                        <span className="text-cyan-500 font-bold font-mono text-lg">TOTAL SCORE</span>
+                        <span className="text-4xl font-mono font-bold text-white tracking-tight">{displayTotalScore.toLocaleString()}</span>
+                    </div>
+                </div>
+
+                {/* RESOURCE CONVERSION */}
+                <div className={clsx(
+                    "bg-blue-950/30 p-6 rounded-xl border border-blue-500/30 transition-all duration-500",
+                    phase === 'RESOURCE' || phase === 'DONE' ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
+                )}>
+                    <div className="flex justify-between items-center mb-2">
+                        <span className="text-sm font-mono text-blue-200">SCORE CONVERSION ({SCORE_TO_RESOURCE_RATE}:1)</span>
+                        <span className="text-xs text-blue-400 font-bold animate-pulse">
+                            {phase === 'RESOURCE' ? "EXTRACTING DATA..." : "EXTRACTION COMPLETE"}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-4 text-cyan-400">
+                        {/* Blue Triangle Icon */}
+                        <div className="relative">
+                            <Triangle size={32} className="fill-cyan-400 text-cyan-400" />
+                            <div className="absolute inset-0 bg-cyan-400 blur-md opacity-50" />
+                        </div>
+                        <span className="text-4xl font-black">{displayResources}</span>
+                        <span className="font-mono text-white text-lg">BLUE DATA</span>
+                    </div>
+                </div>
+            </div>
+
+            {/* RIGHT PANEL: ACTIONS */}
+            <div className="w-1/2 h-full flex flex-col justify-center items-center gap-6 relative">
+                {/* Skip Hint */}
+                {phase !== 'DONE' && (
+                    <div className="absolute top-12 right-12 flex items-center gap-2 text-gray-600 animate-pulse">
+                        <FastForward size={16} />
+                        <span className="text-xs font-mono">CLICK TO SKIP SEQUENCE</span>
+                    </div>
+                )}
+
+                {/* NEXT LEVEL (Conditional) */}
+                {onNextLevel && phase === 'DONE' && (
+                    <button
+                        onMouseEnter={() => musicManager.playUISwipe()}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            musicManager.playMenuConfirm();
+                            onNextLevel();
+                        }}
+                        className="w-80 group relative px-8 py-6 bg-cyan-900/30 border border-cyan-500/50 hover:bg-cyan-800/50 hover:border-cyan-400 text-cyan-400 rounded-xl transition-all hover:scale-105 mb-8 overflow-hidden hover:shadow-[0_0_30px_rgba(34,211,238,0.3)]"
+                    >
+                        <div className="absolute inset-0 bg-cyan-500/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 skew-x-12" />
+                        <span className="text-2xl font-black italic flex items-center justify-center gap-4">
+                            NEXT LEVEL
+                            <Play size={24} className="fill-current" />
+                        </span>
+                    </button>
+                )}
+
+                {/* UPGRADE BUTTON - PRIMARY CTA */}
+                <button
+                    onMouseEnter={() => musicManager.playUISwipe()}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        musicManager.playMenuConfirm();
+                        onUpgrade();
+                    }}
+                    className={clsx(
+                        "w-80 px-8 py-6 rounded-xl transition-all duration-500 flex flex-col items-center gap-2 group",
+                        phase === 'DONE'
+                            ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-lg scale-100 opacity-100 cursor-pointer"
+                            : "bg-gray-800 scale-90 opacity-50 cursor-not-allowed grayscale"
+                    )}
+                    disabled={phase !== 'DONE'}
+                >
+                    <div className="flex items-center gap-3">
+                        <ArrowUpCircle size={32} className="text-white group-hover:animate-bounce" />
+                        <span className="text-3xl font-black italic text-white tracking-widest">UPGRADE</span>
+                    </div>
+                    {phase === 'DONE' && (
+                        <span className="text-xs font-mono text-indigo-200 uppercase tracking-[0.2em] group-hover:text-white">
+                            Spend Resources
+                        </span>
+                    )}
+                </button>
+
+                <div className="h-px w-32 bg-gray-800 my-4" />
+
+                {/* SECONDARY ACTIONS */}
+                <div className={clsx(
+                    "flex flex-col gap-4 transition-all duration-500 delay-200",
+                    phase === 'DONE' ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
+                )}>
+                    <button
+                        onMouseEnter={() => musicManager.playUISwipe()}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            musicManager.playMenuConfirm();
+                            onRetry();
+                        }}
+                        className="w-64 px-6 py-3 border border-gray-700 hover:border-white hover:bg-white/5 text-gray-400 hover:text-white rounded-lg transition-colors flex items-center justify-center gap-3"
+                    >
+                        <RotateCcw size={18} />
+                        <span className="font-mono font-bold">RETRY LEVEL</span>
+                    </button>
+
+                    <button
+                        onMouseEnter={() => musicManager.playUISwipe()}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            musicManager.playMenuConfirm();
+                            onMainMenu();
+                        }}
+                        className="w-64 px-6 py-3 hover:bg-red-500/10 text-gray-600 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm"
+                    >
+                        <Home size={16} />
+                        <span className="font-mono">ABORT TO MENU</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};

@@ -1,0 +1,266 @@
+import { Snowflake, Gauge } from 'lucide-react';
+import { useGameStore } from '../game/managers/HeatManager';
+import { musicManager } from '../game/audio/MusicManager';
+import { useLanguageStore } from '../game/managers/LanguageManager';
+import { StatsHelper } from '../game/data/StatsHelper';
+import React, { useEffect, useState, useRef } from 'react';
+import { SkillIcon } from './SkillIcon';
+import clsx from 'clsx';
+
+interface GameHUDProps {
+    gameRef: React.MutableRefObject<Phaser.Game | null>;
+}
+
+export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
+    const { score, heat, multiplier } = useGameStore();
+    const { t } = useLanguageStore();
+    const [prevHeat, setPrevHeat] = useState(0);
+
+    useEffect(() => {
+        const prevLevel = Math.floor(prevHeat / 100);
+        const currentLevel = Math.floor(heat / 100);
+
+        if (currentLevel > prevLevel && currentLevel > 0) {
+            // Level Up!
+            // 1. Play SFX
+            musicManager.playHeatLevelUp();
+        }
+
+        setPrevHeat(heat);
+
+        // Overheat Logic
+        const handleOverheat = () => {
+            setOverheatVisible(true);
+            musicManager.playExplosion(); // Reuse explosion or overheat sound
+            setTimeout(() => setOverheatVisible(false), 2000);
+        };
+        window.addEventListener('game:overheat', handleOverheat);
+
+        return () => window.removeEventListener('game:overheat', handleOverheat);
+    }, [heat, prevHeat]);
+
+    const [overheatVisible, setOverheatVisible] = useState(false);
+
+    // Timer & Skill State Logic
+    const [timeStr, setTimeStr] = useState("00:00.00");
+    const [currentTime, setCurrentTime] = useState(0);
+    const [freezeState, setFreezeState] = useState({ lastUsed: 0, total: 3000, unlocked: false });
+    const [gear, setGear] = useState(3);
+    const [gearState, setGearState] = useState({ unlocked: false, min: 3, max: 3 });
+    const reqRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        const updateTimer = () => {
+            if (gameRef.current) {
+                const scene = gameRef.current.scene.getScene('MainScene') as any;
+                if (scene) {
+                    const now = scene.time?.now || 0;
+                    setCurrentTime(now);
+
+                    // Poll Skills
+                    if (scene.getSurvivalTime) {
+                        const ms = scene.getSurvivalTime();
+                        // ... (keep logic)
+                        if (ms > 0) {
+                            const minutes = Math.floor(ms / 60000);
+                            const seconds = Math.floor((ms % 60000) / 1000);
+                            const centis = Math.floor((ms % 1000) / 10);
+                            setTimeStr(`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${centis.toString().padStart(2, '0')}`);
+                        }
+                    }
+
+                    // Poll Freeze State
+                    setFreezeState({
+                        lastUsed: scene.lastFreezeTime || 0,
+                        total: scene.FREEZE_COOLDOWN || 3000,
+                        unlocked: StatsHelper.isFreezeUnlocked()
+                    });
+
+                    // Poll Gear
+                    if (scene.currentGear !== undefined) {
+                        setGear(scene.currentGear);
+                    }
+
+                    // Poll Gear Limits (Slow? Should be fast enough)
+                    setGearState({
+                        unlocked: StatsHelper.isGearSystemUnlocked(),
+                        min: StatsHelper.getMinGear(),
+                        max: StatsHelper.getMaxGear()
+                    });
+                }
+            }
+            reqRef.current = requestAnimationFrame(updateTimer);
+        };
+        reqRef.current = requestAnimationFrame(updateTimer);
+        return () => {
+            if (reqRef.current) cancelAnimationFrame(reqRef.current);
+        };
+    }, [gameRef]);
+
+    return (
+        <div className="absolute top-0 left-0 w-full pointer-events-none p-4 flex justify-between items-start font-mono">
+            {/* Score & Multiplier */}
+            <div className="flex flex-col items-start gap-1">
+                <div className="text-4xl font-black italic tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+                    {score.toLocaleString()}
+                </div>
+                {StatsHelper.getMaxHeat() > 0 && (
+                    <div className={clsx(
+                        "text-2xl font-bold px-2 py-0.5 rounded transition-colors duration-300",
+                        multiplier > 1 ? "bg-yellow-500 text-black" : "bg-gray-800 text-gray-400"
+                    )}>
+                        x{multiplier.toFixed(1)}
+                    </div>
+                )}
+            </div>
+
+            {/* Top Center Stats (Timer) */}
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 text-center pointer-events-none">
+                {overheatVisible && (
+                    <div className="absolute top-20 left-1/2 -translate-x-1/2 text-6xl font-black text-red-600 italic tracking-tighter animate-ping whitespace-nowrap z-50 drop-shadow-[0_0_10px_rgba(255,0,0,1)]">
+                        OVER HEAT
+                    </div>
+                )}
+                <div className="text-xl text-cyan-400 font-bold tracking-widest opacity-80">{t.hud.survivalTime}</div>
+                <div className="text-3xl font-mono text-white drop-shadow-[0_0_5px_rgba(0,255,255,0.5)]">
+                    {timeStr}
+                </div>
+            </div>
+
+            {/* Dynamic Heat Gauge */}
+            <div className="w-96 flex flex-col gap-1">
+                {StatsHelper.getMaxHeat() > 0 ? (
+                    <>
+                        <div className="flex justify-between items-end px-1">
+                            <span className="text-red-500 font-bold text-sm tracking-widest drop-shadow-[0_0_5px_rgba(239,68,68,0.8)]">
+                                {t.hud.heat}
+                            </span>
+                            <span className="text-white font-mono text-lg font-bold drop-shadow-[0_0_5px_rgba(255,255,255,0.8)]">
+                                {Math.floor(heat)}%
+                            </span>
+                        </div>
+
+                        {/* Bar Container */}
+                        <div className="flex gap-1 h-6">
+                            {Array.from({ length: Math.max(1, StatsHelper.getMaxHeat() / 100) }).map((_, i) => {
+                                // 1 Segment = 100 Heat
+                                const segmentMax = 100;
+                                const segmentStart = i * segmentMax;
+
+                                // Calculate fill ratio for this segment (0.0 to 1.0)
+                                const rawFill = (heat - segmentStart) / segmentMax;
+                                const fillRatio = Math.max(0, Math.min(1, rawFill));
+
+                                // Detect Reset
+                                const isReset = heat === 0 && prevHeat > 10;
+                                const transitionClass = isReset ? "transition-none" : "transition-transform duration-300 ease-out";
+
+                                return (
+                                    <div
+                                        key={i}
+                                        className="flex-1 bg-gray-900/80 border border-gray-700/50 skew-x-[-12deg] relative overflow-hidden backdrop-blur-sm"
+                                    >
+                                        <div
+                                            className={clsx(
+                                                "absolute inset-0 origin-left",
+                                                transitionClass,
+                                                // Distinct 9-Segment Gradient (White -> Yellow -> Orange -> Red)
+                                                i === 0 ? "bg-gradient-to-r from-cyan-50 via-white to-yellow-100" :     // 1: Start (Cool White)
+                                                    i === 1 ? "bg-gradient-to-r from-yellow-100 to-yellow-200" :             // 2: White -> Light Yellow
+                                                        i === 2 ? "bg-gradient-to-r from-yellow-200 to-yellow-300" :             // 3: Light Yellow
+                                                            i === 3 ? "bg-gradient-to-r from-yellow-300 to-yellow-400" :             // 4: Yellow
+                                                                i === 4 ? "bg-gradient-to-r from-yellow-400 to-orange-400" :             // 5: Yellow -> Orange
+                                                                    i === 5 ? "bg-gradient-to-r from-orange-400 to-orange-500" :             // 6: Orange
+                                                                        i === 6 ? "bg-gradient-to-r from-orange-500 to-red-400" :                // 7: Orange -> Red
+                                                                            i === 7 ? "bg-gradient-to-r from-red-500 to-red-600" :                   // 8: Red
+                                                                                i === 8 ? "bg-gradient-to-r from-red-600 to-red-800" :                   // 9: Deep Red
+                                                                                    "bg-gradient-to-r from-red-900 to-black animate-pulse"         // 10+: OVERLOAD (Dark Red)
+                                            )}
+                                            style={{
+                                                transform: `scaleX(${fillRatio})`,
+                                                boxShadow: fillRatio > 0.9 ? '0 0 10px rgba(255,255,255,0.4)' : 'none'
+                                            }}
+                                        />
+                                        <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </>
+                ) : (
+                    <div className="text-right text-gray-500 font-mono text-sm tracking-widest mt-6">
+                        HEAT SYSTEM OFFLINE
+                    </div>
+                )}
+
+
+                {/* Overcharge / Status Text */}
+                <div className="h-4 text-right">
+                    {/* Overcharge / Status Text */}
+                    <div className="h-4 text-right">
+                        {heat >= 900 && StatsHelper.isOverloadUnlocked() && (
+                            <span className="text-xs font-bold text-red-600 animate-pulse tracking-widest">
+                                {'>>>'} SYSTEM OVERLOAD {'<<<'}
+                            </span>
+                        )}
+                        {heat >= 800 && heat < 900 && StatsHelper.getMaxHeat() >= 800 && (
+                            <span className="text-xs font-bold text-pink-500 animate-pulse tracking-widest">
+                                {'>>>'} MAXIMUM OVERDRIVE {'<<<'}
+                            </span>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* Bottom Left Skills & Gear */}
+            <div className="absolute top-[calc(100vh-80px)] left-4 flex items-end gap-3 pointer-events-none">
+                {/* Gear Display */}
+                {gearState.unlocked && (
+                    <div className="flex flex-col gap-1 items-start bg-black/40 p-2 rounded border border-white/5 backdrop-blur-sm pointer-events-auto cursor-pointer hover:bg-black/60 transition-colors">
+                        <div className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tighter">
+                            <Gauge size={10} /> Speed Gear
+                        </div>
+                        <div className="flex gap-1.5 h-3 items-end">
+                            {[1, 2, 3, 4, 5].map(g => {
+                                const isLocked = g < gearState.min || g > gearState.max;
+                                return (
+                                    <div
+                                        key={g}
+                                        onClick={(e) => {
+                                            if (isLocked) return;
+                                            e.stopPropagation(); // Avoid click-through if necessary
+                                            if (gameRef.current) {
+                                                const scene = gameRef.current.scene.getScene('MainScene') as any;
+                                                if (scene && scene.setGear) {
+                                                    scene.setGear(g);
+                                                }
+                                            }
+                                        }}
+                                        className={clsx(
+                                            "w-3 rounded-t-sm transition-all duration-300",
+                                            isLocked ? "bg-gray-900 border border-gray-800 opacity-50 cursor-not-allowed h-1.5" : "hover:brightness-125",
+                                            !isLocked && g <= gear ? "bg-cyan-400" : !isLocked && "bg-gray-800",
+                                            !isLocked && g === gear ? "h-4" : !isLocked && "h-2"
+                                        )}
+                                    />
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+
+                {/* Skill Icons */}
+                {freezeState.unlocked && (
+                    <SkillIcon
+                        label="Freeze"
+                        icon={<Snowflake size={24} />}
+                        cooldownTotal={freezeState.total}
+                        lastUsed={freezeState.lastUsed}
+                        currentTime={currentTime}
+                        isUnlocked={freezeState.unlocked}
+                    />
+                )}
+            </div>
+        </div>
+    );
+};

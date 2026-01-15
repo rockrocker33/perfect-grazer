@@ -1,0 +1,178 @@
+import React, { useState } from 'react';
+import { GameCanvas } from './components/GameCanvas';
+import { StarMap } from './components/StarMap';
+
+import { MainMenu } from './components/MainMenu';
+import { MusicSelectMenu } from './components/MusicSelectMenu';
+import { SettingsMenu } from './components/SettingsMenu';
+import { GenerateMusicMenu } from './components/GenerateMusicMenu';
+import { AudioBorder } from './components/AudioBorder';
+import { useGameSaveStore } from './game/managers/GameSaveStore';
+import { useGameStore } from './game/managers/HeatManager';
+import { musicManager } from './game/audio/MusicManager';
+import { AchievementToast } from './components/AchievementToast';
+import { ConfirmationModal } from './components/common/ConfirmationModal';
+import './App.css';
+
+console.log("App Module Loaded");
+
+type ViewState = 'MENU' | 'GAME' | 'UPGRADE' | 'SETTINGS' | 'GENERATE' | 'MUSIC_SELECT';
+
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean, error: any }> {
+  constructor(props: any) { super(props); this.state = { hasError: false, error: null }; }
+  static getDerivedStateFromError(error: any) { return { hasError: true, error }; }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex flex-col items-center justify-center w-full h-screen bg-black text-red-500 p-10 font-mono z-50 absolute">
+          <h1 className="text-4xl mb-4">SYSTEM FAILURE</h1>
+          <p className="mb-4">CRITICAL ERROR DETECTED</p>
+          <pre className="bg-gray-900 p-4 rounded mb-8 border border-red-900 max-w-2xl overflow-auto text-xs">
+            {this.state.error?.toString()}
+          </pre>
+          <button
+            onClick={() => {
+              if (confirm("WIPE SAVE DATA?")) { localStorage.clear(); window.location.reload(); }
+            }}
+            className="px-6 py-3 border border-red-500 hover:bg-red-900 uppercase"
+          >
+            EMERGENCY RESET
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function App() {
+  console.log("App Component Rendering...");
+  const [view, setView] = useState<ViewState>('MENU');
+  const [showQuitModal, setShowQuitModal] = useState(false);
+
+  // Audio sync with heat
+  const heat = useGameStore(state => state.heat);
+  const settings = useGameSaveStore(state => state.settings);
+
+  // Apply Saved Settings on Mount
+  React.useEffect(() => {
+    console.log("Applying Saved Settings...");
+    musicManager.setMasterVolume(settings.masterVolume / 100);
+    musicManager.setBGMVolume(settings.bgmVolume / 100);
+    musicManager.setSFXVolume(settings.sfxVolume / 100);
+    // Fullscreen cannot be forced automatically due to browser policy
+  }, []); // Run once
+
+  React.useEffect(() => {
+    try {
+      console.log("Syncing Heat to MusicManager...");
+      musicManager.setIntensity(heat);
+    } catch (e) {
+      console.error("MusicManager Sync Failed:", e);
+    }
+  }, [heat]);
+
+  // Init Store
+  React.useEffect(() => {
+    useGameSaveStore.getState().syncWithDefinitions();
+  }, []);
+
+  // Global Event Listener for Game Over -> Menu
+  React.useEffect(() => {
+    const onReturn = () => setView('MENU');
+    window.addEventListener('game:return-menu', onReturn);
+    return () => window.removeEventListener('game:return-menu', onReturn);
+  }, []);
+
+  const handleStartGame = () => setView('MUSIC_SELECT');
+  const handleUpgrade = () => setView('UPGRADE');
+  const handleSettings = () => {
+    // alert("SYSTEM SETTINGS: ACCESS DENIED (Not Implemented Yet)"); // OLD
+    setView('SETTINGS');
+  };
+  const handleQuit = () => {
+    setShowQuitModal(true);
+    musicManager.playUIClick();
+  };
+
+  const confirmQuit = () => {
+    musicManager.playUIClick(); // Or a specific Quit Sound
+    // Attempt close, or reset
+    try {
+      window.close();
+    } catch (e) { console.log("Window close failed", e); }
+    window.location.reload();
+  };
+
+  const handleBackToMenu = () => setView('MENU');
+
+  return (
+    <ErrorBoundary>
+      <div className="relative w-full h-screen bg-black overflow-hidden select-none">
+        <AchievementToast />
+
+        {/* MENU VIEW */}
+        {view === 'MENU' && (
+          <>
+            {/* Background Atmosphere (Optional: could run a dummy game instance behind it, or just static) */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-gray-900 via-black to-black z-0" />
+
+            <MainMenu
+              onStart={handleStartGame}
+              onUpgrade={handleUpgrade}
+              onSettings={handleSettings}
+              onQuit={handleQuit}
+            />
+          </>
+        )}
+
+        {/* MUSIC SELECTION VIEW */}
+        {view === 'MUSIC_SELECT' && (
+          <MusicSelectMenu onStart={() => setView('GAME')} onClose={() => setView('MENU')} />
+        )}
+
+        {/* SETTINGS VIEW */}
+        {view === 'SETTINGS' && (
+          <SettingsMenu onClose={handleBackToMenu} />
+        )}
+
+        {/* GENERATE MUSIC VIEW */}
+        {view === 'GENERATE' && (
+          <GenerateMusicMenu onClose={handleBackToMenu} />
+        )}
+
+        {/* GAME VIEW */}
+        {view === 'GAME' && (
+          <>
+            <GameCanvas onReturnToMenu={handleBackToMenu} onUpgrade={handleUpgrade} />
+            <AudioBorder />
+
+
+
+          </>
+        )}
+
+        {/* UPGRADE VIEW (StarMap) */}
+        {view === 'UPGRADE' && (
+          <StarMap onClose={handleBackToMenu} />
+        )}
+
+      </div>
+
+      <ConfirmationModal
+        isOpen={showQuitModal}
+        title="TERMINATE CONNECTION?"
+        message="Are you sure you want to disconnect? Unsaved progress may be lost."
+        confirmLabel="DISCONNECT"
+        isDanger={true}
+        onCancel={() => {
+          musicManager.playUIClick();
+          setShowQuitModal(false);
+        }}
+        onConfirm={confirmQuit}
+      />
+    </ErrorBoundary>
+  );
+}
+
+export default App;

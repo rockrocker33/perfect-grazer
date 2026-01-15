@@ -1,0 +1,190 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { starMapNodes, type StarNode } from '../data/StarMapData';
+
+export interface ScoreData {
+    highScore: number;
+    maxSurvivalTime: number; // ms
+}
+
+// StarmapNode definition removed in favor of Shared StarNode
+
+export interface GameSaveState {
+    settings: {
+        language: 'en' | 'zh' | 'ja';
+        masterVolume: number;
+        bgmVolume: number; // Music
+        sfxVolume: number; // Sound Effects
+        resolution: string;
+        fullscreen: boolean;
+    };
+    scores: Record<string, ScoreData>; // Keyed by Track ID (title)
+    starmap: {
+        nodes: StarNode[];
+        currentPosition: string | null;
+    };
+    resources: {
+        blue: number;
+        yellow: number;
+        red: number;
+    };
+    tutorials: {
+        grazeSeen: boolean;
+        introSeen: boolean;
+    };
+    achievements: string[];
+
+    // Actions
+    setSettings: (settings: Partial<GameSaveState['settings']>) => void;
+    saveScore: (trackId: string, score: number, time: number) => void;
+    unlockNode: (nodeId: string) => void;
+    visitNode: (nodeId: string) => void;
+    updateStarmapNodes: (nodes: any[]) => void; // Using any[] to accept StarNode structure
+    addResources: (type: 'blue' | 'yellow' | 'red', amount: number) => void;
+    addResearchPoints: (amount: number) => void; // Shortcut for Settlement
+    syncWithDefinitions: () => void;
+    markTutorialSeen: (key: 'grazeSeen' | 'introSeen') => void;
+    unlockAchievement: (id: string) => void;
+    resetProgress: () => void;
+}
+
+export const useGameSaveStore = create<GameSaveState>()(
+    persist(
+        (set) => ({
+            settings: {
+                language: 'en',
+                masterVolume: 100,
+                bgmVolume: 80,
+                sfxVolume: 100,
+                resolution: '1920x1080',
+                fullscreen: false,
+            },
+            scores: {},
+            starmap: { nodes: [], currentPosition: null },
+            resources: { blue: 0, yellow: 0, red: 0 },
+            tutorials: { grazeSeen: false, introSeen: false },
+            achievements: [],
+
+            // ... (settings actions)
+
+            setSettings: (newSettings) => set((state) => ({
+                settings: { ...state.settings, ...newSettings }
+            })),
+
+            // ... (score actions)
+            saveScore: (trackId, score, time) => set((state) => {
+                const current = state.scores[trackId] || { highScore: 0, maxSurvivalTime: 0 };
+                return {
+                    scores: {
+                        ...state.scores,
+                        [trackId]: {
+                            highScore: Math.max(current.highScore, score),
+                            maxSurvivalTime: Math.max(current.maxSurvivalTime, time)
+                        }
+                    }
+                };
+            }),
+
+            unlockNode: (nodeId) => set((state) => ({
+                starmap: {
+                    ...state.starmap,
+                    nodes: state.starmap.nodes.map(n =>
+                        n.id === nodeId ? { ...n, unlocked: true } : n
+                    )
+                }
+            })),
+
+            visitNode: (nodeId) => set((state) => ({
+                starmap: {
+                    ...state.starmap,
+                    currentPosition: nodeId,
+                    nodes: state.starmap.nodes.map(n =>
+                        n.id === nodeId ? { ...n, visited: true } : n
+                    )
+                }
+            })),
+
+            updateStarmapNodes: (nodes) => set((state) => ({
+                starmap: { ...state.starmap, nodes: nodes }
+            })),
+
+            syncWithDefinitions: () => set((state) => {
+                if (!state.starmap || !Array.isArray(state.starmap.nodes)) {
+                    console.warn("starmap.nodes missing or invalid, resetting initialization...");
+                    return { starmap: { nodes: [...starMapNodes], currentPosition: null } };
+                }
+                const currentNodes = state.starmap.nodes;
+                const newNodes = [...currentNodes];
+                let changed = false;
+
+                starMapNodes.forEach(def => {
+                    const exists = currentNodes.find(n => n.id === def.id);
+                    if (!exists) {
+                        console.log(`[GameSaveStore] Migrating new node: ${def.id}`);
+                        newNodes.push(def);
+                        changed = true;
+                    }
+                });
+
+                if (changed) {
+                    return { starmap: { ...state.starmap, nodes: newNodes } };
+                }
+                return {};
+            }),
+
+            addResources: (type, amount) => set((state) => {
+                const current = state.resources[type] || 0;
+                console.log(`[GameSaveStore] Add ${type}: ${current} + ${amount} = ${current + amount}`);
+                return {
+                    resources: {
+                        ...state.resources,
+                        [type]: current + amount
+                    }
+                };
+            }),
+
+            addResearchPoints: (amount) => set((state) => {
+                // Defaulting to BLUE for standard score conversion
+                const current = state.resources.blue || 0;
+                return {
+                    resources: {
+                        ...state.resources,
+                        blue: current + amount
+                    }
+                };
+            }),
+
+            markTutorialSeen: (key) => set((state) => ({
+                tutorials: { ...state.tutorials, [key]: true }
+            })),
+
+            unlockAchievement: (id) => set((state) => {
+                if (state.achievements.includes(id)) return {};
+
+                // Dispatch Event for Notification
+                window.dispatchEvent(new CustomEvent('achievement-unlocked', { detail: { id } }));
+
+                return { achievements: [...state.achievements, id] };
+            }),
+
+            resetProgress: () => set({
+                scores: {},
+                starmap: {
+                    nodes: starMapNodes.map(n => ({
+                        ...n,
+                        unlocked: false,
+                        level: 0
+                    })),
+                    currentPosition: null
+                },
+                resources: { blue: 0, yellow: 0, red: 0 },
+                tutorials: { grazeSeen: false, introSeen: false },
+                achievements: []
+            })
+        }),
+        {
+            name: 'perfect-grazer-save',
+            storage: createJSONStorage(() => localStorage),
+        }
+    )
+);
