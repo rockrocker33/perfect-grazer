@@ -156,8 +156,16 @@ export default class Player extends Phaser.GameObjects.Container {
 
     setHeatVisuals(heat: number) {
         const baseScale = StatsHelper.getPlayerVisualScale();
-        // Simple visual feedback: Pulse size when heat is high
-        if (heat > 800) {
+        const maxHeat = StatsHelper.getMaxHeat();
+        const isOverloadUnlocked = StatsHelper.isOverloadUnlocked();
+
+        // Define Thresholds
+        // Standard Bar = 100
+        // Overload is the LAST 100 (if unlocked)
+        const overloadThreshold = isOverloadUnlocked ? Math.max(100, maxHeat - 100) : maxHeat;
+
+        // Visual Pulse when High Heat (Near Max)
+        if (heat > overloadThreshold * 0.9) {
             this.setScale(baseScale + Math.sin(this.scene.time.now / 50) * 0.1);
         } else {
             this.setScale(baseScale);
@@ -174,64 +182,102 @@ export default class Player extends Phaser.GameObjects.Container {
         const startRad = Phaser.Math.DegToRad(startDeg);
         const sweepRad = Phaser.Math.DegToRad(sweepDeg);
 
-        let ratio = Phaser.Math.Clamp(heat / 100, 0, 1);
+        // LOGIC:
+        // 1. First Bar (0-100): Show Ratio
+        // 2. Intermediate (100 - OverloadStart): Show FULL (1.0), Color indicates heat
+        // 3. Overload (OverloadStart - Max): Show Ratio of Overload Bar
 
-        // Colors
-        let mainColor = 0xffff00; // Yellow
-        let glowColor = 0xffff00;
+        let displayRatio = 0;
+        let mainColor = 0x00ffff; // Cyan Default
+        let glowColor = 0x00ffff;
 
-        if (heat >= 100) {
-            mainColor = 0xffaa00; // Orange
-            glowColor = 0xff4400; // Red-Orange Glow
-            // Pulse opacity
-            this.heatGauge.alpha = 0.6 + Math.sin(this.scene.time.now / 100) * 0.1;
+        if (heat < 100) {
+            // PHASE 1: First Bar
+            displayRatio = Phaser.Math.Clamp(heat / 100, 0, 1);
+            // Color Gradient: Cyan -> Green
+            mainColor = 0x00ffff;
+            glowColor = 0x0088ff;
+            this.heatGauge.alpha = 0.8;
+        } else if (heat < overloadThreshold) {
+            // PHASE 2: Intermediate Stacking
+            displayRatio = 1.0; // Always Full
+
+            // Dynamic Color based on how close to Overload
+            // Range: 100 to Threshold
+            // Map to 0-1 within this range
+            const stackProgress = (heat - 100) / (overloadThreshold - 100);
+
+            if (stackProgress < 0.5) {
+                mainColor = 0xffff00; // Yellow
+                glowColor = 0xffaa00;
+            } else {
+                mainColor = 0xff8800; // Orange
+                glowColor = 0xff4400;
+            }
+            this.heatGauge.alpha = 0.9;
         } else {
-            this.heatGauge.alpha = 0.4; // More transparent (was 0.8)
+            // PHASE 3: Overload (or Maxed)
+            if (isOverloadUnlocked) {
+                // Show Overload Bar Progress
+                displayRatio = Phaser.Math.Clamp((heat - overloadThreshold) / 100, 0, 1);
+                mainColor = 0xff00ff; // Magenta
+                glowColor = 0xff0088; // Deep Pink
+                // Pulse opacity
+                this.heatGauge.alpha = 0.6 + Math.sin(this.scene.time.now / 100) * 0.2;
+            } else {
+                // Just Maxed
+                displayRatio = 1.0;
+                mainColor = 0xff0000;
+                glowColor = 0xff0000;
+            }
+        }
+
+        // DEBUG GAUGE
+        if (Math.random() < 0.01) {
+            // console.log(`[PlayerGauge] Heat: ${heat} | DispRatio: ${displayRatio.toFixed(2)} | OverloadThr: ${overloadThreshold}`);
         }
 
         // 1. Draw Background Track (Dark Rail)
-        this.heatGauge.lineStyle(2, 0x000000, 0.2); // Lower alpha (was 0.5)
+        this.heatGauge.lineStyle(2, 0x000000, 0.2);
         this.heatGauge.beginPath();
         this.heatGauge.arc(0, 0, radius, startRad, startRad + sweepRad, false);
         this.heatGauge.strokePath();
 
-        this.heatGauge.lineStyle(2, 0x000000, 0.2); // Lower alpha (was 0.5)
+        this.heatGauge.lineStyle(2, 0x000000, 0.2);
         this.heatGauge.beginPath();
         this.heatGauge.arc(0, 0, innerRadius, startRad, startRad + sweepRad, false);
         this.heatGauge.strokePath();
 
-        // Connector Lines (Start/End)
-        this.heatGauge.lineStyle(1, 0xaaaaaa, 0.1); // Lower alpha (was 0.3)
-        // Start Line
+        // Connector Lines
+        this.heatGauge.lineStyle(1, 0xaaaaaa, 0.2);
         let p1 = new Phaser.Math.Vector2().setToPolar(startRad, innerRadius);
         let p2 = new Phaser.Math.Vector2().setToPolar(startRad, radius);
         this.heatGauge.lineBetween(p1.x, p1.y, p2.x, p2.y);
-        // End Line
+
         p1.setToPolar(startRad + sweepRad, innerRadius);
         p2.setToPolar(startRad + sweepRad, radius);
         this.heatGauge.lineBetween(p1.x, p1.y, p2.x, p2.y);
 
-        // 2. Draw Fill (Segmented Tech Look)
-        if (ratio > 0) {
-            const currentAngle = startRad + (sweepRad * ratio);
+        // 2. Draw Fill
+        if (displayRatio > 0) {
+            const currentAngle = startRad + (sweepRad * displayRatio);
 
             // Glow Underlay
-            this.heatGauge.lineStyle(8, glowColor, 0.15); // Lower alpha (was 0.3)
+            this.heatGauge.lineStyle(8, glowColor, 0.2);
             this.heatGauge.beginPath();
             this.heatGauge.arc(0, 0, (radius + innerRadius) / 2, startRad, currentAngle, false);
             this.heatGauge.strokePath();
 
             // Main Solid Bar
-            this.heatGauge.lineStyle(3, mainColor, 0.8); // Bar itself keeps some punch but reduced
+            this.heatGauge.lineStyle(3, mainColor, 0.9);
             this.heatGauge.beginPath();
             this.heatGauge.arc(0, 0, (radius + innerRadius) / 2, startRad, currentAngle, false);
             this.heatGauge.strokePath();
 
-            // 3. Leading Cursor (Line Only)
-            // Tech Decor line at cursor
+            // 3. Leading Cursor
             const c1 = new Phaser.Math.Vector2().setToPolar(currentAngle, innerRadius - 2);
             const c2 = new Phaser.Math.Vector2().setToPolar(currentAngle, radius + 2);
-            this.heatGauge.lineStyle(1, 0xffffff, 0.5); // Subtle white line
+            this.heatGauge.lineStyle(1, 0xffffff, 0.8);
             this.heatGauge.lineBetween(c1.x, c1.y, c2.x, c2.y);
         }
     }

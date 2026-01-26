@@ -16,9 +16,10 @@ interface UseMenuNavigationProps {
     initialIndex?: number;
     axis?: 'both' | 'vertical' | 'horizontal';
     neighbors?: NeighborsMap;
+    disabled?: boolean;
 }
 
-export const useMenuNavigation = ({ itemsLength, onConfirm, onCancel, initialIndex = -1, axis = 'both', neighbors }: UseMenuNavigationProps) => {
+export const useMenuNavigation = ({ itemsLength, onConfirm, onCancel, initialIndex = -1, axis = 'both', neighbors, disabled = false }: UseMenuNavigationProps) => {
     const [selectedIndex, setSelectedIndex] = useState(initialIndex);
     const isMounted = useRef(false);
 
@@ -35,6 +36,8 @@ export const useMenuNavigation = ({ itemsLength, onConfirm, onCancel, initialInd
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (disabled) return;
+
             // Prevent default scrolling for arrows
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
                 e.preventDefault();
@@ -117,7 +120,7 @@ export const useMenuNavigation = ({ itemsLength, onConfirm, onCancel, initialInd
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [itemsLength, onConfirm, onCancel, selectedIndex, axis, neighbors]);
+    }, [itemsLength, onConfirm, onCancel, selectedIndex, axis, neighbors, disabled]);
 
     return { selectedIndex, setSelectedIndex };
 };

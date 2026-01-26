@@ -23,6 +23,43 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     onConfirm,
     onCancel
 }) => {
+    const [selection, setSelection] = React.useState<'CANCEL' | 'CONFIRM'>('CANCEL');
+
+    // Reset selection when opened
+    React.useEffect(() => {
+        if (isOpen) {
+            setSelection('CANCEL');
+        }
+    }, [isOpen]);
+
+    // Handle Input
+    React.useEffect(() => {
+        if (!isOpen) return;
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            e.stopPropagation();
+
+            // Navigation
+            if (['ArrowLeft', 'a', 'ArrowRight', 'd'].includes(e.key)) {
+                setSelection(prev => prev === 'CANCEL' ? 'CONFIRM' : 'CANCEL');
+            }
+
+            // Confirm
+            if (['j', 'Enter', ' '].includes(e.key) || ['KeyJ', 'Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
+                if (selection === 'CONFIRM') onConfirm();
+                else onCancel();
+            }
+
+            // Cancel
+            if (['Escape', 'x', 'Backspace'].includes(e.key)) {
+                onCancel();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen, selection, onConfirm, onCancel]);
+
     if (!isOpen) return null;
 
     return (
@@ -46,21 +83,30 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
                 <div className="flex gap-3">
                     <button
                         onClick={onCancel}
-                        className="flex-1 py-2 border border-gray-600 rounded text-gray-400 hover:bg-gray-800 font-bold transition-colors"
+                        className={clsx(
+                            "flex-1 py-2 border rounded font-bold transition-all",
+                            selection === 'CANCEL'
+                                ? "bg-gray-300 text-black border-gray-300 scale-105 shadow-[0_0_15px_rgba(200,200,200,0.5)]"
+                                : "border-gray-600 text-gray-400 hover:bg-gray-800"
+                        )}
                     >
                         {cancelLabel}
                     </button>
                     <button
                         onClick={onConfirm}
                         className={clsx(
-                            "flex-1 py-2 text-white rounded font-bold shadow-lg transition-colors",
+                            "flex-1 py-2 text-white rounded font-bold shadow-lg transition-all",
                             isDanger
-                                ? "bg-red-600 hover:bg-red-500"
-                                : "bg-yellow-600 hover:bg-yellow-500"
+                                ? (selection === 'CONFIRM' ? "bg-red-500 border-2 border-white scale-105" : "bg-red-600 hover:bg-red-500")
+                                : (selection === 'CONFIRM' ? "bg-yellow-500 border-2 border-white scale-105" : "bg-yellow-600 hover:bg-yellow-500")
                         )}
                     >
                         {confirmLabel}
                     </button>
+                </div>
+
+                <div className="mt-4 text-center text-[10px] text-gray-500 font-mono">
+                    [A/D] SELECT  [J] CONFIRM
                 </div>
             </div>
         </div>

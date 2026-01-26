@@ -20,7 +20,7 @@ interface Track {
 }
 
 // We start with the procedural option, then load others from manifest
-const DEFAULT_TRACKS: Track[] = [
+export const DEFAULT_TRACKS: Track[] = [
     { id: 'neon_space', title: '01.Neon Space', type: 'DEFAULT_TRACK', desc: 'Synthesized Ambience', color: 'from-purple-500 to-pink-500', file: '/music/01.Neon Space.mp3' },
     { id: 'across_the_city', title: '02.Across the city', type: 'DEFAULT_TRACK', desc: 'Urban Night Drive', color: 'from-blue-500 to-cyan-500', file: '/music/02.Across the city.mp3' },
     { id: 'tokkun99', title: '03.Tokkun99', type: 'DEFAULT_TRACK', desc: 'High Intensity Training', color: 'from-orange-500 to-red-500', file: '/music/03.Tokkun99.mp3' },
@@ -232,19 +232,32 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
 
                 setTracks((prev) => {
                     // Create a set of existing file paths from DEFAULT_TRACKS to prevent duplicates
-                    // Normalize paths (assuming manifest uses relative, defaults use absolute /music/...)
                     const defaultFiles = new Set(DEFAULT_TRACKS.map(t => t.file));
 
                     // Filter system tracks that are already in defaults
                     const uniqueSystemTracks = systemTracks.filter(st => {
-                        // Check if this system track's file (e.g. "Song.mp3") matches any default file ("/music/Song.mp3")
-                        // We check both exact match and 'endsWith'
                         if (st.file && defaultFiles.has(st.file)) return false;
                         if (st.file && Array.from(defaultFiles).some(df => df && df.endsWith(st.file || ''))) return false;
                         return true;
                     });
 
-                    return [...DEFAULT_TRACKS, ...uniqueSystemTracks, ...userTracks];
+                    let allTracks = [...DEFAULT_TRACKS, ...uniqueSystemTracks, ...userTracks];
+
+                    // --- UNLOCK FILTER ---
+                    const unlockedIds = useGameSaveStore.getState().unlockedTracks;
+                    allTracks = allTracks.filter(t => {
+                        // 1. Always show '01'
+                        if (t.title.startsWith('01')) return true;
+                        // 2. Always show Imports
+                        if (t.type === 'LOCAL_IMPORT') return true;
+                        // 3. Show if in unlocked list
+                        if (unlockedIds.includes(t.id)) return true;
+
+                        // Hide otherwise
+                        return false;
+                    });
+
+                    return allTracks;
                 });
             } catch (err) {
                 console.warn("Failed to load music:", err);
@@ -320,7 +333,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
             <div className="absolute top-8 left-0 right-0 text-center pointer-events-none">
                 <h2 className="text-4xl font-black italic tracking-tighter text-cyan-500">{t.musicSelect.title}</h2>
                 <div className="text-xs font-mono text-gray-500 mt-2 flex justify-center gap-4">
-                    <span>VINYL_SYSTEM_V2.0</span>
+                    <span>{t.musicSelect.systemText}</span>
                 </div>
             </div>
 
@@ -328,23 +341,23 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                 <div className="flex flex-col items-center gap-8 animate-in fade-in zoom-in duration-500 mt-32">
                     <div className="p-8 border-2 border-dashed border-gray-700 rounded-xl bg-gray-900/50 flex flex-col items-center text-center max-w-md">
                         <Upload size={48} className="text-cyan-600 mb-4 animate-bounce" />
-                        <h3 className="text-xl font-bold text-gray-300 mb-2">NO AUDIO DATA</h3>
+                        <h3 className="text-xl font-bold text-gray-300 mb-2">{t.musicSelect.noAudio}</h3>
                         <p className="text-sm text-gray-500 mb-6 font-mono">
-                            System requires audio input.
+                            {t.musicSelect.reqAudio}
                         </p>
                         <button
                             onClick={() => fileInputRef.current?.click()}
                             className="px-6 py-3 bg-cyan-700 hover:bg-cyan-600 text-white font-bold rounded flex items-center gap-2 transition-all hover:scale-105 shadow-[0_0_20px_rgba(6,182,212,0.3)]"
                         >
                             <Upload size={20} />
-                            IMPORT AUDIO FILE
+                            {t.musicSelect.importFile}
                         </button>
                     </div>
                     <button
                         onClick={onClose}
                         className="text-gray-500 hover:text-white flex items-center gap-2 font-mono text-xs tracking-widest mt-8 transition-colors"
                     >
-                        [ ABORT SEQUENCE ]
+                        {t.musicSelect.abortSeq}
                     </button>
                 </div>
             ) : (
@@ -421,13 +434,13 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                         {/* STATS DISPLAY */}
                         <div className="flex gap-8 text-cyan-500 font-mono text-sm tracking-widest bg-black/50 px-6 py-2 rounded-full border border-cyan-900/50 backdrop-blur-sm mb-2">
                             <div className="flex flex-col items-center">
-                                <span className="text-[10px] text-gray-500">HIGH SCORE</span>
+                                <span className="text-[10px] text-gray-500">{t.musicSelect.highScore}</span>
                                 <span className="text-xl font-bold">{trackStats.highScore.toLocaleString()}</span>
                             </div>
                             <div className="w-px bg-cyan-900/50" />
                             <div className="flex flex-col items-center">
                                 <span className="text-[10px] text-gray-500 flex items-center gap-1">
-                                    MAX SURVIVAL
+                                    {t.musicSelect.maxSurvival}
                                 </span>
                                 <div className="flex items-center gap-2">
                                     <Star
@@ -478,15 +491,15 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
 
                     {tracks.length === 1 && (
                         <div className="absolute bottom-4 text-gray-500 text-xs font-mono animate-pulse">
-                            TIP: CLICK "IMPORT MP3" TO LOAD YOUR OWN TRACKS
+                            {t.musicSelect.tip}
                         </div>
                     )}
 
                     <ConfirmationModal
                         isOpen={showDeleteModal}
-                        title="DELETE TRACK"
-                        message={`Are you sure you want to delete "${tracks[carouselIndex]?.title}"?\nThis cannot be undone.`}
-                        confirmLabel="DELETE"
+                        title={t.musicSelect.confirmDelete}
+                        message={t.musicSelect.confirmDeleteMessage}
+                        confirmLabel={t.musicSelect.delete}
                         isDanger={true}
                         onCancel={() => setShowDeleteModal(false)}
                         onConfirm={() => {

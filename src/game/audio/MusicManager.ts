@@ -36,7 +36,7 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     });
     const grazeBaseFilter = new Tone.Filter(3000, "highpass").connect(sfxOutput);
     grazeBase.connect(grazeBaseFilter);
-    grazeBase.volume.value = -6;
+    grazeBase.volume.value = 6; // MAX BOOST (was 0)
 
     // LAYER 2: Crisp & Long (+0.1s)
     const grazeCrisp = new Tone.NoiseSynth({
@@ -45,7 +45,7 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     });
     const grazeCrispFilter = new Tone.Filter(5000, "highpass").connect(sfxOutput);
     grazeCrisp.connect(grazeCrispFilter);
-    grazeCrisp.volume.value = -4; // Loud
+    grazeCrisp.volume.value = 10; // ULTRA LOUD (was 2)
 
     // LAYER 3: Low & Thick (+0.2s) - Soft Deep Rumble
     const grazeHeavy = new Tone.NoiseSynth({
@@ -55,7 +55,7 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     // Lowpass to keep only the deep rumble, remove any fizz
     const heavyFilter = new Tone.Filter(800, "lowpass").connect(sfxOutput);
     grazeHeavy.connect(heavyFilter);
-    grazeHeavy.volume.value = -2; // Loud Body
+    grazeHeavy.volume.value = 8; // THUNDEROUS (was 4)
 
     const uiHover = new Tone.FMSynth({
         harmonicity: 8,
@@ -142,11 +142,37 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     }).connect(sfxOutput);
     gearSynth.volume.value = 2; // Loud to cut through mix
 
+    // New Persistent Insts
+    const coinSynth = new Tone.Synth({
+        oscillator: { type: "triangle" },
+        envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.1 }
+    }).connect(sfxOutput);
+    coinSynth.volume.value = -8;
+
+    const beatFlashMetal = new Tone.MetalSynth({
+        envelope: { attack: 0.001, decay: 0.3, release: 1.2 },
+        harmonicity: 12,
+        modulationIndex: 20,
+        resonance: 6000,
+        octaves: 1.0
+    }).connect(sfxOutput);
+    beatFlashMetal.volume.value = -5;
+
+    const beatFlashSine = new Tone.Synth({
+        oscillator: { type: "sine" },
+        envelope: { attack: 0.001, decay: 0.3, sustain: 0, release: 0.5 }
+    }).connect(sfxOutput);
+    beatFlashSine.volume.value = -5;
+
+
     return {
-        riser, revSynth, grazeBase, grazeCrisp, grazeHeavy, uiHover, uiConfirm, uiSwipe, uiSparks, zap, flash, flashFilter, freezeSynth, freezeFilter, shatterSynth, gearSynth
+        riser, revSynth, grazeBase, grazeCrisp, grazeHeavy, uiHover, uiConfirm, uiSwipe, uiSparks, zap, flash, flashFilter, freezeSynth, freezeFilter, shatterSynth, gearSynth,
+        coinSynth, beatFlashMetal, beatFlashSine
     };
 };
 // END OF ROUTING
+
+type Instruments = ReturnType<typeof createInstruments>;
 
 type AudioEventListener = (type: 'KICK' | 'HAT' | 'PAD' | 'VOCAL' | 'FALLBACK' | 'BEAT', intensity: number) => void;
 
@@ -159,7 +185,7 @@ class MusicManager {
     private bgmVolume: Tone.Volume | null = null;
     private sfxVolume: Tone.Volume | null = null;
 
-    private instruments: any = null;
+    private instruments: Instruments | null = null;
     private player: Tone.Player | null = null;
     private activeSource: AudioBufferSourceNode | null = null; // Native Source
     private analyser: Tone.Analyser | null = null;
@@ -201,6 +227,10 @@ class MusicManager {
     public getCurrentTrackId() { return this._currentTrackId; }
     public setCurrentTrackId(id: string) { this._currentTrackId = id; }
 
+    public getCurrentTime() {
+        return Tone.Transport.seconds;
+    }
+
     public getContextState(): AudioContextState {
         return Tone.context.state;
     }
@@ -228,7 +258,11 @@ class MusicManager {
         this.instruments = createInstruments(this.sfxVolume);
 
         console.log("Starting Tone Context...");
-        await Tone.start();
+        try {
+            await Tone.start();
+        } catch (e) {
+            console.warn("Tone.start() failed (likely no user gesture yet):", e);
+        }
 
         // Force resume if suspended 
         if (Tone.context.state !== 'running') {
@@ -239,6 +273,22 @@ class MusicManager {
         console.log(`SFX Engine Initialized. State: ${Tone.context.state}`);
 
         this.isInitialized = true;
+    }
+
+    public async ensureReady() {
+        if (!this.isInitialized) {
+            await this.init();
+        }
+        if (Tone.context.state !== 'running') {
+            try {
+                await Tone.start();
+                if (Tone.context.state !== 'running') {
+                    await Tone.context.resume();
+                }
+            } catch (e) {
+                console.warn("Audio Context Resume Failed:", e);
+            }
+        }
     }
 
 
@@ -261,17 +311,30 @@ class MusicManager {
 
         // KILL SWITCH: Silence lingering notes (Bass/Pad tails)
         if (this.instruments) {
-            ['riser', 'graze', 'uiClick', 'uiSwipe', 'freezeSynth', 'shatterSynth'].forEach(key => {
+            // Iterate over all instruments in the Instruments interface
+            for (const key in this.instruments) {
+                const instrument = this.instruments[key as keyof Instruments];
                 try {
-                    if (this.instruments[key] && this.instruments[key].triggerRelease) {
-                        this.instruments[key].triggerRelease();
+                    if (instrument && 'triggerRelease' in instrument && typeof instrument.triggerRelease === 'function') {
+                        // Some synths require arguments, some don't.
+                        // Ideally checking for Monophonic vs Polyphonic.
+                        // Safe approach: catch error or check length?
+                        // For FMSynth/Synth/MonoSynth, triggerRelease takes (time?).
+                        // For PolySynth, it's releaseAll().
+                        // Let's rely on releaseAll for Poly and triggerRelease for Mono with caution.
+                        // Actually, just pass "+0" to triggerRelease if it's a function?
+                        // Or better, just skipping triggerRelease generic call to avoid the TS error and runtime usage.
+                        // Most importantly, releaseAll() handles PolySynths.
+                        // MonoSynths will decay naturally or we can try triggerRelease now.
+                        try { (instrument as any).triggerRelease(); } catch (e) { }
                     }
-                    // Force immediate stop (dispose/disconnect checks happen in destroy, here we just want silence)
-                    if (this.instruments[key] && this.instruments[key].releaseAll) {
-                        this.instruments[key].releaseAll();
+                    if (instrument && 'releaseAll' in instrument && typeof instrument.releaseAll === 'function') {
+                        instrument.releaseAll();
                     }
-                } catch (e) { }
-            });
+                } catch (e) {
+                    // console.error(`Error releasing instrument ${key}:`, e);
+                }
+            }
 
             // Specific Filter Cleanup
             if (this.instruments.freezeFilter && this.instruments.freezeFilter.frequency) {
@@ -312,16 +375,24 @@ class MusicManager {
     public removeAllListeners() {
         this.listeners = [];
     }
-    public pause() {
+    public async pause() {
         console.log("MusicManager: Pausing...");
         this._isPlaying = false; // Will block pending starts via the check above
         // Force pause immediately
-        Tone.Transport.pause();
+        // Tone.Transport.pause(); 
+        // Suspend Context to kill ALL audio (Native + Tone)
+        if (Tone.context.rawContext.state === 'running') {
+            await Tone.context.rawContext.suspend();
+        }
     }
 
-    public resume() {
+    public async resume() {
         console.log("MusicManager: Resuming...");
         this._isPlaying = true;
+
+        if (Tone.context.rawContext.state !== 'running') {
+            await Tone.context.rawContext.resume();
+        }
 
         // File Playback Resume Logic
         if (this.isPlayingFile && this.lastBuffer) {
@@ -378,6 +449,17 @@ class MusicManager {
             }
         }
     }
+
+    public playGemSound() {
+        if (this.instruments && this.instruments.coinSynth) {
+            // High pitch, rapid arpeggio or double-blip for "Rare" feel
+            // Simply higher pitch for now
+            this.instruments.coinSynth.triggerAttackRelease("C7", "32n");
+            // Add sparkle
+            this.playElectricSpark();
+        }
+    }
+
     public playUIClick() {
         if (this.instruments && this.instruments.uiConfirm) {
             // Cool Sci-Fi Chord (Confirm) - Sus4 for slick feel
@@ -388,7 +470,12 @@ class MusicManager {
     public playUIHover() {
         if (this.instruments && this.instruments.uiHover) {
             // Original Click Sound (FMSynth)
-            this.instruments.uiHover.triggerAttackRelease("C6", "32n");
+            // Safety Catch for rapid hover events
+            try {
+                this.instruments.uiHover.triggerAttackRelease("C6", "32n");
+            } catch (e) {
+                // Ignore scheduling errors for UI sfx
+            }
         }
     }
 
@@ -530,9 +617,9 @@ class MusicManager {
         try {
             const now = Tone.now();
             // Deep thump
-            if (this.instruments.kick) this.instruments.kick.triggerAttackRelease("C1", "8n", now);
+            // if (this.instruments.kick) this.instruments.kick.triggerAttackRelease("C1", "8n", now); // kick not defined in instruments
             // Noise crash
-            if (this.instruments.snare) this.instruments.snare.triggerAttackRelease("4n", now, 1.0);
+            // if (this.instruments.snare) this.instruments.snare.triggerAttackRelease("4n", now, 1.0); // snare not defined in instruments
             // Zap texture
             if (this.instruments.zap) this.instruments.zap.triggerAttackRelease("A0", "4n", now);
         } catch (e) { console.warn("Audio Explosion Error:", e); }
@@ -660,25 +747,7 @@ class MusicManager {
         // 5. Start Tone.Transport for BEAT events (Visual Sync)
         Tone.Transport.position = 0;
 
-        // Native Source Handling
-        // If we are playing a file, we MUST restart the native source if startImmediately is true.
-        if (startImmediately) {
-            Tone.Transport.start();
-            source.start(0);
-            this.activeSource = source; // Store reference
-            this._isPlaying = true;
-            this.isPlayingFile = true; // Set Flag
-        } else {
-            this._isPlaying = false;
-            // Native Source cannot be scheduled for later like Tone.js nodes easily without wrapper.
-            // But 'startSession' or 'resume' will call 'restart' which calls 'playFile(buffer, true)'.
-            // So we just don't start it here.
-            // However, we MUST recreate the source node when we actually start, because AudioBufferSourceNode is one-time use.
-            // So if startImmediately is FALSE, we simply DO NOT create the source yet?
-            // Correct. We just store the buffer.
-            this.activeSource = null; // We haven't started it.
-            this.isPlayingFile = true; // We intend to.
-        }
+        // Note: Native Source Handling moved to after connections to avoid "start twice" error.
 
         // 2. Gain (Volume)
         const gainNode = ctx.createGain();
@@ -711,6 +780,7 @@ class MusicManager {
         gainNode.connect(ctx.destination);
 
         if (startImmediately) {
+            Tone.Transport.start(); // Ensure Transport syncs
             source.start(0);
             // Store for cleanup ONLY if started
             this.activeSource = source;
@@ -887,6 +957,74 @@ class MusicManager {
     }
 
     // --- CAR GEAR SFX ---
+    public playPlasmaSound() {
+        if (Tone.context.state !== 'running') return;
+
+        // Big Electric Explosion
+        // 1. Heavy Low Thumper
+        const kick = new Tone.MembraneSynth({
+            pitchDecay: 0.1,
+            octaves: 4,
+            oscillator: { type: "sine" },
+            envelope: { attack: 0.001, decay: 0.4, sustain: 0, release: 1 }
+        }).connect(this.sfxVolume || Tone.Destination);
+
+        kick.volume.value = 0; // Loud
+        kick.triggerAttackRelease("C1", "8n");
+
+        // 2. Electric Zap (High Noise)
+        const zap = new Tone.NoiseSynth({
+            noise: { type: 'white' },
+            envelope: { attack: 0.001, decay: 0.3, sustain: 0 }
+        }).connect(this.sfxVolume || Tone.Destination);
+
+        const zapFilter = new Tone.Filter(3000, "highpass").connect(this.sfxVolume || Tone.Destination);
+        zap.disconnect();
+        zap.connect(zapFilter);
+
+        zap.volume.value = -2;
+        zap.triggerAttackRelease("16n");
+
+        // 3. Crackle Texture (Metal)
+        const metal = new Tone.MetalSynth({
+            harmonicity: 8,
+            modulationIndex: 40,
+            resonance: 300,
+            octaves: 1.5,
+            envelope: { attack: 0.001, decay: 0.2, release: 0.2 }
+        }).connect(this.sfxVolume || Tone.Destination);
+
+        metal.volume.value = -5;
+        metal.triggerAttackRelease(100, "32n"); // Freq needed for MetalSynth signature
+    }
+
+    public playBeatFlashSuccess() {
+        if (Tone.context.state !== 'running' || !this.instruments) return;
+
+        // High-pitched "Crystal Chime"
+        // MetalSynth is good for this.
+        this.instruments.beatFlashMetal.triggerAttackRelease("E6", "32n");
+
+        // Layer with a sine ping for pure tone
+        this.instruments.beatFlashSine.triggerAttackRelease("E6", "32n");
+    }
+
+    public playCoinSound() {
+        if (Tone.context.state !== 'running' || !this.instruments) return;
+
+        // Classic Arcade Coin: High B5 -> E6 Arpeggio or just a double ping
+        const coin = new Tone.Synth({
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.1 }
+        }).connect(this.sfxVolume || Tone.Destination);
+
+        coin.volume.value = -8;
+
+        const now = Tone.now();
+        coin.triggerAttackRelease("B5", "32n", now);
+        coin.triggerAttackRelease("E6", "32n", now + 0.05);
+    }
+
     public playGearUp() {
         if (Tone.context.state !== 'running') return;
 

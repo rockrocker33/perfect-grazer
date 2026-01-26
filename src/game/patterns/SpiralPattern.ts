@@ -1,55 +1,49 @@
 import Phaser from 'phaser';
 import BulletManager from '../managers/BulletManager';
 import type { BulletPattern, PatternTier } from './BulletPattern';
-import { musicManager } from '../audio/MusicManager';
 
 export class SpiralPattern implements BulletPattern {
     id = 'SPIRAL';
-    tier: PatternTier = 'ADVANCED'; // Mandalas are usually showpieces
+    tier: PatternTier = 'ADVANCED';
 
-    // State maintained in Scene is better, but pattern can store state if we use a persistent instance for specific logic
-    // For now, we will assume state (lastBurstPos) is passed or managed. 
-    // Actually, `MainScene` tracked `lastBurstPos`. 
-    // To be purely modular, this pattern should manage its own position OR accept it.
-    // Let's internally track it for now, since patterns are instantiated once per Registry usually.
-    private lastBurstPos: Phaser.Math.Vector2 | null = null;
+    private currentAngle: number = 0;
 
     spawn(scene: Phaser.Scene, manager: BulletManager, intensity: number, difficulty: number, time: number): void {
         const { width, height } = scene.scale;
 
-        if (!this.lastBurstPos) {
-            this.lastBurstPos = new Phaser.Math.Vector2(width / 2, 100);
+        // Center Spawn
+        const cx = width / 2;
+        const cy = height / 3;
+
+        // SPIRAL: Rotating Multi-Way Stream
+        // 3-Way or 4-Way based on intensity
+        const ways = 3 + Math.floor(intensity * 2); // 3 to 5 arms
+        const duration = 1000; // Fire for 1 second
+        const interval = 50; // Every 50ms
+        const count = duration / interval;
+        const speed = 200 + (intensity * 100);
+
+        // Rotation Speed (Degrees per tick)
+        const rotationSpeed = 12;
+
+        // Cyan/Blue
+        const tint = 0x00BFFF; // Deep Sky Blue
+
+        for (let i = 0; i < count; i++) {
+            scene.time.delayedCall(i * interval, () => {
+                // Update local angle for this sequence (or use persistent global angle)
+                // Using persistent angle ensures continuity across triggers if they overlap close enough, 
+                // but local increment looks cleaner for isolated bursts.
+                // Let's rotate the GLOBAL currentAngle to allow seamless flow.
+                this.currentAngle += rotationSpeed;
+
+                for (let w = 0; w < ways; w++) {
+                    const angle = this.currentAngle + (w * (360 / ways));
+                    manager.fireBullet(cx, cy, angle, speed, 'bullet', tint, 'NORMAL', null, {
+                        scale: 0.8
+                    });
+                }
+            });
         }
-
-        // MANDALA BURST (Double Shot)
-        const bpm = musicManager.getBPM();
-        const jumpDistance = Phaser.Math.Clamp(350 - (bpm - 120) * 5, 50, 350);
-
-        const jumpAngle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-        let newX = this.lastBurstPos.x + Math.cos(jumpAngle) * jumpDistance;
-        let newY = this.lastBurstPos.y + Math.sin(jumpAngle) * jumpDistance;
-
-        newX = Phaser.Math.Clamp(newX, 50, width - 50);
-        newY = Phaser.Math.Clamp(newY, 50, height / 2);
-
-        this.lastBurstPos.set(newX, newY);
-
-        // Base count 12, scaling with intensity
-        let count = 12 + Math.floor(intensity * 4);
-
-        const speed = 150 * intensity;
-
-        // Define firing function
-        const fireRing = () => {
-            const offset = Phaser.Math.Between(0, 360);
-            for (let i = 0; i < count; i++) {
-                const angle = offset + (360 / count) * i;
-                manager.fireBullet(newX, newY, angle, speed, 'bullet', 0x00FFFF);
-            }
-        };
-
-        // Fire Twice with 150ms delay
-        fireRing();
-        scene.time.delayedCall(150, fireRing);
     }
 }

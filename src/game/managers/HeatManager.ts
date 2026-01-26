@@ -7,11 +7,15 @@ interface GameState {
     survivalScore: number;
     grazeScore: number;
     heat: number;
-    multiplier: number;
+    totalMultiplier: number;
+    heatMultiplier: number;
+    flashMultiplier: number;
+    overloadMultiplier: number;
+    iceFireMultiplier: number;
     setScore: (s: number) => void;
     setSplitScores: (survival: number, graze: number) => void;
     setHeat: (h: number) => void;
-    setMultiplier: (m: number) => void;
+    setMultipliers: (total: number, heat: number, flash: number, overload: number, iceFire: number) => void;
 }
 
 export const useGameStore = create<GameState>((set) => ({
@@ -19,11 +23,21 @@ export const useGameStore = create<GameState>((set) => ({
     survivalScore: 0,
     grazeScore: 0,
     heat: 0,
-    multiplier: 1.0,
+    totalMultiplier: 1.0,
+    heatMultiplier: 1.0,
+    flashMultiplier: 1.0,
+    overloadMultiplier: 1.0,
+    iceFireMultiplier: 1.0,
     setScore: (s) => set({ score: s }),
     setSplitScores: (survival, graze) => set({ survivalScore: survival, grazeScore: graze }),
     setHeat: (h) => set({ heat: h }),
-    setMultiplier: (m) => set({ multiplier: m }),
+    setMultipliers: (total, heat, flash, overload, iceFire) => set({
+        totalMultiplier: total,
+        heatMultiplier: heat,
+        flashMultiplier: flash,
+        overloadMultiplier: overload,
+        iceFireMultiplier: iceFire
+    }),
 }));
 
 export default class HeatManager {
@@ -33,7 +47,10 @@ export default class HeatManager {
     private score: number = 0;
     private survivalScore: number = 0;
     private grazeScore: number = 0;
+    private plasmaScore: number = 0;
     private lastHeatTime: number = 0;
+    private beatCombo: number = 0;
+    private isFrozen: boolean = false;
 
     constructor() {
         this.decayRate = StatsHelper.getHeatDecayRate();
@@ -45,11 +62,25 @@ export default class HeatManager {
         this.score = 0;
         this.survivalScore = 0;
         this.grazeScore = 0;
+        this.plasmaScore = 0;
+        this.beatCombo = 0;
         // Recalculate stats on reset
         this.decayRate = StatsHelper.getHeatDecayRate();
         this.updateStore();
         useGameStore.getState().setScore(0);
         useGameStore.getState().setSplitScores(0, 0);
+    }
+
+    setBeatCombo(combo: number) {
+        this.beatCombo = combo;
+        this.updateStore();
+    }
+
+    setFrozen(active: boolean) {
+        if (this.isFrozen !== active) {
+            this.isFrozen = active;
+            this.updateStore();
+        }
     }
 
     addHeat(amount: number) {
@@ -94,7 +125,8 @@ export default class HeatManager {
     getSplitScores() {
         return {
             survival: Math.floor(this.survivalScore),
-            graze: Math.floor(this.grazeScore)
+            graze: Math.floor(this.grazeScore),
+            plasma: Math.floor(this.plasmaScore)
         };
     }
 
@@ -107,25 +139,55 @@ export default class HeatManager {
         this.updateStore();
     }
 
-    getMultiplier(): number {
+    getHeatMultiplier(): number {
         // Base 1.0, +Gain per 100 Heat
         const gainPerLevel = StatsHelper.getHeatLevelMultiplierGain();
-        const base = 1.0 + (Math.floor((this.heat + 50) / 100) * gainPerLevel);
+        return 1.0 + (Math.floor((this.heat + 50) / 100) * gainPerLevel);
+    }
 
-        // OVERLOAD BONUS
+    getFlashMultiplier(): number {
+        // Base 1.0 + (Combo * PerStack)
+        const perStack = StatsHelper.getBeatFlashScoreMultPerCombo(); // 0.2
+        return 1.0 + (this.beatCombo * perStack);
+    }
+
+    getOverloadMultiplier(): number {
+        // Base 1.0. If >= 900, + Bonus
         if (this.heat >= 900) {
-            return base + StatsHelper.getOverloadScoreBonus(); // +1.0
+            return 1.0 + StatsHelper.getOverloadScoreBonus(); // e.g. 1.0 + 1.0 = 2.0
         }
+        return 1.0;
+    }
 
-        return base;
+    getIceFireMultiplier(): number {
+        if (this.isFrozen && StatsHelper.isIceAndFireUnlocked()) {
+            return StatsHelper.getIceAndFireScoreMultiplier();
+        }
+        return 1.0;
+    }
+
+    getTotalMultiplier(): number {
+        const h = this.getHeatMultiplier();
+        const f = this.getFlashMultiplier();
+        const o = this.getOverloadMultiplier();
+        // Since IceFire only applies to Graze, and this total multiplier applies to EVERYTHING in addScore method...
+        // Wait, addScore method applies totalMultiplier to ALL score types.
+        // IceFire multiplier logic in MainScene was applied ONLY to Graze Score.
+        // If I multiply it here, it will apply to 'SURVIVAL' too while frozen?
+        // User requested: "Ice & Fire's Graze Score Multiplier... only effective for Graze".
+        // SO IT SHOULD NOT BE IN TOTAL MULTIPLIER?
+        // But the UI needs to show it.
+        // I will return it in getIceFireMultiplier but NOT include it in getTotalMultiplier used for general scoring?
+        // Check addScore implementation.
+        return h * f * o;
     }
 
     /**
      * @param points Raw points to add
-     * @param type 'SURVIVAL' | 'GRAZE' | 'OTHER'
+     * @param type 'SURVIVAL' | 'GRAZE' | 'PLASMA' | 'OTHER'
      */
-    addScore(points: number, type: 'SURVIVAL' | 'GRAZE' | 'OTHER' = 'OTHER') {
-        const finalPoints = points * this.getMultiplier();
+    addScore(points: number, type: 'SURVIVAL' | 'GRAZE' | 'PLASMA' | 'OTHER' = 'OTHER') {
+        const finalPoints = points * this.getTotalMultiplier();
 
         this.score += finalPoints;
 
@@ -133,9 +195,12 @@ export default class HeatManager {
             this.survivalScore += finalPoints;
         } else if (type === 'GRAZE') {
             this.grazeScore += finalPoints;
+        } else if (type === 'PLASMA') {
+            this.plasmaScore += finalPoints;
         }
 
         useGameStore.getState().setScore(Math.floor(this.score));
+        // We only send survival and graze to the basic HUD store for now, can expand if needed
         useGameStore.getState().setSplitScores(Math.floor(this.survivalScore), Math.floor(this.grazeScore));
     }
 
@@ -144,7 +209,7 @@ export default class HeatManager {
 
     private updateStore() {
         const currentHeat = Math.floor(this.heat);
-        const currentMult = this.getMultiplier();
+        const totalMult = this.getTotalMultiplier();
 
         // Only update if changed
         if (currentHeat !== this.lastSentHeat) {
@@ -152,9 +217,20 @@ export default class HeatManager {
             this.lastSentHeat = currentHeat;
         }
 
-        if (currentMult !== this.lastSentMultiplier) {
-            useGameStore.getState().setMultiplier(currentMult);
-            this.lastSentMultiplier = currentMult;
+        // We can optimize slightly by checking only total, but since we are splitting, we should update split if total changed?
+        // Or if components changed. Let's just update if total changed or we suspect components changed.
+        // Actually, heatMult depends on heat, flash on combo, overload on heat.
+        // So checking totalMult diff is 'okay' but might miss specific component swaps (unlikely).
+        // Let's just update.
+        if (totalMult !== this.lastSentMultiplier) {
+            useGameStore.getState().setMultipliers(
+                totalMult,
+                this.getHeatMultiplier(),
+                this.getFlashMultiplier(),
+                this.getOverloadMultiplier(),
+                this.getIceFireMultiplier()
+            );
+            this.lastSentMultiplier = totalMult;
         }
     }
 }

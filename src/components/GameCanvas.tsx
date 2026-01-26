@@ -3,12 +3,12 @@ import Phaser from 'phaser';
 import { gameConfig } from '../game/config';
 import MainScene from '../game/scenes/MainScene';
 import { GameHUD } from './GameHUD';
-import { GameOverOverlay } from './GameOverOverlay';
 import { PauseMenu } from './PauseMenu';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
+import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
 
 import { SettlementScreen } from './SettlementScreen';
 
@@ -32,9 +32,12 @@ export const GameCanvas: React.FC<{
         survivalTime: number;
         survivalScore: number;
         grazeScore: number;
+        plasmaScore: number; // NEW
         isNewRecord: boolean; // Score Record
         isNewTimeRecord: boolean; // Time Record
     } | null>(null);
+    const [restoredSettlement, setRestoredSettlement] = React.useState(false);
+
 
     const { t } = useLanguageStore();
     const { tutorials, markTutorialSeen, setLastSettlementResult, lastSettlementResult } = useGameSaveStore();
@@ -44,7 +47,8 @@ export const GameCanvas: React.FC<{
         useGameStore.getState().setHeat(0);
         useGameStore.getState().setScore(0);
         useGameStore.getState().setSplitScores(0, 0);
-        useGameStore.getState().setMultiplier(1.0);
+        // Reset Multipliers (Total, Heat, Flash, Overload)
+        useGameStore.getState().setMultipliers(1.0, 1.0, 1.0, 1.0);
     };
 
     // Start Game Helper
@@ -52,10 +56,10 @@ export const GameCanvas: React.FC<{
         // Block if Settlement
         if (settlementData) return;
 
-        // RESET STORE AGAIN ON START (Double safety for Buffer Screen exit)
-        resetGameStore();
-
         if (waitingForStart && !grazeTutorialActive && !introTutorialActive) {
+            // RESET STORE AGAIN ON START (Double safety for Buffer Screen exit)
+            resetGameStore();
+
             if (gameRef.current) {
                 const mainScene = gameRef.current.scene.getScene('MainScene') as any;
                 if (mainScene && mainScene.startGame) {
@@ -67,21 +71,39 @@ export const GameCanvas: React.FC<{
     };
 
     useEffect(() => {
-        // Restore Settlement if requested
+        // RESET STORE ON MOUNT (Ensure clean slate before game logic starts)
+        resetGameStore();
+
+        // Restore Settlement if requested (RUN ONCE)
         if (initialMode === 'SETTLEMENT' && lastSettlementResult) {
             console.log("Restoring Settlement Data...");
-            setSettlementData(lastSettlementResult);
+            setSettlementData(lastSettlementResult as any); // Cast to allow new fields if old storage misses them
+            setRestoredSettlement(true);
+            setWaitingForStart(true); // Ensure game is in waiting state underneath
         }
+    }, []);
 
+    useEffect(() => {
         // Game Over Listener
         const handleGameOver = (e: CustomEvent) => {
             console.log("Game Over Event Received:", e.detail);
-            const { survivalTime, survivalScore, grazeScore, isNewRecord, isNewTimeRecord } = e.detail;
+            const { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord } = e.detail;
+            console.log("GameCanvas: Handling Game Over", { survivalScore, grazeScore, plasmaScore });
+
+            const finalSurvivalScore = survivalScore || 0;
+            const finalGrazeScore = grazeScore || 0;
+            const finalPlasmaScore = plasmaScore || 0;
+            const totalScore = finalSurvivalScore + finalGrazeScore + finalPlasmaScore;
+
+            // Check Next Level
+            const nextLevelCb = calculateNextLevel(totalScore);
+            setNextLevelCallback(() => nextLevelCb); // Store function in state (wrap in fn to avoid immediate exec if React thinks it's a functional update)
 
             const result = {
                 survivalTime: survivalTime || 0,
-                survivalScore: survivalScore || 0,
-                grazeScore: grazeScore || 0,
+                survivalScore: finalSurvivalScore,
+                grazeScore: finalGrazeScore,
+                plasmaScore: finalPlasmaScore,
                 isNewRecord: !!isNewRecord,
                 isNewTimeRecord: !!isNewTimeRecord
             };
@@ -121,8 +143,30 @@ export const GameCanvas: React.FC<{
         };
         window.addEventListener('game:return-menu', handleReturnMenu);
 
-        // Global Key Listener for Start
+        // Global Key Listener for Start & Tutorials
         const handleKeyDown = (e: KeyboardEvent) => {
+            // 1. INTRO TUTORIAL
+            if (introTutorialActive) {
+                if (['KeyJ', 'Space', 'Enter', 'NumpadEnter'].includes(e.code) || e.key.toLowerCase() === 'j') {
+                    setIntroTutorialActive(false);
+                    markTutorialSeen('introSeen');
+                    window.dispatchEvent(new CustomEvent('game:tutorial-close'));
+                    musicManager.playUIClick();
+                }
+                return;
+            }
+
+            // 2. GRAZE TUTORIAL
+            if (grazeTutorialActive) {
+                if (['KeyJ', 'Space', 'Enter', 'NumpadEnter'].includes(e.code) || e.key.toLowerCase() === 'j') {
+                    setGrazeTutorialActive(false);
+                    window.dispatchEvent(new CustomEvent('game:tutorial-close'));
+                    musicManager.playUIClick();
+                }
+                return;
+            }
+
+            // 3. START GAME
             handleStartGame();
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -136,10 +180,141 @@ export const GameCanvas: React.FC<{
         };
     }, [waitingForStart, grazeTutorialActive, introTutorialActive, tutorials.introSeen, onReturnToMenu, settlementData]);
 
+    // --- TRACK MANAGEMENT (NEXT LEVEL) ---
+    const [allTracks, setAllTracks] = React.useState<any[]>([]);
+    const [nextLevelCallback, setNextLevelCallback] = React.useState<(() => void) | undefined>(undefined);
+
+    useEffect(() => {
+        // Load Tracks for Next Level Logic
+        const loadTracks = async () => {
+            try {
+                // 1. Defaults (Hardcoded to avoid import cycles, or use known list)
+                // We'll mimic the structure from MusicSelectMenu
+                const defaults = [
+                    { id: 'neon_space', title: '01.Neon Space', file: '/music/01.Neon Space.mp3' },
+                    { id: 'across_the_city', title: '02.Across the city', file: '/music/02.Across the city.mp3' },
+                    { id: 'tokkun99', title: '03.Tokkun99', file: '/music/03.Tokkun99.mp3' },
+                ];
+
+                // 2. Manifest
+                let manifest = [];
+                try {
+                    const res = await fetch('/music_manifest.json');
+                    if (res.ok) manifest = await res.json();
+                } catch (e) { console.warn("Manifest miss", e); }
+
+                // 3. User Imports (IndexedDB) -- Optional, user usually imports custom songs which don't have numbers
+                // But we should include them if they happen to match?
+                // For now, focus on Built-in progression 01 -> 02 -> ...
+
+                const merged = [...defaults, ...manifest];
+                setAllTracks(merged);
+
+                // RESTORE NEXT LEVEL BUTTON IF NEEDED
+                // We do this here because we need 'merged' tracks to be available
+                if (initialMode === 'SETTLEMENT') {
+                    const last = useGameSaveStore.getState().lastSettlementResult;
+                    if (last) {
+                        const totalScore = (last.survivalScore || 0) + (last.grazeScore || 0);
+
+                        // Re-implement calculation inline or define helper outside?
+                        // calculateNextLevel depends on 'allTracks' which is not state yet here. uses 'merged'.
+                        // We can't call calculateNextLevel because it uses 'allTracks' state, which isn't updated yet in this closure.
+                        // So we copy logic:
+
+                        const currentTrackId = musicManager.getCurrentTrackId();
+                        const config = useLevelConfigStore.getState().getConfig(currentTrackId);
+                        const clearScore = config.clearScore || 3000;
+
+                        if (totalScore >= clearScore) {
+                            const currentTrack = merged.find(t => t.id === currentTrackId);
+                            if (currentTrack) {
+                                const match = currentTrack.title.match(/^(\d+)\./);
+                                if (match) {
+                                    const currentNum = parseInt(match[1]);
+                                    const nextPrefix = (currentNum + 1).toString().padStart(2, '0') + ".";
+                                    const nextTrack = merged.find(t => t.title.startsWith(nextPrefix));
+                                    if (nextTrack) {
+                                        console.log(`[GameCanvas] Restored Next Level Button: ${nextTrack.title}`);
+                                        setNextLevelCallback(() => () => {
+                                            console.log(`[GameCanvas] Advancing to ${nextTrack.title}...`);
+                                            musicManager.setPendingTrack(nextTrack.id, nextTrack.file);
+                                            handleRetry();
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+            } catch (e) { console.warn("Track Load Failed", e); }
+        };
+        loadTracks();
+    }, []);
+
+    const calculateNextLevel = (currentScore: number) => {
+        const currentTrackId = musicManager.getCurrentTrackId();
+        // Get Config for Clear Score
+        const config = useLevelConfigStore.getState().getConfig(currentTrackId);
+        const clearScore = config.clearScore || 3000;
+
+        if (currentScore >= clearScore) {
+            console.log(`[GameCanvas] Level Cleared! (${currentScore} >= ${clearScore})`);
+
+            // Find Current Number
+            // We need the Title. MusicManager doesn't expose title directly easily, 
+            // but we can find it in our `allTracks` list by ID.
+            const currentTrack = allTracks.find(t => t.id === currentTrackId);
+            if (!currentTrack) {
+                console.warn(`Current track ${currentTrackId} not found in list.`);
+                return undefined;
+            }
+
+            const match = currentTrack.title.match(/^(\d+)\./);
+            if (match) {
+                const currentNum = parseInt(match[1]);
+                const nextNum = currentNum + 1;
+                const nextPrefix = nextNum.toString().padStart(2, '0') + ".";
+
+                // Find Next Track (Title starts with "02." etc)
+                const nextTrack = allTracks.find(t => t.title.startsWith(nextPrefix));
+
+                if (nextTrack) {
+                    console.log(`[GameCanvas] Next Track Found: ${nextTrack.title}`);
+                    // 1. Unlock
+                    useGameSaveStore.getState().unlockTrack(nextTrack.id);
+
+                    // 2. Return Callback
+                    return () => {
+                        console.log(`[GameCanvas] Advancing to ${nextTrack.title}...`);
+                        musicManager.setPendingTrack(nextTrack.id, nextTrack.file);
+                        handleRetry(); // Restart Game with new PENDING track
+                    };
+                }
+            }
+        }
+        return undefined;
+    };
+
+
     // Handlers
     const handleRetry = () => {
+        console.log("Handle Retry Triggered");
         setSettlementData(null);
-        window.dispatchEvent(new CustomEvent('game:trigger-restart'));
+        setRestoredSettlement(false);
+
+        // If we are restored/waiting (screen masked), we start directly.
+        // Otherwise we dispatch to running game.
+        if (waitingForStart && gameRef.current) {
+            const mainScene = gameRef.current.scene.getScene('MainScene') as any;
+            if (mainScene && mainScene.startGame) {
+                mainScene.startGame();
+                setWaitingForStart(false);
+            }
+        } else {
+            window.dispatchEvent(new CustomEvent('game:trigger-restart'));
+        }
     };
 
     const handleMainMenu = () => {
@@ -155,6 +330,8 @@ export const GameCanvas: React.FC<{
 
     // Beat Sync Visuals
     const [beatPulse, setBeatPulse] = React.useState(false);
+
+    // ... existing initialization ...
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -212,17 +389,20 @@ export const GameCanvas: React.FC<{
                     survivalTimeMs={settlementData.survivalTime}
                     survivalScore={settlementData.survivalScore}
                     grazeScore={settlementData.grazeScore}
+                    plasmaScore={settlementData.plasmaScore || 0}
                     isNewRecord={settlementData.isNewRecord}
                     isNewTimeRecord={settlementData.isNewTimeRecord}
                     onRetry={handleRetry}
                     onMainMenu={handleMainMenu}
                     onUpgrade={handleUpgrade}
+                    onNextLevel={nextLevelCallback}
+                    initialSkipped={restoredSettlement}
                 />
             )}
 
             <PauseMenu />
 
-            <PauseMenu />
+
 
             {/* Start Overlay */}
             {waitingForStart && !grazeTutorialActive && !introTutorialActive && (

@@ -53,9 +53,9 @@ export const PauseMenu: React.FC = () => {
     const onRestart = () => {
         setConfirmState({
             isOpen: true,
-            title: "RESTART MISSION?",
-            message: "All progress in this session will be lost.",
-            confirmLabel: "RESTART",
+            title: t.pause.restartConfirm,
+            message: t.pause.restartMessage,
+            confirmLabel: t.pause.restart,
             isDanger: true,
             action: () => {
                 setVisible(false);
@@ -68,9 +68,9 @@ export const PauseMenu: React.FC = () => {
     const onExit = () => {
         setConfirmState({
             isOpen: true,
-            title: "ABORT MISSION?",
-            message: "Return to Main Menu? Unsaved progress will be lost.",
-            confirmLabel: "ABORT",
+            title: t.pause.exitConfirm,
+            message: t.pause.exitMessage,
+            confirmLabel: t.pause.exit,
             isDanger: true,
             action: () => {
                 setVisible(false);
@@ -85,6 +85,7 @@ export const PauseMenu: React.FC = () => {
         if (!visible) return;
 
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (confirmState.isOpen) return; // Allow Modal to handle input
             e.stopPropagation(); // Prevent game from handling these
 
             if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
@@ -93,7 +94,7 @@ export const PauseMenu: React.FC = () => {
             } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
                 setSelectedIndex(prev => (prev + 1) % 3);
                 musicManager.playUIHover();
-            } else if (e.key === 'Enter' || e.key === ' ') {
+            } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'j' || e.key === 'J') {
                 musicManager.playUIClick();
                 if (selectedIndex === 0) onResume();
                 if (selectedIndex === 1) onRestart();
@@ -103,7 +104,7 @@ export const PauseMenu: React.FC = () => {
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [visible, selectedIndex]);
+    }, [visible, selectedIndex, confirmState.isOpen]);
 
     if (!visible) return null;
 
@@ -121,7 +122,7 @@ export const PauseMenu: React.FC = () => {
 
                 {/* Title */}
                 <h1 className="text-4xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500">
-                    PAUSED
+                    {t.pause.title}
                 </h1>
 
                 <div className="w-full flex flex-col gap-3">
@@ -131,7 +132,7 @@ export const PauseMenu: React.FC = () => {
                         onMouseEnter={() => { setSelectedIndex(0); musicManager.playUIHover(); }}
                         className={getItemClass(0)}
                     >
-                        <span className={`font-mono font-bold ${selectedIndex === 0 ? 'text-white' : 'text-gray-300'}`}>RESUME</span>
+                        <span className={`font-mono font-bold ${selectedIndex === 0 ? 'text-white' : 'text-gray-300'}`}>{t.pause.resume}</span>
                         <Play className={selectedIndex === 0 ? 'text-yellow-400 fill-current' : 'text-gray-500'} size={20} />
                     </button>
 
@@ -141,7 +142,7 @@ export const PauseMenu: React.FC = () => {
                         onMouseEnter={() => { setSelectedIndex(1); musicManager.playUIHover(); }}
                         className={getItemClass(1)}
                     >
-                        <span className={`font-mono font-bold ${selectedIndex === 1 ? 'text-white' : 'text-gray-300'}`}>RESTART</span>
+                        <span className={`font-mono font-bold ${selectedIndex === 1 ? 'text-white' : 'text-gray-300'}`}>{t.pause.restart}</span>
                         <RotateCcw className={selectedIndex === 1 ? 'text-cyan-400' : 'text-gray-500'} size={20} />
                     </button>
 
@@ -151,7 +152,7 @@ export const PauseMenu: React.FC = () => {
                         onMouseEnter={() => { setSelectedIndex(2); musicManager.playUIHover(); }}
                         className={getItemClass(2)}
                     >
-                        <span className={`font-mono font-bold ${selectedIndex === 2 ? 'text-white' : 'text-gray-300'}`}>EXIT</span>
+                        <span className={`font-mono font-bold ${selectedIndex === 2 ? 'text-white' : 'text-gray-300'}`}>{t.pause.exit}</span>
                         <LogOut className={selectedIndex === 2 ? 'text-red-500' : 'text-gray-500'} size={20} />
                     </button>
                 </div>
@@ -162,6 +163,7 @@ export const PauseMenu: React.FC = () => {
                 title={confirmState.title}
                 message={confirmState.message}
                 confirmLabel={confirmState.confirmLabel}
+                cancelLabel={t.menu.cancel}
                 isDanger={confirmState.isDanger}
                 onCancel={() => {
                     setConfirmState(prev => ({ ...prev, isOpen: false }));

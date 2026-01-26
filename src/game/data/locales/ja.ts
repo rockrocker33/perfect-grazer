@@ -1,0 +1,301 @@
+import type { Translations } from './types';
+
+export const ja: Translations = {
+    menu: {
+        start: "ミッション開始",
+        settings: "システム設定",
+        quit: "終了",
+        upgrade: "機体強化",
+        generate: "楽曲生成",
+        levelDesign: "レベルエディタ",
+        starMap: "スターマップ",
+        systemReady: "システム・スタンバイ",
+        exitTitle: "接続を終了しますか？",
+        exitMessage: "ゲームを終了しますか？",
+        exitConfirm: "終了する",
+        cancel: "キャンセル"
+    },
+    hud: {
+        survivalTime: "生存時間",
+        heat: "HEAT",
+        score: "スコア",
+        heatOffline: "ヒートシステム停止中",
+        overload: ">>> オーバーロード <<<",
+        overdrive: ">>> オーバードライブ <<<",
+        speedGear: "スピードギア",
+        skillFreeze: "フリーズ"
+    },
+    pause: {
+        title: "PAUSE",
+        resume: "再開",
+        restart: "リスタート",
+        exit: "終了",
+        restartConfirm: "リスタートしますか？",
+        restartMessage: "現在の進行状況は失われます。",
+        exitConfirm: "終了しますか？",
+        exitMessage: "メニューに戻りますか？未保存の進行状況は失われます。"
+    },
+    settlement: {
+        title: "任務完了",
+        survivalTime: "生存時間",
+        newRecord: "NEW RECORD",
+        survivalScore: "生存スコア",
+        grazeScore: "グレイズスコア",
+        plasmaScore: "プラズマスコア",
+        totalScore: "トータルスコア",
+        scoreConversion: "スコア変換",
+        extracting: "データ抽出中...",
+        complete: "抽出完了",
+        blueData: "ブルーデータ",
+        nextTrack: "次のトラック",
+        upgrade: "機体強化",
+        spendResources: "資源消費",
+        retry: "リトライ",
+        abort: "メニューへ",
+        skip: "キーを押してスキップ"
+    },
+    gameOver: {
+        title: "任務失敗",
+        survivalTime: "生存時間",
+        finalScore: "最終スコア",
+        restart: "システム再起動",
+        exit: "セッション終了"
+    },
+    musicSelect: {
+        title: "楽曲選択",
+        import: "インポート",
+        importFile: "音声ファイル読込",
+        back: "戻る",
+        play: "出撃",
+        delete: "削除",
+        noTracks: "楽曲が見つかりません",
+        confirmDelete: "削除確認",
+        confirmDeleteMessage: "本当に削除しますか？この操作は取り消せません。",
+        systemText: "VINYL_SYSTEM_V2.0",
+        noAudio: "音声データなし",
+        reqAudio: "音声入力が必要です。",
+        abortSeq: "[ 中止 ]",
+        highScore: "ハイスコア",
+        maxSurvival: "最長生存",
+        tip: "Hint: 「MP3インポート」で好きな曲を追加できます",
+        importBtn: "インポート"
+    },
+    settings: {
+        title: "システム設定",
+        language: "言語設定",
+        displayConfig: "画面設定",
+        audioConfig: "オーディオ設定",
+        fullscreen: "フルスクリーン",
+        enabled: "有効",
+        disabled: "無効",
+        masterVolume: "主音量",
+        bgmVolume: "BGM音量",
+        sfxVolume: "SFX音量",
+        resolution: "解像度",
+        back: "戻る",
+        confirm: "確認",
+        achievements: "実績一覧",
+        controls: "操作設定",
+        resetData: "データリセット",
+        resetTitle: "警告：データ消去",
+        resetMessage: "すべての進捗をリセットしますか？\n\n以下が削除されます：\n• ハイスコア\n• 解放済みスキル\n• 楽曲データ\n\nこの操作は取り消せません。",
+        resetConfirmBtn: "データ消去",
+        cancel: "キャンセル"
+    },
+    achievementsMenu: {
+        title: "実績一覧",
+        unlocked: "解除済み",
+        close: "閉じる"
+    },
+    achievementData: {
+        ACH_FIRST_DEATH: { title: "よい旅を！", description: "初めてゲームオーバーになる。" }
+    },
+    generate: {
+        title: "ニューラル作曲",
+        promptPlaceholder: "プロンプトを入力 (例: 高速テクノ)...",
+        generateBtn: "生成開始",
+        generating: "処理中...",
+        back: "中止"
+    },
+    starmap: {},
+    tutorial: {
+        alert: "システム警告",
+        tag: "新機能",
+        graze: "グレイズ (GRAZE)",
+        online: " システム起動。",
+        desc1: "敵弾にかすることエネルギーを吸収します。",
+        desc2_pre: "グレイズで ",
+        desc2_heat: "ヒート",
+        desc2_mid: " と ",
+        desc2_score: "スコア",
+        desc2_post: " が上昇します。",
+        desc3: "ハイリスク・ハイリターン。",
+        acknowledge: "了解",
+        intro: {
+            title: "システム初期化",
+            movementTitle: "移動操作",
+            movementDesc: "W A S D または矢印キーで操作します。\n弾幕を回避してください。当たり判定は機体中央の青いコアのみです。",
+            scoringTitle: "スコアシステム",
+            scoringDesc: "生存するだけでスコアが入ります。\nグレイズ（かすり）でスコアと熱（ヒート）を獲得。\n高ヒート状態 = スコア倍率アップ！",
+            engage: "システム起動"
+        },
+        systems: {
+            heatTitle: "システム解除：ヒート",
+            heatDesc: "ヒートは機体の運動エネルギーです！\n弾にかすってヒートを溜めろ。\nヒートが高いほどスコア倍率が上昇します。\nヒートは時間とともに減少します。攻め続けろ！",
+            freezeTitle: "システム解除：フリーズ",
+            freezeDesc: "[L] キーで時間凍結を発動。\n弾と自機の速度を劇的に遅くします。\n効果は3秒間。\n不可避な弾幕を切り抜ける切り札です！",
+            gearTitle: "システム解除：マニュアルギア",
+            gearDesc: "[マウスホイール] または [ ] / [ [] でギアチェンジ。\n低速ギア：精密操作（遅）。\n高速ギア：高速移動（速）。\n状況に応じてギアを使い分けろ！",
+            flashTitle: "システム解除：フラッシュ",
+            flashDesc: "[K] キーでテレポート。\nヒート30%消費。\n縮小して前方にワープし、弾幕をすり抜けます。\n着地地点の弾は消去されます！",
+            plasmaTitle: 'PLASMA (F)',
+            plasmaDesc: '消費熱で弾幕を消去',
+            plasmaTransferTitle: 'エネルギー変換',
+            plasmaTransferDesc: 'Plasmaは弾丸を金のオーブに変える',
+            overloadTitle: 'システム解除：オーバーロード',
+            overloadDesc: '最終ヒート段階 (901-1000%) が開放されました！\nゾーン色：ダークレッド。\nヒート取得：+50%。\nスコア倍率：+100%。\n警告：1000%に達するとオーバーヒート (0にリセット) します！',
+            starMapIntroTitle: "研究システム起動",
+            starMapIntroDesc: "研究グリッドへようこそ。\n\n[データ抽出機] ノードを解除して、戦闘データから研究データを収集しましょう。\n\n(中央で点滅しているノードを選択して解除してください！)",
+            dataExtractorInitTitle: "データ収集モジュール初期化",
+            dataExtractorInitDesc: "データ抽出アルゴリズムがオンラインになりました。\n\n戦闘データから [青いデータ] を生成できるようになりました。\n\n高度な操作を行い、研究データを生成してください。\n\n(データはリザルト画面の開始時に、スコアに基づいて処理・配布されます。)"
+        }
+    },
+    starmapNodes: {
+        Grazer: { title: "グレイザー", desc: "かするシステム解除" },
+        heat_unlock: { title: "ヒート", desc: "ヒートシステム解除" },
+        burst_unlock: { title: "プラズマ", desc: "PLASMA システム解除" },
+        flash_unlock: { title: "フラッシュ", desc: "FLASH システム解除" },
+        freeze_unlock: { title: "フリーズ", desc: "FREEZE システム解除" },
+        unlock_gear: { title: "マニュアルギア", desc: "手動変速と2・3速を解除" },
+        data_extractor: { title: "データ抽出機", desc: "青オーブ収集を解除" },
+        data_extractor_yellow: { title: "上級データ抽出機", desc: "黄色キューブ収集を解除" },
+        data_extractor_red: { title: "最上級データ抽出機", desc: "赤ペンタゴン収集を解除" },
+        extraction_efficiency_1: { title: "抽出効率化 I", desc: "変換レート -10%" },
+        extraction_efficiency_2: { title: "抽出効率化 II", desc: "変換レート -10%" },
+        extraction_efficiency_yellow_1: { title: "上級効率化 I", desc: "黄色レート -10%" },
+        extraction_efficiency_yellow_2: { title: "上級効率化 II", desc: "黄色レート -10%" },
+        extraction_efficiency_red_1: { title: "最上級効率化 I", desc: "赤色レート -10%" },
+        extraction_efficiency_red_2: { title: "最上級効率化 II", desc: "赤色レート -10%" },
+        plasma_duplicate: { title: "複製変換", desc: "オーブ2倍確率 +20%" },
+        plasma_duplicate_2: { title: "複製変換 II", desc: "オーブ3倍確率 +20%" },
+        plasma_score_1: { title: "オーブスコア I", desc: "光点スコア +500" },
+        plasma_score_2: { title: "オーブスコア II", desc: "光点スコア +2500" },
+        plasma_score_3: { title: "オーブスコア III", desc: "光点スコア +5000" },
+        plasma_gem: { title: "宝石変換", desc: "宝石(5万点)変換確率 +5%" },
+        overload_unlock: { title: "オーバーロード", desc: "過負荷領域 (900-1000%) 解放" },
+        flash_window: { title: "コンボウィンドウ", desc: "判定時間 +0.1秒" },
+        flash_window_2: { title: "コンボウィンドウ II", desc: "判定時間 +0.2秒" },
+        flash_safety: { title: "フラッシュセーフティ", desc: "安全マージン +0.1秒" },
+        flash_discount_1: { title: "効率化 I", desc: "コンボ消費 -0.5%" },
+        flash_discount_2: { title: "効率化 II", desc: "コンボ消費 -0.5%" },
+        flash_score_1: { title: "スコア増幅 I", desc: "コンボスコア +0.2倍" },
+        flash_score_2: { title: "スコア増幅 II", desc: "コンボスコア +0.4倍" },
+
+        unlock_ice_fire: { title: "氷と炎", desc: "凍結中のグレイズ熱 +50%" },
+        unlock_beat_flash: { title: "フラッシュコンボ", desc: "Flash Combo 解除" },
+        plasma_unlock_transfer: { title: "エネルギー変換", desc: "Plasmaは弾丸を金のオーブに変える" },
+
+        size_reduction_1: { title: "小型化 I", desc: "機体サイズ -15% / 判定 7px" },
+        size_reduction_2: { title: "小型化 II", desc: "機体サイズ -10% / 判定 -1" },
+        size_reduction_3: { title: "小型化 III", desc: "機体サイズ -10% / 判定 -1" },
+
+        unlock_gear_1: { title: "ローギア", desc: "1速 (精密操作) 解除" },
+        unlock_gear_4: { title: "ハイギア I", desc: "4速 (高速) 解除" },
+        unlock_gear_5: { title: "ハイギア II", desc: "5速 (過負荷) 解除" },
+
+        heat_1: { title: "冷却装置 I", desc: "熱減衰 +10%" },
+        heat_decay_2: { title: "熱シールド II", desc: "熱減衰 -1/s" },
+        heat_decay_3: { title: "熱シールド III", desc: "熱減衰 -1/s" },
+        heat_decay_4: { title: "熱シールド IV", desc: "熱減衰 -1/s" },
+        heat_decay_5: { title: "熱シールド V", desc: "熱減衰 -1/s" },
+
+        heat_maintain_1: { title: "スタビライザー I", desc: "熱維持時間 +0.5s" },
+        heat_maintain_2: { title: "スタビライザー II", desc: "熱維持時間 +0.5s" },
+        heat_maintain_3: { title: "スタビライザー III", desc: "熱維持時間 +0.5s" },
+        heat_maintain_4: { title: "スタビライザー IV", desc: "熱維持時間 +0.5s" },
+        heat_maintain_5: { title: "スタビライザー V", desc: "熱維持時間 +0.5s" },
+
+        heat_capacity_1: { title: "ヒートシンク I", desc: "最大ヒート +100%" },
+        heat_capacity_2: { title: "ヒートシンク II", desc: "最大ヒート +100%" },
+        heat_capacity_3: { title: "ヒートシンク III", desc: "最大ヒート +100%" },
+
+        heat_multiplier_1: { title: "スコアブースト I", desc: "倍率上昇率 +10%" },
+        heat_multiplier_2: { title: "スコアブースト II", desc: "倍率上昇率 +10%" },
+        heat_multiplier_3: { title: "スコアブースト III", desc: "倍率上昇率 +10%" },
+        heat_multiplier_4: { title: "スコアブースト IV", desc: "倍率上昇率 +10%" },
+        heat_multiplier_5: { title: "スコアブースト V", desc: "倍率上昇率 +10%" },
+
+        overload_multiplier_1: { title: "過負荷倍率 I", desc: "過負荷時倍率 +50%" },
+        overload_multiplier_2: { title: "過負荷倍率 II", desc: "過負荷時倍率 +50%" },
+
+        overload_dampener_1: { title: "ダンパー I", desc: "過負荷熱取得 -10%" },
+        overload_dampener_2: { title: "ダンパー II", desc: "過負荷熱取得 -10%" },
+
+        graze_1: { title: "センサー I", desc: "かすり範囲 +5" },
+        graze_range_2: { title: "センサー II", desc: "かすり範囲 +5" },
+        graze_range_3: { title: "センサー III", desc: "かすり範囲 +5" },
+
+        graze_score_1: { title: "データマイナー I", desc: "かすりスコア +50" },
+        graze_score_2: { title: "データマイナー II", desc: "かすりスコア +100" },
+        graze_score_3: { title: "データマイナー III", desc: "かすりスコア +500" },
+        graze_score_4: { title: "データマイナー IV", desc: "かすりスコア +1000" },
+        graze_score_5: { title: "データマイナー V", desc: "かすりスコア +5000" },
+
+        graze_heat_1: { title: "熱サイフォン I", desc: "かすり熱 +5" },
+        graze_heat_2: { title: "熱サイフォン II", desc: "かすり熱 +5" },
+        graze_heat_3: { title: "熱サイフォン III", desc: "かすり熱 +5" },
+        graze_heat_4: { title: "熱サイフォン IV", desc: "かすり熱 +5" },
+        graze_heat_5: { title: "熱サイフォン V", desc: "かすり熱 +5" },
+
+        score_rate_1: { title: "サバイバー I", desc: "生存スコア +5/0.1s" },
+        score_rate_2: { title: "サバイバー II", desc: "生存スコア +10/0.1s" },
+        score_rate_3: { title: "サバイバー III", desc: "生存スコア +50/0.1s" },
+        score_rate_4: { title: "サバイバー IV", desc: "生存スコア +100/0.1s" },
+        score_rate_5: { title: "サバイバー V", desc: "生存スコア +500/0.1s" },
+
+        // Plasma
+        plasma_radius_1: { title: "ワイドビーム I", desc: "Plasma 半径 +25" },
+        plasma_radius_2: { title: "ワイドビーム II", desc: "Plasma 半径 +50" },
+        plasma_radius_3: { title: "ワイドビーム III", desc: "Plasma 半径 +50" },
+
+        plasma_duration_1: { title: "残留フィールド I", desc: "Plasma 時間 +250ms" },
+        plasma_duration_2: { title: "残留フィールド II", desc: "Plasma 時間 +250ms" },
+        plasma_duration_3: { title: "残留フィールド III", desc: "Plasma 時間 +250ms" },
+
+        plasma_cost_1: { title: "高効率コア I", desc: "Plasma 消費 -10" },
+        plasma_cost_2: { title: "高効率コア II", desc: "Plasma 消費 -10" },
+        plasma_cost_3: { title: "高効率コア III", desc: "Plasma 消費 -10" },
+
+        // Flash
+        flash_duration_1: { title: "フェーズシフト I", desc: "無敵時間 +100ms" },
+        flash_duration_2: { title: "フェーズシフト II", desc: "無敵時間 +100ms" },
+        flash_duration_3: { title: "フェーズシフト III", desc: "無敵時間 +100ms" },
+
+        flash_cost_1: { title: "ワープドライブ I", desc: "Flash 消費 -5" },
+        flash_cost_2: { title: "ワープドライブ II", desc: "Flash 消費 -5" },
+        flash_cost_3: { title: "ワープドライブ III", desc: "Flash 消費 -5" },
+
+        // Freeze
+        freeze_slow_1: { title: "絶対零度 I", desc: "Freeze 減速 +10%" },
+        freeze_slow_2: { title: "絶対零度 II", desc: "Freeze 減速 +10%" },
+        freeze_slow_3: { title: "絶対零度 III", desc: "Freeze 減速 +10%" },
+
+        freeze_duration_1: { title: "ディープフリーズ I", desc: "時間 +1s / CD +1s" },
+        freeze_duration_2: { title: "ディープフリーズ II", desc: "時間 +1s / CD +1s" },
+        freeze_duration_3: { title: "ディープフリーズ III", desc: "時間 +1s / CD +1s" },
+
+        freeze_cooldown_1: { title: "急速冷却 I", desc: "CD -1s (最低 3s)" },
+        freeze_cooldown_2: { title: "急速冷却 II", desc: "CD -1s (最低 3s)" },
+        freeze_cooldown_3: { title: "急速冷却 III", desc: "CD -1s (最低 3s)" },
+
+        // Ice & Fire Upgrades
+        ice_fire_heat_1: { title: "サーマルサイフォン I", desc: "氷炎ヒート増加 +10%" },
+        ice_fire_heat_2: { title: "サーマルサイフォン II", desc: "氷炎ヒート増加 +10%" },
+        ice_fire_score_1: { title: "フロストバイト I", desc: "氷炎スコア倍率 +0.2x" },
+        ice_fire_score_2: { title: "フロストバイト II", desc: "氷炎スコア倍率 +0.4x" },
+
+        freeze_heat_1: { title: "エネルギー効率 I", desc: "Freeze 消費 -10" },
+        freeze_heat_2: { title: "エネルギー効率 II", desc: "Freeze 消費 -10" },
+        freeze_heat_3: { title: "エネルギー効率 III", desc: "Freeze 消費 -10" },
+    }
+};

@@ -4,27 +4,17 @@ import { BasicSpreadPattern } from '../patterns/BasicSpreadPattern';
 import { HomingPattern } from '../patterns/HomingPattern';
 import { RainPattern } from '../patterns/RainPattern';
 import { CrossfirePattern } from '../patterns/CrossfirePattern';
+import { SweepPattern } from '../patterns/SweepPattern';
 import { SpiralPattern } from '../patterns/SpiralPattern';
+import { MandalaPattern } from '../patterns/MandalaPattern';
+import { WavePattern } from '../patterns/WavePattern';
+import { RingPattern } from '../patterns/RingPattern';
+import { BouncePattern } from '../patterns/BouncePattern';
 import { FallbackPattern } from '../patterns/FallbackPattern';
 import BulletManager from '../managers/BulletManager';
-
-export interface LevelConfig {
-    startOffset: number;       // Time offset in ms (e.g. 30000 starts as if 30s passed)
-    allowedTiers: PatternTier[]; // Which tiers are allowed in this level
-    intensityMultiplier: number; // Global intensity scalar
-}
-
-// Default to "Normal" config if none provided
-const DEFAULT_CONFIG: LevelConfig = {
-    startOffset: 0,
-    allowedTiers: ['BASIC', 'ADVANCED', 'BOSS'],
-    intensityMultiplier: 1.0
-};
+import type { LevelConfig } from '../managers/LevelConfigStore';
 
 export class DifficultyManager {
-    private config: LevelConfig = DEFAULT_CONFIG;
-
-
     // Registers
     private basicSpread = new BasicSpreadPattern();
     private homing = new HomingPattern();
@@ -32,109 +22,125 @@ export class DifficultyManager {
     private chaoticRain = new RainPattern(true);
     private crossfire = new CrossfirePattern('LASER_WAVE');
     private chaosCross = new CrossfirePattern('CROSS_CHAOS');
+
     private spiral = new SpiralPattern();
+    private mandala = new MandalaPattern();
+    private wave = new WavePattern();
+    private ring = new RingPattern();
+    private bounce = new BouncePattern();
     private fallback = new FallbackPattern();
 
-    constructor() {
-        // We could register them in a map, but direct access is fast for now
-    }
+    private sweep = new SweepPattern('SINGLE');
+    private crossSweep = new SweepPattern('CROSS');
 
-    public setConfig(config: Partial<LevelConfig>) {
-        this.config = { ...DEFAULT_CONFIG, ...config };
-        console.log("DifficultyManager Config Updated:", this.config);
-    }
+    constructor() { }
 
     public handleAudioEvent(
         type: string,
         intensity: number,
-        rawSurvivalTime: number,
+        survivalTime: number, // ms
         scene: Phaser.Scene,
         bulletManager: BulletManager,
-        _rateCap: number,
-        _currentSpawnCount: number
+        levelConfig?: LevelConfig
     ): number { // Returns spawned count this frame
 
-        // 1. Apply Time Offset
-        const effectiveTime = rawSurvivalTime + this.config.startOffset;
-        const survivalSec = effectiveTime / 1000;
+        if (!levelConfig) return 0;
 
-        // 2. Apply Intensity Multiplier
-        const effectiveIntensity = intensity * this.config.intensityMultiplier;
+        const survivalSec = survivalTime / 1000;
+        const schedule = levelConfig.patternSchedule;
 
-        // 3. Selection Logic (Migrated from MainScene)
+        // Helper: Check if pattern is enabled (startTime <= currentSec)
+        const isEnabled = (pid: string) => {
+            const start = schedule[pid];
+            return start !== undefined && start >= 0 && survivalSec >= start;
+        };
+
         let spawnedCount = 0;
 
-        // Helper to check tier allowance
-        const isTierAllowed = (tier: PatternTier) => this.config.allowedTiers.includes(tier);
+        // Intensity Multiplier (could be added to LevelConfig later, defaulting 1.0)
+        const effectiveIntensity = intensity;
 
         try {
             switch (type) {
                 case 'KICK':
-                    // Check Variant Condition (>30s, 30% chance)
-                    // Must convert logic: MainScene had `survivalSec > 30`
-                    const wantHoming = survivalSec > 30 && Math.random() < 0.3;
-
-                    if (wantHoming && isTierAllowed('ADVANCED')) {
-                        // ADVANCED HOMING
-                        // Pattern doesn't respect rateCap strictly inside, it just fires.
-                        // We should probably pass rateCap/budget to spawn?
-                        // For now, simpler to just fire and let manager handle budget if implemented there, 
-                        // or trust the pattern not to over-spawn.
-                        // The original code checked budget. The new patterns hardcode count mostly.
-                        // Let's rely on standard counts for now or update patterns to accept budget.
-                        // MainScene logic: `count = 4; if(count > remaining) count = remaining;`
-                        // To keep it clean, let's just fire. 
-                        // Note: If we really want to enforce rateCap strictness, we should pass it.
-
-                        this.homing.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
-                        spawnedCount = 4; // Approx
-                    } else if (isTierAllowed('BASIC')) {
-                        // STANDARD SPREAD
-                        this.basicSpread.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
-                        spawnedCount = 8; // Approx
+                    // Ring (Burst) - High Priority / Rare
+                    if (isEnabled('RING') && Math.random() < 0.2) {
+                        this.ring.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 24;
+                    }
+                    // Advanced Homing
+                    else if (isEnabled('HOMING') && Math.random() < 0.3) {
+                        this.homing.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 4;
+                    }
+                    // Basic Spread
+                    else if (isEnabled('BASIC')) {
+                        this.basicSpread.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 8;
                     }
                     break;
 
                 case 'HAT':
-                    const wantChaotic = survivalSec > 50 && Math.random() < 0.3;
-
-                    if (wantChaotic && isTierAllowed('ADVANCED')) {
-                        this.chaoticRain.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
+                    // Bounce (Fast/Dangerous)
+                    if (isEnabled('BOUNCE') && Math.random() < 0.25) {
+                        this.bounce.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 5;
+                    }
+                    // Chaotic Rain
+                    else if (isEnabled('CHAOTIC_RAIN') && Math.random() < 0.3) {
+                        this.chaoticRain.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                         spawnedCount = 20;
-                    } else if (isTierAllowed('BASIC')) {
-                        this.rain.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
+                    }
+                    // Standard Rain
+                    else if (isEnabled('RAIN')) {
+                        this.rain.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                         spawnedCount = 4;
                     }
                     break;
 
                 case 'PAD':
-                    const wantCross = survivalSec > 60 && Math.random() < 0.3;
-
-                    if (wantCross && isTierAllowed('BOSS')) {
-                        this.chaosCross.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
+                    // Sweep Patterns (High Priority due to duration)
+                    if (isEnabled('CROSS_SWEEP') && Math.random() < 0.25) {
+                        this.crossSweep.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 180; // 90 * 2
+                    }
+                    else if (isEnabled('SWEEP') && Math.random() < 0.3) {
+                        this.sweep.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 90;
+                    }
+                    // User: "Crossfire" is Advanced (Chaos)
+                    else if (isEnabled('CROSSFIRE') && Math.random() < 0.3) {
+                        this.chaosCross.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                         spawnedCount = 20;
-                    } else if (isTierAllowed('ADVANCED')) {
-                        this.crossfire.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
+                    }
+                    // User: "Laser" is Basic (Standard Crossfire)
+                    else if (isEnabled('LASER')) {
+                        this.crossfire.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                         spawnedCount = 5;
                     }
                     break;
 
                 case 'VOCAL':
-                    const wantSpiral = survivalSec > 40 && Math.random() < 0.3;
-
-                    if (wantSpiral && isTierAllowed('ADVANCED')) {
-                        this.spiral.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
-                        spawnedCount = 36;
-                    } else if (isTierAllowed('ADVANCED')) { // Vocal usually defaults to Mandala (Spiral logic) anyway
-                        // MainScene fallback for VOCAL was Mandala too.
-                        this.spiral.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
+                    // Wave (Melodic - Snake)
+                    if (isEnabled('WAVE') && Math.random() < 0.3) {
+                        this.wave.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 15;
+                    }
+                    // Mandala (Jumping Burst - Default Bloom)
+                    else if (isEnabled('MANDALA') && Math.random() < 0.6) {
+                        this.mandala.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                         spawnedCount = 12;
+                    }
+                    // Spiral (Rotating Stream - Intense)
+                    else if (isEnabled('SPIRAL')) {
+                        this.spiral.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
+                        spawnedCount = 20; // Stream
                     }
                     break;
 
                 case 'FALLBACK':
                     // Silence fallback
-                    this.fallback.spawn(scene, bulletManager, effectiveIntensity, 1, effectiveTime);
+                    this.fallback.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                     spawnedCount = 10;
                     break;
             }

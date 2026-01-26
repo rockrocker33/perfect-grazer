@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { GameCanvas } from './components/GameCanvas';
 import { StarMap } from './components/StarMap';
+import { LevelEditorScreen } from './components/level-editor/LevelEditorScreen';
 
 import { MainMenu } from './components/MainMenu';
 import { MusicSelectMenu } from './components/MusicSelectMenu';
@@ -8,6 +9,7 @@ import { SettingsMenu } from './components/SettingsMenu';
 import { GenerateMusicMenu } from './components/GenerateMusicMenu';
 import { AudioBorder } from './components/AudioBorder';
 import { useGameSaveStore } from './game/managers/GameSaveStore';
+import { useLanguageStore } from './game/managers/LanguageManager';
 import { useGameStore } from './game/managers/HeatManager';
 import { musicManager } from './game/audio/MusicManager';
 import { AchievementToast } from './components/AchievementToast';
@@ -16,7 +18,7 @@ import './App.css';
 
 console.log("App Module Loaded");
 
-type ViewState = 'MENU' | 'GAME' | 'UPGRADE' | 'SETTINGS' | 'GENERATE' | 'MUSIC_SELECT';
+type ViewState = 'MENU' | 'GAME' | 'UPGRADE' | 'SETTINGS' | 'GENERATE' | 'MUSIC_SELECT' | 'LEVEL_EDITOR';
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean, error: any }> {
   constructor(props: any) { super(props); this.state = { hasError: false, error: null }; }
@@ -129,6 +131,12 @@ function App() {
 
   const handleBackToMenu = () => setView('MENU');
 
+  const handleLevelEditor = () => {
+    setView('LEVEL_EDITOR');
+  };
+
+  const { t } = useLanguageStore();
+
   return (
     <ErrorBoundary>
       <div className="relative w-full h-screen bg-black overflow-hidden select-none">
@@ -142,7 +150,8 @@ function App() {
 
             <MainMenu
               onStart={handleStartGame}
-              onUpgrade={handleUpgradeFromMenu}
+              onLevelEditor={handleLevelEditor}
+              onOpenStarMap={handleUpgradeFromMenu}
               onSettings={handleSettings}
               onQuit={handleQuit}
             />
@@ -179,6 +188,11 @@ function App() {
           </>
         )}
 
+        {/* LEVEL EDITOR VIEW */}
+        {view === 'LEVEL_EDITOR' && (
+          <LevelEditorScreen onClose={handleBackToMenu} />
+        )}
+
         {/* UPGRADE VIEW (StarMap) */}
         {view === 'UPGRADE' && (
           <StarMap onClose={handleCloseUpgrade} />
@@ -188,9 +202,10 @@ function App() {
 
       <ConfirmationModal
         isOpen={showQuitModal}
-        title="TERMINATE CONNECTION?"
-        message="Are you sure you want to disconnect? Unsaved progress may be lost."
-        confirmLabel="DISCONNECT"
+        title={t.menu.exitTitle}
+        message={t.menu.exitMessage}
+        confirmLabel={t.menu.exitConfirm}
+        cancelLabel={t.menu.cancel}
         isDanger={true}
         onCancel={() => {
           musicManager.playUIClick();

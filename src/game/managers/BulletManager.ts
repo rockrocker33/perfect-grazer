@@ -24,7 +24,7 @@ export default class BulletManager {
         });
     }
 
-    fireBullet(x: number, y: number, angle: number, speed: number, texture: string = 'bullet', tint: number = 0xffffff, behavior: 'NORMAL' | 'HOMING' | 'WAVE' | 'CURVE' = 'NORMAL', target: Phaser.GameObjects.Components.Transform | null = null, options?: { curveRate?: number, scale?: number, turnRate?: number, homingDuration?: number, bodySize?: { width: number, height: number }, hitbox?: { type: 'circle' | 'rectangle', width?: number, height?: number, radius?: number } }) {
+    fireBullet(x: number, y: number, angle: number, speed: number, texture: string = 'bullet', tint: number = 0xffffff, behavior: 'NORMAL' | 'HOMING' | 'WAVE' | 'CURVE' | 'BOUNCE' = 'NORMAL', target: Phaser.GameObjects.Components.Transform | null = null, options?: { curveRate?: number, scale?: number, turnRate?: number, homingDuration?: number, waveFreq?: number, waveAmp?: number, wavePhase?: number, bounceCount?: number, bodySize?: { width: number, height: number }, hitbox?: { type: 'circle' | 'rectangle', width?: number, height?: number, radius?: number } }) {
         const bullet = this.bullets.get(x, y);
         if (bullet) {
             (bullet as Bullet).fire(x, y, angle, speed, texture, tint, behavior, target, options);
@@ -58,7 +58,9 @@ export default class BulletManager {
             } else {
                 bullet.setCircle(6, 4, 4);
             }
+            return bullet;
         }
+        return null;
     }
 
     clearBullets() {

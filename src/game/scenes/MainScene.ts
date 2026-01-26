@@ -9,6 +9,8 @@ import Bullet from '../entities/Bullet';
 import { musicManager } from '../audio/MusicManager';
 import { DifficultyManager } from '../managers/DifficultyManager';
 import GoldOrb from '../entities/GoldOrb';
+import GemOrb from '../entities/GemOrb'; // Import GemOrb
+import { useLevelConfigStore } from '../managers/LevelConfigStore';
 
 export default class MainScene extends Phaser.Scene {
     private player!: Player;
@@ -39,7 +41,26 @@ export default class MainScene extends Phaser.Scene {
     private grazeCore!: Phaser.GameObjects.Particles.ParticleEmitter;
     private plasmaGraphics!: Phaser.GameObjects.Graphics;
     private flashGraphics!: Phaser.GameObjects.Graphics;
+    private overloadOverlay!: Phaser.GameObjects.Graphics; // Fix Lint Error
+    private borderGraphics!: Phaser.GameObjects.Graphics; // NEW
+    private borderIntensity = 0; // NEW
+
+    private pulseTimer = 0;
+
+    // BEAT FLASH State
+    private beatFlashCombo = 0; // Combo Counter
+    private beatComboText!: Phaser.GameObjects.Text; // UI
+
+    // Flash Phase Logic
+    private flashPhase: 'NONE' | 'INVULNERABLE' | 'COMBO_WINDOW' = 'NONE';
+    private flashPhaseTimer = 0;
+    private flashInvulnOverlap = 0; // Tracks extended invulnerability from Safety Skill
+
     private goldOrbs!: Phaser.Physics.Arcade.Group;
+    private gemOrbs!: Phaser.Physics.Arcade.Group; // Gem Entity
+
+    // ... (rest of props)
+
 
     // PLASMA State
     private isPlasmaActive = false;
@@ -56,11 +77,13 @@ export default class MainScene extends Phaser.Scene {
     private _lastPauseStart = -1;
 
     // FREEZE State
-    public isFreezeActive = false;
+    // FREEZE State
+    public isFreezeActive = false; // Deprecated, use stack>0 check but keep for compatibility if needed
+    public freezeStack = 0; // New Counter
     public lastFreezeTime = 0;
-    public readonly FREEZE_COOLDOWN = 3000;
+    // public readonly FREEZE_COOLDOWN = 3000; // Deprecated -> StatsHelper
     private freezeOverlay!: Phaser.GameObjects.Graphics;
-    private readonly FREEZE_SLOW_FACTOR = 0.8;
+    // private readonly FREEZE_SLOW_FACTOR = 0.8; // Deprecated -> StatsHelper
 
     // GEAR State
     public currentGear = 3; // 1-5
@@ -86,6 +109,24 @@ export default class MainScene extends Phaser.Scene {
         super('MainScene');
     }
 
+    public pauseGame() {
+        // Ignore if game over or already explicitly paused by US
+        // Remove strict check on this.scene.isPaused() because Phaser might auto-pause on blur before we get here.
+        if (!this.player || !this.player.active || this.isPausedOverride) return;
+
+        console.log("Game Paused (Auto/Manual)");
+
+        this.physics.world.pause();
+        this.time.paused = true;
+        this.scene.pause();
+
+        this.isPausedOverride = true;
+        this._lastPauseStart = this.time.now;
+
+        musicManager.pause();
+        window.dispatchEvent(new CustomEvent('game:pause'));
+    }
+
     create() {
         try {
             // Reset state for restart
@@ -102,8 +143,14 @@ export default class MainScene extends Phaser.Scene {
             // Init Graphics
             this.plasmaGraphics = this.add.graphics().setDepth(10);
             this.flashGraphics = this.add.graphics().setDepth(20);
+            this.borderGraphics = this.add.graphics().setDepth(100); // Top Layer Border
             this.freezeOverlay = this.add.graphics().setDepth(5); // Filter layer
             this.freezeOverlay.setScrollFactor(0);
+
+            this.overloadOverlay = this.add.graphics().setDepth(25); // Above game, below UI
+            this.overloadOverlay.fillStyle(0xff0000, 0.2); // Red, 20% opacity
+            this.overloadOverlay.fillRect(0, 0, width, height);
+            this.overloadOverlay.setAlpha(0); // Start hidden
 
             // ... key listeners ...
             this.input.keyboard!.on('keydown-L', () => {
@@ -114,6 +161,12 @@ export default class MainScene extends Phaser.Scene {
             this._gameStartTime = -1; // Wait for first update
             this.lastAudioEventTime = this.sceneStartTime;
             this.deathTime = 0;
+
+            // RESET ACCUMULATORS
+            this._accPausedTime = 0;
+            this._lastPauseStart = -1;
+            this.pulseTimer = 0;
+            this.beatFlashCombo = 0;
 
             // Reset Difficulty State
             this.lastSpawnSec = 0;
@@ -131,6 +184,13 @@ export default class MainScene extends Phaser.Scene {
             // CHECK FOR INTRO TUTORIAL
             // If intro not seen, pause immediately to wait for UI
             const introSeen = useGameSaveStore.getState().tutorials.introSeen;
+
+            // ENSURE DEFAULT TRACK (If reset/first load) - Force "01.Neon Space" if nothing selected
+            if (musicManager.getCurrentTrackId() === 'procedural') {
+                console.log("Defaulting to Neon Space...");
+                musicManager.setPendingTrack('neon_space', '/music/01.Neon Space.mp3');
+            }
+
             if (!introSeen) {
                 console.log("Intro not seen, pausing for tutorial...");
                 this.time.paused = true;
@@ -141,6 +201,9 @@ export default class MainScene extends Phaser.Scene {
                 this.isPausedOverride = true;
                 this._lastPauseStart = Date.now();
 
+                // Start Session (Load File) THEN Pause
+                // We must call startSession so the buffer is loaded for resume() later
+                musicManager.startSession();
                 musicManager.pause();
             } else {
                 // Only start session if NOT showing intro (Intro causes pause anyway)
@@ -152,6 +215,13 @@ export default class MainScene extends Phaser.Scene {
 
             // Ensure Physics world bounds match
             this.physics.world.setBounds(0, 0, width, height);
+
+            // Resizing Handler
+            this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
+                const { width, height } = gameSize;
+                this.physics.world.setBounds(0, 0, width, height);
+                console.log(`Game Resized to: ${width}x${height}`);
+            });
 
             // Notify UI
             window.dispatchEvent(new CustomEvent('game:start'));
@@ -168,20 +238,15 @@ export default class MainScene extends Phaser.Scene {
             }
             const shiftKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
             shiftKey.on('down', () => {
-                // Ignore if game over or already paused
-                if (!this.player.active || this.scene.isPaused()) return;
-
-                console.log("Game Paused");
-
-                this.physics.world.pause();
-                this.time.paused = true;
-                this.scene.pause();
-
-                this.isPausedOverride = true;
-                this._lastPauseStart = Date.now();
-
-                musicManager.pause();
-                window.dispatchEvent(new CustomEvent('game:pause'));
+                this.pauseGame();
+            });
+            const tabKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
+            // Prevent default browser tab behavior (focus switching)
+            this.input.keyboard!.removeCapture(Phaser.Input.Keyboard.KeyCodes.TAB); // Actually we WANT to capture it? Default Phaser captures it.
+            // Wait, Phaser captures it by default. 
+            tabKey.on('down', (event: KeyboardEvent) => {
+                event.preventDefault(); // Stop focus cycling
+                this.pauseGame();
             });
 
             // Resume Logic Helper
@@ -192,12 +257,12 @@ export default class MainScene extends Phaser.Scene {
                 this.scene.resume();
 
 
-                // Calculate Pause Duration (Wall Clock)
+                // Calculate Pause Duration (Engine Clock)
                 if (this._lastPauseStart >= 0) {
-                    const duration = Date.now() - this._lastPauseStart;
+                    const duration = this.time.now - this._lastPauseStart;
                     this._accPausedTime += duration;
                     this._lastPauseStart = -1;
-                    console.log(`[TimeSystem] Resumed. Added ${duration.toFixed(0)}ms to paused time. Total: ${this._accPausedTime.toFixed(0)}ms`);
+                    console.log(`[TimeSystem] Resumed. Skipped ${duration.toFixed(0)}ms of engine time. Total Skip: ${this._accPausedTime.toFixed(0)}ms`);
                 }
 
                 this.isPausedOverride = false;
@@ -210,6 +275,9 @@ export default class MainScene extends Phaser.Scene {
                     // So we do NOT resume music.
                     console.log("Game Resumed, but waiting for START Key. Music remains Standby.");
                 }
+
+                // Notify UI to close Pause Menu
+                window.dispatchEvent(new CustomEvent('game:resume'));
             };
 
             // Resume Listener (From React UI)
@@ -228,8 +296,11 @@ export default class MainScene extends Phaser.Scene {
             window.addEventListener('game:tutorial-close', tutorialResumeHandler);
 
             const tutorialOpenHandler = () => {
-                console.log("Pausing Game for Tutorial...");
-                this.physics.world.pause();
+                if (!this.scene.isActive()) return; // Prevent running on inactive scene
+                console.log("Pausing Game from Tutorial...");
+                if (this.physics && this.physics.world) {
+                    this.physics.world.pause();
+                }
                 this.time.paused = true;
                 this.scene.pause();
 
@@ -240,12 +311,63 @@ export default class MainScene extends Phaser.Scene {
             };
             window.addEventListener('game:tutorial-open', tutorialOpenHandler);
 
+            // Register Cleanup
+            this.events.on('shutdown', () => {
+                window.removeEventListener('game:trigger-resume', uiResumeHandler);
+                window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
+                window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
+            });
+
+            this.events.on('destroy', () => {
+                window.removeEventListener('game:trigger-resume', uiResumeHandler);
+                window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
+                window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
+            });
+
             // RESTART HANDLER
             const restartHandler = () => {
                 console.log("MainScene: Restart Triggered");
                 this.scene.restart();
             };
             window.addEventListener('game:trigger-restart', restartHandler);
+
+            // EXIT TO SETTLEMENT HANDLER
+            const exitHandler = () => {
+                console.log("MainScene: Exit to Settlement Triggered");
+                // this.scene.pause(); // Already paused by menu usually, but safe to ensure
+                musicManager.stop();
+
+                // Calculate Scores
+                const survivalTime = this.getSurvivalTime();
+                const score = this.heatManager.getScore();
+                const { survival: survivalScore, graze: grazeScore, plasma: plasmaScore } = this.heatManager.getSplitScores();
+
+                // Save Score
+                const trackId = musicManager.getCurrentTrackId() || 'default';
+                const savedScores = useGameSaveStore.getState().scores;
+                const currentHighScore = savedScores[trackId]?.highScore || 0;
+                const currentMaxTime = savedScores[trackId]?.maxSurvivalTime || 0;
+
+                const isNewRecord = score > currentHighScore;
+                const isNewTimeRecord = survivalTime > currentMaxTime;
+
+                if (score > 0 || survivalTime > 0) {
+                    useGameSaveStore.getState().saveScore(trackId, score, survivalTime);
+                }
+
+                // Dispatch Game Over (Triggers Settlement in GameCanvas)
+                window.dispatchEvent(new CustomEvent('game:over', {
+                    detail: { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord }
+                }));
+            };
+            window.addEventListener('game:trigger-exit', exitHandler);
+
+            // Auto-Pause on Blur
+            const blurHandler = () => {
+                console.log("Window Blur Detected -> Auto-Pause");
+                this.pauseGame();
+            };
+            window.addEventListener('blur', blurHandler);
 
             // GEAR SYSTEM (R1/L1 or [/] or Mouse Wheel)
             const gearUpKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.CLOSED_BRACKET);
@@ -279,6 +401,8 @@ export default class MainScene extends Phaser.Scene {
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
                 window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
                 window.removeEventListener('game:trigger-restart', restartHandler);
+                window.removeEventListener('game:trigger-exit', exitHandler);
+                window.removeEventListener('blur', blurHandler);
                 console.log("MainScene SHUTDOWN: Cleanup");
                 Bullet.SpeedMultiplier = 1.0;
 
@@ -378,6 +502,15 @@ export default class MainScene extends Phaser.Scene {
             this.flashGraphics = this.add.graphics({ x: 0, y: 0 });
             this.flashGraphics.setDepth(21); // Top Layer
 
+            // UI: Beat Combo Text (Initialized hidden)
+            // Relocated to Top Center (below Survival Time) per user request
+            this.beatComboText = this.add.text(width / 2, 120, '', {
+                fontFamily: '"Orbitron", monospace',
+                fontSize: '24px', // Slightly smaller to fit HUD
+                color: '#00ffff',
+                fontStyle: 'bold'
+            }).setOrigin(0.5).setAlpha(0).setDepth(30);
+
             // Player
             this.player = new Player(this, width / 2, height - 200);
 
@@ -399,64 +532,79 @@ export default class MainScene extends Phaser.Scene {
                 // SAFETY CHECK: No bullets in first 1 second OR if game hasn't really started
                 if (this.isSafetyActive || this._gameStartTime < 0) return;
 
-                // DIFFICULTY SCALING LOGIC
+
+                // DIFFICULTY SCALING LOGIC (Config Based)
                 // ------------------------
                 const now = this.time.now;
-                this.lastAudioEventTime = now; // Update heartbeat
+
+                // Only reset silence timer for actual audio events
+                if (type !== 'FALLBACK' && type !== 'BEAT') {
+                    this.lastAudioEventTime = now;
+                }
+
+                // Visual Pulse (Border) controlled by Update Loop (BPM), not events directly.
 
                 const survivalTime = now - this._gameStartTime;
                 const survivalSec = survivalTime / 1000;
 
-                // 1. Determine Rate Cap (Bullets Per Second)
-                // 1. Determine Rate Cap (Bullets Per Second)
-                let rateCap = 80; // Base for late game
-                if (survivalSec < 10) rateCap = 8;
-                else if (survivalSec < 20) rateCap = 20;
-                else if (survivalSec < 30) rateCap = 40;
-                else if (survivalSec < 40) rateCap = 80;
-                else {
-                    // Over 40s: Increase cap by 10 every 10 seconds
-                    // e.g. 45s -> 80
-                    // e.g. 50s -> 90
-                    // e.g. 60s -> 100
-                    const extraCap = Math.floor((survivalSec - 40) / 10) * 10;
-                    rateCap = 80 + extraCap;
+                // 0. Get Config
+                const trackId = musicManager.getCurrentTrackId() || 'default';
+                const config = useLevelConfigStore.getState().getConfig(trackId);
+
+                // 1. Determine Rate Cap (Config Stages)
+                let rateCap = 80;
+
+                // Find active stage
+                const stages = config.difficultyStages || [];
+                // Sort stages logic should be in store or editor, but let's assume sorted or just finding last match
+                // We want: Find the latest stage where stage.time <= survivalSec
+                let activeStage = stages[0];
+                for (const stage of stages) {
+                    if (survivalSec >= stage.time) {
+                        activeStage = stage;
+                    } else {
+                        break; // Stop if we pass current time
+                    }
+                }
+
+                if (activeStage) {
+                    rateCap = activeStage.rateCap;
+                }
+
+                // Endless Ramp (+rate cap per sec after ramp start)
+                if (config.endlessRampStart > 0 && survivalSec > config.endlessRampStart) {
+                    const rate = config.endlessRampRate || 1;
+                    rateCap += Math.floor((survivalSec - config.endlessRampStart) * rate);
                 }
 
                 // Debug Log (Every 5s)
                 if (now - this.lastDebugLogTime > 5000) {
-                    console.log(`[DiffSystem] Time: ${survivalSec.toFixed(1)}s | RateCap: ${rateCap} | Boost: ${Math.floor(Math.max(0, survivalSec - 40) / 10)}`);
+                    console.log(`[DiffSystem] Time: ${survivalSec.toFixed(1)}s | RateCap: ${rateCap} | Stage: ${activeStage?.time}s`);
                     this.lastDebugLogTime = now;
                 }
 
-                // 2. Determine Ramp Booster (40s+)
-                // Logic moved to DifficultyManager
-
-
-                // 3. Rate Limit Check
+                // 2. Rate Limit Check
                 const currentSecStamp = Math.floor(now / 1000);
                 if (currentSecStamp > this.lastSpawnSec) {
                     this.lastSpawnSec = currentSecStamp;
                     this.spawnCountThisSec = 0;
                 }
 
-                // Check if we hit the cap
                 if (this.spawnCountThisSec >= rateCap) {
-                    return; // Skip this burst
+                    return;
                 }
 
                 // Delegate to Difficulty Manager
-                const count = this.difficultyManager.handleAudioEvent(
+                const spawned = this.difficultyManager.handleAudioEvent(
                     type,
                     intensity,
                     survivalTime,
                     this,
                     this.bulletManager,
-                    rateCap,
-                    this.spawnCountThisSec
+                    config
                 );
 
-                this.spawnCountThisSec += count;
+                this.spawnCountThisSec += spawned;
             };
 
             // Register Listener
@@ -512,10 +660,20 @@ export default class MainScene extends Phaser.Scene {
                 runChildUpdate: true
             });
 
+            this.gemOrbs = this.physics.add.group({
+                classType: GemOrb,
+                maxSize: 50, // Fewer gems needed
+                runChildUpdate: true
+            });
+
             // Add Overlap for Gold Orbs
-            this.physics.add.overlap(this.player, this.goldOrbs, (p, orb) => {
+            this.physics.add.overlap(this.player, this.goldOrbs, (_p, orb) => {
                 (orb as GoldOrb).collect();
             });
+
+            // Dispatch Game Start for UI Overlay Sync (Fixes Retry Button Overlay Persistence)
+            window.dispatchEvent(new CustomEvent('game:start'));
+
         } catch (e) {
             console.error("MainScene CREATE Failed:", e);
             alert("Game Engine Error: " + e);
@@ -535,7 +693,7 @@ export default class MainScene extends Phaser.Scene {
 
         // Latch Game Start Time on first active frame (Wall Clock & Engine Time)
         if (this._gameStartTime < 0) {
-            this._gameStartTime = Date.now();
+            this._gameStartTime = time; // Use Phaser Engine Time, NOT Date.now() to match 'now' variables
             this._gameStartEngineTime = time; // Latch Engine Time (Offset)
 
             // CRITICAL: Reset explicit pause accumulation because the game is just starting NOW.
@@ -552,10 +710,157 @@ export default class MainScene extends Phaser.Scene {
 
         this.player.update(time, delta);
 
+
+        // Update Gold Orbs (Fixed)
+        if (this.goldOrbs) {
+            this.goldOrbs.children.each((child) => {
+                if (child.active) (child as GoldOrb).update(time, delta);
+                return true;
+            });
+        }
+
+        // Update Border Pulse
+        // Update Border Pulse (Audio Clock Synced)
+        if (this.borderGraphics) {
+            const bpm = musicManager.getBPM() || 120;
+            const time = musicManager.getCurrentTime(); // Seconds
+            let beatDuration = 60 / bpm; // Seconds
+
+            // Half Speed Logic for Visuals (BPM > 80)
+            if (bpm > 80) beatDuration *= 2;
+
+            // Check if we hit a beat recently (Phase close to 0)
+            const phase = (time % beatDuration) / beatDuration; // 0.0 to 1.0
+
+            // Trigger Pulse at start of beat (phase < small)
+            // To detect "Just Triggered", we can check if phase < previousPhase wrap?
+            // Simple visual approach: Map phase to intensity curve.
+            // Decay: Intensity max at 0, zero at 1.
+            // Exp decay: Math.pow(1 - phase, 4) ?
+
+            // Let's use an explicit "Pulse" variable derived from phase for smoothness
+            // Intensity = 1.0 * e^(-5 * phase) 
+            const pulseValue = Math.exp(-5 * phase); // Sharp decay
+
+            // Update Intensity directly from pulseValue? 
+            // Previous logic accumulated borderIntensity += 0.8 and decayed.
+            // This allowed overlapping pulses (kick + hat).
+            // Now we are BPM driven pure.
+            // So borderIntensity can just BE pulseValue.
+
+            this.borderIntensity = pulseValue;
+
+            // 3. Determine Color based on Heat
+            let color = 0x00FFFF; // Default Cyan (Low Heat)
+            const heat = this.heatManager ? this.heatManager.getHeat() : 0;
+
+            if (heat >= 900) color = 0xFF00FF;      // Purple (Overload)
+            else if (heat >= 800) color = 0xFF8800; // Orange (High)
+            else if (heat >= 500) color = 0xFFFF00; // Yellow (Med-High)
+            else if (heat >= 200) color = 0x00FF00; // Green (Med)
+
+            this.borderGraphics.clear();
+            const lineWidth = 4 + (this.borderIntensity * 12);
+            // Reduced brightness per user request (was 0.3 + 0.7*I)
+            const alpha = 0.1 + (this.borderIntensity * 0.4);
+
+            this.borderGraphics.lineStyle(lineWidth, color, alpha);
+            // Revert: Expand to screen edge (Enclose) instead of Inset
+            // Use (0, 0) drawing which clips external stroke but maximizes "Enclosure" feel
+            this.borderGraphics.strokeRect(0, 0, this.scale.width, this.scale.height);
+        }
+
+        // --- FLASH PHASE LOGIC ---
+        if (this.flashPhase !== 'NONE') {
+            this.flashPhaseTimer -= delta;
+
+            if (this.flashPhase === 'INVULNERABLE') {
+                // Timer counts down from Duration to 0
+                const safetyOffset = StatsHelper.getFlashSafetyOffset();
+
+                // SHRINK ANIMATION TRIGGER (Last 250ms)
+                if (this.flashPhaseTimer <= 250) {
+                    const ratio = Math.max(0, this.flashPhaseTimer / 250); // 1.0 -> 0.0
+                    const startRadius = 55; // Reduced from 80
+                    const currentRadius = startRadius * ratio;
+
+                    // Draw Pale Yellow Thin Ring shrinking to center
+                    this.borderGraphics.lineStyle(2, 0xFFFFCC, 0.8);
+                    this.borderGraphics.strokeCircle(this.player.x, this.player.y, currentRadius);
+                }
+
+                if (this.flashPhaseTimer <= safetyOffset) {
+                    // TRANSITION TO COMBO WINDOW (Early or on time)
+                    this.flashPhase = 'COMBO_WINDOW';
+                    this.flashPhaseTimer = StatsHelper.getBeatFlashWindow(); // Dynamic Window
+
+                    // If we transitioned early (Safety Skill), we are STILL invulnerable for the remaining time
+                    // We can track this by adding the remaining time to an overlap timer?
+                    // Or simpler: The Flash logic expects 500ms(base) duration.
+                    // If we cut it short by 300ms, we owe 300ms of invulnerability.
+                    this.flashInvulnOverlap = safetyOffset;
+
+                    // Note: We do NOT set isInvulnerable = false yet.
+                    this.player.alpha = 1;
+                }
+            }
+            else if (this.flashPhase === 'COMBO_WINDOW') {
+                // Handle Overlapping Invulnerability from Safety Skill
+                if (this.flashInvulnOverlap > 0) {
+                    this.flashInvulnOverlap -= delta;
+                    this.isInvulnerable = true;
+                    if (this.flashInvulnOverlap <= 0) {
+                        this.flashInvulnOverlap = 0;
+                        this.isInvulnerable = false;
+                    }
+                } else {
+                    this.isInvulnerable = false;
+                }
+
+                // Timer counts down from Window to 0
+                // Draw Small Yellow Ball
+                const ballRadius = 6;
+
+                // Pulsing Effect? 
+                const pulse = 1.0 + Math.sin(this.time.now * 0.02) * 0.2; // slight pulse
+
+                this.borderGraphics.fillStyle(0xFFFF00, 1);
+                this.borderGraphics.fillCircle(this.player.x, this.player.y, ballRadius * pulse);
+                this.borderGraphics.lineStyle(2, 0xFFFFFF, 0.5);
+                this.borderGraphics.strokeCircle(this.player.x, this.player.y, ballRadius * pulse + 2);
+
+                if (this.flashPhaseTimer <= 0) {
+                    // TIMEOUT
+                    this.flashPhase = 'NONE';
+                    // Reset Combo if window missed?
+                    if (this.beatFlashCombo > 0) {
+                        console.log("[Flash] Combo Dropped (Timeout).");
+                        this.beatFlashCombo = 0;
+                        this.heatManager.setBeatCombo(0);
+                        this.tweens.add({ targets: this.beatComboText, alpha: 0, duration: 200 });
+                    }
+                }
+            }
+        }
+
         // Sync Heat Visuals
         if (this.heatManager) {
-            this.player.setHeatVisuals(this.heatManager.getHeat());
+            const heat = this.heatManager.getHeat();
+            this.player.setHeatVisuals(heat);
+            this.heatManager.setFrozen(this.isFreezeActive); // Sync Freeze State
             this.heatManager.update(time, delta);
+
+            // Overload Overlay Logic
+            // Show if Heat >= 900
+            if (heat >= 900) {
+                // Fade in or Pulse?
+                // Let's Pulse opacity between 0.2 and 0.4
+                const pulse = 0.5 + Math.sin(time * 0.005) * 0.5; // 0 to 1
+                const alpha = 0.2 + (pulse * 0.3); // 0.2 to 0.5
+                this.overloadOverlay.setAlpha(alpha);
+            } else {
+                this.overloadOverlay.setAlpha(0);
+            }
         }
 
         // Handle PLASMA Input
@@ -566,6 +871,11 @@ export default class MainScene extends Phaser.Scene {
         // Handle FLASH Input (K)
         if (Phaser.Input.Keyboard.JustDown(this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.K))) {
             this.triggerFlash();
+        }
+
+        // Handle FREEZE Input (L)
+        if (Phaser.Input.Keyboard.JustDown(this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.L))) {
+            this.triggerFreeze();
         }
 
         // Update PLASMA Visuals
@@ -646,8 +956,22 @@ export default class MainScene extends Phaser.Scene {
         if (!bullet.grazed) {
             bullet.grazed = true;
             // Perform lightweight logic always
-            this.heatManager.addHeat(StatsHelper.getGrazeHeatReward());
-            this.heatManager.addScore(StatsHelper.getGrazeScoreReward(), 'GRAZE');
+            let heatGain = StatsHelper.getGrazeHeatReward();
+            let scoreReward = StatsHelper.getGrazeScoreReward();
+            let vfxIntensity = 12; // Base particle count
+
+            // SKILL: Ice and Fire
+            if (this.isFreezeActive && StatsHelper.isIceAndFireUnlocked()) {
+                heatGain *= StatsHelper.getIceAndFireHeatBonus();
+                const scoreMult = StatsHelper.getIceAndFireScoreMultiplier();
+                scoreReward *= scoreMult;
+
+                // Enhanced VFX for Ice & Fire
+                vfxIntensity = 36; // Triple sparks!
+            }
+
+            this.heatManager.addHeat(heatGain);
+            this.heatManager.addScore(scoreReward, 'GRAZE');
 
             // Rate Limit Visuals (Every 20ms)
             // Use this.time.now for pausable timing
@@ -659,7 +983,7 @@ export default class MainScene extends Phaser.Scene {
 
                 // Shower
                 this.grazeParticles.setPosition(bullet.x, bullet.y);
-                this.grazeParticles.explode(12); // More sparks!
+                this.grazeParticles.explode(vfxIntensity);
 
                 this.lastGrazeVfxTime = now;
             }
@@ -698,7 +1022,7 @@ export default class MainScene extends Phaser.Scene {
         // Game Over Text removed - handled by React Overlay
         const survivalTime = this.getSurvivalTime(); // Use the robust survival time calculation
         const score = this.heatManager.getScore();
-        const { survival: survivalScore, graze: grazeScore } = this.heatManager.getSplitScores();
+        const { survival: survivalScore, graze: grazeScore, plasma: plasmaScore } = this.heatManager.getSplitScores();
 
         // SAVE SCORE & CHECK NEW RECORD
         const trackId = musicManager.getCurrentTrackId();
@@ -716,7 +1040,7 @@ export default class MainScene extends Phaser.Scene {
         }
 
         window.dispatchEvent(new CustomEvent('game:over', {
-            detail: { survivalTime, score, survivalScore, grazeScore, isNewRecord, isNewTimeRecord }
+            detail: { survivalTime, score, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord }
         }));
 
         // Defined handlers for cleanup
@@ -753,6 +1077,15 @@ export default class MainScene extends Phaser.Scene {
         if (this.isSafetyActive) return;
 
         if (time < this.nextSniperTime) return;
+
+        // Config Check
+        const trackId = musicManager.getCurrentTrackId() || 'default';
+        const config = useLevelConfigStore.getState().getConfig(trackId);
+        const sniperStart = config.patternSchedule['SNIPER'];
+
+        // If disabled (-1) or not ready (time < start), skip
+        if (sniperStart === undefined || sniperStart < 0) return;
+        if ((time / 1000) < sniperStart) return;
 
         const bpm = musicManager.getBPM();
 
@@ -797,24 +1130,108 @@ export default class MainScene extends Phaser.Scene {
             case 3: sx = width - 40; sy = Phaser.Math.Between(50, height - 50); break; // Right
         }
 
-        // WARNING INDICATOR
-        const warning = this.add.text(sx, sy, '!', {
-            fontFamily: 'Arial',
-            fontSize: '48px',
-            color: '#ff0000',
+        // WARNING INDICATOR (Caution Sign Style)
+        const container = this.add.container(sx, sy);
+
+        // 1. Yellow Triangle Background (Rounded Tips)
+        const signGraphics = this.add.graphics();
+        signGraphics.fillStyle(0xFFCC00, 1); // Amber
+
+        // Draw Solid Rounded Equilateral Triangle (Standard arcTo Algorithm)
+        const radius = 45;
+        const cornerRadius = 10;
+        const cx = 0;
+        const cy = 0;
+
+        signGraphics.beginPath();
+
+        // Vertices (Upward Triangle): Top(-90deg), Bottom-Right(30deg), Bottom-Left(150deg)
+        const angles = [-90, 30, 150].map(deg => Phaser.Math.DegToRad(deg));
+        const vertices = angles.map(ang => ({
+            x: cx + radius * Math.cos(ang),
+            y: cy + radius * Math.sin(ang)
+        }));
+
+        // Standard Round Regular Polygon Algorithm (Approximation with Quadratic Bezier)
+        // 1. Move to midpoint of the last edge (between V2 and V0)
+        const lastV = vertices[vertices.length - 1];
+        const firstV = vertices[0];
+        const midX = (lastV.x + firstV.x) / 2;
+        const midY = (lastV.y + firstV.y) / 2;
+
+        signGraphics.moveTo(midX, midY);
+
+        // Helper for Quadratic Bezier
+        // Q(t) = (1-t)^2 P0 + 2(1-t)t P1 + t^2 P2
+        const drawQuad = (x1: number, y1: number, cx: number, cy: number, x2: number, y2: number) => {
+            const steps = 6; // Low poly is fine for this size
+            for (let t = 1; t <= steps; t++) {
+                const k = t / steps;
+                const invK = 1 - k;
+
+                const px = (invK * invK * x1) + (2 * invK * k * cx) + (k * k * x2);
+                const py = (invK * invK * y1) + (2 * invK * k * cy) + (k * k * y2);
+
+                signGraphics.lineTo(px, py);
+            }
+        };
+
+        // 2. Proceeed to each vertex 
+        for (let i = 0; i < vertices.length; i++) {
+            const curr = vertices[i];
+            const next = vertices[(i + 1) % vertices.length];
+
+            // "Chaikin's Algorithm" style smoothing
+            const prev = vertices[(i - 1 + vertices.length) % vertices.length];
+            const vPrevX = prev.x - curr.x;
+            const vPrevY = prev.y - curr.y;
+            const distPrev = Math.sqrt(vPrevX * vPrevX + vPrevY * vPrevY);
+
+            const vNextX = next.x - curr.x;
+            const vNextY = next.y - curr.y;
+            const distNext = Math.sqrt(vNextX * vNextX + vNextY * vNextY);
+
+            // Limit corner radius
+            const r = Math.min(cornerRadius, distPrev / 2, distNext / 2);
+
+            // Point A (Start of Curve)
+            const startX = curr.x + (vPrevX / distPrev) * r;
+            const startY = curr.y + (vPrevY / distPrev) * r;
+
+            // Point B (End of Curve)
+            const endX = curr.x + (vNextX / distNext) * r;
+            const endY = curr.y + (vNextY / distNext) * r;
+
+            // Draw Line from current Pen Position to StartX,Y
+            signGraphics.lineTo(startX, startY);
+
+            // Draw Manual Quad Curve
+            drawQuad(startX, startY, curr.x, curr.y, endX, endY);
+        }
+
+        signGraphics.closePath();
+        signGraphics.fillPath();
+
+        // 2. Red Exclamation Mark
+        const text = this.add.text(0, -5, '!', {
+            fontFamily: '"Arial Black", Arial, sans-serif',
+            fontSize: '36px',
+            color: '#FF0000',
             fontStyle: 'bold'
-        }).setOrigin(0.5);
+        }).setOrigin(0.5, 0.5);
+
+        container.add([signGraphics, text]);
 
         // Flicker Effect (1s total duration)
         this.tweens.add({
-            targets: warning,
+            targets: container,
             alpha: 0,
             scale: 1.5,
-            duration: 150,
+            duration: 250,
             yoyo: true,
             repeat: 3,
             onComplete: () => {
-                warning.destroy();
+                container.destroy();
 
                 // FIRE SEQUENCE
                 const event = this.time.addEvent({
@@ -847,7 +1264,12 @@ export default class MainScene extends Phaser.Scene {
         // Use Phaser Clock (Automatically handles pauses)
         const now = (this.deathTime > 0) ? this.deathTime : this.time.now;
 
-        return Math.max(0, now - this._gameStartTime);
+        let totalPaused = this._accPausedTime;
+        if (this.isPausedOverride && this._lastPauseStart >= 0) {
+            totalPaused += (now - this._lastPauseStart);
+        }
+
+        return Math.max(0, now - this._gameStartTime - totalPaused);
     }
 
     private triggerPlasma() {
@@ -872,39 +1294,66 @@ export default class MainScene extends Phaser.Scene {
         console.log("PLASMA TRIGGERED! Heat consumed.");
 
         // Audio
-        musicManager.playBurstSound();
+        musicManager.playPlasmaSound(); // New Louder Sound
 
         // Clear Bullets - Use Dynamic Radius AND Capture Positions
         const radius = StatsHelper.getPlasmaRadius();
         const clearedBullets = this.bulletManager.clearBulletsInRadius(this.plasmaX, this.plasmaY, radius);
 
-        // CHECK PLASMA TRANSFER SKILL
+        // CHECK PLASMA TRANSFER SKILL & DEFAULT SPAWN
+        // If transfer locked, we just get points? Or do we ALWAYS spawn orbs?
+        // Wait, original code strictly checked `isPlasmaTransferUnlocked()` before spawning anything from bullets?
+        // "clearedBullets" was only used inside that block.
+        // If Transfer is LOCKED, bullets just vanish?
+        // Let's assume user wants duplication to apply to WHATEVER happens when bullets are cleared.
+        // If Transfer is the only source of orbs effectively, then I modify that block.
+
         if (StatsHelper.isPlasmaTransferUnlocked()) {
+            const duplicateChance = StatsHelper.getPlasmaDuplicateChance();
+            const duplicate2Chance = StatsHelper.getPlasmaDuplicate2Chance();
+            const gemChance = StatsHelper.getPlasmaGemChance();
+
             clearedBullets.forEach(pos => {
-                const orb = this.goldOrbs.get(pos.x, pos.y) as GoldOrb;
-                if (orb) {
-                    orb.spawn(pos.x, pos.y, this.player, this.heatManager);
+                // Helper to spawn Orb OR Gem at position
+                const trySpawn = (x: number, y: number) => {
+                    if (Math.random() < gemChance) {
+                        const gem = this.gemOrbs.get(x, y) as GemOrb;
+                        if (gem) gem.spawn(x, y, this.player, this.heatManager);
+                    } else {
+                        const orb = this.goldOrbs.get(x, y) as GoldOrb;
+                        if (orb) orb.spawn(x, y, this.player, this.heatManager);
+                    }
+                };
+
+                // 1. Primary Spawn
+                trySpawn(pos.x, pos.y);
+
+                // 2. Chance for Duplicate (2nd)
+                if (Math.random() < duplicateChance) {
+                    const angle1 = Math.random() * Math.PI * 2;
+                    const offset = 20;
+                    const dx1 = Math.cos(angle1) * offset;
+                    const dy1 = Math.sin(angle1) * offset;
+
+                    trySpawn(pos.x + dx1, pos.y + dy1);
+
+                    // 3. Chance for Duplicate II (3rd) - Only check if 2nd succeeded (chained)
+                    if (Math.random() < duplicate2Chance) {
+                        const angle2 = angle1 + Math.PI + (Math.random() * 0.5 - 0.25);
+                        const dx2 = Math.cos(angle2) * offset;
+                        const dy2 = Math.sin(angle2) * offset;
+
+                        trySpawn(pos.x + dx2, pos.y + dy2);
+                    }
                 }
             });
 
             if (clearedBullets.length > 0) {
-                console.log(`[Plasma Transfer] Spawned ${clearedBullets.length} Orbs!`);
+                // console.log(`[Plasma] Spawned from ${clearedBullets.length}. Chance1: ${duplicateChance}, Chance2: ${duplicate2Chance}, Gem: ${gemChance}`);
             }
         }
 
-        // CHECK PLASMA TRANSFER SKILL
-        if (StatsHelper.isPlasmaTransferUnlocked()) {
-            clearedBullets.forEach(pos => {
-                const orb = this.goldOrbs.get(pos.x, pos.y) as GoldOrb;
-                if (orb) {
-                    orb.spawn(pos.x, pos.y, this.player, this.heatManager);
-                }
-            });
 
-            if (clearedBullets.length > 0) {
-                console.log(`[Plasma Transfer] Spawned ${clearedBullets.length} Orbs!`);
-            }
-        }
     }
 
     private triggerFlash() {
@@ -913,23 +1362,71 @@ export default class MainScene extends Phaser.Scene {
         // 1. Check Unlock
         if (!StatsHelper.isFlashUnlocked()) return;
 
-        // 2. Check Cost (30% of Max Heat)
+        // 2. Check Cost & BEAT FLASH Logic
         const maxHeat = StatsHelper.getMaxHeat();
         if (maxHeat <= 0) return;
 
-        const cost = maxHeat * 0.3;
+        let baseCost = StatsHelper.getFlashCost();
         const currentHeat = this.heatManager.getHeat();
 
-        if (currentHeat < cost) {
-            // Optional: Fail Sound
+        // --- FLASH COMBO LOGIC ---
+        // Combo if triggered within COMBO_WINDOW (Small Yellow Ball phase)
+        let isChainSuccess = false;
+
+        if (this.flashPhase === 'COMBO_WINDOW') {
+            // SUCCESSFUL CHAIN
+            this.beatFlashCombo++;
+            this.heatManager.setBeatCombo(this.beatFlashCombo);
+            isChainSuccess = true;
+            console.log(`[Flash] Chain Success! Combo: ${this.beatFlashCombo}`);
+        } else {
+            // RESET CHAIN
+            if (this.beatFlashCombo > 0) {
+                console.log("[Flash] Combo Dropped.");
+            }
+            this.beatFlashCombo = 0;
+            this.heatManager.setBeatCombo(0);
+        }
+
+        // Apply Bonus (Cost Reduction)
+        if (this.beatFlashCombo > 0) {
+            const reductionPerStack = StatsHelper.getBeatFlashCostReductionPerStack(); // e.g. 0.05
+            const minRatio = StatsHelper.getBeatFlashMinCostRatio(); // 0.10
+            const reductionRatio = this.beatFlashCombo * reductionPerStack;
+            const costMult = Math.max(minRatio, 1.0 - reductionRatio);
+            baseCost *= costMult;
+
+            // UI Feedback
+            this.beatComboText.setText(`FLASH COMBO x${this.beatFlashCombo}`);
+            this.beatComboText.setAlpha(1);
+            this.beatComboText.setScale(1.5);
+            this.tweens.add({
+                targets: this.beatComboText,
+                scale: 1.0,
+                duration: 200,
+                ease: 'Back.out'
+            });
+        } else {
+            // Hide Combo Text if reset
+            this.tweens.add({ targets: this.beatComboText, alpha: 0, duration: 200 });
+        }
+
+        // Check Affordability
+        if (currentHeat < baseCost) {
             return;
         }
 
-        // 3. DETERMINE DIRECTION (Input Based)
+        // Consumables
+        this.heatManager.addHeat(-baseCost);
+        this.isFlashActive = true;
+
+        // SET PHASE: INVULNERABLE START
+        this.flashPhase = 'INVULNERABLE';
+        this.flashPhaseTimer = StatsHelper.getFlashDuration();
+
+        // 3. DETERMINE DIRECTION
         let dx = 0;
         let dy = 0;
-
-        // Check WASD / Arrow Keys
         const k = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as any;
 
         if (k.W.isDown || k.UP.isDown) dy = -1;
@@ -938,54 +1435,144 @@ export default class MainScene extends Phaser.Scene {
         if (k.D.isDown || k.RIGHT.isDown) dx = 1;
 
         let vec: Phaser.Math.Vector2;
-
-        // Default to Last Facing if no input
         if (dx === 0 && dy === 0) {
             vec = this.player.getLastFacing();
         } else {
-            // Normalize Input
             vec = new Phaser.Math.Vector2(dx, dy).normalize();
         }
 
         const distance = 250;
-
-        // Calculate Target Position (Clamped to Screen)
         const targetX = Phaser.Math.Clamp(this.player.x + vec.x * distance, 20, this.scale.width - 20);
         const targetY = Phaser.Math.Clamp(this.player.y + vec.y * distance, 50, this.scale.height - 50);
 
-        // 4. EXECUTE
-        this.heatManager.addHeat(-cost);
-        this.isFlashActive = true;
-
-        // DISABLE COLLISION (Physics Body)
+        // 4. EXECUTE & VISUALS
+        // Disable Physics
         if (this.player.body) (this.player.body as Phaser.Physics.Arcade.Body).enable = false;
         if (this.player.grazeSensor && this.player.grazeSensor.body) (this.player.grazeSensor.body as Phaser.Physics.Arcade.Body).enable = false;
 
-        // 5. ANIMATION SEQUENCE
-        // Phase 1: Shrink (Charge)
+        // Shrink (Charge)
         this.tweens.add({
             targets: this.player,
             scaleX: 0.1,
             scaleY: 0.1,
             duration: 50,
             onComplete: () => {
-                // Phase 2: Instant Warp Visuals
-                musicManager.playFlashSound();
+                if (isChainSuccess) {
+                    musicManager.playBeatFlashSuccess(); // High pitch success
 
-                // Draw Warp Line (Beam)
+                    // Cross Star Visuals (Stationary at Start Pos)
+                    const starGraphics = this.add.graphics({ x: this.player.x, y: this.player.y });
+                    const starSize = 50; // Radius
+                    const starColor = 0xFFD700;
+
+                    // Draw 4-Point Star (Diamond / Cross Shape)
+                    starGraphics.fillStyle(starColor, 1.0);
+
+                    // Horizontal Arm
+                    starGraphics.fillTriangle(
+                        -starSize, 0,
+                        0, -5,
+                        0, 5
+                    );
+                    starGraphics.fillTriangle(
+                        starSize, 0,
+                        0, -5,
+                        0, 5
+                    );
+
+                    // Vertical Arm
+                    starGraphics.fillTriangle(
+                        0, -starSize,
+                        -5, 0,
+                        5, 0
+                    );
+                    starGraphics.fillTriangle(
+                        0, starSize,
+                        -5, 0,
+                        5, 0
+                    );
+
+                    // Center Core
+                    starGraphics.fillStyle(0xFFFFFF, 1.0);
+                    starGraphics.fillCircle(0, 0, 10);
+
+                    // Fade Out & Scale Down slightly
+                    this.tweens.add({
+                        targets: starGraphics,
+                        alpha: 0,
+                        scale: 0.5,
+                        duration: 600,
+                        ease: 'Power2',
+                        onComplete: () => {
+                            starGraphics.destroy();
+                        }
+                    });
+                }
+
+                // Graphics
                 this.flashGraphics.clear();
+                const beamColor = isChainSuccess ? 0xFFD700 : 0x00FFFF;
 
-                // Outer Glow (Wider, Faint)
-                this.flashGraphics.lineStyle(16, 0x00FFFF, 0.3);
+                // 1. BEAM LINES
+                // Outer
+                this.flashGraphics.lineStyle(16, beamColor, 0.3);
                 this.flashGraphics.lineBetween(this.player.x, this.player.y, targetX, targetY);
-
-                // Core Beam (Cyan)
-                this.flashGraphics.lineStyle(6, 0x00FFFF, 0.8);
+                // Core
+                this.flashGraphics.lineStyle(6, beamColor, 0.8);
                 this.flashGraphics.lineBetween(this.player.x, this.player.y, targetX, targetY);
-
-                // Inner Core (White)
+                // Inner
                 this.flashGraphics.lineStyle(2, 0xFFFFFF, 1);
                 this.flashGraphics.lineBetween(this.player.x, this.player.y, targetX, targetY);
+
+                // 2. START CAP (Round)
+                this.flashGraphics.fillStyle(beamColor, 0.8);
+                this.flashGraphics.fillCircle(this.player.x, this.player.y, 8); // Outer Glow
+                this.flashGraphics.fillStyle(0xFFFFFF, 1);
+                this.flashGraphics.fillCircle(this.player.x, this.player.y, 3); // Core
+
+                // 3. END CAP (Spindle / 梭形)
+                const angle = vec.angle(); // Radians
+
+                // Helper to rotate points around target
+                const getRotated = (offsetLen: number, offsetSide: number) => {
+                    const c = Math.cos(angle);
+                    const s = Math.sin(angle);
+                    return {
+                        x: targetX + (offsetLen * c - offsetSide * s),
+                        y: targetY + (offsetLen * s + offsetSide * c)
+                    };
+                };
+
+                // Draw Spindle (Outer)
+                const pFront = getRotated(35, 0);
+                const pBack = getRotated(-35, 0);
+                const pRight = getRotated(0, 12);
+                const pLeft = getRotated(0, -12);
+
+                this.flashGraphics.fillStyle(beamColor, 0.9);
+                this.flashGraphics.beginPath();
+                this.flashGraphics.moveTo(pFront.x, pFront.y);
+                this.flashGraphics.lineTo(pRight.x, pRight.y);
+                this.flashGraphics.lineTo(pBack.x, pBack.y);
+                this.flashGraphics.lineTo(pLeft.x, pLeft.y);
+                this.flashGraphics.closePath();
+                this.flashGraphics.fillPath();
+
+                // Draw Spindle (Inner Core)
+                const pFrontIn = getRotated(25, 0);
+                const pBackIn = getRotated(-25, 0);
+                const pRightIn = getRotated(0, 5);
+                const pLeftIn = getRotated(0, -5);
+
+                this.flashGraphics.fillStyle(0xFFFFFF, 1);
+                this.flashGraphics.beginPath();
+                this.flashGraphics.moveTo(pFrontIn.x, pFrontIn.y);
+                this.flashGraphics.lineTo(pRightIn.x, pRightIn.y);
+                this.flashGraphics.lineTo(pBackIn.x, pBackIn.y);
+                this.flashGraphics.lineTo(pLeftIn.x, pLeftIn.y);
+                this.flashGraphics.closePath();
+                this.flashGraphics.fillPath();
+
 
                 // Teleport Player Logic
                 this.player.setPosition(targetX, targetY);
@@ -1044,110 +1631,151 @@ export default class MainScene extends Phaser.Scene {
 
         const radius = StatsHelper.getPlasmaRadius();
 
-        // Outer Ring (Dark Blue-Purple) - Reverted Color
-        g.lineStyle(3, 0x4B0082, alpha);
-        g.strokeCircle(x, y, radius);
-
-        // Glowy Inner Fill (Blue) - Reverted Color
-        g.fillStyle(0x0000FF, alpha * 0.1);
+        // 1. Inner Glow (Blue-ish)
+        g.fillStyle(0x0000FF, alpha * 0.15);
         g.fillCircle(x, y, radius);
 
-        // Lightning Bolts (Purple) - Reverted Color
-        // Fewer lines (3-5), Thick (2px)
-        g.lineStyle(2, 0xA020F0, alpha); // Purple Lightning
+        // 2. Main Ring (Thicker Dark Purple)
+        g.lineStyle(4, 0x4B0082, alpha * 0.8);
+        g.strokeCircle(x, y, radius);
 
-        const count = Phaser.Math.Between(3, 5);
+        // 3. Thin Bright Purple Edge (User Request: "Beautiful and more visible")
+        g.lineStyle(2, 0xD000FF, alpha);
+        g.strokeCircle(x, y, radius);
+
+        // 4. Lightning Bolts (Thicker, Brighter)
+        // Neon Purple/White mix
+        g.lineStyle(3, 0xE080FF, alpha);
+
+        const count = Phaser.Math.Between(5, 8); // More bolts (was 3-5)
         for (let i = 0; i < count; i++) {
             const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
             // End point on ring
-            const edgeX = x + Math.cos(angle) * radius;
-            const edgeY = y + Math.sin(angle) * radius;
+            const edgeX = x + Math.cos(angle) * (radius * 0.9); // Stay slightly inside
+            const edgeY = y + Math.sin(angle) * (radius * 0.9);
 
-            // Jagged
-            const midX = (x + edgeX) / 2 + Phaser.Math.Between(-15, 15);
-            const midY = (y + edgeY) / 2 + Phaser.Math.Between(-15, 15);
+            // Double Jagged for more chaotic look
+            const midX1 = x + (edgeX - x) * 0.33 + Phaser.Math.Between(-20, 20);
+            const midY1 = y + (edgeY - y) * 0.33 + Phaser.Math.Between(-20, 20);
+
+            const midX2 = x + (edgeX - x) * 0.66 + Phaser.Math.Between(-20, 20);
+            const midY2 = y + (edgeY - y) * 0.66 + Phaser.Math.Between(-20, 20);
 
             g.beginPath();
             g.moveTo(x, y);
-            g.lineTo(midX, midY);
+            g.lineTo(midX1, midY1);
+            g.lineTo(midX2, midY2);
             g.lineTo(edgeX, edgeY);
             g.strokePath();
         }
     }
     private triggerFreeze() {
         const isUnlocked = StatsHelper.isFreezeUnlocked();
-        const heatRatio = this.heatManager.getHeatRatio();
 
-        // 1. Check Unlock & Cooldown
+        // 1. Check Unlock
         if (!isUnlocked) return;
 
         const now = this.time.now;
+        const cooldownDuration = StatsHelper.getFreezeCooldown();
         const cooldownRemaining = now - this.lastFreezeTime;
-        if (cooldownRemaining < this.FREEZE_COOLDOWN) {
-            console.log(`[FREEZE] Failed: Cooldown (${((this.FREEZE_COOLDOWN - cooldownRemaining) / 1000).toFixed(1)}s)`);
+
+        if (cooldownRemaining < cooldownDuration) {
+            console.log(`[FREEZE] Failed: Cooldown (${((cooldownDuration - cooldownRemaining) / 1000).toFixed(1)}s)`);
             return;
         }
 
-        if (heatRatio < 0.75) {
-            console.log("[FREEZE] Failed: Insufficient Heat");
+        const cost = StatsHelper.getFreezeHeatCost();
+        if (this.heatManager.getHeat() < cost) {
+            console.log(`[FREEZE] Failed: Insufficient Heat (Need ${cost})`);
             return;
         }
 
-        if (this.isFreezeActive) return;
+        console.log("[FREEZE] ACTIVATED! Stack: " + (this.freezeStack + 1));
 
-        console.log("[FREEZE] ACTIVATED!");
+        // Deduct Heat
+        this.heatManager.addHeat(-cost);
+
+        // Update State
+        this.freezeStack++;
         this.isFreezeActive = true;
-        // this.lastFreezeTime = now; // MOVED TO endFreeze (User Request)
+        this.lastFreezeTime = now;
 
-        // Visuals
-        this.freezeOverlay.clear();
-
-        // 1. Pale Tint (Base)
-        this.freezeOverlay.fillStyle(0x33CCFF, 0.15); // Sky Blue
-        this.freezeOverlay.fillRect(0, 0, this.scale.width, this.scale.height);
-
-        this.tweens.add({
-            targets: this.freezeOverlay,
-            alpha: { from: 0, to: 1 },
-            duration: 800,
-            ease: 'Power2'
-        });
+        // Visuals (Update based on stack)
+        this.updateFreezeVisuals();
 
         // Audio
         musicManager.playFreezeStart();
 
-        // Slow Bullets
-        this.bulletManager.setGlobalSpeedMultiplier(this.FREEZE_SLOW_FACTOR);
+        // Slow Bullets (Multiplicative Stacking)
+        this.updateFreezeSlow();
 
-        // Timer
-        this.time.delayedCall(3000, () => {
+        // Schedule End of *this instance* of Freeze
+        const duration = StatsHelper.getFreezeDuration();
+        this.time.delayedCall(duration, () => {
             this.endFreeze();
+        });
+
+        // Schedule Cooldown Ready Sound
+        this.time.delayedCall(cooldownDuration, () => {
+            if (this.player.active) {
+                // Play "Ready" sound (Recycled Shatter Sound as requested)
+                musicManager.playFreezeShatter();
+            }
         });
     }
 
     private endFreeze() {
-        if (!this.isFreezeActive) return;
-        this.isFreezeActive = false;
-        this.lastFreezeTime = this.time.now; // Start Cooldown NOW
+        if (this.freezeStack > 0) {
+            this.freezeStack--;
 
-        console.log("[FREEZE] ENDED");
-
-        // CRITICAL FIX: Do not play shatter sound if dead (Game Over)
-        if (this.player.active) {
-            musicManager.playFreezeShatter();
-        }
-
-        this.bulletManager.setGlobalSpeedMultiplier(1.0);
-
-        this.tweens.add({
-            targets: this.freezeOverlay,
-            alpha: 0,
-            duration: 300,
-            onComplete: () => {
-                this.freezeOverlay.clear();
+            if (this.freezeStack <= 0) {
+                this.freezeStack = 0;
+                this.isFreezeActive = false;
+                console.log("[FREEZE] All Stacks Ended");
+            } else {
+                console.log(`[FREEZE] Stack Ended. Remaining: ${this.freezeStack}`);
             }
-        });
+
+            this.updateFreezeVisuals();
+            this.updateFreezeSlow();
+        }
     }
+
+    private updateFreezeVisuals() {
+        this.freezeOverlay.clear();
+        if (this.freezeStack > 0) {
+            // Darker blue based on stack
+            // Base 0.15, +0.1 per extra stack
+            const alpha = Math.min(0.6, 0.15 + (this.freezeStack - 1) * 0.15);
+            this.freezeOverlay.fillStyle(0x33CCFF, alpha);
+            this.freezeOverlay.fillRect(0, 0, this.scale.width, this.scale.height);
+
+            // Pulse animation only on first activation if needed, or re-trigger?
+            // Let's just tween alpha to the new target
+            this.tweens.add({
+                targets: this.freezeOverlay,
+                alpha: alpha, // Ensure it stays at this alpha
+                duration: 200,
+                ease: 'Power2'
+            });
+        } else {
+            this.freezeOverlay.clear();
+        }
+    }
+
+    private updateFreezeSlow() {
+        if (this.freezeStack > 0) {
+            const baseFactor = StatsHelper.getFreezeSlowFactor(); // e.g., 0.8
+            // Multiplicative: 0.8 ^ stack
+            const finalFactor = Math.pow(baseFactor, this.freezeStack);
+            this.bulletManager.setGlobalSpeedMultiplier(finalFactor);
+            console.log(`[Freeze] Speed Factor: ${finalFactor.toFixed(3)} (Base: ${baseFactor}, Stack: ${this.freezeStack})`);
+        } else {
+            this.bulletManager.setGlobalSpeedMultiplier(1.0);
+        }
+    }
+
+
 
     public changeGear(delta: number) {
         this.setGear(this.currentGear + delta);
@@ -1210,7 +1838,10 @@ export default class MainScene extends Phaser.Scene {
         this.time.paused = false;
 
         // Start Time
-        this._gameStartTime = this.time.now;
+        // FIX: Do NOT set _gameStartTime here. Leave it as -1 so the update() loop
+        // triggers the initialization latch. This ensures _gameStartEngineTime, 
+        // lastAudioEventTime, and lastPunishmentTime are all synced to the same frame time.
+        this._gameStartTime = -1;
 
         // Resume Music
         musicManager.resume();

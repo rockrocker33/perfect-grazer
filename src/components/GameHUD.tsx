@@ -12,17 +12,21 @@ interface GameHUDProps {
 }
 
 export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
-    const { score, heat, multiplier } = useGameStore();
+    const { score, heat, totalMultiplier, heatMultiplier, flashMultiplier, overloadMultiplier, iceFireMultiplier } = useGameStore();
+
+    // DEBUG HUD
+    useEffect(() => {
+        if (heat > 0) console.log(`[GameHUD] Received Heat: ${heat}`);
+    }, [heat]);
+
     const { t } = useLanguageStore();
     const [prevHeat, setPrevHeat] = useState(0);
-
     useEffect(() => {
         const prevLevel = Math.floor(prevHeat / 100);
         const currentLevel = Math.floor(heat / 100);
 
         if (currentLevel > prevLevel && currentLevel > 0) {
             // Level Up!
-            // 1. Play SFX
             musicManager.playHeatLevelUp();
         }
 
@@ -31,7 +35,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
         // Overheat Logic
         const handleOverheat = () => {
             setOverheatVisible(true);
-            musicManager.playExplosion(); // Reuse explosion or overheat sound
+            musicManager.playExplosion();
             setTimeout(() => setOverheatVisible(false), 2000);
         };
         window.addEventListener('game:overheat', handleOverheat);
@@ -60,7 +64,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                     // Poll Skills
                     if (scene.getSurvivalTime) {
                         const ms = scene.getSurvivalTime();
-                        // ... (keep logic)
                         if (ms > 0) {
                             const minutes = Math.floor(ms / 60000);
                             const seconds = Math.floor((ms % 60000) / 1000);
@@ -81,7 +84,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                         setGear(scene.currentGear);
                     }
 
-                    // Poll Gear Limits (Slow? Should be fast enough)
+                    // Poll Gear Limits
                     setGearState({
                         unlocked: StatsHelper.isGearSystemUnlocked(),
                         min: StatsHelper.getMinGear(),
@@ -96,7 +99,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
             if (reqRef.current) cancelAnimationFrame(reqRef.current);
         };
     }, [gameRef]);
-
     return (
         <div className="absolute top-0 left-0 w-full pointer-events-none p-4 flex justify-between items-start font-mono">
             {/* Score & Multiplier */}
@@ -105,11 +107,33 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                     {score.toLocaleString()}
                 </div>
                 {StatsHelper.getMaxHeat() > 0 && (
-                    <div className={clsx(
-                        "text-2xl font-bold px-2 py-0.5 rounded transition-colors duration-300",
-                        multiplier > 1 ? "bg-yellow-500 text-black" : "bg-gray-800 text-gray-400"
-                    )}>
-                        x{multiplier.toFixed(1)}
+                    <div className="flex flex-col gap-0.5 items-start">
+                        {/* Final Total */}
+                        <div className={clsx(
+                            "text-2xl font-bold px-2 py-0.5 rounded transition-colors duration-300 mb-1",
+                            totalMultiplier > 1 ? "bg-yellow-500 text-black" : "bg-gray-800 text-gray-400"
+                        )}>
+                            x{totalMultiplier.toFixed(2)}
+                        </div>
+
+                        {/* Breakdown */}
+                        <div className="flex gap-2 text-xs font-bold uppercase tracking-tight opacity-90">
+                            {heatMultiplier > 1.0 && (
+                                <span className="bg-red-900/80 text-red-200 px-1.5 py-0.5 rounded border border-red-700/50">
+                                    Heat x{heatMultiplier.toFixed(1)}
+                                </span>
+                            )}
+                            {flashMultiplier > 1.0 && (
+                                <span className="bg-cyan-900/80 text-cyan-200 px-1.5 py-0.5 rounded border border-cyan-700/50">
+                                    Flash Combo x{flashMultiplier.toFixed(1)}
+                                </span>
+                            )}
+                            {overloadMultiplier > 1.0 && (
+                                <span className="bg-purple-900/80 text-purple-200 px-1.5 py-0.5 rounded border border-purple-700/50">
+                                    Overload x{overloadMultiplier.toFixed(1)}
+                                </span>
+                            )}
+                        </div>
                     </div>
                 )}
             </div>
@@ -118,7 +142,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
             <div className="absolute top-4 left-1/2 -translate-x-1/2 text-center pointer-events-none">
                 {overheatVisible && (
                     <div className="absolute top-20 left-1/2 -translate-x-1/2 text-6xl font-black text-red-600 italic tracking-tighter animate-ping whitespace-nowrap z-50 drop-shadow-[0_0_10px_rgba(255,0,0,1)]">
-                        OVER HEAT
+                        {t.hud.overload}
                     </div>
                 )}
                 <div className="text-xl text-cyan-400 font-bold tracking-widest opacity-80">{t.hud.survivalTime}</div>
@@ -164,17 +188,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                                             className={clsx(
                                                 "absolute inset-0 origin-left",
                                                 transitionClass,
-                                                // Distinct 9-Segment Gradient (White -> Yellow -> Orange -> Red)
-                                                i === 0 ? "bg-gradient-to-r from-cyan-50 via-white to-yellow-100" :     // 1: Start (Cool White)
-                                                    i === 1 ? "bg-gradient-to-r from-yellow-100 to-yellow-200" :             // 2: White -> Light Yellow
-                                                        i === 2 ? "bg-gradient-to-r from-yellow-200 to-yellow-300" :             // 3: Light Yellow
-                                                            i === 3 ? "bg-gradient-to-r from-yellow-300 to-yellow-400" :             // 4: Yellow
-                                                                i === 4 ? "bg-gradient-to-r from-yellow-400 to-orange-400" :             // 5: Yellow -> Orange
-                                                                    i === 5 ? "bg-gradient-to-r from-orange-400 to-orange-500" :             // 6: Orange
-                                                                        i === 6 ? "bg-gradient-to-r from-orange-500 to-red-400" :                // 7: Orange -> Red
-                                                                            i === 7 ? "bg-gradient-to-r from-red-500 to-red-600" :                   // 8: Red
-                                                                                i === 8 ? "bg-gradient-to-r from-red-600 to-red-800" :                   // 9: Deep Red
-                                                                                    "bg-gradient-to-r from-red-900 to-black animate-pulse"         // 10+: OVERLOAD (Dark Red)
+                                                // Distinct Gradient (Yellow -> Orange -> Red -> Deep Red -> Purple)
+                                                i === 0 ? "bg-gradient-to-r from-yellow-300 to-yellow-400" :             // 1: Yellow
+                                                    i === 1 ? "bg-gradient-to-r from-yellow-400 to-orange-300" :             // 2: Yellow -> Orange
+                                                        i === 2 ? "bg-gradient-to-r from-orange-300 to-orange-500" :             // 3: Orange
+                                                            i === 3 ? "bg-gradient-to-r from-orange-500 to-red-400" :                // 4: Orange -> Red
+                                                                i === 4 ? "bg-gradient-to-r from-red-400 to-red-500" :                   // 5: Red
+                                                                    i === 5 ? "bg-gradient-to-r from-red-500 to-red-600" :                   // 6: Red
+                                                                        i === 6 ? "bg-gradient-to-r from-red-600 to-red-700" :                   // 7: Deep Red
+                                                                            i === 7 ? "bg-gradient-to-r from-red-700 to-red-900" :                   // 8: Deep Red
+                                                                                i === 8 ? "bg-gradient-to-r from-red-900 to-purple-900" :                // 9: Red -> Purple
+                                                                                    "bg-gradient-to-r from-purple-600 to-purple-950 animate-pulse" // 10+: OVERLOAD (Deep Purple)
                                             )}
                                             style={{
                                                 transform: `scaleX(${fillRatio})`,
@@ -189,26 +213,30 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                     </>
                 ) : (
                     <div className="text-right text-gray-500 font-mono text-sm tracking-widest mt-6">
-                        HEAT SYSTEM OFFLINE
+                        {t.hud.heatOffline}
                     </div>
                 )}
 
 
                 {/* Overcharge / Status Text */}
-                <div className="h-4 text-right">
-                    {/* Overcharge / Status Text */}
-                    <div className="h-4 text-right">
-                        {heat >= 900 && StatsHelper.isOverloadUnlocked() && (
-                            <span className="text-xs font-bold text-red-600 animate-pulse tracking-widest">
-                                {'>>>'} SYSTEM OVERLOAD {'<<<'}
-                            </span>
-                        )}
-                        {heat >= 800 && heat < 900 && StatsHelper.getMaxHeat() >= 800 && (
-                            <span className="text-xs font-bold text-pink-500 animate-pulse tracking-widest">
-                                {'>>>'} MAXIMUM OVERDRIVE {'<<<'}
-                            </span>
-                        )}
-                    </div>
+                <div className="h-4 text-right flex justify-end gap-2 items-center">
+                    {/* Ice & Fire Multiplier */}
+                    {iceFireMultiplier > 1.0 && (
+                        <span className="text-xs font-bold text-cyan-400 border border-cyan-500/50 px-1 rounded animate-pulse">
+                            Ice & Fire x{iceFireMultiplier.toFixed(1)}
+                        </span>
+                    )}
+
+                    {heat >= 900 && StatsHelper.isOverloadUnlocked() && (
+                        <span className="text-xs font-bold text-red-600 animate-pulse tracking-widest">
+                            {t.hud.overload}
+                        </span>
+                    )}
+                    {heat >= 800 && heat < 900 && StatsHelper.getMaxHeat() >= 800 && (
+                        <span className="text-xs font-bold text-pink-500 animate-pulse tracking-widest">
+                            {t.hud.overdrive}
+                        </span>
+                    )}
                 </div>
             </div>
 
@@ -218,7 +246,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                 {gearState.unlocked && (
                     <div className="flex flex-col gap-1 items-start bg-black/40 p-2 rounded border border-white/5 backdrop-blur-sm pointer-events-auto cursor-pointer hover:bg-black/60 transition-colors">
                         <div className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tighter">
-                            <Gauge size={10} /> Speed Gear
+                            <Gauge size={10} /> {t.hud.speedGear}
                         </div>
                         <div className="flex gap-1.5 h-3 items-end">
                             {[1, 2, 3, 4, 5].map(g => {
@@ -252,7 +280,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                 {/* Skill Icons */}
                 {freezeState.unlocked && (
                     <SkillIcon
-                        label="Freeze"
+                        label={t.hud.skillFreeze}
                         icon={<Snowflake size={24} />}
                         cooldownTotal={freezeState.total}
                         lastUsed={freezeState.lastUsed}

@@ -1,25 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
-import { Play, RotateCcw, Home, Star, ArrowUpCircle, FastForward, Triangle, Keyboard } from 'lucide-react';
+import { Play, RotateCcw, Home, Star, ArrowUpCircle, Triangle, Square, Pentagon, Keyboard } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 
+import { StatsHelper } from '../game/data/StatsHelper';
+
 // --- CONFIG ---
-const SCORE_TO_RESOURCE_RATE = 100; // 100 Score = 1 Resource
-const ANIMATION_DURATION = 2000; // 2 Seconds for Time
 const TICK_INTERVAL = 50; // Audio tick rate
 
 interface SettlementScreenProps {
     survivalTimeMs: number;
     survivalScore: number;
     grazeScore: number;
+    plasmaScore?: number; // Optional
     onRetry: () => void;
     onMainMenu: () => void;
     onUpgrade: () => void; // Go to Tech Tree
     onNextLevel?: () => void; // Optional if exists
     isNewRecord?: boolean;
     isNewTimeRecord?: boolean;
+    initialSkipped?: boolean;
 }
 
 // Helper for Time Formatting
@@ -34,15 +36,17 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     survivalTimeMs,
     survivalScore,
     grazeScore,
+    plasmaScore = 0,
     onRetry,
     onMainMenu,
     onUpgrade,
     onNextLevel,
     isNewRecord,
-    isNewTimeRecord
+    isNewTimeRecord,
+    initialSkipped = false
 }) => {
     const { t } = useLanguageStore();
-    const [isSkipped, setIsSkipped] = useState(false);
+    const [isSkipped, setIsSkipped] = useState(initialSkipped);
 
     // Animation States (0 to 1 progress)
     const [timeProgress, setTimeProgress] = useState(0);
@@ -56,15 +60,62 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     const lastTickTime = useRef(0);
 
     // Calculated Finals
-    const totalScore = survivalScore + grazeScore;
-    const resourcesGained = Math.floor(totalScore / SCORE_TO_RESOURCE_RATE);
+    const totalScore = survivalScore + grazeScore + plasmaScore;
+
+    // Check if Data Collection is Unlocked (Data Extractor Node)
+    // If not unlocked, resources gained is 0
+    // Check if Data Collection is Unlocked (Data Extractor Node)
+    // If not unlocked, resources gained is 0
+    // Check if Data Collection is Unlocked (Data Extractor Node)
+    const isDataUnlocked = React.useMemo(() => StatsHelper.isDataCollectionUnlocked(), []);
+    const isYellowUnlocked = React.useMemo(() => StatsHelper.isYellowDataUnlocked(), []);
+    const isRedUnlocked = React.useMemo(() => StatsHelper.isRedDataUnlocked(), []);
+
+    // Dynamic Conversion Rates
+    const conversionRate = React.useMemo(() => StatsHelper.getDataConversionRate(), []);
+    const yellowRate = React.useMemo(() => StatsHelper.getYellowConversionRate(), []);
+    const redRate = React.useMemo(() => StatsHelper.getRedConversionRate(), []);
+
+    // Resource Calculation
+    const { redGained, yellowGained, blueGained } = React.useMemo(() => {
+        if (!isDataUnlocked) return { redGained: 0, yellowGained: 0, blueGained: 0 };
+
+        let remaining = totalScore;
+        let r = 0, y = 0, b = 0;
+
+        // 1. RED (Dynamic Rate, Base 1,000,000)
+        if (isRedUnlocked) {
+            r = Math.floor(remaining / redRate);
+            remaining %= redRate;
+        }
+
+        // 2. YELLOW (Dynamic Rate, Base 10,000)
+        if (isYellowUnlocked) {
+            y = Math.floor(remaining / yellowRate);
+            remaining %= yellowRate;
+        }
+
+        // 3. BLUE (Variable Rate, e.g. 100)
+        b = Math.floor(remaining / conversionRate);
+
+        // Pity System: If player got 0 resources total, give 1 Blue as consolation
+        if (r === 0 && y === 0 && b === 0) {
+            b = 1;
+        }
+
+        return { redGained: r, yellowGained: y, blueGained: b };
+    }, [isDataUnlocked, isYellowUnlocked, isRedUnlocked, conversionRate, yellowRate, redRate, totalScore]);
 
     // Derived Display Values
     const displayTime = isSkipped ? survivalTimeMs : Math.floor(survivalTimeMs * timeProgress);
     const displaySurvivalScore = isSkipped ? survivalScore : Math.floor(survivalScore * scoreProgress);
     const displayGrazeScore = isSkipped ? grazeScore : Math.floor(grazeScore * scoreProgress);
+    const displayPlasmaScore = isSkipped ? plasmaScore : Math.floor(plasmaScore * scoreProgress);
     const displayTotalScore = isSkipped ? totalScore : Math.floor(totalScore * scoreProgress);
-    const displayResources = isSkipped ? resourcesGained : Math.floor(resourcesGained * resourceProgress);
+
+    const displayResourcesBlue = isSkipped ? blueGained : Math.floor(blueGained * resourceProgress);
+    const displayResourcesYellow = isSkipped ? yellowGained : Math.floor(yellowGained * resourceProgress);
+    const displayResourcesRed = isSkipped ? redGained : Math.floor(redGained * resourceProgress);
 
     // Star Logic (30s Bronze, 60s Silver, 90s Gold)
     const starsEarned = React.useMemo(() => {
@@ -162,7 +213,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     musicManager.playPowerUp();
                     resourceChimePlayed = true;
                     // Finalize Res
-                    useGameSaveStore.getState().addResearchPoints(resourcesGained);
+                    resourceChimePlayed = true;
                 }
                 return; // Stop Loop
             }
@@ -172,14 +223,18 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
         frameId = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(frameId);
-    }, [isSkipped]); // Run once on mount (unless skipped changes)
+    }, [isSkipped]);
 
 
     // Navigation Refs
+    const nextTrackRef = useRef<HTMLButtonElement>(null);
     const upgradeRef = useRef<HTMLButtonElement>(null);
     const retryRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLButtonElement>(null);
-    const [navIndex, setNavIndex] = useState(0); // 0: Upgrade, 1: Retry, 2: Menu
+
+    // 0: Next Track (Optional), 1: Upgrade, 2: Retry, 3: Menu
+    // If no Next Track, strictly start at 1.
+    const [navIndex, setNavIndex] = useState(onNextLevel ? 0 : 1);
 
     // Handle Skip
     const handleSkip = () => {
@@ -201,52 +256,74 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
             // NAVIGATION Logic (Only when DONE)
             if (phase === 'DONE') {
+                const minIndex = onNextLevel ? 0 : 1;
+                const maxIndex = 3;
+
                 if (e.code === 'ArrowUp' || e.code === 'KeyW') {
                     e.preventDefault();
-                    setNavIndex(prev => Math.max(0, prev - 1));
+                    setNavIndex(prev => Math.max(minIndex, prev - 1));
                     musicManager.playUISwipe();
                 } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
                     e.preventDefault();
-                    setNavIndex(prev => Math.min(2, prev + 1));
+                    setNavIndex(prev => Math.min(maxIndex, prev + 1));
                     musicManager.playUISwipe();
+                } else if (e.code === 'Enter' || e.code === 'Space') {
+                    // Trigger click on focused element to ensure consistency
+                    if (navIndex === 0 && onNextLevel) nextTrackRef.current?.click();
+                    if (navIndex === 1) {
+                        upgradeRef.current?.click();
+                    }
+                    if (navIndex === 2) retryRef.current?.click();
+                    if (navIndex === 3) menuRef.current?.click();
                 }
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [phase, onNextLevel, navIndex]);
+
+    // SETTLEMENT TUTORIAL POPUP
+    const [showGuide, setShowGuide] = useState(false);
+
+    useEffect(() => {
+        if (phase === 'DONE') {
+            const { tutorials, markTutorialSeen } = useGameSaveStore.getState();
+            if (!tutorials.settlementGuideSeen) {
+                // Delay slightly to let animations finish visually
+                setTimeout(() => {
+                    setShowGuide(true);
+                    markTutorialSeen('settlementGuideSeen');
+                    // Force focus on Upgrade
+                    setNavIndex(1);
+                }, 500);
+            }
+        }
     }, [phase]);
 
     // Focus Effect
     useEffect(() => {
-        if (phase === 'DONE') {
-            if (navIndex === 0) upgradeRef.current?.focus();
-            if (navIndex === 1) retryRef.current?.focus();
-            if (navIndex === 2) menuRef.current?.focus();
+        if (phase === 'DONE' && !showGuide) {
+            if (navIndex === 0) nextTrackRef.current?.focus();
+            if (navIndex === 1) upgradeRef.current?.focus();
+            if (navIndex === 2) retryRef.current?.focus();
+            if (navIndex === 3) menuRef.current?.focus();
         }
-    }, [navIndex, phase]);
-
-    // Add resources ONCE when reaching DONE (either naturally or skipped)
-    useEffect(() => {
-        if (phase === 'DONE') {
-            // Check if we already added? 
-            // Actually, strict mode might fire this twice. 
-            // Ideally, we move this logic to 'onExit' or just accept it for now.
-            // A clearer way: The 'useEffect' dependency on 'phase' handles the natural end.
-            // The 'handleSkip' sets skipped=true -> triggers cleanup of loop -> sets phase DONE.
-            // So we add a distinct useEffect for phase===DONE.
-        }
-    }, [phase]);
+    }, [navIndex, phase, showGuide]);
 
     // One-time Resource Add Ref to prevent double-add in React Strict Mode
     const resourcesAddedRef = useRef(false);
     useEffect(() => {
         if (phase === 'DONE' && !resourcesAddedRef.current) {
-            useGameSaveStore.getState().addResearchPoints(resourcesGained);
+            // Add all resources
+            useGameSaveStore.getState().addResources('blue', blueGained);
+            useGameSaveStore.getState().addResources('yellow', yellowGained);
+            useGameSaveStore.getState().addResources('red', redGained);
+
             resourcesAddedRef.current = true;
-            console.log(`[Settlement] Added ${resourcesGained} Resources.`);
+            console.log(`[Settlement] Added B:${blueGained} Y:${yellowGained} R:${redGained}`);
         }
-    }, [phase, resourcesGained]);
+    }, [phase, blueGained, yellowGained, redGained]);
 
     return (
         <div
@@ -259,17 +336,17 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                 <div className="absolute top-0 bottom-0 left-0 w-1 bg-gradient-to-b from-cyan-500/0 via-cyan-500/50 to-cyan-500/0" />
 
                 <h1 className="text-6xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 mb-12 tracking-tighter">
-                    SETTLEMENT
+                    {t.settlement.title}
                 </h1>
 
                 {/* SURVIVAL TIME / STARS */}
                 <div className="mb-12 relative">
                     <div className="flex items-center gap-4 mb-2">
-                        <span className="text-gray-500 font-mono tracking-widest text-sm">SURVIVAL TIME</span>
+                        <span className="text-gray-500 font-mono tracking-widest text-sm">{t.settlement.survivalTime}</span>
                         {/* NEW TIME RECORD BADGE */}
                         {isNewTimeRecord && (phase === 'TIME' || phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
                             <span className="bg-yellow-500 text-black font-black text-[10px] px-2 py-0.5 rounded shadow shadow-yellow-500/50 animate-bounce transform -rotate-12">
-                                NEW
+                                {t.settlement.newRecord}
                             </span>
                         )}
                     </div>
@@ -300,20 +377,31 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                 {/* SCORE BREAKDOWN */}
                 <div className="space-y-4 mb-12">
                     <div className="flex justify-between items-end border-b border-gray-800 pb-2">
-                        <span className="text-gray-400 font-mono">SURVIVAL SCORE</span>
+                        <span className="text-gray-400 font-mono">{t.settlement.survivalScore}</span>
                         <span className="text-2xl font-mono text-white">{displaySurvivalScore.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between items-end border-b border-gray-800 pb-2">
-                        <span className="text-gray-400 font-mono">GRAZE SCORE</span>
-                        <span className="text-2xl font-mono text-pink-400">{displayGrazeScore.toLocaleString()}</span>
-                    </div>
+                    {grazeScore > 0 && (
+                        <div className="flex justify-between items-end border-b border-gray-800 pb-2">
+                            <span className="text-gray-400 font-mono">{t.settlement.grazeScore}</span>
+                            <span className="text-2xl font-mono text-pink-400">{displayGrazeScore.toLocaleString()}</span>
+                        </div>
+                    )}
+                    {/* PLASMA SCORE (Conditional) */}
+                    {plasmaScore > 0 && (
+                        <div className="flex justify-between items-end border-b border-gray-800 pb-2 animate-fade-in">
+                            <span className="text-yellow-400/80 font-mono glow-yellow">{t.settlement.plasmaScore}</span>
+                            <span className="text-2xl font-mono text-yellow-400 font-bold drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">
+                                {displayPlasmaScore.toLocaleString()}
+                            </span>
+                        </div>
+                    )}
                     <div className="flex justify-between items-end pt-2 relative">
                         <div className="flex flex-col">
-                            <span className="text-cyan-500 font-bold font-mono text-lg">TOTAL SCORE</span>
+                            <span className="text-cyan-500 font-bold font-mono text-lg">{t.settlement.totalScore}</span>
                             {/* NEW RECORD BADGE - Adjusted Position (-top-4 to move down) */}
                             {isNewRecord && (phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
                                 <span className="absolute -top-4 -left-8 bg-yellow-500 text-black font-black text-xs px-2 py-1 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform -rotate-12">
-                                    NEW
+                                    {t.settlement.newRecord}
                                 </span>
                             )}
                         </div>
@@ -327,19 +415,47 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     phase === 'RESOURCE' || phase === 'DONE' ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
                 )}>
                     <div className="flex justify-between items-center mb-2">
-                        <span className="text-sm font-mono text-blue-200">SCORE CONVERSION ({SCORE_TO_RESOURCE_RATE}:1)</span>
+                        <span className="text-sm font-mono text-blue-200">{t.settlement.scoreConversion}</span>
                         <span className="text-xs text-blue-400 font-bold animate-pulse">
-                            {phase === 'RESOURCE' ? "EXTRACTING DATA..." : "EXTRACTION COMPLETE"}
+                            {phase === 'RESOURCE' ? t.settlement.extracting : t.settlement.complete}
                         </span>
                     </div>
-                    <div className="flex items-center gap-4 text-cyan-400">
-                        {/* Blue Triangle Icon */}
-                        <div className="relative">
-                            <Triangle size={32} className="fill-cyan-400 text-cyan-400" />
-                            <div className="absolute inset-0 bg-cyan-400 blur-md opacity-50" />
+
+                    <div className="flex flex-col gap-2">
+                        {/* RED (Expert) */}
+                        {isRedUnlocked && (
+                            <div className="flex items-center gap-4 text-red-400">
+                                <div className="relative">
+                                    <Pentagon size={24} className="fill-red-500 text-red-500" />
+                                    <div className="absolute inset-0 bg-red-400 blur-md opacity-50" />
+                                </div>
+                                <span className="text-2xl font-black">{displayResourcesRed}</span>
+                                <span className="font-mono text-white text-sm">RED ({redRate}:1)</span>
+                            </div>
+                        )}
+
+                        {/* YELLOW (Advanced) */}
+                        {isYellowUnlocked && (
+                            <div className="flex items-center gap-4 text-yellow-400">
+                                <div className="relative">
+                                    <Square size={24} className="fill-yellow-500 text-yellow-500 rotate-45" />
+                                    <div className="absolute inset-0 bg-yellow-400 blur-md opacity-50" />
+                                </div>
+                                <span className="text-2xl font-black">{displayResourcesYellow}</span>
+                                <span className="font-mono text-white text-sm">YEL ({yellowRate}:1)</span>
+                            </div>
+                        )}
+
+                        {/* BLUE (Standard) */}
+                        <div className="flex items-center gap-4 text-cyan-400">
+                            {/* Blue Triangle Icon */}
+                            <div className="relative">
+                                <Triangle size={32} className="fill-cyan-400 text-cyan-400" />
+                                <div className="absolute inset-0 bg-cyan-400 blur-md opacity-50" />
+                            </div>
+                            <span className="text-4xl font-black">{displayResourcesBlue}</span>
+                            <span className="font-mono text-white text-lg">{t.settlement.blueData} ({conversionRate}:1)</span>
                         </div>
-                        <span className="text-4xl font-black">{displayResources}</span>
-                        <span className="font-mono text-white text-lg">BLUE DATA</span>
                     </div>
                 </div>
             </div>
@@ -350,24 +466,28 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                 {phase !== 'DONE' && (
                     <div className="absolute top-12 right-12 flex items-center gap-2 text-gray-600 animate-pulse">
                         <Keyboard size={16} />
-                        <span className="text-xs font-mono">PRESS ANY KEY TO SKIP</span>
+                        <span className="text-xs font-mono">{t.settlement.skip}</span>
                     </div>
                 )}
 
-                {/* NEXT LEVEL (Conditional) */}
+                {/* NEXT TRACK (Conditional) */}
                 {onNextLevel && phase === 'DONE' && (
                     <button
-                        onMouseEnter={() => musicManager.playUISwipe()}
+                        ref={nextTrackRef}
+                        onMouseEnter={() => { if (phase === 'DONE') setNavIndex(0); musicManager.playUISwipe(); }}
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
                             onNextLevel();
                         }}
-                        className="w-80 group relative px-8 py-6 bg-cyan-900/30 border border-cyan-500/50 hover:bg-cyan-800/50 hover:border-cyan-400 text-cyan-400 rounded-xl transition-all hover:scale-105 mb-8 overflow-hidden hover:shadow-[0_0_30px_rgba(34,211,238,0.3)]"
+                        className={clsx(
+                            "w-80 group relative px-8 py-6 bg-cyan-900/30 border border-cyan-500/50 hover:bg-cyan-800/50 hover:border-cyan-400 text-cyan-400 rounded-xl transition-all hover:scale-105 mb-8 overflow-hidden hover:shadow-[0_0_30px_rgba(34,211,238,0.3)] focus:outline-none",
+                            navIndex === 0 ? "ring-4 ring-cyan-400 scale-105" : ""
+                        )}
                     >
                         <div className="absolute inset-0 bg-cyan-500/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 skew-x-12" />
                         <span className="text-2xl font-black italic flex items-center justify-center gap-4">
-                            NEXT LEVEL
+                            {t.settlement.nextTrack}
                             <Play size={24} className="fill-current" />
                         </span>
                     </button>
@@ -376,7 +496,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                 {/* UPGRADE BUTTON - PRIMARY CTA */}
                 <button
                     ref={upgradeRef}
-                    onMouseEnter={() => { if (phase === 'DONE') setNavIndex(0); musicManager.playUISwipe(); }}
+                    onMouseEnter={() => { if (phase === 'DONE') setNavIndex(1); musicManager.playUISwipe(); }}
                     onClick={(e) => {
                         e.stopPropagation();
                         musicManager.playMenuConfirm();
@@ -388,17 +508,17 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                             ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-lg cursor-pointer"
                             : "bg-gray-800 scale-90 opacity-50 cursor-not-allowed grayscale",
                         // Focus State
-                        phase === 'DONE' && navIndex === 0 ? "ring-4 ring-white scale-110 z-10" : ""
+                        phase === 'DONE' && navIndex === 1 ? "ring-4 ring-white scale-110 z-10" : ""
                     )}
                     disabled={phase !== 'DONE'}
                 >
                     <div className="flex items-center gap-3">
                         <ArrowUpCircle size={32} className="text-white group-hover:animate-bounce" />
-                        <span className="text-3xl font-black italic text-white tracking-widest">UPGRADE</span>
+                        <span className="text-3xl font-black italic text-white tracking-widest">{t.settlement.upgrade}</span>
                     </div>
                     {phase === 'DONE' && (
                         <span className="text-xs font-mono text-indigo-200 uppercase tracking-[0.2em] group-hover:text-white">
-                            Spend Resources
+                            {t.settlement.spendResources}
                         </span>
                     )}
                 </button>
@@ -412,7 +532,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                 )}>
                     <button
                         ref={retryRef}
-                        onMouseEnter={() => { setNavIndex(1); musicManager.playUISwipe(); }}
+                        onMouseEnter={() => { setNavIndex(2); musicManager.playUISwipe(); }}
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
@@ -420,16 +540,16 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         }}
                         className={clsx(
                             "w-64 px-6 py-3 border hover:border-white hover:bg-white/5 text-gray-400 hover:text-white rounded-lg transition-colors flex items-center justify-center gap-3 focus:outline-none",
-                            navIndex === 1 ? "border-white bg-white/10 text-white ring-2 ring-white/50" : "border-gray-700"
+                            navIndex === 2 ? "border-white bg-white/10 text-white ring-2 ring-white/50" : "border-gray-700"
                         )}
                     >
                         <RotateCcw size={18} />
-                        <span className="font-mono font-bold">RETRY LEVEL</span>
+                        <span className="font-mono font-bold">{t.settlement.retry}</span>
                     </button>
 
                     <button
                         ref={menuRef}
-                        onMouseEnter={() => { setNavIndex(2); musicManager.playUISwipe(); }}
+                        onMouseEnter={() => { setNavIndex(3); musicManager.playUISwipe(); }}
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
@@ -437,11 +557,11 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         }}
                         className={clsx(
                             "w-64 px-6 py-3 hover:bg-red-500/10 text-gray-600 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm focus:outline-none",
-                            navIndex === 2 ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
+                            navIndex === 3 ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
                         )}
                     >
                         <Home size={16} />
-                        <span className="font-mono">ABORT TO MENU</span>
+                        <span className="font-mono">{t.settlement.abort}</span>
                     </button>
                 </div>
             </div>

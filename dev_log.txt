@@ -1,5 +1,83 @@
 # 開發日誌
 
+## 2026-01-21
+### 暫停選單與輸入修正 (Pause Menu & Input Fixes)
+- **輸入衝突 (Input Conflict)**: 修復了 `PauseMenu` 中確認視窗 (Confirmation Modal) 開啟時，背景選單仍會接收鍵盤輸入並執行導航的問題。現在視窗開啟時會鎖定背景輸入。
+- **本地化 (Localization)**: 補上了暫停選單中確認視窗「取消」按鈕的翻譯 (Cancel -> 取消)。
+
+### 音訊系統強化 (Audio System Hardening)
+- **啟動警告 (AudioContext Warning)**: 解決了 "AudioContext was not allowed to start" 的瀏覽器警告。
+  - **因應**: 在 `MusicManager` 加入了更穩健的 `init` 錯誤處理與 `ensureReady` 機制。
+  - **實作**: 確保在主選單 (MainMenu) 的按鈕互動 (User Gesture) 時才呼叫音頻啟動，防止被瀏覽器阻擋。
+
+### 遊戲流暢度與邏輯修正 (Game Flow & Logic Fixes)
+- **重新開始 Bug (Restart Bug)**: 修正了遊戲重新開始 (`Restart`) 後，生存時間與計時器未歸零的問題。
+  - **修正**: 在 `MainScene.create()` 中強制重置累積暫停時間 (`_accPausedTime`) 與相關計時器。
+- **離開遊戲邏輯 (Exit to Settlement)**:
+  - **新流程**: 修改了「離開遊戲 (Exit Game)」的行為。現在選擇離開後，會直接觸發當前的結算畫面 (Settlement Screen) 並結算得分，而非直接返回主選單。
+  - **Bug 修正**: 移除了 `GameCanvas` 中與結算邏輯衝突的舊監聽器，解決了無法進入結算畫面的 Race Condition。
+
+## 2026-01-20
+### Flash Combo 系統重製 (Flash Combo Rework)
+- **機制更新**: 將原本的擴散圓環判定改為縮圈觸發。Flash 瞬移後的無敵時間結束前 0.25秒會出現縮圈提示，縮圈結束後生成持續 0.5秒 的「黃金光球」。
+- **觸發條件**: 玩家必須在黃金光球存在的 0.5秒 內進行 Graze 才能觸發 Flash Combo。
+- **視覺強化**: 成功觸發 Flash Combo 時，瞬移原點會出現金色的十字星芒 (Cross Star) 與金色光束特效，並播放清脆的 "Ding" 成功音效。
+
+### 視覺與特效優化 (Visual & VFX Polish)
+- **Plasma 雷電**: 強化了 Plasma 啟動時的雷電特效，增加線條粗細與亮度 (Neon Purple)，並加入清晰的紫色外環與內發光。
+- **Sniper 警告**: 將 Sniper 的警告標示優化為加粗的 Arial Black 字體，並調整閃爍頻率至 250ms，提升危機感。
+- **黃金光球 (Gold Orb)**: 優化了光球的生成動畫 (由小變大) 與飛行軌跡 (停滯 0.3秒 後直線飛向玩家)，並修復了光球偶爾會卡在空中的問題。
+- **HUD 顯示**: 調整了熱度量條 (Heat Gauge) 的顯示邏輯，確保第一條顯示 0-100%，後續顯示 Full，過載條顯示相對百分比。
+
+### 系統功能與修正 (System Features & Fixes)
+- **自動暫停**: 實作了視窗失去焦點 (Blur) 時的自動暫停功能，並確保暫停選單能正確呼叫。
+- **Freeze 技能**: 修正了 Freeze 技能的熱度消耗與解鎖綁定，現在消耗與觸發門檻皆統一為 70 Heat，並綁定 L 鍵。
+- **Bug 修正**:
+  - 修復了 `MainScene` 與 `SettlementScreen` 中的 Retry 崩潰問題。
+  - 修復了音效播放時的 Race Condition 導致的崩潰。
+  - 修正了 Data Node 無法獲取的配置錯誤，將其替換為 Blue Orbs。
+  - 新增了關卡編輯器的 JSON 導出功能。
+
+### 分數與倍率系統 (Scoring & Multipliers)
+- **倍率計算**: 重構倍率系統為乘算機制 (Total = Heat x Flash x Overload)。
+- **HUD 更新**: HUD 現在會顯示總倍率，並在各別倍率生效時顯示對應的 Badge (Flash x1.5, Overload x2.0)。
+- **結算細項**: 結算畫面新增了 Plasma Score 的獨立顯示。
+
+### 數據節點與教學 (Data Node & Tutorials)
+- **Data Extractor**: 新增並實裝了 `Data Extractor` 技能節點 (0消耗)，作為資源獲取的前置條件。
+- **教學引導**: 新增了針對 Settlement (指向升級) 與 Star Map (指向 Data Extractor) 的教學引導視窗。
+
+### 後續優化與修正 (Follow-up Polish & Fixes)
+- **暫停系統 (Pause System)**:
+  - **完全靜音**: 改寫了暫停邏輯，使用 `AudioContext.suspend()` 確保暫停時所有音樂與音效 (包含 Native Audio) 皆完全停止。
+  - **計時修正**: 修正了生存時間 (Survival Time) 的計算方式，改用引擎時間並扣除暫停時長，解決了暫停時時間仍繼續累積的 Bug。
+  - **操作優化**: 新增 `TAB` 鍵暫停功能，並支援 `J` / `Space` / `Enter` 鍵確認選單。
+- **Plasma 技能**:
+  - **光球收集**: 修正了黃金光球 (Gold Orb) 在高速飛行時會穿透玩家或黏在身上 (Tunneling) 的物理問題，加入距離強制收集判定。
+  - **分數顯示**: 修復了結算畫面 (Settlement) 漏接 Plasma Score 的問題，並優化 UI (Graze Score 為 0 時自動隱藏)。
+
+## 2026-01-15
+### 推進系統 (Progression System)
+- **過關判定**: 在關卡編輯器及配置檔中新增 `clearScore` (Clear Score) 設定。若玩家總分 (Survival + Graze) 超過此分數，則視為過關。
+- **自動解鎖**: 實作關卡自動解鎖邏輯。當清掉目前關卡 (例如 `01.`) 後，系統會自動搜尋並解鎖下一首編號的關卡 (例如 `02.`)。
+- **介面整合**:
+  - **Music Select**: 音樂選單現在會根據解鎖進度隱藏未解鎖的關卡 (除匯入曲外)。
+  - **Settlement**: 結算畫面新增 "NEXT LEVEL" 按鈕，達成條件後可直接進入下一關。
+
+### 遊戲模式與編輯器
+- **死亡模式 (Death Mode)**: 實作 "Death Mode" (Endless Ramp) 設定。
+  - **參數**: 可在編輯器中設定 `Start Time` (啟動時間) 與 `Ramp Rate` (增長率)。
+  - **機制**: 時間達到後，彈幕上限 (Cap) 會以指定速率無限增長，提供極限挑戰。
+- **關卡編輯器**: 在編輯器介面新增 "Level Settings" 區塊，整合 Clear Score 與 Death Mode 參數設定。
+
+### 系統優化與修正
+- **狀態管理**: 修復了 `GameSaveStore` 中 `unlockTrack` 函數遺失導致的 Crash 問題。
+- **流程體驗**:
+  - 修復了進入升級選單後返回結算畫面時，分數動畫重複播放的問題。
+  - 修復了返回後 "RETRY" 按鈕失效的問題。
+  - 優化了 "NEXT LEVEL" 按鈕的狀態保存，確保在查看升級後回來按鈕依然存在。
+  - 修正了在 "Press Any Key" 等待畫面中移動 (WASD) 會導致分數重置的邏輯錯誤。
+
 ## 2025-12-29
 ### 核心系統
 - **音樂系統 (Music V3)**: 修復了程序化音樂引擎的啟動邏輯，解決了重啟遊戲後音樂無法播放的競態條件問題 (Race Condition)。

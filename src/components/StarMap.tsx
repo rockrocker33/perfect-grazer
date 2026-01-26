@@ -36,35 +36,144 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const [hoveredNodeId, setHoveredNodeId] = React.useState<string | null>(null);
     const [confirmNode, setConfirmNode] = React.useState<StarNode | null>(null);
     const [editingNode, setEditingNode] = React.useState<StarNode | null>(null);
-    const [editingLevel, setEditingLevel] = React.useState<number>(0); // 0-based index for Level 1, 2, 3...
+    const [editingLevel, setEditingLevel] = React.useState<number>(0);
     const [zoom, setZoom] = React.useState(1.0);
     const [tutorialInfo, setTutorialInfo] = React.useState<{ title: string, desc: string } | null>(null);
 
-    // Load saved nodes on mount
+    // Modal Navigation State
+    const [modalSelection, setModalSelection] = React.useState<'CANCEL' | 'CONFIRM'>('CONFIRM');
+
+    // Viewport State (for smooth panning)
+    const [viewportPos, setViewportPos] = React.useState({ x: 0, y: 0 });
+
+    // Focus Camera on a Node
+    const focusOnNode = (nodeId: string) => {
+        const node = localNodes.find(n => n.id === nodeId);
+        if (node) {
+            setViewportPos({ x: node.x, y: node.y });
+            setSelectedNodeId(nodeId);
+        }
+    };
+
+    // Load saved nodes on mount & Auto-Focus
     React.useEffect(() => {
-        // ... (existing)
         const savedNodes = starmap.nodes;
         if (savedNodes && savedNodes.length > 0) {
-            // Merge logic
-            // Merge logic: Source of Truth is Code (starMapNodes), State comes from Save
             const mergedNodes = starMapNodes.map(sysNode => {
                 const saved = savedNodes.find(n => n.id === sysNode.id);
                 if (saved) {
-                    return {
-                        ...sysNode, // Take Code Properties (Cost, Label, Pos)
-                        unlocked: saved.unlocked, // Take Save State
-                        level: saved.level,
-                        // If save has visited, keep it? Interface doesn't explicitly have it but runtime might
-                        visited: (saved as any).visited
-                    };
+                    return { ...sysNode, unlocked: saved.unlocked, level: saved.level, visited: (saved as any).visited };
                 }
                 return sysNode;
             });
             setLocalNodes(mergedNodes);
+
+            // AUTO-FOCUS LOGIC
+            const lastUnlocked = starmap.lastUnlockedNodeId;
+            if (lastUnlocked) {
+                // Focus on last unlocked skill
+                const target = mergedNodes.find(n => n.id === lastUnlocked);
+                if (target) {
+                    setViewportPos({ x: target.x, y: target.y });
+                    setSelectedNodeId(target.id);
+                } else {
+                    // Fallback 
+                    focusOnNode('Grazer');
+                }
+            } else {
+                // Default Focus
+                focusOnNode('Grazer');
+            }
+
         } else {
             updateStarmapNodes(starMapNodes);
+            focusOnNode('Grazer');
         }
-    }, [isEditing]);
+    }, [isEditing]); // Depend on isEditing to reload if needed? Or just once.
+
+    // DATA EXTRACTOR TUTORIAL
+    React.useEffect(() => {
+        const { tutorials, markTutorialSeen } = useGameSaveStore.getState();
+
+        // 1. DATA EXTRACTOR UNLOCK TUTORIAL (Already Implemented logic, just adjusted dependency)
+        const dataNode = localNodes.find(n => n.id === 'data_extractor');
+        if (dataNode && dataNode.unlocked) {
+            if (!tutorials.dataIntroSeen) {
+                setTutorialInfo({
+                    title: t.tutorial.systems.dataExtractorInitTitle,
+                    desc: t.tutorial.systems.dataExtractorInitDesc
+                });
+                markTutorialSeen('dataIntroSeen');
+                return;
+            }
+        }
+
+        // 2. FIRST VISIT TUTORIAL (Unlock First Node)
+        // Only if we haven't seen it, AND we haven't unlocked Data Extractor yet (otherwise it's redundant/late)
+        if (!tutorials.starMapGuideSeen && dataNode && !dataNode.unlocked) {
+            setTutorialInfo({
+                title: t.tutorial.systems.starMapIntroTitle,
+                desc: t.tutorial.systems.starMapIntroDesc
+            });
+            markTutorialSeen('starMapGuideSeen');
+            focusOnNode('data_extractor');
+        }
+
+    }, [localNodes]);
+
+    // Keyboard Navigation Logic
+    const handleNavigation = (direction: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT') => {
+        if (!selectedNodeId) {
+            focusOnNode('Grazer');
+            return;
+        }
+
+        const current = localNodes.find(n => n.id === selectedNodeId);
+        if (!current) return;
+
+        // Find nearest visible neighbor in cone
+        let bestCandidate: StarNode | null = null;
+        let minDist = Infinity;
+
+        localNodes.forEach(other => {
+            if (other.id === current.id) return;
+            if (!isNodeVisible(other)) return;
+
+            const dx = other.x - current.x;
+            const dy = other.y - current.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            // Cone Checking
+            let angle = Math.atan2(dy, dx) * (180 / Math.PI); // -180 to 180
+            // Normalize angle to 0-360 for easier checks? Or keep logic simple.
+
+            let result = false;
+
+            if (direction === 'RIGHT') {
+                // Angle between -45 and 45? (0 is Right)
+                result = Math.abs(angle) < 45;
+            } else if (direction === 'LEFT') {
+                // Angle > 135 or < -135 (180 is Left)
+                result = Math.abs(angle) > 135;
+            } else if (direction === 'DOWN') {
+                // Angle between 45 and 135 (90 is Down)
+                result = angle > 45 && angle < 135;
+            } else if (direction === 'UP') {
+                // Angle between -135 and -45 (-90 is Up)
+                result = angle > -135 && angle < -45;
+            }
+
+            if (result && dist < minDist) {
+                minDist = dist;
+                bestCandidate = other;
+            }
+        });
+
+        if (bestCandidate) {
+            focusOnNode((bestCandidate as StarNode).id);
+            musicManager.playUIHover();
+        }
+    };
 
     // Visibility Logic
     const isNodeVisible = (node: StarNode) => {
@@ -84,12 +193,73 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
     React.useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            // GLOBAL ESCAPE & CONFIRM HANDLER (Priority Order)
+            if (e.key === 'Escape' || e.key === 'k') {
+                if (tutorialInfo) {
+                    setTutorialInfo(null);
+                    return;
+                }
+                if (editingNode) {
+                    setEditingNode(null);
+                    return;
+                }
+                if (confirmNode) {
+                    setConfirmNode(null);
+                    return;
+                }
+                // If no modals, Close Star Map
+                onClose();
+                return;
+            }
+
+            // Tutorial / Description Window Confirm (J / Space / Enter)
+            if (tutorialInfo) {
+                // Use code for physical keys (KeyJ, Space, Enter) or key for logic
+                if (['KeyJ', 'Space', 'Enter', 'NumpadEnter'].includes(e.code) || e.key.toLowerCase() === 'j') {
+                    musicManager.playUIClick();
+                    setTutorialInfo(null);
+                }
+                return; // Block other inputs
+            }
+
+            // If other modals are open, block other inputs
+            if (editingNode) return;
+
+            // MODAL NAVIGATION INTERCEPTION (Confirm Upgrade)
+            if (confirmNode) {
+                if (['ArrowLeft', 'a', 'ArrowRight', 'd'].includes(e.key)) {
+                    setModalSelection(prev => prev === 'CONFIRM' ? 'CANCEL' : 'CONFIRM');
+                    musicManager.playUIHover();
+                }
+                if (e.key === 'Enter' || e.key === 'j') {
+                    musicManager.playUIClick();
+                    if (modalSelection === 'CONFIRM') handleUpgradeConfirm();
+                    else setConfirmNode(null);
+                }
+                return; // Stop processing
+            }
+
             if (e.key === 'r' || e.key === 'R') handleZoomIn();
             if (e.key === 'e' || e.key === 'E') handleZoomOut();
+
+            if (['w', 'ArrowUp'].includes(e.key)) handleNavigation('UP');
+            if (['s', 'ArrowDown'].includes(e.key)) handleNavigation('DOWN');
+            if (['a', 'ArrowLeft'].includes(e.key)) handleNavigation('LEFT');
+            if (['d', 'ArrowRight'].includes(e.key)) handleNavigation('RIGHT');
+
+            // Confirm with J or Enter
+            if ((e.key === 'j' || e.key === 'Enter') && selectedNodeId) {
+                const node = localNodes.find(n => n.id === selectedNodeId);
+                if (node) {
+                    const mockEvent = { stopPropagation: () => { } } as React.MouseEvent;
+                    handleNodeClick(mockEvent, node);
+                    musicManager.playUIClick();
+                }
+            }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, []);
+    }, [localNodes, selectedNodeId, confirmNode, editingNode, tutorialInfo, modalSelection, onClose]); // Added onClose to deps
 
     // Drag & Drop Logic
     const handleMouseDown = (e: React.MouseEvent, id: string) => {
@@ -165,6 +335,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
             if (currentLevel < maxLevel && canAfford) {
                 // Open Confirmation Dialog
+                setModalSelection('CONFIRM'); // Reset Selection
                 setConfirmNode(node);
             }
         }
@@ -211,12 +382,12 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 n.id === node.id ? { ...n, unlocked: true, level: newLevel } : n
             );
             setLocalNodes(newNodes);
-            updateStarmapNodes(newNodes);
+            updateStarmapNodes(newNodes, node.id);
 
             // TUTORIAL TRIGGER
             if (node.id === 'Grazer') {
                 setTutorialInfo({
-                    title: `SYSTEM UNLOCKED: ${t.starmap['Grazer'].title}`,
+                    title: `SYSTEM UNLOCKED: ${t.starmapNodes['Grazer'].title}`,
                     desc: `${t.tutorial.desc1}\n${t.tutorial.desc2_pre}${t.tutorial.desc2_heat}${t.tutorial.desc2_mid}${t.tutorial.desc2_score}${t.tutorial.desc2_post}`
                 });
             } else if (node.id === 'burst_unlock') {
@@ -279,7 +450,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         if (!node.prerequisites) return null;
         return node.prerequisites.map(req => {
             const parent = localNodes.find(n => n.id === req.nodeId);
-            const parentName = parent ? (t.starmap[parent.id]?.title || parent.label) : req.nodeId;
+            const parentName = parent ? (t.starmapNodes[parent.id]?.title || parent.label) : req.nodeId;
             return `${parentName} (Lv.${req.reqLevel})`;
         }).join(', ');
     };
@@ -330,12 +501,21 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 onMouseLeave={handleMouseUp}
                 onClick={handleBackgroundClick}
             >
+                {/* Camera Container */}
                 <div
-                    className="absolute inset-0 transition-transform duration-200 origin-center"
-                    style={{ transform: `scale(${zoom})` }}
+                    className="absolute inset-0 transition-transform duration-500 ease-out origin-center"
+                    style={{
+                        // Center of container is (Width/2, Height/2) -> ~ (450, 300)
+                        // Moving camera to (x,y) means shifting content by (-x, -y)
+                        // But (0,0) of node is center of star map.
+                        // So we translate Center + (-x * zoom) + (-y * zoom) ?
+                        // Transform origin is center. So standard scale scales from center.
+                        // We just need to translate by -viewportPos.
+                        transform: `scale(${zoom}) translate(${-viewportPos.x}px, ${-viewportPos.y}px)`
+                    }}
                 >
                     {isEditing && (
-                        <div className="absolute inset-[-100%] w-[300%] h-[300%] pointer-events-none opacity-20"
+                        <div className="absolute inset-[-200%] w-[500%] h-[500%] pointer-events-none opacity-20"
                             style={{
                                 backgroundImage: 'linear-gradient(#444 1px, transparent 1px), linear-gradient(90deg, #444 1px, transparent 1px)',
                                 backgroundSize: '50px 50px',
@@ -344,6 +524,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         />
                     )}
 
+                    {/* Origin Marker */}
                     <div className="absolute top-1/2 left-1/2 w-2 h-2 bg-white/20 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none" />
 
                     <div className="absolute top-1/2 left-1/2 w-0 h-0">
@@ -434,6 +615,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                             if (!isNodeVisible(node)) return null;
 
                             const isSelected = isEditing && selectedNodeId === node.id;
+                            const isFocused = !isEditing && selectedNodeId === node.id; // New focus state for play mode
                             const currentLevel = node.level || 0;
                             const maxLevel = node.maxLevel || 1;
                             const isMaxed = currentLevel >= maxLevel;
@@ -455,6 +637,14 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                     }}
                                     onMouseLeave={() => setHoveredNodeId(null)}
                                 >
+                                    {/* SELECTION RING (Play Mode) */}
+                                    {isFocused && (
+                                        <>
+                                            {/* Pulsing Inner Glow */}
+                                            <div className="absolute inset-[-10px] bg-yellow-400/20 rounded-full animate-pulse pointer-events-none" />
+                                        </>
+                                    )}
+
                                     {isEditing && (
                                         <div className="absolute -top-8 px-2 py-1 bg-black/80 border border-yellow-500 text-[10px] text-yellow-300 font-mono rounded whitespace-nowrap z-50 pointer-events-none">
                                             {node.id}
@@ -462,10 +652,30 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                     )}
 
                                     {!isEditing && maxLevel > 1 && (
-                                        <div className="absolute -bottom-6 flex gap-1">
-                                            {Array.from({ length: maxLevel }).map((_, i) => (
-                                                <div key={i} className={clsx("w-1.5 h-1.5 rounded-full border border-black", i < currentLevel ? "bg-cyan-400" : "bg-gray-700")} />
-                                            ))}
+                                        <div className={clsx("absolute flex flex-col items-center gap-1", maxLevel > 5 ? "-bottom-7" : "-bottom-6")}>
+                                            {/* ROW 1 */}
+                                            <div className="flex gap-1">
+                                                {Array.from({ length: Math.min(maxLevel, 5) }).map((_, i) => (
+                                                    <div key={i} className={clsx(
+                                                        "w-2 h-2 rounded-full border-2 border-black box-border", // Box-border ensures size includes border
+                                                        i < currentLevel ? "bg-yellow-400" : "bg-gray-800"
+                                                    )} />
+                                                ))}
+                                            </div>
+                                            {/* ROW 2 (If needed) */}
+                                            {maxLevel > 5 && (
+                                                <div className="flex gap-1">
+                                                    {Array.from({ length: maxLevel - 5 }).map((_, i) => {
+                                                        const realIndex = i + 5;
+                                                        return (
+                                                            <div key={realIndex} className={clsx(
+                                                                "w-2 h-2 rounded-full border-2 border-black box-border",
+                                                                realIndex < currentLevel ? "bg-yellow-400" : "bg-gray-800"
+                                                            )} />
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
 
@@ -479,16 +689,21 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                                 ? (isSelected ? "bg-yellow-900/80 border-yellow-400 scale-110 z-20" : "bg-gray-800 border-gray-600 hover:border-yellow-600 z-10")
                                                 : (node.unlocked
                                                     ? (isMaxed ? "bg-cyan-900/80 border-cyan-400" : "bg-cyan-900/40 border-cyan-400/50 animate-pulse-slow")
-                                                    : "bg-gray-800 border-gray-600 opacity-60 hover:opacity-100")
+                                                    : "bg-gray-800 border-gray-600 opacity-60 hover:opacity-100"),
+                                            // Highlight border if selected in play mode
+                                            isFocused ? "border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.5)]" : ""
                                         )}
                                     >
                                         {node.unlocked || isEditing ? <Zap size={24} className={isEditing ? "text-yellow-500" : "text-cyan-400"} /> : <Lock size={20} className="text-gray-400" />}
                                     </button>
 
                                     {!isEditing && (
-                                        <div className="absolute top-full mt-2 w-56 bg-black/90 border border-gray-700 p-3 rounded text-xs z-30 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <div className="font-bold text-cyan-300 text-sm mb-1">{t.starmap[node.id]?.title || node.label}</div>
-                                            <div className="text-gray-300 italic mb-2">{t.starmap[node.id]?.desc || node.description}</div>
+                                        <div className={clsx(
+                                            "absolute top-full mt-2 w-56 bg-black/90 border border-gray-700 p-3 rounded text-xs z-30 pointer-events-none transition-opacity",
+                                            (isFocused || hoveredNodeId === node.id) ? "opacity-100" : "opacity-0"
+                                        )}>
+                                            <div className="font-bold text-cyan-300 text-sm mb-1">{t.starmapNodes[node.id]?.title || node.label}</div>
+                                            <div className="text-gray-300 italic mb-2">{t.starmapNodes[node.id]?.desc || node.description}</div>
 
                                             <div className="grid grid-cols-2 gap-2 text-[10px] border-t border-gray-700 pt-2">
                                                 <div className={isMaxed ? "text-green-400" : ((node.currencyType === 'blue' ? (resources?.blue || 0) : score) >= node.cost ? "text-yellow-500" : "text-red-500")}>
@@ -584,8 +799,8 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         </div>
 
                         <div className="mb-6 space-y-2">
-                            <div className="text-gray-300">Upgrade <span className="text-cyan-400 font-bold">{t.starmap[confirmNode.id]?.title || confirmNode.label}</span>?</div>
-                            <div className="text-sm text-gray-400 italic">{t.starmap[confirmNode.id]?.desc || confirmNode.description}</div>
+                            <div className="text-gray-300">Upgrade <span className="text-cyan-400 font-bold">{t.starmapNodes[confirmNode.id]?.title || confirmNode.label}</span>?</div>
+                            <div className="text-sm text-gray-400 italic">{t.starmapNodes[confirmNode.id]?.desc || confirmNode.description}</div>
 
                             <div className="mt-4 bg-black/50 p-3 rounded flex justify-between items-center border border-gray-700">
                                 <span className="text-gray-400 text-sm">COST:</span>
@@ -607,13 +822,23 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         <div className="flex gap-3">
                             <button
                                 onClick={() => setConfirmNode(null)}
-                                className="flex-1 py-2 border border-gray-600 rounded text-gray-400 hover:bg-gray-800 font-bold"
+                                className={clsx(
+                                    "flex-1 py-2 border rounded font-bold transition-all",
+                                    modalSelection === 'CANCEL'
+                                        ? "border-red-500 text-red-400 bg-red-900/40 shadow-lg scale-105"
+                                        : "border-gray-600 text-gray-400 hover:bg-gray-800"
+                                )}
                             >
                                 CANCEL
                             </button>
                             <button
                                 onClick={handleUpgradeConfirm}
-                                className="flex-1 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded font-bold shadow-lg"
+                                className={clsx(
+                                    "flex-1 py-2 rounded font-bold transition-all shadow-lg",
+                                    modalSelection === 'CONFIRM'
+                                        ? "bg-yellow-500 text-black border-2 border-white scale-105 shadow-yellow-500/50"
+                                        : "bg-yellow-600 text-white hover:bg-yellow-500"
+                                )}
                             >
                                 CONFIRM
                             </button>

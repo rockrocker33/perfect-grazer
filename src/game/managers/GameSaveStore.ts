@@ -22,6 +22,7 @@ export interface GameSaveState {
     starmap: {
         nodes: StarNode[];
         currentPosition: string | null;
+        lastUnlockedNodeId: string | null; // Track last unlock
     };
     resources: {
         blue: number;
@@ -31,14 +32,20 @@ export interface GameSaveState {
     tutorials: {
         grazeSeen: boolean;
         introSeen: boolean;
+        dataIntroSeen: boolean;
+        settlementGuideSeen: boolean;
+        starMapGuideSeen: boolean;
     };
     achievements: string[];
+    unlockedTracks: string[]; // List of Track IDs
+
 
     // Transient / Session Data (Persisted for simplicity)
     lastSettlementResult: {
         survivalTime: number;
         survivalScore: number;
         grazeScore: number;
+        plasmaScore?: number; // Added
         isNewRecord: boolean; // Score Record
         isNewTimeRecord: boolean; // Time Record
     } | null;
@@ -49,12 +56,14 @@ export interface GameSaveState {
     saveScore: (trackId: string, score: number, time: number) => void;
     unlockNode: (nodeId: string) => void;
     visitNode: (nodeId: string) => void;
-    updateStarmapNodes: (nodes: any[]) => void; // Using any[] to accept StarNode structure
+    updateStarmapNodes: (nodes: any[], lastUnlockedId?: string) => void; // Optional tracking
     addResources: (type: 'blue' | 'yellow' | 'red', amount: number) => void;
     addResearchPoints: (amount: number) => void; // Shortcut for Settlement
     syncWithDefinitions: () => void;
-    markTutorialSeen: (key: 'grazeSeen' | 'introSeen') => void;
+    markTutorialSeen: (key: 'grazeSeen' | 'introSeen' | 'dataIntroSeen' | 'settlementGuideSeen' | 'starMapGuideSeen') => void;
+
     unlockAchievement: (id: string) => void;
+    unlockTrack: (id: string) => void;
     resetProgress: () => void;
 }
 
@@ -70,10 +79,11 @@ export const useGameSaveStore = create<GameSaveState>()(
                 fullscreen: false,
             },
             scores: {},
-            starmap: { nodes: [], currentPosition: null },
+            starmap: { nodes: [], currentPosition: null, lastUnlockedNodeId: null },
             resources: { blue: 0, yellow: 0, red: 0 },
-            tutorials: { grazeSeen: false, introSeen: false },
+            tutorials: { grazeSeen: false, introSeen: false, dataIntroSeen: false, settlementGuideSeen: false, starMapGuideSeen: false },
             achievements: [],
+            unlockedTracks: [],
             lastSettlementResult: null,
 
             // ... (settings actions)
@@ -117,14 +127,18 @@ export const useGameSaveStore = create<GameSaveState>()(
                 }
             })),
 
-            updateStarmapNodes: (nodes) => set((state) => ({
-                starmap: { ...state.starmap, nodes: nodes }
+            updateStarmapNodes: (nodes, lastUnlockedId) => set((state) => ({
+                starmap: {
+                    ...state.starmap,
+                    nodes: nodes,
+                    lastUnlockedNodeId: lastUnlockedId ?? state.starmap.lastUnlockedNodeId
+                }
             })),
 
             syncWithDefinitions: () => set((state) => {
                 if (!state.starmap || !Array.isArray(state.starmap.nodes)) {
                     console.warn("starmap.nodes missing or invalid, resetting initialization...");
-                    return { starmap: { nodes: [...starMapNodes], currentPosition: null } };
+                    return { starmap: { nodes: [...starMapNodes], currentPosition: null, lastUnlockedNodeId: null } };
                 }
                 const currentNodes = state.starmap.nodes;
                 const newNodes = [...currentNodes];
@@ -140,7 +154,7 @@ export const useGameSaveStore = create<GameSaveState>()(
                 });
 
                 if (changed) {
-                    return { starmap: { ...state.starmap, nodes: newNodes } };
+                    return { starmap: { ...state.starmap, nodes: newNodes, lastUnlockedNodeId: state.starmap.lastUnlockedNodeId ?? null } };
                 }
                 return {};
             }),
@@ -180,6 +194,14 @@ export const useGameSaveStore = create<GameSaveState>()(
                 return { achievements: [...state.achievements, id] };
             }),
 
+            unlockTrack: (id) => set((state) => {
+                const current = state.unlockedTracks || [];
+                if (current.includes(id)) return {};
+                console.log(`[GameSave] Unlocked Track: ${id}`);
+                return { unlockedTracks: [...current, id] };
+            }),
+
+
             resetProgress: () => set({
                 scores: {},
                 starmap: {
@@ -188,11 +210,14 @@ export const useGameSaveStore = create<GameSaveState>()(
                         unlocked: false,
                         level: 0
                     })),
-                    currentPosition: null
+                    currentPosition: null,
+                    lastUnlockedNodeId: null
                 },
                 resources: { blue: 0, yellow: 0, red: 0 },
-                tutorials: { grazeSeen: false, introSeen: false },
-                achievements: []
+                tutorials: { grazeSeen: false, introSeen: false, dataIntroSeen: false, settlementGuideSeen: false, starMapGuideSeen: false },
+
+                achievements: [],
+                unlockedTracks: []
             })
         }),
         {

@@ -67,8 +67,14 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
 
     const { selectedIndex, setSelectedIndex } = useMenuNavigation({
         itemsLength: ITEMS_LENGTH,
-        onConfirm: handleConfirmAction,
-        onCancel: () => handleCancel(),
+        onConfirm: (index) => {
+            if (showResetModal || showControls || showAchievements) return;
+            handleConfirmAction(index);
+        },
+        onCancel: () => {
+            if (showResetModal || showControls || showAchievements) return;
+            handleCancel();
+        },
         initialIndex: 0,
         axis: 'vertical',
         neighbors: {
@@ -103,12 +109,14 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
             // Footer (14, 15)
             14: { up: 13, right: 15 },
             15: { up: 13, left: 14 }
-        }
+        },
+        disabled: showResetModal || showControls || showAchievements
     });
 
     // Manual Slider Control (Left/Right)
     useEffect(() => {
         const handleSliderKey = (e: KeyboardEvent) => {
+            if (showResetModal || showControls || showAchievements) return;
             if (selectedIndex < 10 || selectedIndex > 12) return; // Not a slider
 
             const key = e.key.toLowerCase();
@@ -124,7 +132,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
         };
         window.addEventListener('keydown', handleSliderKey);
         return () => window.removeEventListener('keydown', handleSliderKey);
-    }, [selectedIndex, masterVol, bgmVol, sfxVol]);
+    }, [selectedIndex, masterVol, bgmVol, sfxVol, showResetModal, showControls, showAchievements]);
 
 
     React.useEffect(() => {
@@ -229,7 +237,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                     <h2 className="text-2xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 tracking-tighter">
                         {t.settings.title}
                     </h2>
-                    <button onClick={handleCancel} className="text-gray-400 hover:text-white transition-colors">
+                    <button onClick={handleCancel} className="text-gray-400 hover:text-white transition-colors" aria-label={t.settings.back}>
                         <X size={24} />
                     </button>
                 </div>
@@ -343,8 +351,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                         {/* Sliders */}
                         {[
                             { label: t.settings.masterVolume, val: masterVol, type: 'MASTER' as const },
-                            { label: "BGM VOLUME", val: bgmVol, type: 'BGM' as const },
-                            { label: "SFX VOLUME", val: sfxVol, type: 'SFX' as const },
+                            { label: t.settings.bgmVolume, val: bgmVol, type: 'BGM' as const },
+                            { label: t.settings.sfxVolume, val: sfxVol, type: 'SFX' as const },
                         ].map((item, idx) => (
                             <div
                                 key={item.type}
@@ -362,6 +370,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                                     value={item.val}
                                     onChange={(e) => handleVolumeChange(item.type, parseInt(e.target.value))}
                                     className="w-full h-2 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                                    aria-label={item.label}
                                 />
                             </div>
                         ))}
@@ -375,7 +384,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                             onMouseEnter={() => setSelectedIndex(13)}
                             className={`w-full py-3 flex items-center justify-center gap-2 border border-red-600 rounded bg-red-900/10 text-red-500 font-bold tracking-widest hover:bg-red-600 hover:text-white transition-all ${getHighlightClass(13)}`}
                         >
-                            <Trash2 size={18} /> RESET SAVE DATA
+                            <Trash2 size={18} /> {t.settings.resetData}
                         </button>
                     </div>
 
@@ -415,6 +424,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                 title={t.settings.resetTitle}
                 message={t.settings.resetMessage}
                 confirmLabel={t.settings.resetConfirmBtn}
+                cancelLabel={t.settings.cancel}
                 isDanger={true}
                 onCancel={() => setShowResetModal(false)}
                 onConfirm={() => {
