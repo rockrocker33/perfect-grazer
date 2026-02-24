@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 // import * as Tone from 'tone'; // Refactored to MusicManager
 import Player from '../entities/Player';
 import BulletManager from '../managers/BulletManager';
-import HeatManager from '../managers/HeatManager';
+import HeatManager, { useGameStore } from '../managers/HeatManager';
+import LaserManager from '../managers/LaserManager'; // Added
 import { StatsHelper } from '../data/StatsHelper';
 import { useGameSaveStore } from '../managers/GameSaveStore';
 import Bullet from '../entities/Bullet';
@@ -15,6 +16,7 @@ import { useLevelConfigStore } from '../managers/LevelConfigStore';
 export default class MainScene extends Phaser.Scene {
     private player!: Player;
     private bulletManager!: BulletManager;
+    private laserManager!: LaserManager; // Added
     private heatManager!: HeatManager;
     private difficultyManager!: DifficultyManager;
 
@@ -45,7 +47,7 @@ export default class MainScene extends Phaser.Scene {
     private borderGraphics!: Phaser.GameObjects.Graphics; // NEW
     private borderIntensity = 0; // NEW
 
-    private pulseTimer = 0;
+    // private pulseTimer = 0; // Removed unused
 
     // BEAT FLASH State
     private beatFlashCombo = 0; // Combo Counter
@@ -59,8 +61,10 @@ export default class MainScene extends Phaser.Scene {
     private goldOrbs!: Phaser.Physics.Arcade.Group;
     private gemOrbs!: Phaser.Physics.Arcade.Group; // Gem Entity
 
-    // ... (rest of props)
-
+    // Boss Target System
+    public readonly BOSS_TARGET_X: number = 0; // Set in create
+    public readonly BOSS_TARGET_Y: number = 72; // Appox center of Boss Widget
+    private hitSparks!: Phaser.GameObjects.Particles.ParticleEmitter;
 
     // PLASMA State
     private isPlasmaActive = false;
@@ -77,13 +81,10 @@ export default class MainScene extends Phaser.Scene {
     private _lastPauseStart = -1;
 
     // FREEZE State
-    // FREEZE State
     public isFreezeActive = false; // Deprecated, use stack>0 check but keep for compatibility if needed
     public freezeStack = 0; // New Counter
     public lastFreezeTime = 0;
-    // public readonly FREEZE_COOLDOWN = 3000; // Deprecated -> StatsHelper
     private freezeOverlay!: Phaser.GameObjects.Graphics;
-    // private readonly FREEZE_SLOW_FACTOR = 0.8; // Deprecated -> StatsHelper
 
     // GEAR State
     public currentGear = 3; // 1-5
@@ -92,14 +93,11 @@ export default class MainScene extends Phaser.Scene {
     // Time Latch & Cleanup
     private _gameStartTime = -1;
     // Start Buffer State
-    // Start Buffer State
     public isWaitingForStart = true;
     private _audioListener: ((type: string, intensity: number) => void) | null = null;
 
     // Engine Time Latch
     private _gameStartEngineTime = 0;
-
-
 
     public getPlayer() {
         return this.player;
@@ -107,6 +105,7 @@ export default class MainScene extends Phaser.Scene {
 
     constructor() {
         super('MainScene');
+        this.isWaitingForStart = true;
     }
 
     public pauseGame() {
@@ -129,6 +128,19 @@ export default class MainScene extends Phaser.Scene {
 
     create() {
         try {
+            // GUARANTEE UNPAUSE ON CREATE
+            // If the scene to restart was paused previously, Phaser sometimes retains those flags on the physics/time systems.
+            this.time.paused = false;
+            if (this.physics && this.physics.world) {
+                this.physics.world.isPaused = false;
+                this.physics.world.resume();
+            }
+            if (this.scene.isPaused()) {
+                this.scene.resume();
+            }
+            this.isPausedOverride = false;
+            this._lastPauseStart = -1;
+
             // Reset state for restart
             this.isWaitingForStart = true;
 
@@ -146,6 +158,11 @@ export default class MainScene extends Phaser.Scene {
             this.borderGraphics = this.add.graphics().setDepth(100); // Top Layer Border
             this.freezeOverlay = this.add.graphics().setDepth(5); // Filter layer
             this.freezeOverlay.setScrollFactor(0);
+
+            // Init Boss Coordinates (Width depends on screen)
+            // Can't assign readonly in create, so cast it or use internal var
+            // Wait, readonly can only be set in constructor. We'll make them normal public properties.
+            (this as any).BOSS_TARGET_X = width / 2;
 
             this.overloadOverlay = this.add.graphics().setDepth(25); // Above game, below UI
             this.overloadOverlay.fillStyle(0xff0000, 0.2); // Red, 20% opacity
@@ -165,7 +182,7 @@ export default class MainScene extends Phaser.Scene {
             // RESET ACCUMULATORS
             this._accPausedTime = 0;
             this._lastPauseStart = -1;
-            this.pulseTimer = 0;
+            // this.pulseTimer = 0; // Removed
             this.beatFlashCombo = 0;
 
             // Reset Difficulty State
@@ -188,7 +205,7 @@ export default class MainScene extends Phaser.Scene {
             // ENSURE DEFAULT TRACK (If reset/first load) - Force "01.Neon Space" if nothing selected
             if (musicManager.getCurrentTrackId() === 'procedural') {
                 console.log("Defaulting to Neon Space...");
-                musicManager.setPendingTrack('neon_space', '/music/01.Neon Space.mp3');
+                musicManager.setPendingTrack('01_Neon Space_mp3', '/music/01.Neon Space.mp3');
             }
 
             if (!introSeen) {
@@ -204,6 +221,10 @@ export default class MainScene extends Phaser.Scene {
                 // Start Session (Load File) THEN Pause
                 // We must call startSession so the buffer is loaded for resume() later
                 musicManager.startSession();
+
+                // Track ID/Visuals must be updated AFTER startSession resolves pending tracks
+                useGameStore.getState().setTrackId(musicManager.getCurrentTrackId());
+
                 musicManager.pause();
             } else {
                 // Only start session if NOT showing intro (Intro causes pause anyway)
@@ -211,6 +232,12 @@ export default class MainScene extends Phaser.Scene {
                 // Let's start Standby. Pause() just pauses transport.
                 // startSession() loads and prepares.
                 musicManager.startSession();
+
+                // Track ID/Visuals must be updated AFTER startSession resolves pending tracks
+                useGameStore.getState().setTrackId(musicManager.getCurrentTrackId());
+
+                // FIX: Pause immediately for Pre-initialization mechanism
+                musicManager.pause();
             }
 
             // Ensure Physics world bounds match
@@ -327,17 +354,20 @@ export default class MainScene extends Phaser.Scene {
             // RESTART HANDLER
             const restartHandler = () => {
                 console.log("MainScene: Restart Triggered");
+                // Force unpause everything before restarting, otherwise physics stay frozen
+                this.time.paused = false;
+                if (this.physics && this.physics.world) this.physics.world.resume();
+                this.scene.resume();
                 this.scene.restart();
             };
             window.addEventListener('game:trigger-restart', restartHandler);
 
-            // EXIT TO SETTLEMENT HANDLER
-            const exitHandler = () => {
-                console.log("MainScene: Exit to Settlement Triggered");
-                // this.scene.pause(); // Already paused by menu usually, but safe to ensure
-                musicManager.stop();
+            // Handle Exit -> Settlement
+            const onExit = () => {
+                console.log("MainScene.init: EXIT DETECTED");
+                this.scene.resume(); // Ensure it isn't locked in pause
 
-                // Calculate Scores
+                // Send game:over to UI to show Settlement
                 const survivalTime = this.getSurvivalTime();
                 const score = this.heatManager.getScore();
                 const { survival: survivalScore, graze: grazeScore, plasma: plasmaScore } = this.heatManager.getSplitScores();
@@ -355,12 +385,15 @@ export default class MainScene extends Phaser.Scene {
                     useGameSaveStore.getState().saveScore(trackId, score, survivalTime);
                 }
 
-                // Dispatch Game Over (Triggers Settlement in GameCanvas)
                 window.dispatchEvent(new CustomEvent('game:over', {
-                    detail: { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord }
+                    detail: { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord, isManualExit: true }
                 }));
+
+                // FIX: Purge the scene so next session starts fresh.
+                this.scene.restart();
             };
-            window.addEventListener('game:trigger-exit', exitHandler);
+
+            window.addEventListener('game:trigger-exit', onExit);
 
             // Auto-Pause on Blur
             const blurHandler = () => {
@@ -401,7 +434,7 @@ export default class MainScene extends Phaser.Scene {
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
                 window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
                 window.removeEventListener('game:trigger-restart', restartHandler);
-                window.removeEventListener('game:trigger-exit', exitHandler);
+                window.removeEventListener('game:trigger-exit', onExit);
                 window.removeEventListener('blur', blurHandler);
                 console.log("MainScene SHUTDOWN: Cleanup");
                 Bullet.SpeedMultiplier = 1.0;
@@ -493,6 +526,19 @@ export default class MainScene extends Phaser.Scene {
                 tint: [0xffffff, 0xffff00, 0xff8800],
                 emitting: false
             });
+
+            // 3. Boss Hit Sparks (Shower outwards/downwards)
+            this.hitSparks = this.add.particles(0, 0, 'flare_fringe', {
+                speed: { min: 200, max: 500 },
+                angle: { min: 0, max: 180 }, // Deflect downwards
+                scale: { start: 1.2, end: 0 },
+                alpha: { start: 1, end: 0 },
+                lifespan: { min: 300, max: 600 },
+                gravityY: 800,
+                blendMode: 'ADD',
+                tint: [0xffffff, 0xffaa00, 0xff4400],
+                emitting: false
+            }).setDepth(90);
 
             // VFX: Plasma Graphics
             this.plasmaGraphics = this.add.graphics({ x: 0, y: 0 });
@@ -601,6 +647,7 @@ export default class MainScene extends Phaser.Scene {
                     survivalTime,
                     this,
                     this.bulletManager,
+                    this.laserManager,
                     config
                 );
 
@@ -899,7 +946,18 @@ export default class MainScene extends Phaser.Scene {
         // Survival Score (+10 every 100ms) - Reduced frequency to prevent React Render Lag
         // Use Phaser Time (pausable) instead of Date.now()
         if (!this.isSafetyActive && time - this.lastSurvivalScoreTime > 100) {
-            this.heatManager?.addScore(StatsHelper.getSurvivalScoreRate(), 'SURVIVAL');
+            const scoreRate = StatsHelper.getSurvivalScoreRate();
+            this.heatManager?.addScore(scoreRate, 'SURVIVAL');
+
+            // --- SURVIVAL PROJECTILE (Shoots to Boss) ---
+            // Spawn from Top-Left (Survival UI position) and fly to Boss
+            // Shifted to the RIGHT edge and MIDDLE of the timer text
+            // X: 170, Y: 75
+            this.spawnSurvivalProjectile(170, 75, scoreRate);
+
+            // Dispatch event to React HUD to trigger flash
+            window.dispatchEvent(new CustomEvent('survival:projectile'));
+
             this.lastSurvivalScoreTime = time;
         }
 
@@ -960,6 +1018,11 @@ export default class MainScene extends Phaser.Scene {
             let scoreReward = StatsHelper.getGrazeScoreReward();
             let vfxIntensity = 12; // Base particle count
 
+            // FREEZE BONUS: x2 Base Graze Score when Time is Slowed
+            if (this.isFreezeActive) {
+                scoreReward *= 2;
+            }
+
             // SKILL: Ice and Fire
             if (this.isFreezeActive && StatsHelper.isIceAndFireUnlocked()) {
                 heatGain *= StatsHelper.getIceAndFireHeatBonus();
@@ -993,6 +1056,139 @@ export default class MainScene extends Phaser.Scene {
                 musicManager.playGrazeSound();
                 this.lastGrazeSfxTime = now;
             }
+
+            // --- GRAZE COUNTER-ATTACK (Spark Line to Boss) ---
+            // Spawn Rate Limit (Every 30ms to prevent visual spam)
+            if (!this.lastGrazeAttackTime) this.lastGrazeAttackTime = 0; // Ensure initialized
+            if (now - this.lastGrazeAttackTime > 30) {
+                this.spawnGrazeAttackLine(this.player.x, this.player.y, scoreReward);
+                this.lastGrazeAttackTime = now;
+            }
+        }
+    }
+
+    private lastGrazeAttackTime = 0; // State for Rate Limiting
+
+    private spawnGrazeAttackLine(startX: number, startY: number, scoreAward: number) {
+        const isFrozen = this.isFreezeActive;
+        const angleToBoss = Phaser.Math.Angle.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+
+        const line = this.add.graphics({ x: startX, y: startY }).setDepth(80);
+
+        if (isFrozen) {
+            // Homing Laser Variant (Head)
+            line.fillStyle(0xffffff, 1);
+            line.fillCircle(0, 0, 4);
+
+            const historyGraphics = this.add.graphics({ x: 0, y: 0 }).setDepth(79);
+            const historyPoints: Phaser.Math.Vector2[] = [];
+
+            // Add spark trail to homing laser
+            const homingTrail = this.add.particles(0, 0, 'flare_fringe', {
+                speed: 0,
+                scale: { start: 0.6, end: 0 },
+                alpha: { start: 0.8, end: 0 },
+                lifespan: 400,
+                blendMode: 'ADD',
+                tint: 0x00ffff,
+                emitting: false // Start disabled, wait for forward motion
+            });
+            homingTrail.startFollow(line);
+
+            // Curve configuration
+            const offsetDist = Phaser.Math.Distance.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y) * 0.5;
+            // Randomly shoot left or right backwards
+            const spreadAngle = angleToBoss + (Math.random() > 0.5 ? 1 : -1) * (Math.PI * 0.4 + Math.random() * 0.6);
+
+            const ctrlX = startX + Math.cos(spreadAngle) * offsetDist;
+            const ctrlY = startY + Math.sin(spreadAngle) * offsetDist;
+
+            const curve = new Phaser.Curves.QuadraticBezier(
+                new Phaser.Math.Vector2(startX, startY),
+                new Phaser.Math.Vector2(ctrlX, ctrlY),
+                new Phaser.Math.Vector2(this.BOSS_TARGET_X, this.BOSS_TARGET_Y)
+            );
+
+            // Add to scene so rotation aligns properly at start
+            line.rotation = curve.getTangent(0).angle();
+
+            const pathConfig = { t: 0 };
+            this.tweens.add({
+                targets: pathConfig,
+                t: 1,
+                duration: 125 + Math.random() * 75, // Scaled down again for x4 total speed
+                ease: 'Sine.in',
+                onUpdate: () => {
+                    const point = curve.getPoint(pathConfig.t);
+                    line.setPosition(point.x, point.y);
+                    const tangent = curve.getTangent(pathConfig.t);
+                    line.rotation = tangent.angle();
+
+                    // Track history for fluid laser tail
+                    historyPoints.push(new Phaser.Math.Vector2(point.x, point.y));
+                    if (historyPoints.length > 20) { // Tail length determines laser body length
+                        historyPoints.shift();
+                    }
+
+                    // Dynamically draw the bending tail
+                    if (historyPoints.length > 1) {
+                        historyGraphics.clear();
+                        historyGraphics.lineStyle(2, 0x00ffff, 0.8); // Thinner, 80% opacity
+                        historyGraphics.beginPath();
+                        historyGraphics.moveTo(historyPoints[0].x, historyPoints[0].y);
+                        for (let i = 1; i < historyPoints.length; i++) {
+                            historyGraphics.lineTo(historyPoints[i].x, historyPoints[i].y);
+                        }
+                        historyGraphics.strokePath();
+                    }
+
+                    // Enable trail only after it starts curving forward (t > 0.1)
+                    if (pathConfig.t > 0.1 && !homingTrail.emitting) {
+                        homingTrail.emitting = true;
+                    }
+                },
+                onComplete: () => {
+                    line.destroy();
+                    homingTrail.stop();
+                    setTimeout(() => homingTrail.destroy(), 500);
+
+                    // Fade out the history tail smoothly instead of destroying instantly
+                    this.tweens.add({
+                        targets: historyGraphics,
+                        alpha: 0,
+                        duration: 300,
+                        onComplete: () => historyGraphics.destroy()
+                    });
+
+                    this.triggerBossHitVisuals(scoreAward, false);
+                }
+            });
+        } else {
+            // Original Straight Graze Line
+            line.rotation = angleToBoss;
+            line.lineStyle(3, 0xffaa00, 1); // Orange/Yellow, slightly thicker
+            line.beginPath();
+            line.moveTo(-35, 0); // Tail (slightly longer)
+            line.lineTo(0, 0);   // Head
+            line.strokePath();
+
+            line.fillStyle(0xffffff, 1);
+            line.fillCircle(0, 0, 3); // Slightly larger head
+
+            const dist = Phaser.Math.Distance.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+            const duration = (dist / 4800) * 1000; // VERY FAST: 4800 px/sec
+
+            this.tweens.add({
+                targets: line,
+                x: this.BOSS_TARGET_X,
+                y: this.BOSS_TARGET_Y,
+                duration: duration,
+                ease: 'Linear',
+                onComplete: () => {
+                    line.destroy();
+                    this.triggerBossHitVisuals(scoreAward, false);
+                }
+            });
         }
     }
 
@@ -1015,6 +1211,14 @@ export default class MainScene extends Phaser.Scene {
         // Stop all bullets
         // this.bulletManager.clearBullets(); // OLD: Clear
         this.bulletManager.freezeBullets();   // NEW: Freeze
+
+        // Force Clear Freeze State on Death to prevent overlap on restart
+        if (this.isFreezeActive) {
+            this.freezeStack = 0;
+            this.isFreezeActive = false;
+            this.time.timeScale = 1.0;
+            this.updateFreezeSlow();
+        }
 
         // Unlock Achievement: Bon Voyage! (First Death)
         useGameSaveStore.getState().unlockAchievement('ACH_FIRST_DEATH');
@@ -1052,6 +1256,7 @@ export default class MainScene extends Phaser.Scene {
 
         const onExit = () => {
             cleanupListeners();
+            this.scene.restart(); // RESET FOR NEXT SESSION
             musicManager.stop();
             window.dispatchEvent(new CustomEvent('game:return-menu'));
         };
@@ -1601,7 +1806,7 @@ export default class MainScene extends Phaser.Scene {
                     targets: this.player,
                     scaleX: 1,
                     scaleY: 1,
-                    duration: 150,
+                    duration: 250,
                     ease: 'Back.out',
                     onComplete: () => {
                         this.isFlashActive = false;
@@ -1621,6 +1826,91 @@ export default class MainScene extends Phaser.Scene {
                         this.flashGraphics.alpha = 1;
                     }
                 });
+            }
+        });
+    }
+
+    // --- BOSS HIT FEEDBACK MODULE ---
+    public triggerBossHitVisuals(scoreAmount: number, isPlasma = false) {
+        // 1. Dispatch DOM Event for React UI (BossWidget Shake/Flash & Floating Damage)
+        window.dispatchEvent(new CustomEvent('boss:hit', {
+            detail: { isPlasma, scoreAmount }
+        }));
+
+        // 2. Play Particles
+        this.hitSparks.setPosition(this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+        this.hitSparks.explode(isPlasma ? 30 : 10);
+    }
+
+    private spawnSurvivalProjectile(startX: number, startY: number, scoreAward: number) {
+        // 1. Visually Explosive Muzzle Flash at Spawn Point
+        const flash = this.add.image(startX, startY, 'flare_fringe')
+            .setTint(0x00ffff) // Cyan
+            .setBlendMode('ADD')
+            .setDepth(84)
+            .setScale(1);
+
+        this.tweens.add({
+            targets: flash,
+            scale: 2.5,
+            alpha: 0,
+            duration: 300,
+            ease: 'Expo.out',
+            onComplete: () => flash.destroy()
+        });
+
+        // 2. Create Graphic (Orb)
+        const projectile = this.add.graphics({ x: startX, y: startY }).setDepth(85);
+        projectile.fillStyle(0x00ffff, 1); // Cyan
+        projectile.fillCircle(0, 0, 3);
+        projectile.lineStyle(1, 0xffffff, 0.8);
+        projectile.strokeCircle(0, 0, 4);
+
+        // 3. Add Trail
+        const trail = this.add.particles(0, 0, 'flare_fringe', {
+            speed: 0,
+            scale: { start: 0.5, end: 0 },
+            alpha: { start: 0.5, end: 0 },
+            lifespan: 200,
+            blendMode: 'ADD',
+            tint: 0x00ffff // Cyan
+        });
+        trail.startFollow(projectile);
+
+        // Calculate flight
+        // Calculate flight using a slight Bezier Curve
+        const dist = Phaser.Math.Distance.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+        const duration = dist * 1.5; // Fixed speed
+
+        const angleToBoss = Phaser.Math.Angle.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+        // Slight random offset for organic flight path (perpendicular bump)
+        const offsetDist = dist * Phaser.Math.FloatBetween(0.08, 0.15);
+        const spreadAngle = angleToBoss + (Math.random() > 0.5 ? 1 : -1) * Phaser.Math.FloatBetween(0.2, 0.4);
+
+        const ctrlX = startX + Math.cos(spreadAngle) * offsetDist;
+        const ctrlY = startY + Math.sin(spreadAngle) * offsetDist;
+
+        const curve = new Phaser.Curves.QuadraticBezier(
+            new Phaser.Math.Vector2(startX, startY),
+            new Phaser.Math.Vector2(ctrlX, ctrlY),
+            new Phaser.Math.Vector2(this.BOSS_TARGET_X, this.BOSS_TARGET_Y)
+        );
+
+        const pathConfig = { t: 0 };
+        this.tweens.add({
+            targets: pathConfig,
+            t: 1,
+            duration: duration,
+            ease: 'Sine.inOut',
+            onUpdate: () => {
+                const point = curve.getPoint(pathConfig.t);
+                projectile.setPosition(point.x, point.y);
+            },
+            onComplete: () => {
+                projectile.destroy();
+                trail.stop();
+                setTimeout(() => trail.destroy(), 300);
+                this.triggerBossHitVisuals(scoreAward, false);
             }
         });
     }
@@ -1714,14 +2004,6 @@ export default class MainScene extends Phaser.Scene {
         this.time.delayedCall(duration, () => {
             this.endFreeze();
         });
-
-        // Schedule Cooldown Ready Sound
-        this.time.delayedCall(cooldownDuration, () => {
-            if (this.player.active) {
-                // Play "Ready" sound (Recycled Shatter Sound as requested)
-                musicManager.playFreezeShatter();
-            }
-        });
     }
 
     private endFreeze() {
@@ -1732,6 +2014,10 @@ export default class MainScene extends Phaser.Scene {
                 this.freezeStack = 0;
                 this.isFreezeActive = false;
                 console.log("[FREEZE] All Stacks Ended");
+                // Play shatter sound precisely when freeze effect ends
+                if (this.player.active) {
+                    musicManager.playFreezeShatter();
+                }
             } else {
                 console.log(`[FREEZE] Stack Ended. Remaining: ${this.freezeStack}`);
             }
@@ -1747,7 +2033,7 @@ export default class MainScene extends Phaser.Scene {
             // Darker blue based on stack
             // Base 0.15, +0.1 per extra stack
             const alpha = Math.min(0.6, 0.15 + (this.freezeStack - 1) * 0.15);
-            this.freezeOverlay.fillStyle(0x33CCFF, alpha);
+            this.freezeOverlay.fillStyle(0x33CCFF, 1); // Use 1.0 here, control via object alpha
             this.freezeOverlay.fillRect(0, 0, this.scale.width, this.scale.height);
 
             // Pulse animation only on first activation if needed, or re-trigger?
@@ -1806,36 +2092,17 @@ export default class MainScene extends Phaser.Scene {
             }
         }
     }
-    private showFloatingText(x: number, y: number, text: string) {
-        const txt = this.add.text(x, y, text, {
-            fontFamily: 'monospace',
-            fontSize: '16px',
-            color: '#00ffff',
-            stroke: '#000000',
-            strokeThickness: 2,
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
-
-        this.tweens.add({
-            targets: txt,
-            y: y - 50,
-            alpha: 0,
-            scale: 1.5,
-            duration: 800,
-            ease: 'Power2',
-            onComplete: () => txt.destroy()
-        });
-    }
-
     public startGame() {
+        console.trace(`[MainScene] startGame Triggered. isWaitingForStart=${this.isWaitingForStart}`);
         if (!this.isWaitingForStart) return;
 
         console.log("GAME START TRIGGERED!");
         this.isWaitingForStart = false;
 
-        // Resume Physics & Time
+        // Resume Physics & Time & Scene
         this.physics.world.resume();
         this.time.paused = false;
+        this.scene.resume();
 
         // Start Time
         // FIX: Do NOT set _gameStartTime here. Leave it as -1 so the update() loop

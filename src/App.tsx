@@ -50,6 +50,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 function App() {
   console.log("App Component Rendering...");
   const [view, setView] = useState<ViewState>('MENU');
+  const [isLoading, setIsLoading] = useState(true); // Pre-initialization State
   const [showQuitModal, setShowQuitModal] = useState(false);
   const [returnToSettlement, setReturnToSettlement] = useState(false); // Navigation State
 
@@ -142,8 +143,33 @@ function App() {
       <div className="relative w-full h-screen bg-black overflow-hidden select-none">
         <AchievementToast />
 
+        {/* LOADING SCREEN (Splash) */}
+        {isLoading && (
+          <div className="absolute inset-0 z-[100] bg-black flex flex-col items-center justify-center font-mono text-white">
+            <div className="w-16 h-16 border-4 border-t-cyan-500 border-r-transparent border-b-cyan-500 border-l-transparent rounded-full animate-spin mb-4" />
+            <div className="text-xl tracking-widest animate-pulse">SYSTEM INITIALIZING...</div>
+            <div className="text-xs text-gray-500 mt-2">Loading Assets & Engine</div>
+          </div>
+        )}
+
+        {/* PERSISTENT GAME CANVAS (Hidden when not in GAME view) */}
+        {/* We keep it mounted to avoid initialization stutter */}
+        <div className={view === 'GAME' ? "absolute inset-0 z-0" : "fixed inset-0 -z-50 opacity-0 pointer-events-none"}>
+          <GameCanvas
+            onReturnToMenu={handleBackToMenu}
+            onUpgrade={handleUpgradeFromGame}
+            initialMode={returnToSettlement ? 'SETTLEMENT' : 'PLAY'}
+            isVisible={view === 'GAME'}
+            onEngineReady={() => {
+              // Buffer for visual smoothness (500ms)
+              setTimeout(() => setIsLoading(false), 500);
+            }}
+          />
+          {view === 'GAME' && <AudioBorder />}
+        </div>
+
         {/* MENU VIEW */}
-        {view === 'MENU' && (
+        {!isLoading && view === 'MENU' && (
           <>
             {/* Background Atmosphere (Optional: could run a dummy game instance behind it, or just static) */}
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-gray-900 via-black to-black z-0" />
@@ -173,20 +199,8 @@ function App() {
           <GenerateMusicMenu onClose={handleBackToMenu} />
         )}
 
-        {/* GAME VIEW */}
-        {view === 'GAME' && (
-          <>
-            <GameCanvas
-              onReturnToMenu={handleBackToMenu}
-              onUpgrade={handleUpgradeFromGame}
-              initialMode={returnToSettlement ? 'SETTLEMENT' : 'PLAY'}
-            />
-            <AudioBorder />
-
-
-
-          </>
-        )}
+        {/* GAME VIEW PLACEHOLDER (Logic moved to Persistent Canvas above) */}
+        {/* AudioBorder is handled in the persistent block if view === 'GAME' */}
 
         {/* LEVEL EDITOR VIEW */}
         {view === 'LEVEL_EDITOR' && (

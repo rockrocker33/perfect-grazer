@@ -175,21 +175,31 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         }
     };
 
-    // Visibility Logic
+    // Visibility Logic - Edge Based (Fog of War)
     const isNodeVisible = (node: StarNode) => {
         if (isEditing) return true;
         if (node.unlocked || node.type === 'start') return true;
-        if (!node.prerequisites || node.prerequisites.length === 0) return true;
 
-        return node.prerequisites.every(req => {
-            const parent = localNodes.find(n => n.id === req.nodeId);
-            return parent && (parent.level || 0) >= req.reqLevel;
+        // Find parents from EDGES
+        const parentIds = localEdges.filter(e => e.to === node.id).map(e => e.from);
+
+        // If no parents (Root/Isolated), it's visible if it has no explicit prerequisites (or just visible by default)
+        // Usually, if it's connected, it has parents.
+        if (parentIds.length === 0) return true;
+
+        // Visible only if ALL parents are UNLOCKED
+        return parentIds.every(pid => {
+            const parent = localNodes.find(n => n.id === pid);
+            return parent && parent.unlocked;
         });
     };
 
     // Zoom Handling
     const handleZoomIn = () => setZoom(prev => Math.min(prev + 0.1, 2.0));
     const handleZoomOut = () => setZoom(prev => Math.max(prev - 0.1, 0.5));
+
+    // Design Mode State
+    const [designCursor, setDesignCursor] = React.useState({ x: 0, y: 0 });
 
     React.useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -207,6 +217,12 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     setConfirmNode(null);
                     return;
                 }
+                // If in Design Mode, dragging? Cancel drag
+                if (isEditing && dragNodeId) {
+                    setDragNodeId(null);
+                    return;
+                }
+
                 // If no modals, Close Star Map
                 onClose();
                 return;
@@ -214,7 +230,6 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
             // Tutorial / Description Window Confirm (J / Space / Enter)
             if (tutorialInfo) {
-                // Use code for physical keys (KeyJ, Space, Enter) or key for logic
                 if (['KeyJ', 'Space', 'Enter', 'NumpadEnter'].includes(e.code) || e.key.toLowerCase() === 'j') {
                     musicManager.playUIClick();
                     setTutorialInfo(null);
@@ -239,6 +254,63 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 return; // Stop processing
             }
 
+            // --- DESIGN MODE INPUT ---
+            if (isEditing) {
+                const moveSpeed = e.shiftKey ? 50 : 25; // Shift for faster movement
+                let dx = 0;
+                let dy = 0;
+
+                if (['w', 'ArrowUp'].includes(e.key)) dy = -moveSpeed;
+                if (['s', 'ArrowDown'].includes(e.key)) dy = moveSpeed;
+                if (['a', 'ArrowLeft'].includes(e.key)) dx = -moveSpeed;
+                if (['d', 'ArrowRight'].includes(e.key)) dx = moveSpeed;
+
+                if (dx !== 0 || dy !== 0) {
+                    const newX = designCursor.x + dx;
+                    const newY = designCursor.y + dy;
+                    setDesignCursor({ x: newX, y: newY });
+                    setViewportPos({ x: newX, y: newY }); // Follow cursor
+
+                    // If dragging, move node
+                    if (dragNodeId) {
+                        setLocalNodes(prev => prev.map(n =>
+                            n.id === dragNodeId ? { ...n, x: newX, y: newY } : n
+                        ));
+                    }
+                    return;
+                }
+
+                // Pick / Drop with Enter
+                if (e.key === 'Enter') {
+                    if (dragNodeId) {
+                        // Drop
+                        setDragNodeId(null);
+                        musicManager.playUIClick();
+                    } else {
+                        // Pick nearest node within range
+                        const hitRange = 40;
+                        const target = localNodes.find(n =>
+                            Math.abs(n.x - designCursor.x) < hitRange &&
+                            Math.abs(n.y - designCursor.y) < hitRange
+                        );
+                        if (target) {
+                            setDragNodeId(target.id);
+                            // Snap cursor to node center
+                            setDesignCursor({ x: target.x, y: target.y });
+                            musicManager.playUIHover();
+                        }
+                    }
+                    return;
+                }
+
+                // Allow Zoom in Edit Mode too
+                if (e.key === 'r' || e.key === 'R') handleZoomIn();
+                if (e.key === 'e' || e.key === 'E') handleZoomOut();
+
+                return; // Consume other inputs in Edit Mode
+            }
+            // --- END DESIGN MODE INPUT ---
+
             if (e.key === 'r' || e.key === 'R') handleZoomIn();
             if (e.key === 'e' || e.key === 'E') handleZoomOut();
 
@@ -247,7 +319,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             if (['a', 'ArrowLeft'].includes(e.key)) handleNavigation('LEFT');
             if (['d', 'ArrowRight'].includes(e.key)) handleNavigation('RIGHT');
 
-            // Confirm with J or Enter
+            // Confirm with J or Enter (Play Mode)
             if ((e.key === 'j' || e.key === 'Enter') && selectedNodeId) {
                 const node = localNodes.find(n => n.id === selectedNodeId);
                 if (node) {
@@ -259,7 +331,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [localNodes, selectedNodeId, confirmNode, editingNode, tutorialInfo, modalSelection, onClose]); // Added onClose to deps
+    }, [localNodes, selectedNodeId, confirmNode, editingNode, tutorialInfo, modalSelection, onClose, isEditing, designCursor, dragNodeId]);
 
     // Drag & Drop Logic
     const handleMouseDown = (e: React.MouseEvent, id: string) => {
@@ -292,6 +364,24 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         setDragNodeId(null);
     };
 
+    // SAVE CONFIGURATION
+    const handleSaveConfig = () => {
+        const config = {
+            nodes: localNodes,
+            edges: localEdges
+        };
+        const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'star-map-config.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        musicManager.playCoinSound(); // Success sound
+    };
+
     // Node Interaction
     const handleNodeClick = (e: React.MouseEvent, node: StarNode) => {
         e.stopPropagation();
@@ -313,7 +403,8 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             }
         } else {
             if (!isNodeVisible(node)) return;
-            // ... (Upgrade Logic) ...
+
+            // Connection Check (Redundant if Visibility ensures Parents Unlocked, but kept for safety)
             const isConnectable = localEdges.some(edge =>
                 (edge.to === node.id && localNodes.find(n => n.id === edge.from)?.unlocked) ||
                 (edge.from === node.id && localNodes.find(n => n.id === edge.to)?.unlocked)
@@ -446,14 +537,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         if (isEditing) setSelectedNodeId(null);
     };
 
-    const getPrereqText = (node: StarNode) => {
-        if (!node.prerequisites) return null;
-        return node.prerequisites.map(req => {
-            const parent = localNodes.find(n => n.id === req.nodeId);
-            const parentName = parent ? (t.starmapNodes[parent.id]?.title || parent.label) : req.nodeId;
-            return `${parentName} (Lv.${req.reqLevel})`;
-        }).join(', ');
-    };
+    // getPrereqText removed
 
     return (
         <div className="absolute inset-0 bg-black/95 text-white flex flex-col items-center justify-center p-8 z-50 animate-fade-in relative">
@@ -722,18 +806,80 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                                 </div>
                                             </div>
 
-                                            {node.prerequisites && (
-                                                <div className="mt-2 text-[10px] text-red-400 border-t border-gray-700 pt-1">
-                                                    Req: {getPrereqText(node)}
-                                                </div>
-                                            )}
+                                            {/* Requirements hidden per request */}
                                         </div>
                                     )}
                                 </div>
                             );
                         })}
+
+                        {/* DESIGN MODE CURSOR - Moved Inside Centered Container */}
+                        {isEditing && (
+                            <div
+                                className="absolute pointer-events-none z-[200] transition-all duration-75"
+                                style={{
+                                    left: designCursor.x,
+                                    top: designCursor.y,
+                                    // Center the cursor div itself so its children are relative to center
+                                }}
+                            >
+                                {/* Crosshair Components - Centered manually via flex or absolute positioning */}
+                                <div className="absolute top-1/2 left-1/2 w-[2px] h-10 bg-green-400 -translate-x-1/2 -translate-y-1/2 shadow-[0_0_10px_#4ade80]" />
+                                <div className="absolute top-1/2 left-1/2 w-10 h-[2px] bg-green-400 -translate-x-1/2 -translate-y-1/2 shadow-[0_0_10px_#4ade80]" />
+                                <div className="absolute top-1/2 left-1/2 w-16 h-16 border border-green-400/50 rounded-full -translate-x-1/2 -translate-y-1/2 border-dashed animate-spin-slow" />
+
+                                {/* Dragging Indicator */}
+                                {dragNodeId && (
+                                    <div className="absolute top-6 left-6 text-green-300 text-[10px] font-mono bg-black/90 px-2 py-1 border border-green-500 rounded whitespace-nowrap z-[201]">
+                                        MOVING: {dragNodeId}<br />
+                                        POS: {designCursor.x}, {designCursor.y}<br />
+                                        [ENTER] DROP
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
+
+                {/* DESIGN MODE TOGGLE */}
+                {!isEditing && (
+                    <button
+                        onClick={() => {
+                            musicManager.playUIClick();
+                            setDesignCursor({ x: viewportPos.x, y: viewportPos.y });
+                            setIsEditing(true);
+                        }}
+                        className="absolute top-4 left-4 bg-yellow-600 hover:bg-yellow-500 text-black font-bold font-mono text-xs border border-yellow-400 px-3 py-2 rounded shadow-[0_0_10px_rgba(234,179,8,0.5)] transition-all z-[200]"
+                    >
+                        ENABLE DESIGN MODE
+                    </button>
+                )}
+
+                {isEditing && (
+                    <>
+                        <div className="absolute top-40 left-1/2 -translate-x-1/2 bg-red-600/90 text-white font-black px-4 py-1 rounded border-2 border-white shadow-lg z-[200] animate-pulse">
+                            DESIGN MODE ACTIVE
+                        </div>
+                        {/* SAVE & EXIT BUTTONS */}
+                        <div className="absolute top-4 right-4 flex gap-2 z-[200]">
+                            <button
+                                onClick={() => {
+                                    musicManager.playUIClick();
+                                    setIsEditing(false);
+                                }}
+                                className="bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-4 rounded border-2 border-red-400 shadow-lg flex items-center gap-2"
+                            >
+                                EXIT DESIGN
+                            </button>
+                            <button
+                                onClick={handleSaveConfig}
+                                className="bg-green-600 hover:bg-green-500 text-white font-bold py-2 px-4 rounded border-2 border-green-400 shadow-lg flex items-center gap-2"
+                            >
+                                <Zap size={16} /> SAVE CONFIG
+                            </button>
+                        </div>
+                    </>
+                )}
 
                 <div className="absolute bottom-4 right-4 flex gap-2 items-center">
                     <div className="flex flex-col items-end justify-center mr-2 text-[10px] text-gray-500 font-mono">

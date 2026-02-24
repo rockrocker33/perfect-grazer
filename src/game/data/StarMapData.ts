@@ -12,7 +12,6 @@ export interface StarNode {
     unlocked: boolean;
     level: number;       // Current Level
     maxLevel: number;    // Max Possible Level
-    prerequisites?: { nodeId: string; reqLevel: number }[]; // Requirements to SEE/UNLOCK
     scalingCost?: boolean; // If true, cost = baseCost * (level + 1)
     levelCosts?: number[]; // Optional per-level cost: levelCosts[0] = Cost 0->1, levelCosts[1] = Cost 1->2
 }

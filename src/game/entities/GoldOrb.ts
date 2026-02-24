@@ -30,7 +30,7 @@ export default class GoldOrb extends Phaser.Physics.Arcade.Image {
         this.setScale(0.3); // Small start (User requested smaller)
 
         // Reset Logic
-        this.waitTimer = 300; // 0.3 seconds delay (User requested 0.3s)
+        this.waitTimer = Phaser.Math.Between(300, 500); // 0.3s - 0.5s delay
         this.isHoming = false;
 
         // Appear Animation
@@ -59,7 +59,7 @@ export default class GoldOrb extends Phaser.Physics.Arcade.Image {
         }
     }
 
-    update(time: number, delta: number) {
+    update(_time: number, delta: number) {
         if (!this.player || !this.player.active) {
             this.destroy(); // Or disable
             return;
@@ -80,14 +80,18 @@ export default class GoldOrb extends Phaser.Physics.Arcade.Image {
         }
 
         if (this.isHoming) {
-            // Homing Logic: Direct Flight (Velocity based, not acceleration)
+            // Homing Logic: Direct Flight to BOSS instead of player
+            // Boss Target Coordinates are now on MainScene
+            const mainScene = this.scene as any;
+            const targetX = mainScene.BOSS_TARGET_X;
+            const targetY = mainScene.BOSS_TARGET_Y;
 
-            const dx = this.player.x - this.x;
-            const dy = this.player.y - this.y;
+            const dx = targetX - this.x;
+            const dy = targetY - this.y;
             const distSq = dx * dx + dy * dy;
 
             // Manual Collection Check (Anti-Tunneling / Stuck Fix)
-            // If within 30px (approx combined radius), force collect
+            // If within 30px, explode on Boss
             if (distSq < 900) { // 30 * 30
                 this.collect();
                 return;
@@ -101,6 +105,9 @@ export default class GoldOrb extends Phaser.Physics.Arcade.Image {
                 if (!b.enable) b.enable = true; // Safety check
                 b.acceleration.set(0); // Clear accel
                 b.drag.set(0); // Clear drag
+
+                // Acceleration effect for Boss attack (start slow, get fast)
+                this.speed += delta * 2; // Increase speed over time
                 b.velocity.setToPolar(angle, this.speed);
             }
         }
@@ -109,12 +116,21 @@ export default class GoldOrb extends Phaser.Physics.Arcade.Image {
     collect() {
         if (!this.active) return;
 
-        // Play Sound
+        // Play Impact Sound (Use a punchier sound than coin)
+        // You may need to add playBossHitSound to MusicManager later, using coin for now
         musicManager.playCoinSound();
 
-        // Add Score
+        // Add Score and trigger Boss Visuals
         if (this.heatManager) {
-            this.heatManager.addScore(this.scoreValue, 'PLASMA');
+            // Get Plasma Score value
+            const amount = this.scoreValue;
+            this.heatManager.addScore(amount, 'PLASMA');
+
+            // Trigger Visuals via MainScene
+            const mainScene = this.scene as any;
+            if (mainScene.triggerBossHitVisuals) {
+                mainScene.triggerBossHitVisuals(amount, true);
+            }
         }
 
         this.setActive(false);

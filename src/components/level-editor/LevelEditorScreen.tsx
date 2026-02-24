@@ -206,25 +206,30 @@ export const LevelEditorScreen = ({ onClose }: { onClose: () => void }) => {
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
     useEffect(() => {
-        // Load Tracks mimic MusicSelectMenu
-        // For now hardcoded or fetched from a prop?
-        // Let's assume we can import DEFAULT_TRACKS? No, it's inside a component.
-        // We should move DEFAULT_TRACKS to a shared constant or fetch from MusicManager if possible.
-        // MusicManager doesn't expose list directly without manifest loading.
-        // Let's rely on musicManager.getManifest() if available, or just fetch from public/music_manifest.json
-        // Or better, let's just grab the IDs: '01.Neon Space', etc.
+        // Fetch real tracks from manifest
+        const loadTracks = async () => {
+            try {
+                const res = await fetch('/music_manifest.json');
+                const manifest = await res.json();
 
-        // Simulating fetch
-        const loadedTracks = [
-            { id: '01.Neon Space', title: '01.Neon Space', desc: 'Synthetized Ambience' },
-            { id: '02.Across the city', title: '02.Across the city', desc: 'Urban Flow' },
-            { id: '03.Tokkun99', title: '03.Tokkun99', desc: 'High Intensity' }
-        ];
-        setTracks(loadedTracks);
+                // Also add default fallback just in case
+                const loadedTracks = manifest.map((t: any) => ({
+                    id: t.id,
+                    title: t.title || t.id,
+                    desc: t.desc || 'System Track'
+                }));
 
-        if (loadedTracks.length > 0) {
-            handleSelectTrack(loadedTracks[0].id);
-        }
+                setTracks(loadedTracks);
+
+                if (loadedTracks.length > 0) {
+                    handleSelectTrack(loadedTracks[0].id);
+                }
+            } catch (err) {
+                console.error("Failed to load tracks for editor:", err);
+            }
+        };
+
+        loadTracks();
     }, []);
 
     const handleSelectTrack = (trackId: string) => {
@@ -246,6 +251,9 @@ export const LevelEditorScreen = ({ onClose }: { onClose: () => void }) => {
         if (selectedTrackId && currentConfig) {
             saveConfig(selectedTrackId, currentConfig);
             setHasUnsavedChanges(false);
+            // Force the game to read the newly saved config
+            window.dispatchEvent(new CustomEvent('game:trigger-restart'));
+            console.log(`[LevelEditor] Saved and dispatched restart for config: ${selectedTrackId}`);
         }
     };
 
@@ -330,7 +338,7 @@ export const LevelEditorScreen = ({ onClose }: { onClose: () => void }) => {
                                         type="number"
                                         value={currentConfig.clearScore || 3000}
                                         onChange={(e) => handleConfigChange({ ...currentConfig, clearScore: parseInt(e.target.value) || 0 })}
-                                        className="w-32 bg-black border border-cyan-900/50 px-3 py-2 font-mono text-xl text-cyan-400 focus:border-cyan-400 outline-none"
+                                        className="w-64 bg-black border border-cyan-900/50 px-3 py-2 font-mono text-xl text-cyan-400 focus:border-cyan-400 outline-none"
                                     />
                                     <span className="text-xs text-gray-500 ml-2">Score required to unlock Next Track</span>
                                 </div>

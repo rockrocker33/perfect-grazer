@@ -18,14 +18,41 @@ export const GameCanvas: React.FC<{
     onReturnToMenu: () => void;
     onUpgrade: () => void;
     initialMode?: 'PLAY' | 'SETTLEMENT';
-}> = ({ onReturnToMenu, onUpgrade, initialMode = 'PLAY' }) => {
+    isVisible?: boolean; // New Prop
+    onEngineReady?: () => void; // New Prop
+}> = ({ onReturnToMenu, onUpgrade, initialMode = 'PLAY', isVisible = true, onEngineReady }) => {
     const gameRef = useRef<Phaser.Game | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const [restartKey, setRestartKey] = React.useState(0); // To Force Remount of HUD/BossWidget
 
     // UI States
     const [grazeTutorialActive, setGrazeTutorialActive] = React.useState(false);
     const [introTutorialActive, setIntroTutorialActive] = React.useState(false);
     const [waitingForStart, setWaitingForStart] = React.useState(false);
+    const [musicLoading, setMusicLoading] = React.useState(false); // Track music load state
+
+    // Start Overlay Delay (Allow Boss Animation to finish)
+    const [showStartOverlay, setShowStartOverlay] = React.useState(false);
+
+    const firstLoad = useRef(true);
+
+    useEffect(() => {
+        console.log(`[GameCanvas] waitingForStart changed: ${waitingForStart}`);
+        if (waitingForStart) {
+            // First time entry gets the full 2.0s cinematic delay for Boss Widget animation
+            // Retries get a fast 0.2s delay to prevent awkward black screen
+            const delay = firstLoad.current ? 2000 : 200;
+
+            const t = setTimeout(() => {
+                setShowStartOverlay(true);
+                firstLoad.current = false; // Next time it will be fast
+            }, delay);
+            return () => clearTimeout(t);
+        } else {
+            console.log("[GameCanvas] Hiding Overlay (waitingForStart=false).");
+            setShowStartOverlay(false);
+        }
+    }, [waitingForStart]);
 
     // Settlement State
     const [settlementData, setSettlementData] = React.useState<{
@@ -35,6 +62,7 @@ export const GameCanvas: React.FC<{
         plasmaScore: number; // NEW
         isNewRecord: boolean; // Score Record
         isNewTimeRecord: boolean; // Time Record
+        isManualExit?: boolean; // Skip animation
     } | null>(null);
     const [restoredSettlement, setRestoredSettlement] = React.useState(false);
 
@@ -48,13 +76,16 @@ export const GameCanvas: React.FC<{
         useGameStore.getState().setScore(0);
         useGameStore.getState().setSplitScores(0, 0);
         // Reset Multipliers (Total, Heat, Flash, Overload)
-        useGameStore.getState().setMultipliers(1.0, 1.0, 1.0, 1.0);
+        useGameStore.getState().setMultipliers(1.0, 1.0, 1.0, 1.0, 1.0);
     };
 
     // Start Game Helper
     const handleStartGame = () => {
         // Block if Settlement
         if (settlementData) return;
+
+        // Block if Overlay not ready (Force Boss Animation)
+        if (!showStartOverlay) return;
 
         if (waitingForStart && !grazeTutorialActive && !introTutorialActive) {
             // RESET STORE AGAIN ON START (Double safety for Buffer Screen exit)
@@ -87,8 +118,8 @@ export const GameCanvas: React.FC<{
         // Game Over Listener
         const handleGameOver = (e: CustomEvent) => {
             console.log("Game Over Event Received:", e.detail);
-            const { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord } = e.detail;
-            console.log("GameCanvas: Handling Game Over", { survivalScore, grazeScore, plasmaScore });
+            const { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord, isManualExit } = e.detail;
+            console.log("GameCanvas: Handling Game Over", { survivalScore, grazeScore, plasmaScore, isManualExit });
 
             const finalSurvivalScore = survivalScore || 0;
             const finalGrazeScore = grazeScore || 0;
@@ -105,7 +136,8 @@ export const GameCanvas: React.FC<{
                 grazeScore: finalGrazeScore,
                 plasmaScore: finalPlasmaScore,
                 isNewRecord: !!isNewRecord,
-                isNewTimeRecord: !!isNewTimeRecord
+                isNewTimeRecord: !!isNewTimeRecord,
+                isManualExit: !!isManualExit
             };
 
             setSettlementData(result);
@@ -134,7 +166,9 @@ export const GameCanvas: React.FC<{
         }
 
         // Waiting For Start Listener
-        const handleWaitingStart = () => setWaitingForStart(true);
+        const handleWaitingStart = () => {
+            if (isVisible) setWaitingForStart(true);
+        };
         window.addEventListener('game:waiting-start', handleWaitingStart);
 
         // Return To Menu Listener (from Scene 'E' key)
@@ -145,6 +179,9 @@ export const GameCanvas: React.FC<{
 
         // Global Key Listener for Start & Tutorials
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (!isVisible) return; // Prevent input capture when hidden (Menu Mode)
+            if (musicLoading) return; // Block input while loading music
+
             // 1. INTRO TUTORIAL
             if (introTutorialActive) {
                 if (['KeyJ', 'Space', 'Enter', 'NumpadEnter'].includes(e.code) || e.key.toLowerCase() === 'j') {
@@ -171,14 +208,22 @@ export const GameCanvas: React.FC<{
         };
         window.addEventListener('keydown', handleKeyDown);
 
+        // Music Loading Events
+        const handleMusicLoading = () => setMusicLoading(true);
+        const handleMusicLoaded = () => setMusicLoading(false);
+        window.addEventListener('game:music-loading', handleMusicLoading as EventListener);
+        window.addEventListener('game:music-loaded', handleMusicLoaded as EventListener);
+
         return () => {
             window.removeEventListener('game:over', handleGameOver as EventListener);
             window.removeEventListener('game:tutorial-graze', handleTutorialStart);
             window.removeEventListener('game:waiting-start', handleWaitingStart);
             window.removeEventListener('game:return-menu', handleReturnMenu);
             window.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('game:music-loading', handleMusicLoading as EventListener);
+            window.removeEventListener('game:music-loaded', handleMusicLoaded as EventListener);
         };
-    }, [waitingForStart, grazeTutorialActive, introTutorialActive, tutorials.introSeen, onReturnToMenu, settlementData]);
+    }, [waitingForStart, grazeTutorialActive, introTutorialActive, tutorials.introSeen, onReturnToMenu, settlementData, isVisible, showStartOverlay, musicLoading]);
 
     // --- TRACK MANAGEMENT (NEXT LEVEL) ---
     const [allTracks, setAllTracks] = React.useState<any[]>([]);
@@ -191,9 +236,9 @@ export const GameCanvas: React.FC<{
                 // 1. Defaults (Hardcoded to avoid import cycles, or use known list)
                 // We'll mimic the structure from MusicSelectMenu
                 const defaults = [
-                    { id: 'neon_space', title: '01.Neon Space', file: '/music/01.Neon Space.mp3' },
-                    { id: 'across_the_city', title: '02.Across the city', file: '/music/02.Across the city.mp3' },
-                    { id: 'tokkun99', title: '03.Tokkun99', file: '/music/03.Tokkun99.mp3' },
+                    { id: '01_Neon Space_mp3', title: '01.Neon Space', file: '/music/01.Neon Space.mp3' },
+                    { id: '02_Across the city_mp3', title: '02.Across the city', file: '/music/02.Across the city.mp3' },
+                    { id: '03_Tokkun99_mp3', title: '03.Tokkun99', file: '/music/03.Tokkun99.mp3' },
                 ];
 
                 // 2. Manifest
@@ -319,11 +364,15 @@ export const GameCanvas: React.FC<{
 
     const handleMainMenu = () => {
         setSettlementData(null);
+        resetGameStore();
+        window.dispatchEvent(new CustomEvent('game:trigger-restart')); // Force scene clear
         onReturnToMenu();
     };
 
     const handleUpgrade = () => {
         setSettlementData(null);
+        resetGameStore();
+        window.dispatchEvent(new CustomEvent('game:trigger-restart')); // Force scene clear
         onUpgrade();
     };
 
@@ -333,15 +382,23 @@ export const GameCanvas: React.FC<{
 
     // ... existing initialization ...
 
+    // VISIBILITY & PRE-INIT LOGIC
     useEffect(() => {
         if (!containerRef.current) return;
 
-        // 1. Initialize Phaser Game
         if (!gameRef.current) {
             const config = {
                 ...gameConfig,
                 parent: containerRef.current,
                 scene: [MainScene],
+                callbacks: {
+                    postBoot: (_game: Phaser.Game) => {
+                        console.log("[GameCanvas] Phaser Booted. Engine Ready.");
+                        if (onEngineReady) onEngineReady();
+                        // Initially Sleep if not visible (handled by next effect, but safe to default?)
+                        // We leave it awake until props update.
+                    }
+                }
             };
             gameRef.current = new Phaser.Game(config);
         }
@@ -367,12 +424,68 @@ export const GameCanvas: React.FC<{
         };
     }, []);
 
+    // HANDLE VISIBILITY CHANGES (Pause/Resume Loop)
+    useEffect(() => {
+        console.log(`[GameCanvas] isVisible changed: ${isVisible}`);
+        if (!gameRef.current) return;
+
+        if (isVisible) {
+            console.log("[GameCanvas] Waking Engine...");
+            gameRef.current.loop.wake();
+            setRestartKey(prev => prev + 1); // Remount HUD for Animations
+
+            // Reset Game Logic State
+            setWaitingForStart(true);
+            setShowStartOverlay(false);
+            // The overlay timer in the other useEffect will trigger because waitingForStart changed to true?
+            // Yes, waitingForStart is in dependency of that effect.
+
+            // Ensure Scene Resumes (if it was paused)
+            const mainScene = gameRef.current.scene.getScene('MainScene') as any;
+            if (mainScene) {
+                // Might need to reset scene if it's "Game Over" state?
+                // But typically we restart it properly via handleRetry.
+            }
+
+        } else {
+            console.log("[GameCanvas] Sleeping Engine...");
+            gameRef.current.loop.sleep();
+            setWaitingForStart(false); // Stop Waiting logic
+        }
+    }, [isVisible]);
+
+    // Boss Progress Border Logic
+    const { score } = useGameStore();
+    const currentTrackId = useGameStore(state => state.trackId) || 'default';
+    // Fix: Select primitive to avoid infinite loop (new object reference from getConfig)
+    const clearScore = useLevelConfigStore(state => state.configs[currentTrackId]?.clearScore || 3000);
+    const progress = Math.min(1.0, score / clearScore);
+
+    const getBorderClass = () => {
+        let base = "transition-all duration-75 ";
+
+        // Color Stage
+        if (progress >= 1.0) base += "border-red-600 shadow-[inset_0_0_20px_rgba(220,38,38,0.5)] ";
+        else if (progress >= 0.8) base += "border-orange-600 shadow-[inset_0_0_15px_rgba(234,88,12,0.4)] ";
+        else if (progress >= 0.5) base += "border-yellow-500 shadow-[inset_0_0_10px_rgba(234,179,8,0.3)] ";
+        else if (progress > 0) base += "border-yellow-900/50 ";
+        else base += "border-gray-800 ";
+
+        // Pulse Effect
+        if (beatPulse) {
+            base += "border-[4px] brightness-150 shadow-[0_0_30px_rgba(255,255,255,0.2)]";
+        } else {
+            base += "border-[2px]";
+        }
+        return base;
+    };
+
     return (
         <div className="relative w-full h-full">
+            {/* VISUAL DEBUGGER - REMOVED */}
             <div
                 ref={containerRef}
-                className={`w-full h-full flex justify-center items-center bg-black focus:outline-none transition-all duration-75 ${beatPulse ? 'border-[1px] border-gray-500 shadow-[0_0_15px_rgba(100,100,100,0.3)]' : 'border-[1px] border-gray-800'
-                    }`}
+                className={`w-full h-full flex justify-center items-center bg-black focus:outline-none ${getBorderClass()}`}
                 tabIndex={0}
                 onClick={() => {
                     if (containerRef.current) containerRef.current.focus();
@@ -381,7 +494,9 @@ export const GameCanvas: React.FC<{
                     if (containerRef.current) containerRef.current.focus();
                 }}
             />
-            <GameHUD gameRef={gameRef} />
+            <div key={restartKey}>
+                <GameHUD gameRef={gameRef} />
+            </div>
 
             {/* SETTLEMENT SCREEN */}
             {settlementData && (
@@ -396,7 +511,7 @@ export const GameCanvas: React.FC<{
                     onMainMenu={handleMainMenu}
                     onUpgrade={handleUpgrade}
                     onNextLevel={nextLevelCallback}
-                    initialSkipped={restoredSettlement}
+                    initialSkipped={restoredSettlement || settlementData.isManualExit}
                 />
             )}
 
@@ -405,7 +520,7 @@ export const GameCanvas: React.FC<{
 
 
             {/* Start Overlay */}
-            {waitingForStart && !grazeTutorialActive && !introTutorialActive && (
+            {waitingForStart && showStartOverlay && !grazeTutorialActive && !introTutorialActive && (
                 <div
                     onClick={handleStartGame}
                     className="absolute inset-0 z-[50] flex flex-col items-center justify-center cursor-pointer bg-black/40 backdrop-blur-[2px]"
@@ -507,6 +622,19 @@ export const GameCanvas: React.FC<{
                             {t.tutorial.acknowledge}
                         </button>
                     </div>
+                </div>
+            )}
+            {/* MUSIC LOADING OVERLAY */}
+            {musicLoading && (
+                <div className="absolute inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center font-mono">
+                    <div className="relative">
+                        <div className="w-20 h-20 border-4 border-t-cyan-500 border-r-cyan-500/30 border-b-cyan-500/10 border-l-cyan-500/50 rounded-full animate-spin"></div>
+                        <div className="absolute inset-0 flex items-center justify-center text-cyan-400 font-bold text-xs animate-pulse">
+                            LOAD
+                        </div>
+                    </div>
+                    <h2 className="text-2xl mt-6 text-white tracking-widest font-bold">ANALYZING AUDIO</h2>
+                    <p className="text-cyan-500/70 text-sm mt-2 animate-pulse uppercase">Please wait implicitly</p>
                 </div>
             )}
         </div>

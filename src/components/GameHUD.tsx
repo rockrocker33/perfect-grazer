@@ -6,13 +6,14 @@ import { StatsHelper } from '../game/data/StatsHelper';
 import React, { useEffect, useState, useRef } from 'react';
 import { SkillIcon } from './SkillIcon';
 import clsx from 'clsx';
+import { BossWidget } from './BossWidget';
 
 interface GameHUDProps {
     gameRef: React.MutableRefObject<Phaser.Game | null>;
 }
 
 export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
-    const { score, heat, totalMultiplier, heatMultiplier, flashMultiplier, overloadMultiplier, iceFireMultiplier } = useGameStore();
+    const { heat, totalMultiplier, heatMultiplier, flashMultiplier, overloadMultiplier, iceFireMultiplier } = useGameStore();
 
     // DEBUG HUD
     useEffect(() => {
@@ -52,6 +53,18 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
     const [gear, setGear] = useState(3);
     const [gearState, setGearState] = useState({ unlocked: false, min: 3, max: 3 });
     const reqRef = useRef<number | null>(null);
+
+    // Survival Score Projectile Flash
+    const [survivalFlash, setSurvivalFlash] = useState(false);
+
+    useEffect(() => {
+        const handleSurvivalProj = () => {
+            setSurvivalFlash(true);
+            setTimeout(() => setSurvivalFlash(false), 50); // Shorter flash duration to prevent staying "on" due to 100ms tick rate
+        };
+        window.addEventListener('survival:projectile', handleSurvivalProj);
+        return () => window.removeEventListener('survival:projectile', handleSurvivalProj);
+    }, []);
 
     useEffect(() => {
         const updateTimer = () => {
@@ -99,15 +112,28 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
             if (reqRef.current) cancelAnimationFrame(reqRef.current);
         };
     }, [gameRef]);
+
     return (
         <div className="absolute top-0 left-0 w-full pointer-events-none p-4 flex justify-between items-start font-mono">
-            {/* Score & Multiplier */}
-            <div className="flex flex-col items-start gap-1">
-                <div className="text-4xl font-black italic tracking-wider text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-                    {score.toLocaleString()}
+            {/* Top Left: Survival Timer (Moved from Center) */}
+            <div className="flex flex-col items-start gap-1 p-2 rounded">
+                <div className="text-xl font-bold tracking-widest text-cyan-400 opacity-80">
+                    {t.hud.survivalTime}
                 </div>
+                {/* Timer text itself receives the flash */}
+                <div className={clsx(
+                    "text-3xl font-mono transition-all duration-75",
+                    // When flashing: Cyan text, massive cyan glow via text-shadow
+                    survivalFlash
+                        ? "text-cyan-300 scale-110 translate-x-1 [text-shadow:0_0_20px_#0ff,0_0_40px_#0ff]"
+                        : "text-white scale-100 [text-shadow:0_0_5px_rgba(0,255,255,0.5)]"
+                )}>
+                    {timeStr}
+                </div>
+
+                {/* Multipliers (Keep under timer?) */}
                 {StatsHelper.getMaxHeat() > 0 && (
-                    <div className="flex flex-col gap-0.5 items-start">
+                    <div className="flex flex-col gap-0.5 items-start mt-2">
                         {/* Final Total */}
                         <div className={clsx(
                             "text-2xl font-bold px-2 py-0.5 rounded transition-colors duration-300 mb-1",
@@ -125,7 +151,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                             )}
                             {flashMultiplier > 1.0 && (
                                 <span className="bg-cyan-900/80 text-cyan-200 px-1.5 py-0.5 rounded border border-cyan-700/50">
-                                    Flash Combo x{flashMultiplier.toFixed(1)}
+                                    Flash x{flashMultiplier.toFixed(1)}
                                 </span>
                             )}
                             {overloadMultiplier > 1.0 && (
@@ -138,29 +164,26 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                 )}
             </div>
 
-            {/* Top Center Stats (Timer) */}
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 text-center pointer-events-none">
-                {overheatVisible && (
-                    <div className="absolute top-20 left-1/2 -translate-x-1/2 text-6xl font-black text-red-600 italic tracking-tighter animate-ping whitespace-nowrap z-50 drop-shadow-[0_0_10px_rgba(255,0,0,1)]">
-                        {t.hud.overload}
-                    </div>
-                )}
-                <div className="text-xl text-cyan-400 font-bold tracking-widest opacity-80">{t.hud.survivalTime}</div>
-                <div className="text-3xl font-mono text-white drop-shadow-[0_0_5px_rgba(0,255,255,0.5)]">
-                    {timeStr}
-                </div>
-            </div>
+            {/* Top Center: Boss Widget */}
+            <BossWidget />
 
-            {/* Dynamic Heat Gauge */}
+            {/* Overheat Text (Overlay) */}
+            {overheatVisible && (
+                <div className="absolute top-32 left-1/2 -translate-x-1/2 text-6xl font-black text-red-600 italic tracking-tighter animate-ping whitespace-nowrap z-50 drop-shadow-[0_0_10px_rgba(255,0,0,1)]">
+                    {t.hud.overload}
+                </div>
+            )}
+
+            {/* Right: Dynamic Heat Gauge (Unchanged) */}
             <div className="w-96 flex flex-col gap-1">
                 {StatsHelper.getMaxHeat() > 0 ? (
                     <>
                         <div className="flex justify-between items-end px-1">
                             <span className="text-red-500 font-bold text-sm tracking-widest drop-shadow-[0_0_5px_rgba(239,68,68,0.8)]">
                                 {t.hud.heat}
-                            </span>
-                            <span className="text-white font-mono text-lg font-bold drop-shadow-[0_0_5px_rgba(255,255,255,0.8)]">
-                                {Math.floor(heat)}%
+                                <span className="text-white font-mono text-lg font-bold drop-shadow-[0_0_5px_rgba(255,255,255,0.8)]">
+                                    {Math.floor(heat)}%
+                                </span>
                             </span>
                         </div>
 

@@ -31,9 +31,16 @@ export const PauseMenu: React.FC = () => {
         const handlePause = () => {
             setVisible(true);
             setSelectedIndex(0); // Reset selection
+            setConfirmState(prev => ({ ...prev, isOpen: false })); // Reset confirm dialog
         };
-        const handleResume = () => setVisible(false);
-        const handleGameStart = () => setVisible(false); // Reset on start
+        const handleResume = () => {
+            setVisible(false);
+            setConfirmState(prev => ({ ...prev, isOpen: false }));
+        };
+        const handleGameStart = () => {
+            setVisible(false); // Reset on start
+            setConfirmState(prev => ({ ...prev, isOpen: false }));
+        };
 
         window.addEventListener('game:pause', handlePause);
         window.addEventListener('game:resume', handleResume);

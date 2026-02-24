@@ -179,6 +179,8 @@ type AudioEventListener = (type: 'KICK' | 'HAT' | 'PAD' | 'VOCAL' | 'FALLBACK' |
 class MusicManager {
     private isInitialized = false;
     private listeners: AudioEventListener[] = [];
+    private bpmCache = new WeakMap<AudioBuffer, number>(); // Cache to prevent freeze on Restart
+    private audioBufferCache = new Map<string, AudioBuffer>(); // Cache to prevent fetching and decoding the same song
 
     // Nodes
     private masterVolume: Tone.Volume | null = null;
@@ -218,6 +220,7 @@ class MusicManager {
     private _loadGenerationId: number = 0; // To track race conditions
     private _pendingTrackId: string | null = null;
     private _pendingFile: string | null = null;
+    private _pendingBpm: number | null = null;
 
 
     private _lastAnalysisTime = 0; // Rate limit tracker
@@ -433,30 +436,40 @@ class MusicManager {
     }
     public playGrazeSound() {
         if (this.instruments) {
-            const now = Tone.now();
+            try {
+                const now = Tone.now();
 
-            // 1. Immediate (T=0)
-            if (this.instruments.grazeBase) {
-                this.instruments.grazeBase.triggerAttackRelease("16n", now);
-            }
-            // 2. Crisp & Long (T+0.1)
-            if (this.instruments.grazeCrisp) {
-                this.instruments.grazeCrisp.triggerAttackRelease("8n", now + 0.1);
-            }
-            // 3. Low & Thick (T+0.2)
-            if (this.instruments.grazeHeavy) {
-                this.instruments.grazeHeavy.triggerAttackRelease("8n", now + 0.2);
+                // 1. Immediate (T=0)
+                if (this.instruments.grazeBase) {
+                    this.instruments.grazeBase.triggerAttackRelease("16n", now);
+                }
+                // 2. Crisp & Long (T+0.1)
+                if (this.instruments.grazeCrisp) {
+                    this.instruments.grazeCrisp.triggerAttackRelease("8n", now + 0.1);
+                }
+                // 3. Low & Thick (T+0.2)
+                if (this.instruments.grazeHeavy) {
+                    this.instruments.grazeHeavy.triggerAttackRelease("8n", now + 0.2);
+                }
+            } catch (e) {
+                // Ignore audio errors
             }
         }
     }
 
     public playGemSound() {
         if (this.instruments && this.instruments.coinSynth) {
-            // High pitch, rapid arpeggio or double-blip for "Rare" feel
-            // Simply higher pitch for now
-            this.instruments.coinSynth.triggerAttackRelease("C7", "32n");
-            // Add sparkle
-            this.playElectricSpark();
+            try {
+                // High pitch, rapid arpeggio or double-blip for "Rare" feel
+                // Simply higher pitch for now
+                // Use explicit time with small random offset to avoid "Strictly greater" error on rapid triggers
+                const now = Tone.now() + (Math.random() * 0.01);
+                this.instruments.coinSynth.triggerAttackRelease("C7", "32n", now);
+                // Add sparkle
+                this.playElectricSpark();
+            } catch (e) {
+                // Prevent crash on audio scheduling errors
+            }
         }
     }
 
@@ -644,25 +657,28 @@ class MusicManager {
         osc2.start("+0.5").stop("+1.0");
     }
 
-    public setPendingTrack(id: string, file: string | null) {
+    public setPendingTrack(id: string, file: string | null, bpm: number | null = null) {
         this._pendingTrackId = id;
         this._pendingFile = file;
+        this._pendingBpm = bpm;
     }
 
     public async startSession() {
         if (this._pendingTrackId) {
-            console.log(`[MusicManager] Starting Session with Pending Track: ${this._pendingTrackId}`);
+            console.log(`[MusicManager] Starting Session with Pending Track: ${this._pendingTrackId} (BPM: ${this._pendingBpm || 'Auto'})`);
             this._currentTrackId = this._pendingTrackId;
             const file = this._pendingFile;
+            const bpm = this._pendingBpm;
 
             // Clear pending
             this._pendingTrackId = null;
             this._pendingFile = null;
+            this._pendingBpm = null;
 
             if (this._currentTrackId === 'procedural') {
                 await this.startProcedural(false);
             } else if (file) {
-                await this.playFile(file, false);
+                await this.playFile(file, false, bpm);
             }
         } else {
             console.log("[MusicManager] No Pending Track - Restarting Existing Session");
@@ -681,7 +697,7 @@ class MusicManager {
     }
 
     // File Playback
-    async playFile(urlOrBuffer: string | AudioBuffer, startImmediately: boolean = true) {
+    async playFile(urlOrBuffer: string | AudioBuffer, startImmediately: boolean = true, providedBpm: number | null = null) {
         if (!this.isInitialized) await this.init();
 
         // Stop any existing playback (procedural or file)
@@ -694,19 +710,32 @@ class MusicManager {
         let buffer: AudioBuffer | null = null;
         try {
             if (typeof urlOrBuffer === 'string') {
-                console.log(`Loading source via native Fetch: ${urlOrBuffer}`);
+                if (this.audioBufferCache.has(urlOrBuffer)) {
+                    console.log(`[MusicManager] Using cached AudioBuffer for: ${urlOrBuffer}`);
+                    buffer = this.audioBufferCache.get(urlOrBuffer)!;
+                } else {
+                    console.log(`Loading source via native Fetch: ${urlOrBuffer}`);
+                    // Notify UI to show Loading Screen since it will take time
+                    window.dispatchEvent(new CustomEvent('game:music-loading'));
 
-                const response = await fetch(urlOrBuffer);
-                if (!response.ok) throw new Error(`Fetch failed: ${response.statusText}`);
+                    const response = await fetch(urlOrBuffer);
+                    if (!response.ok) throw new Error(`Fetch failed: ${response.statusText}`);
 
-                const arrayBuffer = await response.arrayBuffer();
-                console.log(`Decoding ${arrayBuffer.byteLength} bytes...`);
-                buffer = await Tone.context.decodeAudioData(arrayBuffer);
+                    const arrayBuffer = await response.arrayBuffer();
+                    console.log(`Decoding ${arrayBuffer.byteLength} bytes...`);
+                    buffer = await Tone.context.decodeAudioData(arrayBuffer);
+
+                    // Store in cache
+                    this.audioBufferCache.set(urlOrBuffer, buffer);
+                }
             } else {
                 buffer = urlOrBuffer;
             }
+            // Dismiss Loading Screen
+            window.dispatchEvent(new CustomEvent('game:music-loaded'));
         } catch (e) {
             console.error("Buffer load failed:", e);
+            window.dispatchEvent(new CustomEvent('game:music-loaded')); // Dismiss on error too
             alert(`Audio Load Failed! \n${e}`);
             return;
         }
@@ -723,10 +752,17 @@ class MusicManager {
         // const blip = new Tone.Oscillator(1200, "sine").connect(this.masterVolume!).start();
         // blip.stop("+0.1");
 
-        // Analyze BPM (Auto-detect)
-        console.log("Analyzing BPM...");
-        const detectedBPM = this.analyzeBPM(buffer);
-        console.log("Detected BPM:", detectedBPM);
+        // Analyze BPM (Auto-detect or Use Pre-calculated)
+        let detectedBPM = 120;
+        if (providedBpm) {
+            console.log("Using provided BPM from manifest:", providedBpm);
+            detectedBPM = providedBpm;
+            this.bpmCache.set(buffer, providedBpm); // Seed the cache
+        } else {
+            console.log("Analyzing BPM from scratch...");
+            detectedBPM = this.analyzeBPM(buffer);
+            console.log("Detected BPM:", detectedBPM);
+        }
 
         // Synced BPM
         Tone.Transport.bpm.value = detectedBPM || 120;
@@ -803,6 +839,11 @@ class MusicManager {
     }
 
     private analyzeBPM(buffer: AudioBuffer): number {
+        if (this.bpmCache.has(buffer)) {
+            console.log("Using Cached BPM:", this.bpmCache.get(buffer));
+            return this.bpmCache.get(buffer)!;
+        }
+
         try {
             const data = buffer.getChannelData(0); // Left channel
             const sampleRate = buffer.sampleRate;
@@ -841,9 +882,10 @@ class MusicManager {
             intervals.sort((a, b) => a - b);
             const medianInterval = intervals[Math.floor(intervals.length / 2)];
             if (!medianInterval) return 120;
-
             const bpm = 60 * sampleRate / medianInterval;
-            return Phaser.Math.Clamp(Math.round(bpm), 60, 200);
+            const finalBpm = Phaser.Math.Clamp(Math.round(bpm), 60, 200);
+            this.bpmCache.set(buffer, finalBpm);
+            return finalBpm;
 
         } catch (e) {
             console.warn("BPM Analysis Failed", e);

@@ -12,10 +12,14 @@ interface GameState {
     flashMultiplier: number;
     overloadMultiplier: number;
     iceFireMultiplier: number;
+    trackVisuals: { title: string; color: string; } | null;
+    trackId: string | null;  // <--- Added reactive track ID
     setScore: (s: number) => void;
     setSplitScores: (survival: number, graze: number) => void;
     setHeat: (h: number) => void;
     setMultipliers: (total: number, heat: number, flash: number, overload: number, iceFire: number) => void;
+    setTrackVisuals: (v: { title: string; color: string; } | null) => void;
+    setTrackId: (id: string | null) => void;
 }
 
 export const useGameStore = create<GameState>((set) => ({
@@ -28,6 +32,8 @@ export const useGameStore = create<GameState>((set) => ({
     flashMultiplier: 1.0,
     overloadMultiplier: 1.0,
     iceFireMultiplier: 1.0,
+    trackVisuals: null,
+    trackId: null, // Initial State
     setScore: (s) => set({ score: s }),
     setSplitScores: (survival, graze) => set({ survivalScore: survival, grazeScore: graze }),
     setHeat: (h) => set({ heat: h }),
@@ -38,6 +44,8 @@ export const useGameStore = create<GameState>((set) => ({
         overloadMultiplier: overload,
         iceFireMultiplier: iceFire
     }),
+    setTrackVisuals: (v) => set({ trackVisuals: v }),
+    setTrackId: (id) => set({ trackId: id }),
 }));
 
 export default class HeatManager {

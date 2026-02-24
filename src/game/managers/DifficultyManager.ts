@@ -11,7 +11,9 @@ import { WavePattern } from '../patterns/WavePattern';
 import { RingPattern } from '../patterns/RingPattern';
 import { BouncePattern } from '../patterns/BouncePattern';
 import { FallbackPattern } from '../patterns/FallbackPattern';
+import { LaserPattern } from '../patterns/LaserPattern'; // Added
 import BulletManager from '../managers/BulletManager';
+import LaserManager from '../managers/LaserManager'; // Added
 import type { LevelConfig } from '../managers/LevelConfigStore';
 
 export class DifficultyManager {
@@ -33,6 +35,9 @@ export class DifficultyManager {
     private sweep = new SweepPattern('SINGLE');
     private crossSweep = new SweepPattern('CROSS');
 
+    private lockOnLaser = new LaserPattern('LOCK_ON'); // Added
+    private multiLaser = new LaserPattern('MULTI'); // Added
+
     constructor() { }
 
     public handleAudioEvent(
@@ -41,6 +46,7 @@ export class DifficultyManager {
         survivalTime: number, // ms
         scene: Phaser.Scene,
         bulletManager: BulletManager,
+        laserManager: LaserManager, // Added
         levelConfig?: LevelConfig
     ): number { // Returns spawned count this frame
 
@@ -81,8 +87,13 @@ export class DifficultyManager {
                     break;
 
                 case 'HAT':
+                    // Multi Laser (High Thread)
+                    if (isEnabled('MULTI_LASER') && Math.random() < 0.3) {
+                        this.multiLaser.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime, laserManager);
+                        spawnedCount = 5;
+                    }
                     // Bounce (Fast/Dangerous)
-                    if (isEnabled('BOUNCE') && Math.random() < 0.25) {
+                    else if (isEnabled('BOUNCE') && Math.random() < 0.25) {
                         this.bounce.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                         spawnedCount = 5;
                     }
@@ -99,8 +110,13 @@ export class DifficultyManager {
                     break;
 
                 case 'PAD':
+                    // Lock-On Laser (Direct Threat)
+                    if (isEnabled('LOCK_ON_LASER') && Math.random() < 0.3) {
+                        this.lockOnLaser.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime, laserManager);
+                        spawnedCount = 1;
+                    }
                     // Sweep Patterns (High Priority due to duration)
-                    if (isEnabled('CROSS_SWEEP') && Math.random() < 0.25) {
+                    else if (isEnabled('CROSS_SWEEP') && Math.random() < 0.25) {
                         this.crossSweep.spawn(scene, bulletManager, effectiveIntensity, 1, survivalTime);
                         spawnedCount = 180; // 90 * 2
                     }

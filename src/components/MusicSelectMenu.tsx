@@ -1,3 +1,4 @@
+import { useGameStore } from '../game/managers/HeatManager';
 import React, { useState, useRef } from 'react';
 import clsx from 'clsx';
 import { ChevronLeft, ChevronRight, Play, Upload, X, Star } from 'lucide-react';
@@ -17,13 +18,14 @@ interface Track {
     desc: string;
     color: string;
     file: string | null;
+    bpm?: number; // Pre-analyzed BPM
 }
 
 // We start with the procedural option, then load others from manifest
 export const DEFAULT_TRACKS: Track[] = [
-    { id: 'neon_space', title: '01.Neon Space', type: 'DEFAULT_TRACK', desc: 'Synthesized Ambience', color: 'from-purple-500 to-pink-500', file: '/music/01.Neon Space.mp3' },
-    { id: 'across_the_city', title: '02.Across the city', type: 'DEFAULT_TRACK', desc: 'Urban Night Drive', color: 'from-blue-500 to-cyan-500', file: '/music/02.Across the city.mp3' },
-    { id: 'tokkun99', title: '03.Tokkun99', type: 'DEFAULT_TRACK', desc: 'High Intensity Training', color: 'from-orange-500 to-red-500', file: '/music/03.Tokkun99.mp3' },
+    { id: '01_Neon Space_mp3', title: '01.Neon Space', type: 'DEFAULT_TRACK', desc: 'Synthesized Ambience', color: 'from-purple-500 to-pink-500', file: '/music/01.Neon Space.mp3' },
+    { id: '02_Across the city_mp3', title: '02.Across the city', type: 'DEFAULT_TRACK', desc: 'Urban Night Drive', color: 'from-blue-500 to-cyan-500', file: '/music/02.Across the city.mp3' },
+    { id: '03_Tokkun99_mp3', title: '03.Tokkun99', type: 'DEFAULT_TRACK', desc: 'High Intensity Training', color: 'from-orange-500 to-red-500', file: '/music/03.Tokkun99.mp3' },
 ];
 
 interface MusicSelectMenuProps {
@@ -117,7 +119,13 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
             if (Tone.context.state !== 'running') await Tone.context.resume();
 
             // Store Pending Logic for MainScene to pickup
-            musicManager.setPendingTrack(track.id, track.file);
+            musicManager.setPendingTrack(track.id, track.file, track.bpm || null);
+
+            // Set Visuals for HUD
+            useGameStore.getState().setTrackVisuals({
+                title: track.title,
+                color: track.color
+            });
 
             // Navigate to Game
             onStart();
@@ -211,8 +219,9 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                         const manifestData = await manifestRes.json();
                         systemTracks = manifestData.map((t: any) => ({
                             ...t,
-                            color: 'from-purple-500 to-pink-600',
-                            type: 'FILE_PLAYBACK'
+                            // Fallback color and type if missing
+                            color: t.color || 'from-purple-500 to-pink-600',
+                            type: t.type || 'FILE_PLAYBACK'
                         }));
                     }
                 } catch (e) {
@@ -230,7 +239,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                     file: URL.createObjectURL(t.blob) // Create Blob URL from stored Blob
                 }));
 
-                setTracks((prev) => {
+                setTracks((_) => {
                     // Create a set of existing file paths from DEFAULT_TRACKS to prevent duplicates
                     const defaultFiles = new Set(DEFAULT_TRACKS.map(t => t.file));
 

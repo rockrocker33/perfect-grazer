@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 
 export interface LevelConfig {
     trackId: string;
+    clearScore?: number; // Added to match DEFAULT_LEVEL_CONFIG
+
 
     // Star Thresholds (Survival Time in ms)
     starThresholds: {
@@ -60,6 +62,8 @@ export const DEFAULT_LEVEL_CONFIG: Omit<LevelConfig, 'trackId'> = {
         'PRISM': 40,
         'GALAXY': 70,
         'WAVE': 35,
+        'LOCK_ON_LASER': 25,
+        'MULTI_LASER': 60,
         'RING': 50,
         'BOUNCE': 25
     },
