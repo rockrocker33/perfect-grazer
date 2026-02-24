@@ -549,13 +549,15 @@ export default class MainScene extends Phaser.Scene {
             this.flashGraphics.setDepth(21); // Top Layer
 
             // UI: Beat Combo Text (Initialized hidden)
-            // Relocated to Top Center (below Survival Time) per user request
-            this.beatComboText = this.add.text(width / 2, 120, '', {
-                fontFamily: '"Orbitron", monospace',
-                fontSize: '24px', // Slightly smaller to fit HUD
-                color: '#00ffff',
-                fontStyle: 'bold'
-            }).setOrigin(0.5).setAlpha(0).setDepth(30);
+            // COMBO TEXT (Moved down from 120 to 240 to avoid Boss HP bar)
+            this.beatComboText = this.add.text(width / 2, 240, '', {
+                fontFamily: 'monospace',
+                fontSize: '24px',
+                color: '#ffaa00',
+                fontStyle: 'italic',
+                stroke: '#000000',
+                strokeThickness: 4
+            }).setOrigin(0.5).setAlpha(0).setDepth(60);
 
             // Player
             this.player = new Player(this, width / 2, height - 200);
@@ -1193,6 +1195,32 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private handleHit(player: Player, _bullet: Bullet) {
+        // Flash Combo Counter-Attack Logic
+        if (this.isFlashActive && StatsHelper.isBeatFlashUnlocked()) {
+            if (_bullet.active) {
+                // Determine Score Award (Same as Graze, possibly affected by Flash Combo multiplier)
+                let scoreReward = StatsHelper.getGrazeScoreReward();
+                // We add an extra bonus for Flash Counter (Optional, currently just base + combo mult)
+                if (this.beatFlashCombo > 0) {
+                    scoreReward *= (1 + (this.beatFlashCombo * StatsHelper.getBeatFlashScoreMultPerCombo()));
+                }
+
+                this.heatManager.addScore(scoreReward, 'PLASMA'); // Attribute to Plasma/Skill
+
+                // Spawn Meteor
+                this.spawnFlashComboMeteor(_bullet.x, _bullet.y, scoreReward);
+
+                // Destroy Bullet
+                _bullet.setActive(false);
+                _bullet.setVisible(false);
+                if (_bullet.body) _bullet.body.enable = false; // Disable physics body so it stops colliding
+
+                // Audio Feedback
+                musicManager.playGrazeSound(); // Reuse graze sound for satisfying combo feedback
+            }
+            return; // Immune to hit
+        }
+
         if (!this.player.active || this.isFlashActive || this.isInvulnerable) return;
 
         console.log("Player Hit! Game Over.");
@@ -1273,6 +1301,61 @@ export default class MainScene extends Phaser.Scene {
         this.input.keyboard!.once('keydown-E', onExit);
         window.addEventListener('game:trigger-restart', onRestart);
         window.addEventListener('game:trigger-exit', onExit);
+    }
+
+    private spawnFlashComboMeteor(startX: number, startY: number, scoreAward: number) {
+        // Visually Explosive Muzzle Flash at Spawn Point
+        const flash = this.add.image(startX, startY, 'flare_fringe')
+            .setTint(0xffaa00) // Golden/Orange
+            .setBlendMode('ADD')
+            .setDepth(84)
+            .setScale(1);
+
+        this.tweens.add({
+            targets: flash,
+            scale: 2.0,
+            alpha: 0,
+            duration: 250,
+            ease: 'Expo.out',
+            onComplete: () => flash.destroy()
+        });
+
+        // Create Graphic (Meteor Core)
+        const projectile = this.add.graphics({ x: startX, y: startY }).setDepth(85);
+        projectile.fillStyle(0xffffff, 1);
+        projectile.fillCircle(0, 0, 4);
+        projectile.lineStyle(2, 0xffaa00, 1);
+        projectile.strokeCircle(0, 0, 6);
+
+        // Add Stardust Trail
+        const trail = this.add.particles(0, 0, 'flare_fringe', {
+            speed: { min: 10, max: 30 },
+            scale: { start: 0.8, end: 0 },
+            alpha: { start: 0.8, end: 0 },
+            lifespan: 300,
+            blendMode: 'ADD',
+            tint: [0xffaa00, 0xffff00, 0xff5500], // Sparkly colors
+            gravityY: 50 // Slight fall off like real stardust
+        });
+        trail.startFollow(projectile);
+
+        // Calculate Straight Fast Flight Path
+        const dist = Phaser.Math.Distance.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+        const duration = (dist / 1200) * 1000; // Fast!
+
+        this.tweens.add({
+            targets: projectile,
+            x: this.BOSS_TARGET_X,
+            y: this.BOSS_TARGET_Y,
+            duration: duration,
+            ease: 'Power2', // Accelerate slightly
+            onComplete: () => {
+                projectile.destroy();
+                trail.stop();
+                setTimeout(() => trail.destroy(), 500);
+                this.triggerBossHitVisuals(scoreAward, true); // True = vibrate more?
+            }
+        });
     }
 
     private processSniperLogic(time: number) {
@@ -1518,15 +1601,28 @@ export default class MainScene extends Phaser.Scene {
             const duplicate2Chance = StatsHelper.getPlasmaDuplicate2Chance();
             const gemChance = StatsHelper.getPlasmaGemChance();
 
+            // Safety limit to prevent crashing from massive bullet clears (e.g. 1000 bullets)
+            const MAX_ORBS_ALLOWED = 50; // Increased cap to 50 for satisfying visual, but avoids crash
+            let orbsSpawned = 0;
+
             clearedBullets.forEach(pos => {
+                if (orbsSpawned >= MAX_ORBS_ALLOWED) return;
+
                 // Helper to spawn Orb OR Gem at position
                 const trySpawn = (x: number, y: number) => {
+                    if (orbsSpawned >= MAX_ORBS_ALLOWED) return;
                     if (Math.random() < gemChance) {
                         const gem = this.gemOrbs.get(x, y) as GemOrb;
-                        if (gem) gem.spawn(x, y, this.player, this.heatManager);
+                        if (gem) {
+                            gem.spawn(x, y, this.player, this.heatManager);
+                            orbsSpawned++;
+                        }
                     } else {
                         const orb = this.goldOrbs.get(x, y) as GoldOrb;
-                        if (orb) orb.spawn(x, y, this.player, this.heatManager);
+                        if (orb) {
+                            orb.spawn(x, y, this.player, this.heatManager);
+                            orbsSpawned++;
+                        }
                     }
                 };
 
@@ -1778,6 +1874,46 @@ export default class MainScene extends Phaser.Scene {
                 this.flashGraphics.closePath();
                 this.flashGraphics.fillPath();
 
+                // Dash Collision: Destroy bullets along the path!
+                if (StatsHelper.isBeatFlashUnlocked()) {
+                    const bullets = this.bulletManager.getGroup().getChildren() as Bullet[];
+                    let destroyedCount = 0;
+
+                    bullets.forEach(bullet => {
+                        if (bullet.active) {
+                            // Math: Distance from point (bullet) to line segment (start -> target)
+                            const lineVec = new Phaser.Math.Vector2(targetX - this.player.x, targetY - this.player.y);
+                            const ptVec = new Phaser.Math.Vector2(bullet.x - this.player.x, bullet.y - this.player.y);
+                            const lineLenSq = lineVec.lengthSq();
+
+                            let t = Math.max(0, Math.min(1, ptVec.dot(lineVec) / lineLenSq));
+                            const projX = this.player.x + t * lineVec.x;
+                            const projY = this.player.y + t * lineVec.y;
+
+                            const distSq = Phaser.Math.Distance.BetweenPointsSquared(
+                                { x: bullet.x, y: bullet.y },
+                                { x: projX, y: projY }
+                            );
+
+                            if (distSq <= 2500) { // 50px radius (50^2 = 2500), slightly more generous
+                                let scoreReward = 100; // Base score or let's say 100
+                                if (this.beatFlashCombo > 0) {
+                                    scoreReward *= (1 + (this.beatFlashCombo * StatsHelper.getBeatFlashScoreMultPerCombo()));
+                                }
+                                this.heatManager.addScore(scoreReward, 'PLASMA');
+                                this.spawnFlashComboMeteor(bullet.x, bullet.y, scoreReward);
+
+                                bullet.setActive(false);
+                                bullet.setVisible(false);
+                                if (bullet.body) bullet.body.enable = false;
+                                destroyedCount++;
+                            }
+                        }
+                    });
+                    if (destroyedCount > 0) {
+                        musicManager.playGrazeSound();
+                    }
+                }
 
                 // Teleport Player Logic
                 this.player.setPosition(targetX, targetY);
