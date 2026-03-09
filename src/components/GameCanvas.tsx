@@ -35,6 +35,24 @@ export const GameCanvas: React.FC<{
     const [showStartOverlay, setShowStartOverlay] = React.useState(false);
 
     const firstLoad = useRef(true);
+    const [isDashing, setIsDashing] = React.useState(false);
+
+    useEffect(() => {
+        const handleDashStart = () => setIsDashing(true);
+        const handleDashEnd = () => setIsDashing(false);
+
+        window.addEventListener('game:dash-start', handleDashStart as EventListener);
+        window.addEventListener('boss:shattered', handleDashEnd as EventListener);
+        window.addEventListener('game:trigger-restart', handleDashEnd as EventListener);
+        window.addEventListener('game:start', handleDashEnd as EventListener);
+
+        return () => {
+            window.removeEventListener('game:dash-start', handleDashStart as EventListener);
+            window.removeEventListener('boss:shattered', handleDashEnd as EventListener);
+            window.removeEventListener('game:trigger-restart', handleDashEnd as EventListener);
+            window.removeEventListener('game:start', handleDashEnd as EventListener);
+        };
+    }, []);
 
     useEffect(() => {
         console.log(`[GameCanvas] waitingForStart changed: ${waitingForStart}`);
@@ -485,7 +503,7 @@ export const GameCanvas: React.FC<{
             {/* VISUAL DEBUGGER - REMOVED */}
             <div
                 ref={containerRef}
-                className={`w-full h-full flex justify-center items-center bg-black focus:outline-none ${getBorderClass()}`}
+                className={`w-full h-full flex justify-center items-center bg-black focus:outline-none ${getBorderClass()} ${isDashing ? 'relative z-[60] mix-blend-screen' : ''}`}
                 tabIndex={0}
                 onClick={() => {
                     if (containerRef.current) containerRef.current.focus();
@@ -530,13 +548,20 @@ export const GameCanvas: React.FC<{
                         {/* Scanline BG */}
                         <div className="absolute inset-0 bg-[linear-gradient(transparent_50%,rgba(6,182,212,0.1)_50%)] bg-[length:100%_4px] pointer-events-none" />
 
-                        <h1 className="cyber-title !text-8xl mb-4 animate-pulse">
+                        <h1 className="cyber-title !text-8xl mb-2 animate-pulse">
                             SYSTEM READY
                         </h1>
 
-                        <div className="flex items-center gap-4 mt-4">
+                        <div className="mb-8 flex items-center justify-center gap-3">
+                            <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">TARGET SCORE:</span>
+                            <span className="text-yellow-400 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(250,204,21,0.6)] animate-pulse">
+                                {clearScore.toLocaleString()}
+                            </span>
+                        </div>
+
+                        <div className="flex items-center gap-4 mt-2">
                             <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />
-                            <p className="font-mono text-cyan-400 tracking-[0.5em] text-sm animate-bounce">
+                            <p className="font-mono text-cyan-400 tracking-[0.3em] text-sm animate-bounce">
                                 [ PRESS ANY KEY TO INITIALIZE ]
                             </p>
                             <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />

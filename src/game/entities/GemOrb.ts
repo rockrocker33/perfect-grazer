@@ -1,12 +1,10 @@
 import Phaser from 'phaser';
 import Player from './Player';
-import { StatsHelper } from '../data/StatsHelper';
 import { musicManager } from '../audio/MusicManager';
-import HeatManager from '../managers/HeatManager';
+import HeatManager from '../managers/HeatManager'; // Kept for method signature just in case
 
 export default class GemOrb extends Phaser.Physics.Arcade.Image {
     private player: Player | null = null;
-    private heatManager: HeatManager | null = null;
     private scoreValue: number = 50000;
     private speed: number = 1200;
 
@@ -17,9 +15,8 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
     private waitTimer: number = 0;
     private isHoming: boolean = false;
 
-    spawn(x: number, y: number, player: Player, heatManager: HeatManager) {
+    spawn(x: number, y: number, player: Player, _heatManager: HeatManager) {
         this.player = player;
-        this.heatManager = heatManager;
         // Fixed score of 50000
         this.scoreValue = 50000;
 
@@ -81,8 +78,12 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
         }
 
         if (this.isHoming) {
-            const dx = this.player.x - this.x;
-            const dy = this.player.y - this.y;
+            const mainScene = this.scene as any;
+            const targetX = mainScene.BOSS_TARGET_X;
+            const targetY = mainScene.BOSS_TARGET_Y;
+
+            const dx = targetX - this.x;
+            const dy = targetY - this.y;
             const distSq = dx * dx + dy * dy;
 
             if (distSq < 900) {
@@ -97,6 +98,8 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
                 if (!b.enable) b.enable = true;
                 b.acceleration.set(0);
                 b.drag.set(0);
+
+                this.speed += delta * 2;
                 b.velocity.setToPolar(angle, this.speed);
             }
         }
@@ -108,9 +111,10 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
         // Play Gem Sound
         musicManager.playGemSound();
 
-        // Add Score (FIXED 50000)
-        if (this.heatManager) {
-            this.heatManager.addScore(this.scoreValue, 'PLASMA');
+        // Trigger Boss Visuals via MainScene (Which now adds score)
+        const mainScene = this.scene as any;
+        if (mainScene.triggerBossHitVisuals) {
+            mainScene.triggerBossHitVisuals(this.scoreValue, true, 'PLASMA');
         }
 
         this.setActive(false);

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { StatsHelper } from '../data/StatsHelper';
+import { useLevelConfigStore } from './LevelConfigStore';
+import { musicManager } from '../audio/MusicManager';
 
 // Zustand store for UI to bind to
 interface GameState {
@@ -56,6 +58,8 @@ export default class HeatManager {
     private survivalScore: number = 0;
     private grazeScore: number = 0;
     private plasmaScore: number = 0;
+
+    private isCleared: boolean = false; // Prevent multiple clear dispatches
     private lastHeatTime: number = 0;
     private beatCombo: number = 0;
     private isFrozen: boolean = false;
@@ -72,6 +76,7 @@ export default class HeatManager {
         this.grazeScore = 0;
         this.plasmaScore = 0;
         this.beatCombo = 0;
+        this.isCleared = false;
         // Recalculate stats on reset
         this.decayRate = StatsHelper.getHeatDecayRate();
         this.updateStore();
@@ -105,14 +110,6 @@ export default class HeatManager {
 
         this.heat = Math.min(this.heat + effectiveAmount, maxHeat);
 
-        // OVER HEAT RESET CHECk
-        if (this.heat >= 1000) {
-            // Trigger Reset
-            this.heat = 0;
-            // Play Sound / dispatch event
-            window.dispatchEvent(new CustomEvent('game:overheat'));
-        }
-
         this.updateStore();
     }
 
@@ -120,6 +117,11 @@ export default class HeatManager {
         const max = StatsHelper.getMaxHeat();
         if (max === 0) return 0;
         return this.heat / max;
+    }
+
+    setHeat(value: number) {
+        this.heat = Math.max(0, Math.min(value, StatsHelper.getMaxHeat()));
+        this.updateStore();
     }
 
     getHeat(): number {
@@ -210,6 +212,18 @@ export default class HeatManager {
         useGameStore.getState().setScore(Math.floor(this.score));
         // We only send survival and graze to the basic HUD store for now, can expand if needed
         useGameStore.getState().setSplitScores(Math.floor(this.survivalScore), Math.floor(this.grazeScore));
+
+        // Check for Level Clear Condition
+        if (!this.isCleared) {
+            const trackId = musicManager.getCurrentTrackId();
+            const config = useLevelConfigStore.getState().getConfig(trackId);
+            const clearScore = config.clearScore || 3000;
+            if (this.score >= clearScore) {
+                this.isCleared = true;
+                console.log("[HeatManager] TARGET SCORE REACHED! Triggering Level Clear Animation!");
+                window.dispatchEvent(new CustomEvent('game:level-clear-start'));
+            }
+        }
     }
 
     private lastSentHeat: number = -1;

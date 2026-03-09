@@ -17,6 +17,7 @@ export default class Player extends Phaser.GameObjects.Container {
 
     public grazeSensor!: Phaser.GameObjects.Zone;
     private lastFacing: Phaser.Math.Vector2 = new Phaser.Math.Vector2(0, -1);
+    private _isDisabled: boolean = false; // Added for cutscenes
 
     constructor(scene: Phaser.Scene, x: number, y: number) {
         super(scene, x, y);
@@ -101,7 +102,7 @@ export default class Player extends Phaser.GameObjects.Container {
         let dy = 0;
 
         // Input Handling
-        if (this.scene.input.keyboard) {
+        if (!this._isDisabled && this.scene.input.keyboard) {
             // Keyboard
             if (this.cursors.left.isDown || this.wasd.A.isDown) dx = -1;
             else if (this.cursors.right.isDown || this.wasd.D.isDown) dx = 1;

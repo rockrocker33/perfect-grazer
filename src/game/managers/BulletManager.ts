@@ -62,6 +62,9 @@ export default class BulletManager {
         }
         return null;
     }
+    public getBullets(): Phaser.GameObjects.GameObject[] {
+        return this.bullets.getChildren();
+    }
 
     clearBullets() {
         this.bullets.clear(true, true);

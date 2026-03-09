@@ -6,7 +6,6 @@ import HeatManager from '../managers/HeatManager';
 
 export default class GoldOrb extends Phaser.Physics.Arcade.Image {
     private player: Player | null = null;
-    private heatManager: HeatManager | null = null;
     private scoreValue: number = 500;
     private speed: number = 1200; // 1200 px/s for Direct Flight
 
@@ -18,9 +17,8 @@ export default class GoldOrb extends Phaser.Physics.Arcade.Image {
     private waitTimer: number = 0;
     private isHoming: boolean = false;
 
-    spawn(x: number, y: number, player: Player, heatManager: HeatManager) {
+    spawn(x: number, y: number, player: Player, _heatManager: HeatManager) {
         this.player = player;
-        this.heatManager = heatManager;
         this.scoreValue = StatsHelper.getPlasmaOrbScore();
 
         this.setActive(true);
@@ -121,16 +119,10 @@ export default class GoldOrb extends Phaser.Physics.Arcade.Image {
         musicManager.playCoinSound();
 
         // Add Score and trigger Boss Visuals
-        if (this.heatManager) {
-            // Get Plasma Score value
-            const amount = this.scoreValue;
-            this.heatManager.addScore(amount, 'PLASMA');
-
-            // Trigger Visuals via MainScene
-            const mainScene = this.scene as any;
-            if (mainScene.triggerBossHitVisuals) {
-                mainScene.triggerBossHitVisuals(amount, true);
-            }
+        // Trigger Visuals via MainScene (Which now adds score)
+        const mainScene = this.scene as any;
+        if (mainScene.triggerBossHitVisuals) {
+            mainScene.triggerBossHitVisuals(this.scoreValue, true, 'PLASMA');
         }
 
         this.setActive(false);

@@ -23,7 +23,9 @@ export default class MainScene extends Phaser.Scene {
     // Pattern State
     private nextSniperTime = 0;
     private sceneStartTime = -1; // Safety Delay Tracker
-    private isSafetyActive = true; // Flag for initial safety delay
+    private isSafetyActive: boolean = true;
+    private isLevelClearing: boolean = false; // Prevents interactions during clear animation
+    // Music Check Flags for initial safety delay
     private deathTime = 0; // Track when player died
 
     // Performance Limits
@@ -47,6 +49,17 @@ export default class MainScene extends Phaser.Scene {
     private borderGraphics!: Phaser.GameObjects.Graphics; // NEW
     private borderIntensity = 0; // NEW
 
+    // Background VFX
+    private bgGridGraphics!: Phaser.GameObjects.Graphics;
+
+    // Starfield Data
+    private stars: { x: number; y: number; z: number; baseSpeed: number }[] = [];
+
+    // EQ Bars Info
+    private eqGraphics!: Phaser.GameObjects.Graphics;
+    private eqTargets = [0, 0, 0, 0];
+    private eqCurrent = [0, 0, 0, 0];
+
     // private pulseTimer = 0; // Removed unused
 
     // BEAT FLASH State
@@ -62,8 +75,8 @@ export default class MainScene extends Phaser.Scene {
     private gemOrbs!: Phaser.Physics.Arcade.Group; // Gem Entity
 
     // Boss Target System
-    public readonly BOSS_TARGET_X: number = 0; // Set in create
-    public readonly BOSS_TARGET_Y: number = 72; // Appox center of Boss Widget
+    public BOSS_TARGET_X: number = 0; // Set in create
+    public BOSS_TARGET_Y: number = 72; // Appox center of Boss Widget
     private hitSparks!: Phaser.GameObjects.Particles.ParticleEmitter;
 
     // PLASMA State
@@ -86,9 +99,17 @@ export default class MainScene extends Phaser.Scene {
     public lastFreezeTime = 0;
     private freezeOverlay!: Phaser.GameObjects.Graphics;
 
-    // GEAR State
+    // GEAR & EFFECTS
     public currentGear = 3; // 1-5
     private readonly GEAR_SPEED_MULTIPLIERS = [0.6, 0.8, 1.0, 1.25, 1.5];
+    public levelClearBgSpeedMult = 1.0;
+
+    // Overload Visuals
+    private overloadLinkGraphics!: Phaser.GameObjects.Graphics;
+
+    // Discharge Ultimate Skill
+    private isDischargeActive = false;
+    private dischargeParticlesEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
 
     // Time Latch & Cleanup
     private _gameStartTime = -1;
@@ -143,6 +164,7 @@ export default class MainScene extends Phaser.Scene {
 
             // Reset state for restart
             this.isWaitingForStart = true;
+            this.isLevelClearing = false; // Reset level clearing state
 
             // Reset Static State
             Bullet.SpeedMultiplier = 1.0;
@@ -152,12 +174,32 @@ export default class MainScene extends Phaser.Scene {
             const { width, height } = this.scale;
             // ... existing ...
 
+            // Infinity Grid & EQ Background
+            this.bgGridGraphics = this.add.graphics().setDepth(0);
+            this.bgGridGraphics.setAlpha(0.6);
+
+            // Initialize Stars
+            this.stars = [];
+            for (let i = 0; i < 200; i++) {
+                this.stars.push({
+                    x: Phaser.Math.Between(0, width),
+                    y: Phaser.Math.Between(0, height),
+                    z: Phaser.Math.FloatBetween(0.1, 1.0), // Depth (1 = close, 0.1 = far)
+                    baseSpeed: Phaser.Math.FloatBetween(50, 200)
+                });
+            }
+
+            this.eqGraphics = this.add.graphics().setDepth(99); // Top layer UI above bullets
+
             // Init Graphics
             this.plasmaGraphics = this.add.graphics().setDepth(10);
             this.flashGraphics = this.add.graphics().setDepth(20);
             this.borderGraphics = this.add.graphics().setDepth(100); // Top Layer Border
             this.freezeOverlay = this.add.graphics().setDepth(5); // Filter layer
             this.freezeOverlay.setScrollFactor(0);
+
+            // Listen for internal Level Clear Event
+            window.addEventListener('game:level-clear-start', this.handleLevelClear.bind(this));
 
             // Init Boss Coordinates (Width depends on screen)
             // Can't assign readonly in create, so cast it or use internal var
@@ -168,6 +210,8 @@ export default class MainScene extends Phaser.Scene {
             this.overloadOverlay.fillStyle(0xff0000, 0.2); // Red, 20% opacity
             this.overloadOverlay.fillRect(0, 0, width, height);
             this.overloadOverlay.setAlpha(0); // Start hidden
+
+            this.overloadLinkGraphics = this.add.graphics({ x: 0, y: 0 }).setDepth(20); // Red connection to Boss
 
             // ... key listeners ...
             this.input.keyboard!.on('keydown-L', () => {
@@ -270,7 +314,7 @@ export default class MainScene extends Phaser.Scene {
             const tabKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
             // Prevent default browser tab behavior (focus switching)
             this.input.keyboard!.removeCapture(Phaser.Input.Keyboard.KeyCodes.TAB); // Actually we WANT to capture it? Default Phaser captures it.
-            // Wait, Phaser captures it by default. 
+            // Wait, Phaser captures it by default.
             tabKey.on('down', (event: KeyboardEvent) => {
                 event.preventDefault(); // Stop focus cycling
                 this.pauseGame();
@@ -343,12 +387,14 @@ export default class MainScene extends Phaser.Scene {
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
                 window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
+                window.removeEventListener('game:level-clear-start', this.handleLevelClear);
             });
 
             this.events.on('destroy', () => {
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
                 window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
+                window.removeEventListener('game:level-clear-start', this.handleLevelClear);
             });
 
             // RESTART HANDLER
@@ -436,6 +482,7 @@ export default class MainScene extends Phaser.Scene {
                 window.removeEventListener('game:trigger-restart', restartHandler);
                 window.removeEventListener('game:trigger-exit', onExit);
                 window.removeEventListener('blur', blurHandler);
+                window.removeEventListener('game:level-clear-start', this.handleLevelClear);
                 console.log("MainScene SHUTDOWN: Cleanup");
                 Bullet.SpeedMultiplier = 1.0;
 
@@ -579,6 +626,15 @@ export default class MainScene extends Phaser.Scene {
 
                 // SAFETY CHECK: No bullets in first 1 second OR if game hasn't really started
                 if (this.isSafetyActive || this._gameStartTime < 0) return;
+
+                // Update EQ Targets
+                for (let i = 0; i < 4; i++) {
+                    const noise = Math.random() * 0.4 + 0.6; // 0.6 to 1.0 variation
+                    const val = intensity * noise;
+                    if (val > this.eqTargets[i]) {
+                        this.eqTargets[i] = val; // Pop up instantly
+                    }
+                }
 
 
                 // DIFFICULTY SCALING LOGIC (Config Based)
@@ -729,13 +785,20 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
+
+
     update(time: number, delta: number) {
-        // 0. WAITING FOR START CHECK
-        if (this.isWaitingForStart) {
+        // --- Render Background Grid ---
+        this.renderBackgroundGrid(delta);
+        // --- Render EQ Bars ---
+        this.renderEQBars(delta);
+
+        // 0. WAITING FOR START CHECK or CLEARING ANIMATION
+        if (this.isWaitingForStart || this.isLevelClearing) {
             return;
         }
 
-        if (!this.player || !this.player.active) return;
+        if (this.time.paused || !this.player.active) return;
 
         // Safety check for manual pause
         if (this.isPausedOverride) return;
@@ -899,16 +962,71 @@ export default class MainScene extends Phaser.Scene {
             this.heatManager.setFrozen(this.isFreezeActive); // Sync Freeze State
             this.heatManager.update(time, delta);
 
-            // Overload Overlay Logic
-            // Show if Heat >= 900
-            if (heat >= 900) {
-                // Fade in or Pulse?
-                // Let's Pulse opacity between 0.2 and 0.4
-                const pulse = 0.5 + Math.sin(time * 0.005) * 0.5; // 0 to 1
-                const alpha = 0.2 + (pulse * 0.3); // 0.2 to 0.5
-                this.overloadOverlay.setAlpha(alpha);
+            // Overload Overlay & Link Logic
+            if (heat >= 900 && StatsHelper.isOverloadUnlocked()) {
+                // Hacker Space Background
+                this.cameras.main.setBackgroundColor(0x222222); // Dark grey
+
+                // Draw Red Link
+                this.overloadLinkGraphics.clear();
+
+                // Add noisy jitter
+                // Removed unused segment variable
+                let startX = this.player.x;
+                let startY = this.player.y;
+                const endX = this.BOSS_TARGET_X;
+                const endY = this.BOSS_TARGET_Y;
+
+                // Inner core (Bright White)
+                this.overloadLinkGraphics.lineStyle(4, 0xffffff, 1);
+                this.overloadLinkGraphics.beginPath();
+                this.overloadLinkGraphics.moveTo(startX, startY);
+                this.overloadLinkGraphics.lineTo(endX, endY);
+                this.overloadLinkGraphics.strokePath();
+
+                // Middle Glow (Intense Red)
+                this.overloadLinkGraphics.lineStyle(12, 0xff0000, 0.8 + Math.sin(time * 0.02) * 0.2); // Pulsing alpha
+                this.overloadLinkGraphics.beginPath();
+                this.overloadLinkGraphics.moveTo(startX, startY);
+                this.overloadLinkGraphics.lineTo(endX, endY);
+                this.overloadLinkGraphics.strokePath();
+
+                // Outer Aura (Dark Red/Purple)
+                this.overloadLinkGraphics.lineStyle(24, 0x8b0000, 0.4 + Math.cos(time * 0.015) * 0.2);
+                this.overloadLinkGraphics.beginPath();
+                this.overloadLinkGraphics.moveTo(startX, startY);
+                this.overloadLinkGraphics.lineTo(endX, endY);
+                this.overloadLinkGraphics.strokePath();
+
+                // Lightning wrapping around the line (Plasma effect)
+                const lightningCount = 2; // draw 2 separate bolts
+                const lightningSegments = 10;
+                for (let b = 0; b < lightningCount; b++) {
+                    this.overloadLinkGraphics.lineStyle(Phaser.Math.Between(2, 4), 0xffffff, 0.8 + Math.random() * 0.2);
+                    this.overloadLinkGraphics.beginPath();
+                    this.overloadLinkGraphics.moveTo(startX, startY);
+
+                    for (let i = 1; i <= lightningSegments; i++) {
+                        const t = i / lightningSegments;
+                        const bx = startX + (endX - startX) * t;
+                        const by = startY + (endY - startY) * t;
+
+                        const spread = 30; // Max distance from core
+                        const offsetX = i === lightningSegments ? 0 : Phaser.Math.Between(-spread, spread);
+                        const offsetY = i === lightningSegments ? 0 : Phaser.Math.Between(-spread, spread);
+
+                        this.overloadLinkGraphics.lineTo(bx + offsetX, by + offsetY);
+                    }
+                    this.overloadLinkGraphics.strokePath();
+                }
+
+                // Draw end glow at Boss
+                this.overloadLinkGraphics.fillStyle(0xff0000, Phaser.Math.FloatBetween(0.5, 1));
+                this.overloadLinkGraphics.fillCircle(endX, endY, Phaser.Math.Between(20, 40));
+
             } else {
-                this.overloadOverlay.setAlpha(0);
+                this.cameras.main.setBackgroundColor(0x050510);
+                this.overloadLinkGraphics.clear();
             }
         }
 
@@ -925,6 +1043,20 @@ export default class MainScene extends Phaser.Scene {
         // Handle FREEZE Input (L)
         if (Phaser.Input.Keyboard.JustDown(this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.L))) {
             this.triggerFreeze();
+        }
+
+        // Handle DISCHARGE Input (I)
+        if (Phaser.Input.Keyboard.JustDown(this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.I))) {
+            this.triggerDischarge();
+        }
+
+        // Handle CHEAT Input (T) - Developer testing only
+        if (Phaser.Input.Keyboard.JustDown(this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.T))) {
+            const saveStore = useGameSaveStore.getState();
+            saveStore.addResources('blue', 1000);
+            saveStore.addResources('yellow', 1000);
+            saveStore.addResources('red', 1000);
+            console.log("[Cheat] Added 1000 of all resources (blue, yellow, red).");
         }
 
         // Update PLASMA Visuals
@@ -945,11 +1077,10 @@ export default class MainScene extends Phaser.Scene {
         // Process Independent Sniper Logic
         this.processSniperLogic(time);
 
-        // Survival Score (+10 every 100ms) - Reduced frequency to prevent React Render Lag
+        // Survival Score (+100 every 1000ms) - Increased interval & amount for better projectile flow
         // Use Phaser Time (pausable) instead of Date.now()
-        if (!this.isSafetyActive && time - this.lastSurvivalScoreTime > 100) {
+        if (!this.isSafetyActive && time - this.lastSurvivalScoreTime > 1000) {
             const scoreRate = StatsHelper.getSurvivalScoreRate();
-            this.heatManager?.addScore(scoreRate, 'SURVIVAL');
 
             // --- SURVIVAL PROJECTILE (Shoots to Boss) ---
             // Spawn from Top-Left (Survival UI position) and fly to Boss
@@ -1036,7 +1167,6 @@ export default class MainScene extends Phaser.Scene {
             }
 
             this.heatManager.addHeat(heatGain);
-            this.heatManager.addScore(scoreReward, 'GRAZE');
 
             // Rate Limit Visuals (Every 20ms)
             // Use this.time.now for pausable timing
@@ -1063,7 +1193,7 @@ export default class MainScene extends Phaser.Scene {
             // Spawn Rate Limit (Every 30ms to prevent visual spam)
             if (!this.lastGrazeAttackTime) this.lastGrazeAttackTime = 0; // Ensure initialized
             if (now - this.lastGrazeAttackTime > 30) {
-                this.spawnGrazeAttackLine(this.player.x, this.player.y, scoreReward);
+                this.spawnGrazeAttackLine(bullet.x, bullet.y, scoreReward);
                 this.lastGrazeAttackTime = now;
             }
         }
@@ -1073,33 +1203,32 @@ export default class MainScene extends Phaser.Scene {
 
     private spawnGrazeAttackLine(startX: number, startY: number, scoreAward: number) {
         const isFrozen = this.isFreezeActive;
+        const hasIceAndFire = StatsHelper.isIceAndFireUnlocked();
         const angleToBoss = Phaser.Math.Angle.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
 
         const line = this.add.graphics({ x: startX, y: startY }).setDepth(80);
 
-        if (isFrozen) {
-            // Homing Laser Variant (Head)
+        if (isFrozen && hasIceAndFire) {
+            // FIRE LASER VARIANT (Ice & Fire Unlocked)
             line.fillStyle(0xffffff, 1);
             line.fillCircle(0, 0, 4);
 
             const historyGraphics = this.add.graphics({ x: 0, y: 0 }).setDepth(79);
             const historyPoints: Phaser.Math.Vector2[] = [];
 
-            // Add spark trail to homing laser
+            // Add spark trail to homing laser (Fire Red)
             const homingTrail = this.add.particles(0, 0, 'flare_fringe', {
                 speed: 0,
                 scale: { start: 0.6, end: 0 },
                 alpha: { start: 0.8, end: 0 },
                 lifespan: 400,
                 blendMode: 'ADD',
-                tint: 0x00ffff,
-                emitting: false // Start disabled, wait for forward motion
+                tint: 0xff3300, // Fire Red
+                emitting: false
             });
             homingTrail.startFollow(line);
 
-            // Curve configuration
             const offsetDist = Phaser.Math.Distance.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y) * 0.5;
-            // Randomly shoot left or right backwards
             const spreadAngle = angleToBoss + (Math.random() > 0.5 ? 1 : -1) * (Math.PI * 0.4 + Math.random() * 0.6);
 
             const ctrlX = startX + Math.cos(spreadAngle) * offsetDist;
@@ -1111,14 +1240,13 @@ export default class MainScene extends Phaser.Scene {
                 new Phaser.Math.Vector2(this.BOSS_TARGET_X, this.BOSS_TARGET_Y)
             );
 
-            // Add to scene so rotation aligns properly at start
             line.rotation = curve.getTangent(0).angle();
 
             const pathConfig = { t: 0 };
             this.tweens.add({
                 targets: pathConfig,
                 t: 1,
-                duration: 125 + Math.random() * 75, // Scaled down again for x4 total speed
+                duration: 125 + Math.random() * 75,
                 ease: 'Sine.in',
                 onUpdate: () => {
                     const point = curve.getPoint(pathConfig.t);
@@ -1126,16 +1254,14 @@ export default class MainScene extends Phaser.Scene {
                     const tangent = curve.getTangent(pathConfig.t);
                     line.rotation = tangent.angle();
 
-                    // Track history for fluid laser tail
                     historyPoints.push(new Phaser.Math.Vector2(point.x, point.y));
-                    if (historyPoints.length > 20) { // Tail length determines laser body length
+                    if (historyPoints.length > 20) {
                         historyPoints.shift();
                     }
 
-                    // Dynamically draw the bending tail
                     if (historyPoints.length > 1) {
                         historyGraphics.clear();
-                        historyGraphics.lineStyle(2, 0x00ffff, 0.8); // Thinner, 80% opacity
+                        historyGraphics.lineStyle(3, 0xff5500, 0.9); // Thicker Fire Orange
                         historyGraphics.beginPath();
                         historyGraphics.moveTo(historyPoints[0].x, historyPoints[0].y);
                         for (let i = 1; i < historyPoints.length; i++) {
@@ -1144,7 +1270,6 @@ export default class MainScene extends Phaser.Scene {
                         historyGraphics.strokePath();
                     }
 
-                    // Enable trail only after it starts curving forward (t > 0.1)
                     if (pathConfig.t > 0.1 && !homingTrail.emitting) {
                         homingTrail.emitting = true;
                     }
@@ -1154,7 +1279,6 @@ export default class MainScene extends Phaser.Scene {
                     homingTrail.stop();
                     setTimeout(() => homingTrail.destroy(), 500);
 
-                    // Fade out the history tail smoothly instead of destroying instantly
                     this.tweens.add({
                         targets: historyGraphics,
                         alpha: 0,
@@ -1162,7 +1286,66 @@ export default class MainScene extends Phaser.Scene {
                         onComplete: () => historyGraphics.destroy()
                     });
 
-                    this.triggerBossHitVisuals(scoreAward, false);
+                    this.triggerBossHitVisuals(scoreAward, true, 'GRAZE');
+                }
+            });
+        } else if (isFrozen) {
+            // ICE CRYSTAL VARIANT (Basic Freeze)
+            // 1. Draw 1:2 Diamond (width: 10, height: 20) with origin at center
+            line.fillStyle(0x00ffff, 0.9);
+            line.lineStyle(2, 0xffffff, 1);
+            line.beginPath();
+            line.moveTo(0, -10); // Top
+            line.lineTo(5, 0);   // Right
+            line.lineTo(0, 10);  // Bottom
+            line.lineTo(-5, 0);  // Left
+            line.closePath();
+            line.fillPath();
+            line.strokePath();
+
+            // 2. Initial Ejection (Backwards from player movement, or random if still)
+            let moveAngle = this.player.rotation - Math.PI / 2; // Approximate movement dir
+            let ejectAngle = moveAngle + Math.PI + (Math.random() * 0.5 - 0.25); // Backwards with slight spread
+            line.rotation = ejectAngle - Math.PI / 2; // Point trailing end outward initially
+
+            const ejectDist = 40 + Math.random() * 30;
+            const ejectX = startX + Math.cos(ejectAngle) * ejectDist;
+            const ejectY = startY + Math.sin(ejectAngle) * ejectDist;
+
+            // Chain: Eject -> Wait -> Rotate -> Fire
+            this.tweens.add({
+                targets: line,
+                x: ejectX,
+                y: ejectY,
+                duration: 200,
+                ease: 'Quad.out',
+                onComplete: () => {
+                    // Hover and Rotate to face Boss
+                    const finalAngle = Phaser.Math.Angle.Between(line.x, line.y, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+
+                    this.tweens.add({
+                        targets: line,
+                        rotation: finalAngle - Math.PI / 2, // Align pointing Up (top of diamond) to Boss
+                        duration: 300, // Part of the 0.5s delay
+                        ease: 'Back.out',
+                        onComplete: () => {
+                            // Shoot!
+                            const dist = Phaser.Math.Distance.Between(line.x, line.y, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+                            musicManager.playGrazeSound(); // Mini pop when shooting
+
+                            this.tweens.add({
+                                targets: line,
+                                x: this.BOSS_TARGET_X,
+                                y: this.BOSS_TARGET_Y,
+                                duration: (dist / 2000) * 1000, // Very Fast
+                                ease: 'Power2',
+                                onComplete: () => {
+                                    line.destroy();
+                                    this.triggerBossHitVisuals(scoreAward, false, 'GRAZE');
+                                }
+                            });
+                        }
+                    });
                 }
             });
         } else {
@@ -1205,7 +1388,7 @@ export default class MainScene extends Phaser.Scene {
                     scoreReward *= (1 + (this.beatFlashCombo * StatsHelper.getBeatFlashScoreMultPerCombo()));
                 }
 
-                this.heatManager.addScore(scoreReward, 'PLASMA'); // Attribute to Plasma/Skill
+                // Attribute to Plasma/Skill handled within hit visuals
 
                 // Spawn Meteor
                 this.spawnFlashComboMeteor(_bullet.x, _bullet.y, scoreReward);
@@ -1303,6 +1486,201 @@ export default class MainScene extends Phaser.Scene {
         window.addEventListener('game:trigger-exit', onExit);
     }
 
+    private handleLevelClear = () => {
+        if (this.isLevelClearing || !this.player.active) return;
+        this.isLevelClearing = true;
+        this.levelClearBgSpeedMult = 1.0;
+        console.log("[MainScene] Executing Level Clear Animation Sequence...");
+
+        // STAGE 1: Time Freeze & Music Stop
+        this.player.setActive(false); // Disable controls & collisions
+        // Force physics body to stop completely to prevent drifting
+        if (this.player.body) {
+            (this.player.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+        }
+        this.isInvulnerable = true;
+        this.bulletManager.freezeBullets(); // Stop all bullets
+        musicManager.stop();
+        musicManager.playTimeGlitchSound(); // Dramatic sound for time stopping
+
+        // Accelerate Background to "Gear 5" extremely fast
+        this.currentGear = 5;
+
+        // Extract Final Scores
+        const survivalTime = this.getSurvivalTime();
+        const score = this.heatManager.getScore();
+        const { survival: survivalScore, graze: grazeScore, plasma: plasmaScore } = this.heatManager.getSplitScores();
+
+        const trackId = musicManager.getCurrentTrackId();
+        const savedScores = useGameSaveStore.getState().scores;
+        const currentHighScore = savedScores[trackId]?.highScore || 0;
+        const currentMaxTime = savedScores[trackId]?.maxSurvivalTime || 0;
+        const isNewRecord = score > currentHighScore;
+        const isNewTimeRecord = survivalTime > currentMaxTime;
+
+        if (score > 0 || survivalTime > 0) {
+            useGameSaveStore.getState().saveScore(trackId, score, survivalTime);
+        }
+
+        // STAGE 2: Hyper-Dash
+        this.time.delayedCall(800, () => {
+            // Player turns to boss
+            // Angle between points typically returns 0 for Right, PIP/2 for down.
+            // Our player sprite points UP naturally, so we add Math.PI/2 to align "up" with the angle
+            const angleToBoss = Phaser.Math.Angle.Between(this.player.x, this.player.y, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+
+            // Tween the rotation for a smooth turn instead of instant snap
+            this.tweens.add({
+                targets: this.player,
+                rotation: angleToBoss + Math.PI / 2,
+                duration: 200,
+                onComplete: () => {
+                    // Pull back slightly (Wind-up) - moving OPPOSITE to the boss
+                    const windupDist = 60;
+                    const pullbackX = this.player.x - Math.cos(angleToBoss) * windupDist;
+                    const pullbackY = this.player.y - Math.sin(angleToBoss) * windupDist;
+
+                    // Tween the rotation for a smooth turn instead of instant snap
+                    // Also tween the background speed modifier massively
+                    this.tweens.add({
+                        targets: this, // Tween the scene property
+                        levelClearBgSpeedMult: 5.0, // 5.0 is effectively 2x normal max gear speed
+                        duration: 800,
+                        ease: 'Sine.in'
+                    });
+
+                    this.tweens.add({
+                        targets: this.player,
+                        x: pullbackX,
+                        y: pullbackY,
+                        duration: 800, // Longer, more dramatic wind-up
+                        ease: 'Sine.inOut',
+                        onComplete: () => {
+                            musicManager.playFlashSound(); // Woosh sound
+
+                            // SOLID LIGHT BEAM (More visible than particles at high speed)
+                            const dashBeam = this.add.graphics().setDepth(99);
+
+                            // Also keep some particles for the "head" of the comet
+                            const dashTrail = this.add.particles(0, 0, 'flare_fringe', {
+                                speed: { min: 50, max: 200 },
+                                angle: (angleToBoss * 180 / Math.PI) + 180,
+                                scale: { start: 2.5, end: 0 },
+                                alpha: { start: 1, end: 0 },
+                                lifespan: 250,
+                                quantity: 6, // High density
+                                blendMode: 'ADD',
+                                tint: 0x00ffff
+                            });
+                            dashTrail.startFollow(this.player);
+
+                            // The actual Dash
+                            this.tweens.add({
+                                targets: this.player,
+                                x: this.BOSS_TARGET_X,
+                                y: this.BOSS_TARGET_Y,
+                                duration: 150, // Extremely fast dash
+                                ease: 'Cubic.in', // Accelerate heavily into the boss
+                                onUpdate: () => {
+                                    // Draw a solid stretching beam connecting original pos to current pos
+                                    dashBeam.clear();
+                                    dashBeam.lineStyle(4, 0x00ffff, 1.0); // Thinner cyan core
+                                    dashBeam.strokeLineShape(new Phaser.Geom.Line(pullbackX, pullbackY, this.player.x, this.player.y));
+                                    dashBeam.lineStyle(12, 0x00ffff, 0.4); // Outer glow
+                                    dashBeam.strokeLineShape(new Phaser.Geom.Line(pullbackX, pullbackY, this.player.x, this.player.y));
+                                },
+                                onComplete: () => {
+                                    dashTrail.destroy();
+                                    this.player.setVisible(false);
+
+                                    // Fade out the beam quickly
+                                    this.tweens.add({
+                                        targets: dashBeam,
+                                        alpha: 0,
+                                        duration: 100,
+                                        onComplete: () => dashBeam.destroy()
+                                    });
+
+                                    // Rapidly slow down background as time freezes for the shatter
+                                    this.tweens.add({
+                                        targets: this,
+                                        levelClearBgSpeedMult: 0.1,
+                                        duration: 1000,
+                                    });
+
+                                    // CONDENSE SPHERE PHASE (Handled by UI to render above Boss)
+                                    window.dispatchEvent(new CustomEvent('boss:condense'));
+
+                                    this.time.delayedCall(1000, () => {
+                                        // STAGE 3: Shatter Boss
+                                        musicManager.playMassiveShatterSound(); // Huge explosion sound
+                                        window.dispatchEvent(new CustomEvent('boss:shattered'));
+
+                                        // Massive Screen Particles (Boss Shatter)
+                                        const bossShatterParticles = this.add.particles(this.BOSS_TARGET_X, this.BOSS_TARGET_Y, 'flare_fringe', {
+                                            speed: { min: 400, max: 2000 }, // Faster explosion
+                                            angle: { min: 0, max: 360 },
+                                            scaleX: { start: 4, end: 0 }, // Stretch into lines
+                                            scaleY: { start: 0.5, end: 0 }, // Thin lines
+                                            blendMode: 'ADD',
+                                            lifespan: { min: 600, max: 2000 },
+                                            gravityY: 0,
+                                            alpha: { start: 1, end: 0 },
+                                            tint: [0xffaa00, 0xff5500, 0xffcc00, 0xff0000], // Fiery colors: Orange, Red-Orange, Yellow, Red
+                                            emitting: false
+                                        });
+                                        bossShatterParticles.setDepth(100);
+                                        bossShatterParticles.explode(800); // 800 huge particles!
+
+                                        // Shockwave Ring (Dynamic Drawing for High Res)
+                                        const shockwave = this.add.graphics({ x: this.BOSS_TARGET_X, y: this.BOSS_TARGET_Y }).setDepth(101);
+
+                                        const shockwaveData = { radius: 20, alpha: 1 };
+                                        this.tweens.add({
+                                            targets: shockwaveData,
+                                            radius: 700, // Expand radius massively without scaling
+                                            alpha: 0,
+                                            duration: 600,
+                                            ease: 'Cubic.out',
+                                            onUpdate: () => {
+                                                shockwave.clear();
+                                                shockwave.lineStyle(2, 0xffffff, shockwaveData.alpha);
+                                                shockwave.strokeCircle(0, 0, shockwaveData.radius);
+                                            },
+                                            onComplete: () => shockwave.destroy()
+                                        });
+
+                                        // STAGE 4: Transition to Settlement
+                                        // Delay white flash so shatter is visible
+                                        this.time.delayedCall(600, () => {
+                                            // White Flash Overlay
+                                            const flash = this.add.graphics();
+                                            flash.fillStyle(0xffffff, 1).fillRect(0, 0, this.scale.width, this.scale.height).setDepth(100);
+
+                                            this.tweens.add({
+                                                targets: flash,
+                                                alpha: 0,
+                                                duration: 1500,
+                                                delay: 200,
+                                                onComplete: () => {
+                                                    // Tell GameCanvas to show ScoreScreen natively
+                                                    window.dispatchEvent(new CustomEvent('game:over', {
+                                                        detail: { survivalTime, score, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord }
+                                                    }));
+                                                    this.scene.pause(); // Fully pause engine processing
+                                                }
+                                            });
+                                        });
+                                    });
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    };
+
     private spawnFlashComboMeteor(startX: number, startY: number, scoreAward: number) {
         // Visually Explosive Muzzle Flash at Spawn Point
         const flash = this.add.image(startX, startY, 'flare_fringe')
@@ -1353,7 +1731,7 @@ export default class MainScene extends Phaser.Scene {
                 projectile.destroy();
                 trail.stop();
                 setTimeout(() => trail.destroy(), 500);
-                this.triggerBossHitVisuals(scoreAward, true); // True = vibrate more?
+                this.triggerBossHitVisuals(scoreAward, true, 'PLASMA'); // True = vibrate more?
             }
         });
     }
@@ -1751,7 +2129,8 @@ export default class MainScene extends Phaser.Scene {
         if (this.player.body) (this.player.body as Phaser.Physics.Arcade.Body).enable = false;
         if (this.player.grazeSensor && this.player.grazeSensor.body) (this.player.grazeSensor.body as Phaser.Physics.Arcade.Body).enable = false;
 
-        // Shrink (Charge)
+        // The actual Dash
+        window.dispatchEvent(new CustomEvent('game:dash-start'));
         this.tweens.add({
             targets: this.player,
             scaleX: 0.1,
@@ -1900,7 +2279,7 @@ export default class MainScene extends Phaser.Scene {
                                 if (this.beatFlashCombo > 0) {
                                     scoreReward *= (1 + (this.beatFlashCombo * StatsHelper.getBeatFlashScoreMultPerCombo()));
                                 }
-                                this.heatManager.addScore(scoreReward, 'PLASMA');
+                                // attribute to plasma handled inside meteor hit
                                 this.spawnFlashComboMeteor(bullet.x, bullet.y, scoreReward);
 
                                 bullet.setActive(false);
@@ -1967,7 +2346,11 @@ export default class MainScene extends Phaser.Scene {
     }
 
     // --- BOSS HIT FEEDBACK MODULE ---
-    public triggerBossHitVisuals(scoreAmount: number, isPlasma = false) {
+    public triggerBossHitVisuals(scoreAmount: number, isPlasma = false, scoreType: 'SURVIVAL' | 'GRAZE' | 'PLASMA' | 'OTHER' = 'OTHER') {
+        if (scoreAmount > 0 && this.heatManager) {
+            this.heatManager.addScore(scoreAmount, scoreType);
+        }
+
         // 1. Dispatch DOM Event for React UI (BossWidget Shake/Flash & Floating Damage)
         window.dispatchEvent(new CustomEvent('boss:hit', {
             detail: { isPlasma, scoreAmount }
@@ -2046,7 +2429,225 @@ export default class MainScene extends Phaser.Scene {
                 projectile.destroy();
                 trail.stop();
                 setTimeout(() => trail.destroy(), 300);
-                this.triggerBossHitVisuals(scoreAward, false);
+                this.triggerBossHitVisuals(scoreAward, false, 'SURVIVAL');
+            }
+        });
+    }
+
+    // --- DISCHARGE BURST ULTIMATE SKILL ---
+    private triggerDischarge() {
+        if (!StatsHelper.isOverloadUnlocked()) return;
+        if (!this.heatManager || this.heatManager.getHeat() < 1000) return;
+        if (this.isDischargeActive || this.isLevelClearing || !this.player.active) return;
+
+        this.isDischargeActive = true;
+        this.isSafetyActive = true; // Stop enemy fire
+        musicManager.playExplosion();
+
+        // 1. Expand Gravity Ring
+        const ring = this.add.graphics({ x: this.player.x, y: this.player.y }).setDepth(100);
+
+        this.tweens.addCounter({
+            from: 10,
+            to: 1400, // Large enough to cover screen
+            duration: 800,
+            ease: 'Expo.out',
+            onUpdate: (tween) => {
+                const r = tween.getValue() || 0;
+                ring.clear();
+                ring.lineStyle(6, 0xff0000, 0.8);
+                ring.strokeCircle(0, 0, r);
+                ring.lineStyle(2, 0xffffff, 1.0);
+                ring.strokeCircle(0, 0, r - 5);
+            },
+            onComplete: () => {
+                ring.destroy();
+                this.absorbBullets();
+            }
+        });
+    }
+
+    private absorbBullets() {
+        if (!this.bulletManager) return;
+        const bullets = this.bulletManager.getBullets();
+        let absorbedCount = 0;
+
+        bullets.forEach((b: any) => {
+            if (b.active && !b.getData('isBeingAbsorbed')) {
+                b.setData('isBeingAbsorbed', true);
+                if (b.body) b.body.setVelocity(0, 0); // Stop moving
+                absorbedCount++;
+
+                // Tween bullets into the player
+                this.tweens.add({
+                    targets: b,
+                    x: this.player.x,
+                    y: this.player.y,
+                    duration: Phaser.Math.Between(400, 800),
+                    ease: 'Back.in',
+                    onComplete: () => {
+                        b.setActive(false).setVisible(false);
+                        if (b.body) b.body.enable = false;
+                        b.setData('isBeingAbsorbed', false);
+                    }
+                });
+            }
+        });
+
+        // Fire Laser right as the last few bullets are flying in
+        this.time.delayedCall(600, () => {
+            this.fireMegaLaser(absorbedCount);
+        });
+    }
+
+    private fireMegaLaser(absorbedCount: number) {
+        // Heavy beam sound
+        musicManager.playPlasmaSound();
+
+        // Ensure Particles exist and recreate to update angle
+        if (this.dischargeParticlesEmitter) {
+            this.dischargeParticlesEmitter.stop();
+            this.dischargeParticlesEmitter.destroy();
+        }
+
+        const angleToBoss = Phaser.Math.Angle.Between(this.player.x, this.player.y, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+        const degAngle = Phaser.Math.RadToDeg(angleToBoss);
+
+        this.dischargeParticlesEmitter = this.add.particles(0, 0, 'flare_fringe', {
+            speed: { min: 800, max: 2500 },
+            scale: { start: 1.5, end: 0 },
+            alpha: { start: 1, end: 0 },
+            lifespan: 600,
+            blendMode: 'ADD',
+            tint: [0xffffff, 0xff0000, 0xff5555],
+            emitting: false,
+            gravityY: 0,
+            angle: { min: degAngle - 10, max: degAngle + 10 }
+        }).setDepth(90);
+
+        const laser = this.add.graphics().setDepth(85);
+        const drainDuration = 3000;
+
+        this.dischargeParticlesEmitter.setPosition(this.player.x, this.player.y);
+
+        // Modulate particle quantity by absorbed bullets
+        const pFrequency = Math.max(10, 50 - (absorbedCount / 10)); // tighter frequency for more bullets
+        this.dischargeParticlesEmitter.setFrequency(pFrequency);
+        this.dischargeParticlesEmitter.start();
+
+        // Calculate total score pool
+        // Using Graze base reward equivalent (scaled by StatsHelper internally via addScore multiplier)
+        const baseScorePerBullet = StatsHelper.getGrazeScoreReward();
+        const baseLaserScore = 50000; // Mega laser direct damage
+        const totalScorePool = (absorbedCount * baseScorePerBullet) + baseLaserScore;
+
+        let lastT = 0;
+
+        // Massive Camera Shake
+        this.cameras.main.shake(drainDuration, 0.02);
+
+        this.tweens.addCounter({
+            from: 1,
+            to: 0,
+            duration: drainDuration,
+            onUpdate: (tween) => {
+                const progress = tween.getValue() || 0; // 1 to 0
+                const t = 1 - progress; // Linear time 0 to 1
+                const dt = t - lastT;
+                lastT = t;
+
+                // Draw Mega Laser
+                laser.clear();
+
+                // Scale width based on progress (huge blast at start, tapering off)
+                // Use a sine curve for a burst effect instead of linear decay
+                const powerCurve = Math.sin(progress * Math.PI);
+                const coreWidth = 60 * powerCurve + 20 * progress;
+                const innerAuraWidth = 120 * powerCurve + 40 * progress;
+                const outerAuraWidth = 250 * powerCurve;
+
+                // 1. Massive Outer Glow (Deep Red)
+                laser.lineStyle(outerAuraWidth, 0x8b0000, 0.3 * progress);
+                laser.beginPath();
+                laser.moveTo(this.player.x, this.player.y);
+                laser.lineTo(this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+                laser.strokePath();
+
+                // 2. Intense Mid Aura (Bright Red/Orange)
+                laser.lineStyle(innerAuraWidth, 0xff3300, 0.7 * progress);
+                laser.beginPath();
+                laser.moveTo(this.player.x, this.player.y);
+                laser.lineTo(this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+                laser.strokePath();
+
+                // 3. Blinding White Core
+                laser.lineStyle(coreWidth, 0xffffff, 1.0);
+                laser.beginPath();
+                laser.moveTo(this.player.x, this.player.y);
+                laser.lineTo(this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+                laser.strokePath();
+
+                // 4. Energy Rings at source and target
+                const ringSizes = [coreWidth * 1.5, innerAuraWidth * 1.2];
+                laser.lineStyle(4, 0xffffff, 0.8 * progress);
+                ringSizes.forEach(r => {
+                    laser.strokeEllipse(this.player.x, this.player.y, r, r / 4); // Base ring
+                    laser.strokeEllipse(this.BOSS_TARGET_X, this.BOSS_TARGET_Y, r * 1.5, r / 2); // Impact ring
+                });
+
+                // 5. Mega Lightning wrapping around the laser core
+                const lightningCount = 3;
+                const lightningSegments = 15;
+                for (let b = 0; b < lightningCount; b++) {
+                    laser.lineStyle(Phaser.Math.Between(3, 8), 0xffffff, 0.9 * progress);
+                    laser.beginPath();
+                    laser.moveTo(this.player.x, this.player.y);
+
+                    for (let i = 1; i <= lightningSegments; i++) {
+                        const lt = i / lightningSegments;
+                        const bx = this.player.x + (this.BOSS_TARGET_X - this.player.x) * lt;
+                        const by = this.player.y + (this.BOSS_TARGET_Y - this.player.y) * lt;
+
+                        const spread = innerAuraWidth * 0.8;
+                        const offsetX = i === lightningSegments ? 0 : Phaser.Math.Between(-spread, spread);
+                        const offsetY = i === lightningSegments ? 0 : Phaser.Math.Between(-spread, spread);
+
+                        laser.lineTo(bx + offsetX, by + offsetY);
+                    }
+                    laser.strokePath();
+                }
+
+                if (this.heatManager && dt > 0) {
+                    // Drain Heat
+                    this.heatManager.setHeat(progress * 1000);
+
+                    // Add score
+                    const scoreTick = totalScorePool * dt;
+
+                    // Direct score add to bypass triggerBossHitVisuals overload
+                    this.heatManager.addScore(scoreTick, 'PLASMA');
+
+                    // Continuous heavy sparks on impact
+                    if (Math.random() < 0.8) { // 80% chance to spray sparks continuously
+                        this.hitSparks.setPosition(this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
+                        this.hitSparks.explode(Phaser.Math.Between(10, 25)); // Lots of sparks
+
+                        // Only trigger textual score UI occasionally (25%) to prevent React/DOM lag
+                        if (Math.random() < 0.25) {
+                            window.dispatchEvent(new CustomEvent('boss:hit', { detail: { isPlasma: true, scoreAmount: scoreTick * 4 } }));
+                        }
+                    }
+                }
+            },
+            onComplete: () => {
+                laser.destroy();
+                this.dischargeParticlesEmitter.stop();
+                this.isDischargeActive = false;
+                this.isSafetyActive = false; // resume enemies
+
+                if (this.heatManager) {
+                    this.heatManager.setHeat(0); // Final reset
+                }
             }
         });
     }
@@ -2208,9 +2809,6 @@ export default class MainScene extends Phaser.Scene {
         const min = StatsHelper.getMinGear();
         const max = StatsHelper.getMaxGear();
 
-        // Check if System is Unlocked? If not, force 3? 
-        // Logic handled by getMin/Max (returns 3 if locked).
-
         this.currentGear = Phaser.Math.Clamp(targetGear, min, max);
 
         if (this.currentGear !== oldGear) {
@@ -2228,6 +2826,112 @@ export default class MainScene extends Phaser.Scene {
             }
         }
     }
+
+    private renderBackgroundGrid(delta: number) {
+        if (!this.bgGridGraphics) return;
+
+        const g = this.bgGridGraphics;
+        g.clear();
+
+        const { width, height } = this.scale;
+
+        // Gear 1-5 Speeds
+        const gearDisplaySpeeds = [0.4, 0.7, 1.0, 1.8, 2.5];
+        let visualSpeedMult = gearDisplaySpeeds[this.currentGear - 1] || 1.0;
+
+        // Apply dynamic level clear multiplier
+        visualSpeedMult *= this.levelClearBgSpeedMult;
+
+        // Apply Freeze slow down to background
+        if (this.freezeStack > 0) {
+            visualSpeedMult *= Math.pow(StatsHelper.getFreezeSlowFactor(), this.freezeStack);
+        }
+
+        for (let i = 0; i < this.stars.length; i++) {
+            const star = this.stars[i];
+
+            // Move block down
+            const speed = star.baseSpeed * star.z * visualSpeedMult;
+            star.y += speed * (delta / 1000);
+
+            // Wrap around
+            if (star.y > height) {
+                star.y = 0;
+                star.x = Phaser.Math.Between(0, width);
+            }
+
+            // Draw as Matrix-style faint green rectangles
+            // Higher z = closer/brighter/larger, Lower z = further/fainter/smaller
+            const alpha = Phaser.Math.Clamp(star.z * 0.8, 0.05, 0.6); // High transparency
+            const rectWidth = Math.max(2, star.z * 4); // Matrix characters are usually taller than wide
+            const rectHeight = Math.max(6, star.z * 12);
+
+            // To simulate "a string of text flowing", we can draw a few trailing blocks
+            // only for the larger/closer ones to save performance
+
+            const isOverloading = this.heatManager && this.heatManager.getHeat() >= 900 && StatsHelper.isOverloadUnlocked();
+            const rainColor = isOverloading ? 0x444444 : 0x00ff88; // Dark Grey in hacker space
+
+            g.fillStyle(rainColor, alpha); // Cyberpunk Neon Green or Hacker Grey
+
+            // Main head block
+            g.fillRect(star.x, star.y, rectWidth, rectHeight);
+
+            // Trailing blocks (fading out)
+            if (star.z > 0.5) {
+                const trailSpacing = rectHeight * 1.5;
+                g.fillStyle(0x00ff88, alpha * 0.5);
+                g.fillRect(star.x, star.y - trailSpacing, rectWidth, rectHeight);
+
+                g.fillStyle(0x00ff88, alpha * 0.2);
+                g.fillRect(star.x, star.y - (trailSpacing * 2), rectWidth, rectHeight);
+            }
+        }
+    }
+
+    private renderEQBars(delta: number) {
+        if (!this.eqGraphics) return;
+
+        const g = this.eqGraphics;
+        g.clear();
+
+        const { width, height } = this.scale;
+
+        const barWidth = 10;
+        const spacing = 4;
+        const maxBarHeight = 60;
+        const numBars = 4;
+
+        // Bottom Right alignment
+        const startX = width - 40 - ((barWidth + spacing) * numBars);
+        const startY = height - 40; // Above target widget
+
+        // Base color
+        g.fillStyle(0x00ff88, 0.8);
+
+        for (let i = 0; i < numBars; i++) {
+            // Target decays over time
+            this.eqTargets[i] = Math.max(0, this.eqTargets[i] - (delta * 0.002));
+
+            // Current smooths to target
+            if (this.eqTargets[i] > this.eqCurrent[i]) {
+                this.eqCurrent[i] = this.eqTargets[i]; // Instant jump up
+            } else {
+                this.eqCurrent[i] = Phaser.Math.Linear(this.eqCurrent[i], this.eqTargets[i], delta * 0.02); // Gradual fall
+            }
+
+            const h = Math.max(2, this.eqCurrent[i] * maxBarHeight);
+
+            // Fill Rect
+            g.fillRect(startX + i * (barWidth + spacing), startY - h, barWidth, h);
+
+            // Glow cap
+            g.fillStyle(0xffffff, 1);
+            g.fillRect(startX + i * (barWidth + spacing), startY - h - 2, barWidth, 2);
+            g.fillStyle(0x00ff88, 0.8);
+        }
+    }
+
     public startGame() {
         console.trace(`[MainScene] startGame Triggered. isWaitingForStart=${this.isWaitingForStart}`);
         if (!this.isWaitingForStart) return;

@@ -538,6 +538,90 @@ class MusicManager {
         }
     }
 
+    public playTimeGlitchSound() {
+        try {
+            const now = Tone.now();
+            const glitch = new Tone.NoiseSynth({
+                noise: { type: 'pink' },
+                envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.2 }
+            }).connect(this.sfxVolume || Tone.Destination);
+
+            const crusher = new Tone.BitCrusher(4).connect(this.sfxVolume || Tone.Destination);
+            glitch.disconnect();
+            glitch.connect(crusher);
+
+            glitch.triggerAttackRelease("8n", now);
+
+            if (this.instruments && this.instruments.zap) {
+                this.instruments.zap.triggerAttackRelease("C6", "32n", now + 0.1);
+                this.instruments.zap.triggerAttackRelease("C5", "64n", now + 0.15);
+            }
+
+            setTimeout(() => {
+                glitch.dispose();
+                crusher.dispose();
+            }, 1000);
+        } catch (e) {
+            console.error("Audio Error (Glitch):", e);
+        }
+    }
+
+    public playMassiveShatterSound() {
+        try {
+            const now = Tone.now();
+
+            // Create a massive space for the explosion
+            const freeverb = new Tone.Freeverb({
+                roomSize: 0.85, // Slightly smaller room for shorter tail
+                dampening: 3000 // Brighter tail
+            }).connect(this.sfxVolume || Tone.Destination);
+
+            // Huge Sub Bass Impact
+            const kick = new Tone.MembraneSynth({
+                pitchDecay: 0.1,
+                octaves: 8,
+                oscillator: { type: "square" }, // aggressive
+                envelope: { attack: 0.001, decay: 2.0, sustain: 0 } // Shorter decay
+            }).connect(freeverb);
+            kick.volume.value = 18; // Pushed harder
+            kick.triggerAttackRelease("C0", "2n", now);
+
+            // Explosive Boom (Pink Noise + Filter Sweep)
+            const lowpass = new Tone.Filter(3500, "lowpass").connect(freeverb);
+            const crash = new Tone.NoiseSynth({
+                noise: { type: 'pink' },
+                envelope: { attack: 0.001, decay: 2.5, sustain: 0 } // Shorter noise tail
+            }).connect(lowpass);
+            crash.volume.value = 20; // Pushed harder
+            crash.triggerAttackRelease("2n", now);
+
+            // Sweep the filter down for a falling explosion sound
+            lowpass.frequency.exponentialRampToValueAtTime(80, now + 2.0); // Faster sweep down
+
+            // Metallic Zap/Clang
+            const fm = new Tone.FMSynth({
+                harmonicity: 3.5,
+                modulationIndex: 10,
+                oscillator: { type: "sawtooth" },
+                modulation: { type: "square" },
+                envelope: { attack: 0.01, decay: 1.5, sustain: 0 }
+            }).connect(freeverb);
+            fm.volume.value = 10; // Sharper and louder
+            fm.triggerAttackRelease("C2", "2n", now);
+
+            // Long timeout to allow the reverb tail to finish before disposal
+            setTimeout(() => {
+                kick.dispose();
+                crash.dispose();
+                lowpass.dispose();
+                fm.dispose();
+                freeverb.dispose();
+            }, 3500);
+        } catch (e) {
+            console.error("Audio Error (Massive Shatter):", e);
+        }
+    }
+
     public playUISwipe() {
         if (this.instruments && this.instruments.uiSwipe) {
             this.instruments.uiSwipe.triggerAttackRelease("C6", "16n");

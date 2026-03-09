@@ -128,7 +128,7 @@ export class StatsHelper {
     }
 
     static isPlasmaUnlocked(): boolean {
-        return this.getUnlockedNodes().some(n => n.id === 'burst_unlock');
+        return this.getUnlockedNodes().some(n => n.id === 'burst_unlock' && n.unlocked);
     }
 
     static isOverloadUnlocked(): boolean {
@@ -517,28 +517,28 @@ export class StatsHelper {
     }
 
     static getSurvivalScoreRate(): number {
-        let rate = 10; // Score per 100ms
+        let rate = 100; // Score per 1000ms
         const nodes = this.getUnlockedNodes();
 
-        // score_rate_1: +5
+        // score_rate_1: +50
         const rate1 = nodes.find(n => n.id === 'score_rate_1');
-        if (rate1 && rate1.unlocked) rate += (rate1.level || 0) * 5;
+        if (rate1 && rate1.unlocked) rate += (rate1.level || 0) * 50;
 
-        // score_rate_2: +10
+        // score_rate_2: +100
         const rate2 = nodes.find(n => n.id === 'score_rate_2');
-        if (rate2 && rate2.unlocked) rate += (rate2.level || 0) * 10;
+        if (rate2 && rate2.unlocked) rate += (rate2.level || 0) * 100;
 
-        // score_rate_3: +50
+        // score_rate_3: +500
         const rate3 = nodes.find(n => n.id === 'score_rate_3');
-        if (rate3 && rate3.unlocked) rate += (rate3.level || 0) * 50;
+        if (rate3 && rate3.unlocked) rate += (rate3.level || 0) * 500;
 
-        // score_rate_4: +100
+        // score_rate_4: +1000
         const rate4 = nodes.find(n => n.id === 'score_rate_4');
-        if (rate4 && rate4.unlocked) rate += (rate4.level || 0) * 100;
+        if (rate4 && rate4.unlocked) rate += (rate4.level || 0) * 1000;
 
-        // score_rate_5: +500
+        // score_rate_5: +5000
         const rate5 = nodes.find(n => n.id === 'score_rate_5');
-        if (rate5 && rate5.unlocked) rate += (rate5.level || 0) * 500;
+        if (rate5 && rate5.unlocked) rate += (rate5.level || 0) * 5000;
 
         return rate;
     }

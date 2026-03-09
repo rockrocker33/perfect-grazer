@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import clsx from 'clsx';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
@@ -56,6 +56,9 @@ export const BossWidget: React.FC = () => {
     // Hit Feedback State
     const [isHit, setIsHit] = useState(false);
     const [isPlasmaHit, setIsPlasmaHit] = useState(false);
+    const [isShattered, setIsShattered] = useState(false);
+    const [isCondensing, setIsCondensing] = useState(false);
+    const isShatteredRef = useRef(false);
     const [shakeOffset, setShakeOffset] = useState({ x: 0, y: 0 });
 
     // Floating Damage Texts State
@@ -113,10 +116,37 @@ export const BossWidget: React.FC = () => {
         };
         window.addEventListener('boss:hit', handleBossHit);
 
+        const handleBossShatter = () => {
+            setIsShattered(true);
+            setIsCondensing(false);
+            isShatteredRef.current = true;
+        };
+        const handleBossCondense = () => {
+            setIsCondensing(true);
+        };
+        const resetBossState = () => {
+            if (isShatteredRef.current) {
+                setIsShattered(false);
+                setIsCondensing(false);
+                isShatteredRef.current = false;
+                setAnimateIn(false);
+                setTimeout(() => setAnimateIn(true), 100);
+            }
+        };
+
+        window.addEventListener('boss:shattered', handleBossShatter);
+        window.addEventListener('boss:condense', handleBossCondense);
+        window.addEventListener('game:trigger-restart', resetBossState);
+        window.addEventListener('game:start', resetBossState);
+
         return () => {
             clearTimeout(t1);
             clearTimeout(t2);
             window.removeEventListener('boss:hit', handleBossHit);
+            window.removeEventListener('boss:shattered', handleBossShatter);
+            window.removeEventListener('boss:condense', handleBossCondense);
+            window.removeEventListener('game:trigger-restart', resetBossState);
+            window.removeEventListener('game:start', resetBossState);
         };
     }, []);
 
@@ -136,7 +166,9 @@ export const BossWidget: React.FC = () => {
     };
 
     return (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-40">
+        <div className={`absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-40 transition-all ease-out
+            ${isShattered ? 'opacity-0 scale-75 brightness-200 blur-xl pointer-events-none duration-150' : 'duration-700'}
+        `}>
             {/* BOSS CORE (Album Art) 
                 Added Hit State Classes: translate-x random jitter (shake) and brightness
             */}
@@ -168,6 +200,18 @@ export const BossWidget: React.FC = () => {
 
                 {/* Shine */}
                 <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent to-white/20" />
+
+                {/* Condensing Sphere Overlay (Renders above the record) */}
+                {isCondensing && (
+                    <div className="absolute inset-0 flex items-center justify-center z-50 mix-blend-screen drop-shadow-2xl">
+                        {/* Rapid vibrating core */}
+                        <div className="absolute w-12 h-12 bg-cyan-400 rounded-full animate-ping opacity-80" style={{ animationDuration: '70ms' }} />
+                        <div className="absolute w-20 h-20 bg-blue-600 rounded-full animate-ping opacity-50" style={{ animationDuration: '50ms' }} />
+                        <div className="absolute w-8 h-8 bg-white rounded-full flex items-center justify-center">
+                            <div className="absolute w-full h-full animate-[spin_0.2s_linear_infinite] rounded-full border-t-4 border-b-4 border-cyan-300" />
+                        </div>
+                    </div>
+                )}
             </div>
 
 

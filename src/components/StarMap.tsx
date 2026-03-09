@@ -314,6 +314,16 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             if (e.key === 'r' || e.key === 'R') handleZoomIn();
             if (e.key === 'e' || e.key === 'E') handleZoomOut();
 
+            // CHEAT KEY (T) - Developer testing
+            if (e.key === 't' || e.key === 'T') {
+                addResources('blue', 1000);
+                addResources('yellow', 1000);
+                addResources('red', 1000);
+                console.log("[StarMap Cheat] Added 1000 of all resources.");
+                musicManager.playCoinSound();
+                return;
+            }
+
             if (['w', 'ArrowUp'].includes(e.key)) handleNavigation('UP');
             if (['s', 'ArrowDown'].includes(e.key)) handleNavigation('DOWN');
             if (['a', 'ArrowLeft'].includes(e.key)) handleNavigation('LEFT');
