@@ -1521,8 +1521,8 @@
     {
       "id": "thunderstorm_unlock",
       "type": "thunderstorm_unlock",
-      "x": -250,
-      "y": 750,
+      "x": 750,
+      "y": 250,
       "label": "THUNDERSTORM",
       "description": "Triggers red lightning strikes constantly during survival.",
       "cost": 500,
@@ -1534,8 +1534,8 @@
     {
       "id": "thunder_chance_1",
       "type": "stat_thunder_chance",
-      "x": -375,
-      "y": 875,
+      "x": 750,
+      "y": 375,
       "label": "Storm Probability",
       "description": "Thunderstorm Chance +5%",
       "cost": 300,
@@ -1547,8 +1547,8 @@
     {
       "id": "thunder_count_1",
       "type": "stat_thunder_count",
-      "x": -125,
-      "y": 875,
+      "x": 750,
+      "y": 500,
       "label": "Storm Intensity",
       "description": "Thunderstorm Bolts +1",
       "cost": 300,
