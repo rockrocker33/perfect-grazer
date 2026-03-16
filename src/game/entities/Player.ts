@@ -11,6 +11,7 @@ export default class Player extends Phaser.GameObjects.Container {
         S: Phaser.Input.Keyboard.Key;
         D: Phaser.Input.Keyboard.Key;
     };
+    private shipGraphics!: Phaser.GameObjects.Graphics;
     private coreHitbox!: Phaser.GameObjects.Arc;
     private grazeHitbox!: Phaser.GameObjects.Arc;
     private heatGauge!: Phaser.GameObjects.Graphics;
@@ -18,6 +19,7 @@ export default class Player extends Phaser.GameObjects.Container {
     public grazeSensor!: Phaser.GameObjects.Zone;
     private lastFacing: Phaser.Math.Vector2 = new Phaser.Math.Vector2(0, -1);
     private _isDisabled: boolean = false; // Added for cutscenes
+    private forceFaceTarget: Phaser.Math.Vector2 | null = null;
 
     constructor(scene: Phaser.Scene, x: number, y: number) {
         super(scene, x, y);
@@ -33,33 +35,9 @@ export default class Player extends Phaser.GameObjects.Container {
         }
 
         // Visuals (Ship Graphics - Neon Triangle)
-        const graphics = scene.add.graphics();
-
-        // Glow effect (Multi-layered lines)
-        graphics.lineStyle(2, 0x00ffff, 1); // Cyan Core
-        graphics.fillStyle(0x000000, 1); // Black interior
-
-        // Triangle Shape
-        const p1 = { x: 0, y: -20 };
-        const p2 = { x: 15, y: 15 };
-        const p3 = { x: 0, y: 10 }; // Indent at bottom
-        const p4 = { x: -15, y: 15 };
-
-        graphics.beginPath();
-        graphics.moveTo(p1.x, p1.y);
-        graphics.lineTo(p2.x, p2.y);
-        graphics.lineTo(p3.x, p3.y);
-        graphics.lineTo(p4.x, p4.y);
-        graphics.closePath();
-
-        graphics.fillPath();
-        graphics.strokePath();
-
-        // Outer Glow (Simulated by wider transparent line)
-        graphics.lineStyle(6, 0x00ffff, 0.3);
-        graphics.strokePath();
-
-        this.add(graphics);
+        this.shipGraphics = scene.add.graphics();
+        this.add(this.shipGraphics);
+        this.drawShip(false);
 
         // Heat Gauge Arc
         this.heatGauge = scene.add.graphics();
@@ -92,6 +70,42 @@ export default class Player extends Phaser.GameObjects.Container {
         this.grazeSensor = scene.add.zone(x, y, grazeRadius * 2, grazeRadius * 2);
         scene.physics.add.existing(this.grazeSensor);
         (this.grazeSensor.body as Phaser.Physics.Arcade.Body).setCircle(grazeRadius);
+    }
+
+    public setOverloadVisuals(active: boolean) {
+        this.drawShip(active);
+    }
+
+    private drawShip(isOverload: boolean) {
+        this.shipGraphics.clear();
+
+        const coreLine = isOverload ? 0xff0000 : 0x00ffff; // Brighter red instead of dark red
+        const outerLine = isOverload ? 0xff2200 : 0x00ffff;
+        
+        const coreThickness = isOverload ? 3 : 2;
+        const outerThickness = isOverload ? 14 : 6;
+        const outerAlpha = isOverload ? 0.6 : 0.3;
+
+        this.shipGraphics.lineStyle(coreThickness, coreLine, 1);
+        this.shipGraphics.fillStyle(0x000000, 1);
+
+        const p1 = { x: 0, y: -20 };
+        const p2 = { x: 15, y: 15 };
+        const p3 = { x: 0, y: 10 };
+        const p4 = { x: -15, y: 15 };
+
+        this.shipGraphics.beginPath();
+        this.shipGraphics.moveTo(p1.x, p1.y);
+        this.shipGraphics.lineTo(p2.x, p2.y);
+        this.shipGraphics.lineTo(p3.x, p3.y);
+        this.shipGraphics.lineTo(p4.x, p4.y);
+        this.shipGraphics.closePath();
+
+        this.shipGraphics.fillPath();
+        this.shipGraphics.strokePath();
+
+        this.shipGraphics.lineStyle(outerThickness, outerLine, outerAlpha);
+        this.shipGraphics.strokePath();
     }
 
     update(_time: number, _delta: number) {
@@ -132,7 +146,13 @@ export default class Player extends Phaser.GameObjects.Container {
             }
         }
 
-        if (dx !== 0 || dy !== 0) {
+        if (this.forceFaceTarget) {
+            // Override Facing - ALWAYS face target
+            const targetDx = this.forceFaceTarget.x - this.x;
+            const targetDy = this.forceFaceTarget.y - this.y;
+            this.lastFacing.set(targetDx, targetDy).normalize();
+            this.rotation = this.lastFacing.angle() + Math.PI / 2;
+        } else if (dx !== 0 || dy !== 0) {
             // Physics
             const vec = new Phaser.Math.Vector2(dx, dy).normalize().scale(this.speed * this.speedMultiplier);
             body.setVelocity(vec.x, vec.y);
@@ -289,5 +309,16 @@ export default class Player extends Phaser.GameObjects.Container {
 
     public getLastFacing(): Phaser.Math.Vector2 {
         return this.lastFacing.clone();
+    }
+
+    public setForceTarget(target: Phaser.Math.Vector2 | null) {
+        this.forceFaceTarget = target;
+    }
+
+    public getTipPosition(): Phaser.Math.Vector2 {
+        const distanceToTip = 20 * this.scale; // Base tip is at y=-20, apply scaling
+        const tipX = this.x + this.lastFacing.x * distanceToTip;
+        const tipY = this.y + this.lastFacing.y * distanceToTip;
+        return new Phaser.Math.Vector2(tipX, tipY);
     }
 }

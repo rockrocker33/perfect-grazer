@@ -86,7 +86,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
         const handleToggle = (e: KeyboardEvent) => {
             if (selectedIndex !== 1) return; // Only for Design slot
 
-            if (['ArrowRight', 'd', 'ArrowLeft', 'a'].includes(e.key)) {
+            const k = e.key.toLowerCase();
+            const code = e.code;
+            if (['arrowright', 'd', 'arrowleft', 'a'].includes(k) || ['ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(code)) {
                 // Toggle
                 setDesignMode(prev => prev === 'EDITOR' ? 'STARMAP' : 'EDITOR');
                 musicManager.playUIHover(); // Feedback

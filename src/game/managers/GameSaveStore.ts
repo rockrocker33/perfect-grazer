@@ -38,6 +38,7 @@ export interface GameSaveState {
     };
     achievements: string[];
     unlockedTracks: string[]; // List of Track IDs
+    lastSelectedGear?: number;
 
 
     // Transient / Session Data (Persisted for simplicity)
@@ -64,6 +65,7 @@ export interface GameSaveState {
 
     unlockAchievement: (id: string) => void;
     unlockTrack: (id: string) => void;
+    setLastSelectedGear: (gear: number) => void;
     resetProgress: () => void;
 }
 
@@ -84,9 +86,12 @@ export const useGameSaveStore = create<GameSaveState>()(
             tutorials: { grazeSeen: false, introSeen: false, dataIntroSeen: false, settlementGuideSeen: false, starMapGuideSeen: false },
             achievements: [],
             unlockedTracks: [],
+            lastSelectedGear: 3,
             lastSettlementResult: null,
 
             // ... (settings actions)
+
+            setLastSelectedGear: (gear) => set({ lastSelectedGear: gear }),
 
             setSettings: (newSettings) => set((state) => ({
                 settings: { ...state.settings, ...newSettings }

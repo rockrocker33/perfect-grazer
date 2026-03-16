@@ -46,6 +46,11 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     // Viewport State (for smooth panning)
     const [viewportPos, setViewportPos] = React.useState({ x: 0, y: 0 });
 
+    // Map Dragging State
+    const [isDraggingMap, setIsDraggingMap] = React.useState(false);
+    const [dragStartPos, setDragStartPos] = React.useState({ x: 0, y: 0 });
+    const [initialViewportPos, setInitialViewportPos] = React.useState({ x: 0, y: 0 });
+
     // Focus Camera on a Node
     const focusOnNode = (nodeId: string) => {
         const node = localNodes.find(n => n.id === nodeId);
@@ -260,10 +265,12 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 let dx = 0;
                 let dy = 0;
 
-                if (['w', 'ArrowUp'].includes(e.key)) dy = -moveSpeed;
-                if (['s', 'ArrowDown'].includes(e.key)) dy = moveSpeed;
-                if (['a', 'ArrowLeft'].includes(e.key)) dx = -moveSpeed;
-                if (['d', 'ArrowRight'].includes(e.key)) dx = moveSpeed;
+                const k = e.key.toLowerCase();
+                const c = e.code;
+                if (['w', 'arrowup'].includes(k) || ['KeyW', 'ArrowUp'].includes(c)) dy = -moveSpeed;
+                if (['s', 'arrowdown'].includes(k) || ['KeyS', 'ArrowDown'].includes(c)) dy = moveSpeed;
+                if (['a', 'arrowleft'].includes(k) || ['KeyA', 'ArrowLeft'].includes(c)) dx = -moveSpeed;
+                if (['d', 'arrowright'].includes(k) || ['KeyD', 'ArrowRight'].includes(c)) dx = moveSpeed;
 
                 if (dx !== 0 || dy !== 0) {
                     const newX = designCursor.x + dx;
@@ -324,10 +331,12 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 return;
             }
 
-            if (['w', 'ArrowUp'].includes(e.key)) handleNavigation('UP');
-            if (['s', 'ArrowDown'].includes(e.key)) handleNavigation('DOWN');
-            if (['a', 'ArrowLeft'].includes(e.key)) handleNavigation('LEFT');
-            if (['d', 'ArrowRight'].includes(e.key)) handleNavigation('RIGHT');
+            const k = e.key.toLowerCase();
+            const c = e.code;
+            if (['w', 'arrowup'].includes(k) || ['KeyW', 'ArrowUp'].includes(c)) handleNavigation('UP');
+            if (['s', 'arrowdown'].includes(k) || ['KeyS', 'ArrowDown'].includes(c)) handleNavigation('DOWN');
+            if (['a', 'arrowleft'].includes(k) || ['KeyA', 'ArrowLeft'].includes(c)) handleNavigation('LEFT');
+            if (['d', 'arrowright'].includes(k) || ['KeyD', 'ArrowRight'].includes(c)) handleNavigation('RIGHT');
 
             // Confirm with J or Enter (Play Mode)
             if ((e.key === 'j' || e.key === 'Enter') && selectedNodeId) {
@@ -372,6 +381,33 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
     const handleMouseUp = () => {
         setDragNodeId(null);
+    };
+
+    // Container event handlers for Map Dragging and Node Dragging
+    const handleContainerMouseDown = (e: React.MouseEvent) => {
+        setIsDraggingMap(true);
+        setDragStartPos({ x: e.clientX, y: e.clientY });
+        setInitialViewportPos({ x: viewportPos.x, y: viewportPos.y });
+    };
+
+    const handleContainerMouseMove = (e: React.MouseEvent) => {
+        if (isDraggingMap) {
+            const dx = (e.clientX - dragStartPos.x) / zoom;
+            const dy = (e.clientY - dragStartPos.y) / zoom;
+            setViewportPos({
+                x: initialViewportPos.x - dx,
+                y: initialViewportPos.y - dy
+            });
+            return;
+        }
+        
+        // Pass to existing node dragging logic if not dragging map
+        handleMouseMove(e);
+    };
+
+    const handleContainerMouseUp = () => {
+        setIsDraggingMap(false);
+        handleMouseUp();
     };
 
     // SAVE CONFIGURATION
@@ -590,9 +626,10 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     "relative w-full max-w-4xl h-[600px] border rounded-xl overflow-hidden shadow-2xl user-select-none",
                     isEditing ? "border-yellow-500/50 bg-gray-900" : "border-cyan-900 bg-gray-900/50 shadow-cyan-900/20"
                 )}
-                onMouseMove={handleMouseMove}
-                onMouseUp={handleMouseUp}
-                onMouseLeave={handleMouseUp}
+                onMouseDown={handleContainerMouseDown}
+                onMouseMove={handleContainerMouseMove}
+                onMouseUp={handleContainerMouseUp}
+                onMouseLeave={handleContainerMouseUp}
                 onClick={handleBackgroundClick}
             >
                 {/* Camera Container */}

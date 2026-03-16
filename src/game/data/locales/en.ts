@@ -193,6 +193,17 @@ export const en: Translations = {
         flash_score_2: { title: "Flash Score II", desc: "Combo Score +0.4x" },
 
         // Missing Flash Nodes
+        flash_meteor: { title: "Shooting Star", desc: "Basic Flash clears bullets with Meteors." },
+        flash_meteor_multiplier: { title: "Meteor Yield", desc: "Meteor Base Multiplier +0.5x." },
+
+        // Time Thunder
+        time_thunder: { title: "Time Thunder", desc: "Survival projectiles gain a chance to strike as Lightning (3.0x Score)." },
+        time_thunder_chance: { title: "Storm Frequency", desc: "Thunder Trigger Chance +5%" },
+        time_thunder_multiplier: { title: "Lightning Overload", desc: "Thunder Score Multiplier +0.5x" },
+
+        overload_buster: { title: "Overload Buster", desc: "Unlock Mega Laser at 1000% Heat" },
+        energy_recovery: { title: "Energy Recovery", desc: "Recover Heat after firing Mega Laser (Max 250)" },
+
         flash_duration_1: { title: "Phase Shift I", desc: "Invuln Time +100ms" },
         flash_duration_2: { title: "Phase Shift II", desc: "Invuln Time +100ms" },
         flash_duration_3: { title: "Phase Shift III", desc: "Invuln Time +100ms" },

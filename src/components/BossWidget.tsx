@@ -71,9 +71,6 @@ export const BossWidget: React.FC = () => {
     // Calculate Progress
     const progress = Math.min(1.0, score / clearScore);
 
-    // Debug
-    console.log(`[BossWidget] TrackID: ${trackId}, ClearScore: ${clearScore}, Score: ${score}, Progress: ${progress}`);
-
     // Animation Effect on Mount & Hit Listener
     useEffect(() => {
         // Trigger "Boss Appearance"

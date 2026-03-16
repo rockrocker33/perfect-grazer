@@ -32,7 +32,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
         }
 
         setPrevHeat(heat);
-    }, [heat, prevHeat]);
+    }, [heat, 0]); // Keep length as 2 for HMR stability
 
     // Timer & Skill State Logic
     const [timeStr, setTimeStr] = useState("00:00.00");
@@ -157,25 +157,37 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
 
             {/* CHARGE READY Text (Overlay) */}
             {heat >= 1000 && StatsHelper.isOverloadUnlocked() && (
-                <div className="absolute bottom-12 left-1/2 -translate-x-1/2 flex flex-col items-center justify-center z-50 pointer-events-none">
-                    {/* Background Glitch Plates */}
-                    <div className="absolute inset-0 bg-red-600/20 blur-xl animate-pulse scale-150" />
+                <div className="fixed bottom-[12%] left-1/2 -translate-x-1/2 flex flex-col items-center justify-center z-50 pointer-events-none font-mono">
+                    <div className="flex items-center mb-1">
+                        {/* Left Warning Stripes */}
+                        <div className="flex gap-1 skew-x-[-15deg] mr-2 opacity-90">
+                            <div className="w-2.5 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+                            <div className="w-1 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+                        </div>
 
-                    {/* Main Container */}
-                    <div className="relative border-y-2 border-red-500/80 bg-black/60 backdrop-blur-sm px-12 py-2 mb-2 skew-x-[-15deg] overflow-hidden">
-                        {/* Scanning line effect */}
-                        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-red-500/20 to-transparent -translate-y-full hover:animate-[scan_2s_linear_infinite]" />
+                        {/* Main Container */}
+                        <div className="relative flex items-center justify-center bg-gradient-to-r from-red-950/80 via-black/90 to-red-950/80 border border-red-500/50 backdrop-blur-md px-8 py-1 skew-x-[-15deg] shadow-[0_0_15px_rgba(239,68,68,0.3)]">
+                            <div className="flex items-center skew-x-[15deg]">
+                                <span className="text-red-500 animate-pulse text-2xl drop-shadow-[0_0_8px_rgba(255,0,0,0.8)] mr-3">⚠</span>
+                                <span className="block text-2xl font-black italic tracking-[0.2em] text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-white to-red-500 drop-shadow-[0_0_8px_rgba(255,0,0,0.8)] animate-pulse">
+                                    OVERLOAD BUSTER
+                                </span>
+                                <span className="text-red-500 animate-pulse text-2xl drop-shadow-[0_0_8px_rgba(255,0,0,0.8)] ml-3">⚠</span>
+                            </div>
+                        </div>
 
-                        <span className="block text-5xl font-black italic tracking-[0.2em] text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-white to-red-500 drop-shadow-[0_0_10px_rgba(255,0,0,0.8)] animate-pulse skew-x-[15deg]">
-                            CHARGE READY
-                        </span>
+                        {/* Right Warning Stripes */}
+                        <div className="flex gap-1 skew-x-[-15deg] ml-2 opacity-90">
+                            <div className="w-1 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+                            <div className="w-2.5 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+                        </div>
                     </div>
 
                     {/* Subtext */}
-                    <div className="flex items-center gap-3 text-red-100 font-mono text-xl tracking-widest bg-red-950/80 border border-red-500/50 px-6 py-1 shadow-[0_0_15px_rgba(255,0,0,0.5)]">
-                        <span className="w-2 h-2 bg-red-500 animate-ping" />
-                        PRESS [ I ] TO DISCHARGE
-                        <span className="w-2 h-2 bg-red-500 animate-ping" />
+                    <div className="relative flex items-center gap-3 text-red-200 font-mono text-sm tracking-[0.4em] font-bold bg-black/80 border-y border-red-500/50 px-8 py-0.5 shadow-[0_0_10px_rgba(255,0,0,0.5)]">
+                        <span className="w-1.5 h-1.5 bg-red-500 animate-ping rotate-45" />
+                        <span>SYSTEM READY</span>
+                        <span className="w-1.5 h-1.5 bg-red-500 animate-ping rotate-45" />
                     </div>
                 </div>
             )}

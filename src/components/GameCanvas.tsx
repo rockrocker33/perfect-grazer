@@ -42,13 +42,13 @@ export const GameCanvas: React.FC<{
         const handleDashEnd = () => setIsDashing(false);
 
         window.addEventListener('game:dash-start', handleDashStart as EventListener);
-        window.addEventListener('boss:shattered', handleDashEnd as EventListener);
+        window.addEventListener('game:dash-end', handleDashEnd as EventListener);
         window.addEventListener('game:trigger-restart', handleDashEnd as EventListener);
         window.addEventListener('game:start', handleDashEnd as EventListener);
 
         return () => {
             window.removeEventListener('game:dash-start', handleDashStart as EventListener);
-            window.removeEventListener('boss:shattered', handleDashEnd as EventListener);
+            window.removeEventListener('game:dash-end', handleDashEnd as EventListener);
             window.removeEventListener('game:trigger-restart', handleDashEnd as EventListener);
             window.removeEventListener('game:start', handleDashEnd as EventListener);
         };

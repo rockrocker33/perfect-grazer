@@ -291,6 +291,15 @@ export class StatsHelper {
         return Math.max(0, multiplier);
     }
 
+    static isOverloadBusterUnlocked(): boolean {
+        return this.getUnlockedNodes().some(n => n.id === 'overload_buster' && n.unlocked);
+    }
+
+    static getEnergyRecoveryRate(): number {
+        const node = this.getUnlockedNodes().find(n => n.id === 'energy_recovery' && n.unlocked);
+        return node ? (node.level || 0) * 50 : 0;
+    }
+
     static getOverloadScoreBonus(): number {
         // Base bonus: +100% (1.0)
         let bonus = 1.0;
@@ -588,6 +597,63 @@ export class StatsHelper {
 
         const hasGear4 = this.getUnlockedNodes().some(n => n.id === 'unlock_gear_4' && n.unlocked);
         return hasGear4 ? 4 : 3;
+    }
+
+    // --- FLASH METEOR SKILL ---
+    static isFlashMeteorUnlocked(): boolean {
+        return this.getUnlockedNodes().some(n => n.id === 'flash_meteor' && n.unlocked);
+    }
+
+    static getFlashMeteorMultiplier(): number {
+        let multi = 1.5; // Base multiplier 1.5x
+
+        const nodes = this.getUnlockedNodes();
+        const m1 = nodes.find(n => n.id === 'flash_meteor_multiplier' && n.unlocked);
+        if (m1) multi += (m1.level || 0) * 0.5;
+
+        return multi;
+    }
+
+    // --- TIME THUNDER SKILL ---
+    static isTimeThunderUnlocked(): boolean {
+        return this.getUnlockedNodes().some(n => n.id === 'time_thunder' && n.unlocked);
+    }
+
+    static getTimeThunderChance(): number {
+        let chance = 0.05; // Base 5% chance
+        const nodes = this.getUnlockedNodes();
+        const c1 = nodes.find(n => n.id === 'time_thunder_chance' && n.unlocked);
+        if (c1) chance += (c1.level || 0) * 0.05; // Each level +5%
+        return chance;
+    }
+
+    static getTimeThunderMultiplier(): number {
+        let multi = 3.0; // Base multiplier 3.0x
+        const nodes = this.getUnlockedNodes();
+        const m1 = nodes.find(n => n.id === 'time_thunder_multiplier' && n.unlocked);
+        if (m1) multi += (m1.level || 0) * 0.5; // Each level +0.5x
+        return multi;
+    }
+
+    // --- THUNDERSTORM SKILL ---
+    static isThunderstormUnlocked(): boolean {
+        return this.getUnlockedNodes().some(n => n.id === 'thunderstorm_unlock' && n.unlocked);
+    }
+
+    static getThunderstormChance(): number {
+        let chance = 0.05; // Base 5%
+        const nodes = this.getUnlockedNodes();
+        const node = nodes.find(n => n.id === 'thunder_chance_1' && n.unlocked);
+        if (node) chance += (node.level || 0) * 0.05; // +5% per level, max 4 levels = +20% (Total 25%)
+        return chance;
+    }
+
+    static getThunderstormCount(): number {
+        let count = 3; // Base 3 bolts
+        const nodes = this.getUnlockedNodes();
+        const node = nodes.find(n => n.id === 'thunder_count_1' && n.unlocked);
+        if (node) count += (node.level || 0) * 1; // +1 bolt per level, max 5 levels = +5 (Total 8)
+        return count;
     }
 
     // --- BEAT FLASH SKILL ---

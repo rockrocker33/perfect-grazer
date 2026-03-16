@@ -30,6 +30,7 @@ export default class Bullet extends Phaser.Physics.Arcade.Image {
 
     fire(x: number, y: number, angle: number, speed: number, texture: string = 'bullet', tint: number = 0xffffff, behavior: 'NORMAL' | 'HOMING' | 'WAVE' | 'CURVE' | 'BOUNCE' = 'NORMAL', target: Phaser.GameObjects.Components.Transform | null = null, options?: { curveRate?: number, scale?: number, turnRate?: number, homingDuration?: number, waveFreq?: number, waveAmp?: number, wavePhase?: number, bounceCount?: number, bodySize?: { width: number, height: number }, hitbox?: { type: 'circle' | 'rectangle', width?: number, height?: number, radius?: number } }) {
         this.body!.reset(x, y);
+        this.body!.enable = true; // Crucial fix for recycled bullets that had their bodies disabled
         this.setActive(true);
         this.setVisible(true);
         this.grazed = false;

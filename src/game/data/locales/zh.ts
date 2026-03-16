@@ -267,6 +267,17 @@ export const zh: Translations = {
         plasma_cost_3: { title: "高效核心 III", desc: "Plasma 消耗 -10" },
 
         // Flash
+        flash_meteor: { title: "反擊流星", desc: "解鎖基本版 Flash 爆風流星" },
+        flash_meteor_multiplier: { title: "流星增幅", desc: "反擊流星基礎得分倍率 +0.5" },
+
+        // Time Thunder
+        time_thunder: { title: "時間雷鳴", desc: "生存光彈隨機變異為雷電重擊 Boss，獲得 3.0 倍加成分數" },
+        time_thunder_chance: { title: "雷暴頻率", desc: "雷鳴觸發機率 +5%" },
+        time_thunder_multiplier: { title: "落雷過載", desc: "雷鳴加成倍率 +0.5" },
+
+        overload_buster: { title: "過載衝擊", desc: "解鎖 1000% 時射擊巨型雷射的權限" },
+        energy_recovery: { title: "能量回收", desc: "雷射發射後回復些微 Heat 值 (上限 250 點)" },
+
         flash_duration_1: { title: "相位轉移 I", desc: "無敵時間 +100ms" },
         flash_duration_2: { title: "相位轉移 II", desc: "無敵時間 +100ms" },
         flash_duration_3: { title: "相位轉移 III", desc: "無敵時間 +100ms" },

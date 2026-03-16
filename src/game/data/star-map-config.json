@@ -1426,6 +1426,136 @@
       "level": 10,
       "maxLevel": 10,
       "unlocked": true
+    },
+    {
+      "id": "flash_meteor",
+      "type": "passive_mechanic",
+      "x": 375,
+      "y": -250,
+      "label": "Flash Meteor",
+      "description": "Flash ends with meteor burst.",
+      "cost": 500,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_meteor_multiplier",
+      "type": "stat_flash_meteor_multi",
+      "x": 375,
+      "y": -375,
+      "label": "Meteor Yield I",
+      "description": "Meteor Base Score Multiplier +0.5x",
+      "cost": 80,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "time_thunder",
+      "type": "passive_mechanic",
+      "x": 500,
+      "y": -250,
+      "label": "Time Thunder",
+      "description": "Survival score becomes lightning",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "time_thunder_chance",
+      "type": "stat_time_thunder_chance",
+      "x": 625,
+      "y": -250,
+      "label": "Thunder Chance",
+      "description": "Trigger Chance +5%",
+      "cost": 200,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "time_thunder_multiplier",
+      "type": "stat_time_thunder_multi",
+      "x": 500,
+      "y": -375,
+      "label": "Thunder Yield",
+      "description": "Score Multiplier +0.5x",
+      "cost": 200,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "overload_buster",
+      "type": "passive_mechanic",
+      "x": -125,
+      "y": 1250,
+      "label": "Overload Buster",
+      "description": "Unlock Mega Laser at 1000%",
+      "cost": 1500,
+      "currencyType": "red",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "energy_recovery",
+      "type": "stat_energy_recovery",
+      "x": -125,
+      "y": 1375,
+      "label": "Energy Recovery",
+      "description": "Recover Heat post-laser",
+      "cost": 300,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "thunderstorm_unlock",
+      "type": "thunderstorm_unlock",
+      "x": -250,
+      "y": 750,
+      "label": "THUNDERSTORM",
+      "description": "Triggers red lightning strikes constantly during survival.",
+      "cost": 500,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "thunder_chance_1",
+      "type": "stat_thunder_chance",
+      "x": -375,
+      "y": 875,
+      "label": "Storm Probability",
+      "description": "Thunderstorm Chance +5%",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 4
+    },
+    {
+      "id": "thunder_count_1",
+      "type": "stat_thunder_count",
+      "x": -125,
+      "y": 875,
+      "label": "Storm Intensity",
+      "description": "Thunderstorm Bolts +1",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
     }
   ],
   "edges": [
@@ -1864,6 +1994,46 @@
     {
       "from": "extraction_efficiency_red_2",
       "to": "graze_score_5"
+    },
+    {
+      "from": "flash_unlock",
+      "to": "flash_meteor"
+    },
+    {
+      "from": "flash_meteor",
+      "to": "flash_meteor_multiplier"
+    },
+    {
+      "from": "score_rate_1",
+      "to": "time_thunder"
+    },
+    {
+      "from": "time_thunder",
+      "to": "time_thunder_chance"
+    },
+    {
+      "from": "time_thunder",
+      "to": "time_thunder_multiplier"
+    },
+    {
+      "from": "overload_unlock",
+      "to": "overload_buster"
+    },
+    {
+      "from": "overload_buster",
+      "to": "energy_recovery"
+    },
+    {
+      "from": "burst_unlock",
+      "to": "thunderstorm_unlock"
+    },
+    {
+      "from": "thunderstorm_unlock",
+      "to": "thunder_chance_1"
+    },
+    {
+      "from": "thunderstorm_unlock",
+      "to": "thunder_count_1"
     }
   ]
 }
