@@ -1,7 +1,7 @@
 import { useGameStore } from '../game/managers/HeatManager';
 import React, { useState, useRef } from 'react';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, Play, Upload, X, Star } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Upload, X } from 'lucide-react';
 import { musicManager } from '../game/audio/MusicManager';
 import { musicStorage } from '../game/managers/MusicStorageManager';
 import * as Tone from 'tone';
@@ -313,25 +313,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
 
     // Safe Access for Empty State
     const currentTrack = tracks[carouselIndex]; // Can be undefined
-    const trackStats = currentTrack ? (scores[currentTrack.id] || { highScore: 0, maxSurvivalTime: 0 }) : { highScore: 0, maxSurvivalTime: 0 };
-
-    // Star Logic
-    const getRatingColor = (ms: number) => {
-        if (ms >= 90000) return "text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]"; // Gold
-        if (ms >= 60000) return "text-gray-300 drop-shadow-[0_0_5px_rgba(209,213,219,0.8)]"; // Silver
-        if (ms >= 30000) return "text-orange-400 drop-shadow-[0_0_5px_rgba(251,146,60,0.8)]"; // Bronze
-        return "text-gray-800"; // Empty
-    };
-
-    const isStarFilled = (ms: number) => ms >= 30000;
-
-    // Format Time Helper
-    const formatTime = (ms: number) => {
-        const mins = Math.floor(ms / 60000);
-        const secs = Math.floor((ms % 60000) / 1000);
-        const msecs = Math.floor((ms % 1000) / 10);
-        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${msecs.toString().padStart(2, '0')}`;
-    };
+    const trackStats = currentTrack ? (scores[currentTrack.id] || { highScore: 0, isCleared: false }) : { highScore: 0, isCleared: false };
 
     return (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/95 text-white overflow-hidden">
@@ -418,11 +400,23 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                                             isActive && navIndex === idx ? "border-white" : "border-gray-800",
                                             isActive ? "animate-[spin_4s_linear_infinite]" : ""
                                         )}>
-                                            <div className="absolute inset-2 border-2 border-gray-800 rounded-full opacity-50" />
-                                            <div className="absolute inset-4 border-2 border-gray-800 rounded-full opacity-50" />
-                                            <div className="absolute inset-8 border-2 border-gray-800 rounded-full opacity-50" />
-                                            <div className="absolute inset-12 border-2 border-gray-800 rounded-full opacity-50" />
-                                            <div className="absolute inset-16 border-2 border-gray-800 rounded-full opacity-50" />
+                                            {/* Realistic Vinyl Grooves */}
+                                            {Array.from({ length: 40 }).map((_, gi) => {
+                                                const insetPx = 4 + gi * 2.5;
+                                                const isLight = gi % 3 === 0;
+                                                const isMid = gi % 3 === 1;
+                                                const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
+                                                return (
+                                                    <div
+                                                        key={gi}
+                                                        className="absolute rounded-full"
+                                                        style={{
+                                                            inset: `${insetPx}px`,
+                                                            border: `0.5px solid ${borderColor}`,
+                                                        }}
+                                                    />
+                                                );
+                                            })}
                                             <div className={clsx("absolute w-32 h-32 rounded-full flex items-center justify-center bg-gradient-to-br", track.color)}>
                                                 <div className="w-4 h-4 rounded-full bg-black" />
                                             </div>
@@ -447,17 +441,13 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                                 <span className="text-xl font-bold">{trackStats.highScore.toLocaleString()}</span>
                             </div>
                             <div className="w-px bg-cyan-900/50" />
-                            <div className="flex flex-col items-center">
-                                <span className="text-[10px] text-gray-500 flex items-center gap-1">
-                                    {t.musicSelect.maxSurvival}
-                                </span>
+                            <div className="flex flex-col items-center justify-center">
                                 <div className="flex items-center gap-2">
-                                    <Star
-                                        size={16}
-                                        className={getRatingColor(trackStats.maxSurvivalTime)}
-                                        fill={isStarFilled(trackStats.maxSurvivalTime) ? "currentColor" : "none"}
-                                    />
-                                    <span className="text-xl font-bold">{formatTime(trackStats.maxSurvivalTime)}</span>
+                                    {trackStats.isCleared ? (
+                                        <span className="text-xl font-bold text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)] animate-pulse">CLEAR!</span>
+                                    ) : (
+                                        <span className="text-xl font-bold text-gray-500">FAILED</span>
+                                    )}
                                 </div>
                             </div>
                         </div>

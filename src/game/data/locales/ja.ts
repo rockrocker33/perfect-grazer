@@ -186,10 +186,10 @@ export const ja: Translations = {
         flash_window: { title: "コンボウィンドウ", desc: "判定時間 +0.1秒" },
         flash_window_2: { title: "コンボウィンドウ II", desc: "判定時間 +0.2秒" },
         flash_safety: { title: "フラッシュセーフティ", desc: "安全マージン +0.1秒" },
-        flash_discount_1: { title: "効率化 I", desc: "コンボ消費 -0.5%" },
-        flash_discount_2: { title: "効率化 II", desc: "コンボ消費 -0.5%" },
-        flash_score_1: { title: "スコア増幅 I", desc: "コンボスコア +0.2倍" },
-        flash_score_2: { title: "スコア増幅 II", desc: "コンボスコア +0.4倍" },
+        flash_discount_1: { title: "フラッシュ省エネ I", desc: "コンボ消費 -0.5%" },
+        flash_discount_2: { title: "フラッシュ省エネ II", desc: "コンボ消費 -0.5%" },
+        flash_score_1: { title: "フラッシュスコア I", desc: "コンボスコア +2%" },
+        flash_score_2: { title: "フラッシュスコア II", desc: "コンボスコア +2%" },
 
         unlock_ice_fire: { title: "氷と炎", desc: "凍結中のグレイズ熱 +50%" },
         unlock_beat_flash: { title: "フラッシュコンボ", desc: "Flash Combo 解除" },
@@ -267,8 +267,8 @@ export const ja: Translations = {
         plasma_cost_3: { title: "高効率コア III", desc: "Plasma 消費 -10" },
 
         // Flash
-        flash_duration_1: { title: "フェーズシフト I", desc: "無敵時間 +100ms" },
-        flash_duration_2: { title: "フェーズシフト II", desc: "無敵時間 +100ms" },
+        flash_meteor: { title: "反撃流星", desc: "基本版Flash爆風流星をアンロック" },
+        flash_meteor_multiplier: { title: "流星増幅", desc: "反撃流星の基礎スコア倍率 +0.2" },
         flash_duration_3: { title: "フェーズシフト III", desc: "無敵時間 +100ms" },
 
         flash_cost_1: { title: "ワープドライブ I", desc: "Flash 消費 -5" },

@@ -76,10 +76,16 @@ export const GameCanvas: React.FC<{
     const [settlementData, setSettlementData] = React.useState<{
         survivalTime: number;
         survivalScore: number;
+        timeThunderScore: number;
+        thunderstormScore: number;
         grazeScore: number;
-        plasmaScore: number; // NEW
+        freezeGrazeScore: number;
+        flashGrazeScore: number;
+        plasmaScore: number;
+        overloadBusterScore: number;
         isNewRecord: boolean; // Score Record
         isNewTimeRecord: boolean; // Time Record
+        isCleared: boolean;
         isManualExit?: boolean; // Skip animation
     } | null>(null);
     const [restoredSettlement, setRestoredSettlement] = React.useState(false);
@@ -92,9 +98,8 @@ export const GameCanvas: React.FC<{
     const resetGameStore = () => {
         useGameStore.getState().setHeat(0);
         useGameStore.getState().setScore(0);
-        useGameStore.getState().setSplitScores(0, 0);
-        // Reset Multipliers (Total, Heat, Flash, Overload)
-        useGameStore.getState().setMultipliers(1.0, 1.0, 1.0, 1.0, 1.0);
+        useGameStore.getState().setSplitScores(0,0);
+        useGameStore.getState().setMultipliers(1.0, 1.0, 1.0, 1.0);
     };
 
     // Start Game Helper
@@ -136,30 +141,42 @@ export const GameCanvas: React.FC<{
         // Game Over Listener
         const handleGameOver = (e: CustomEvent) => {
             console.log("Game Over Event Received:", e.detail);
-            const { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord, isManualExit } = e.detail;
-            console.log("GameCanvas: Handling Game Over", { survivalScore, grazeScore, plasmaScore, isManualExit });
+            const { survivalTime, scoreDetails, isNewRecord, isNewTimeRecord, isManualExit, isCleared } = e.detail;
+            
+            // Fallback for types if old event or empty. We rely on scoreDetails now.
+            const stats = scoreDetails || {
+                survival: e.detail.survivalScore || 0,
+                timeThunder: 0,
+                thunderstorm: 0,
+                graze: e.detail.grazeScore || 0,
+                freezeGraze: 0,
+                flashGraze: 0,
+                plasma: e.detail.plasmaScore || 0,
+                overloadBuster: 0
+            };
 
-            const finalSurvivalScore = survivalScore || 0;
-            const finalGrazeScore = grazeScore || 0;
-            const finalPlasmaScore = plasmaScore || 0;
-            const totalScore = finalSurvivalScore + finalGrazeScore + finalPlasmaScore;
-
-            // Check Next Level
-            const nextLevelCb = calculateNextLevel(totalScore);
-            setNextLevelCallback(() => nextLevelCb); // Store function in state (wrap in fn to avoid immediate exec if React thinks it's a functional update)
+            // Check Next Level (using isCleared boolean directly now)
+            const nextLevelCb = calculateNextLevel(isCleared);
+            setNextLevelCallback(() => nextLevelCb);
 
             const result = {
                 survivalTime: survivalTime || 0,
-                survivalScore: finalSurvivalScore,
-                grazeScore: finalGrazeScore,
-                plasmaScore: finalPlasmaScore,
+                survivalScore: stats.survival,
+                timeThunderScore: stats.timeThunder,
+                thunderstormScore: stats.thunderstorm,
+                grazeScore: stats.graze,
+                freezeGrazeScore: stats.freezeGraze,
+                flashGrazeScore: stats.flashGraze,
+                plasmaScore: stats.plasma,
+                overloadBusterScore: stats.overloadBuster,
                 isNewRecord: !!isNewRecord,
                 isNewTimeRecord: !!isNewTimeRecord,
+                isCleared: !!isCleared,
                 isManualExit: !!isManualExit
             };
 
             setSettlementData(result);
-            setLastSettlementResult(result); // Persist for Upgrade Return
+            setLastSettlementResult(result as any); // Persist for Upgrade Return (ensure types match store)
 
             // RESET STORE ON ENTERING SETTLEMENT
             resetGameStore();
@@ -316,14 +333,11 @@ export const GameCanvas: React.FC<{
         loadTracks();
     }, []);
 
-    const calculateNextLevel = (currentScore: number) => {
+    const calculateNextLevel = (isCleared: boolean) => {
         const currentTrackId = musicManager.getCurrentTrackId();
-        // Get Config for Clear Score
-        const config = useLevelConfigStore.getState().getConfig(currentTrackId);
-        const clearScore = config.clearScore || 3000;
 
-        if (currentScore >= clearScore) {
-            console.log(`[GameCanvas] Level Cleared! (${currentScore} >= ${clearScore})`);
+        if (isCleared) {
+            console.log(`[GameCanvas] Level Cleared!`);
 
             // Find Current Number
             // We need the Title. MusicManager doesn't expose title directly easily, 
@@ -519,12 +533,7 @@ export const GameCanvas: React.FC<{
             {/* SETTLEMENT SCREEN */}
             {settlementData && (
                 <SettlementScreen
-                    survivalTimeMs={settlementData.survivalTime}
-                    survivalScore={settlementData.survivalScore}
-                    grazeScore={settlementData.grazeScore}
-                    plasmaScore={settlementData.plasmaScore || 0}
-                    isNewRecord={settlementData.isNewRecord}
-                    isNewTimeRecord={settlementData.isNewTimeRecord}
+                    scoreDetails={settlementData} // Pass the entire object containing all 8 scores and clear logic
                     onRetry={handleRetry}
                     onMainMenu={handleMainMenu}
                     onUpgrade={handleUpgrade}

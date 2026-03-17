@@ -11,7 +11,6 @@ interface GameState {
     heat: number;
     totalMultiplier: number;
     heatMultiplier: number;
-    flashMultiplier: number;
     overloadMultiplier: number;
     iceFireMultiplier: number;
     trackVisuals: { title: string; color: string; } | null;
@@ -19,7 +18,7 @@ interface GameState {
     setScore: (s: number) => void;
     setSplitScores: (survival: number, graze: number) => void;
     setHeat: (h: number) => void;
-    setMultipliers: (total: number, heat: number, flash: number, overload: number, iceFire: number) => void;
+    setMultipliers: (total: number, heat: number, overload: number, iceFire: number) => void;
     setTrackVisuals: (v: { title: string; color: string; } | null) => void;
     setTrackId: (id: string | null) => void;
 }
@@ -31,7 +30,6 @@ export const useGameStore = create<GameState>((set) => ({
     heat: 0,
     totalMultiplier: 1.0,
     heatMultiplier: 1.0,
-    flashMultiplier: 1.0,
     overloadMultiplier: 1.0,
     iceFireMultiplier: 1.0,
     trackVisuals: null,
@@ -39,10 +37,9 @@ export const useGameStore = create<GameState>((set) => ({
     setScore: (s) => set({ score: s }),
     setSplitScores: (survival, graze) => set({ survivalScore: survival, grazeScore: graze }),
     setHeat: (h) => set({ heat: h }),
-    setMultipliers: (total, heat, flash, overload, iceFire) => set({
+    setMultipliers: (total, heat, overload, iceFire) => set({
         totalMultiplier: total,
         heatMultiplier: heat,
-        flashMultiplier: flash,
         overloadMultiplier: overload,
         iceFireMultiplier: iceFire
     }),
@@ -50,18 +47,25 @@ export const useGameStore = create<GameState>((set) => ({
     setTrackId: (id) => set({ trackId: id }),
 }));
 
+export type ScoreType = 'SURVIVAL' | 'TIME_THUNDER' | 'THUNDER_STORM' | 'GRAZE' | 'FREEZE_GRAZE' | 'FLASH_GRAZE' | 'PLASMA' | 'OVERLOAD_BUSTER' | 'OTHER';
+
 export default class HeatManager {
     private heat: number = 0;
-    // private maxHeat: number = 1000; // Removed, dynamic now
     private decayRate: number = 10; // Heat lost per second
     private score: number = 0;
+    
+    // Detailed Scores
     private survivalScore: number = 0;
+    private timeThunderScore: number = 0;
+    private thunderstormScore: number = 0;
     private grazeScore: number = 0;
+    private freezeGrazeScore: number = 0;
+    private flashGrazeScore: number = 0;
     private plasmaScore: number = 0;
+    private overloadBusterScore: number = 0;
 
     private isCleared: boolean = false; // Prevent multiple clear dispatches
     private lastHeatTime: number = 0;
-    private beatCombo: number = 0;
     private isFrozen: boolean = false;
 
     constructor() {
@@ -72,10 +76,15 @@ export default class HeatManager {
     reset() {
         this.heat = 0;
         this.score = 0;
+        
         this.survivalScore = 0;
+        this.timeThunderScore = 0;
+        this.thunderstormScore = 0;
         this.grazeScore = 0;
+        this.freezeGrazeScore = 0;
+        this.flashGrazeScore = 0;
         this.plasmaScore = 0;
-        this.beatCombo = 0;
+        this.overloadBusterScore = 0;
         this.isCleared = false;
         // Recalculate stats on reset
         this.decayRate = StatsHelper.getHeatDecayRate();
@@ -84,10 +93,6 @@ export default class HeatManager {
         useGameStore.getState().setSplitScores(0, 0);
     }
 
-    setBeatCombo(combo: number) {
-        this.beatCombo = combo;
-        this.updateStore();
-    }
 
     setFrozen(active: boolean) {
         if (this.isFrozen !== active) {
@@ -135,8 +140,13 @@ export default class HeatManager {
     getSplitScores() {
         return {
             survival: Math.floor(this.survivalScore),
+            timeThunder: Math.floor(this.timeThunderScore),
+            thunderstorm: Math.floor(this.thunderstormScore),
             graze: Math.floor(this.grazeScore),
-            plasma: Math.floor(this.plasmaScore)
+            freezeGraze: Math.floor(this.freezeGrazeScore),
+            flashGraze: Math.floor(this.flashGrazeScore),
+            plasma: Math.floor(this.plasmaScore),
+            overloadBuster: Math.floor(this.overloadBusterScore)
         };
     }
 
@@ -155,11 +165,6 @@ export default class HeatManager {
         return 1.0 + (Math.floor((this.heat + 50) / 100) * gainPerLevel);
     }
 
-    getFlashMultiplier(): number {
-        // Base 1.0 + (Combo * PerStack)
-        const perStack = StatsHelper.getBeatFlashScoreMultPerCombo(); // 0.2
-        return 1.0 + (this.beatCombo * perStack);
-    }
 
     getOverloadMultiplier(): number {
         // Base 1.0. If >= 900, + Bonus
@@ -178,7 +183,6 @@ export default class HeatManager {
 
     getTotalMultiplier(): number {
         const h = this.getHeatMultiplier();
-        const f = this.getFlashMultiplier();
         const o = this.getOverloadMultiplier();
         // Since IceFire only applies to Graze, and this total multiplier applies to EVERYTHING in addScore method...
         // Wait, addScore method applies totalMultiplier to ALL score types.
@@ -189,24 +193,45 @@ export default class HeatManager {
         // But the UI needs to show it.
         // I will return it in getIceFireMultiplier but NOT include it in getTotalMultiplier used for general scoring?
         // Check addScore implementation.
-        return h * f * o;
+        // Note: Flash multiplier logic in MainScene is applied ONLY to Flash meteor scores, so it shouldn't apply here either.
+        return h * o;
     }
 
     /**
      * @param points Raw points to add
-     * @param type 'SURVIVAL' | 'GRAZE' | 'PLASMA' | 'OTHER'
+     * @param type ScoreType
      */
-    addScore(points: number, type: 'SURVIVAL' | 'GRAZE' | 'PLASMA' | 'OTHER' = 'OTHER') {
+    addScore(points: number, type: ScoreType = 'OTHER') {
         const finalPoints = points * this.getTotalMultiplier();
 
         this.score += finalPoints;
 
-        if (type === 'SURVIVAL' || type === 'OTHER') {
-            this.survivalScore += finalPoints;
-        } else if (type === 'GRAZE') {
-            this.grazeScore += finalPoints;
-        } else if (type === 'PLASMA') {
-            this.plasmaScore += finalPoints;
+        switch (type) {
+            case 'SURVIVAL':
+            case 'OTHER':
+                this.survivalScore += finalPoints;
+                break;
+            case 'TIME_THUNDER':
+                this.timeThunderScore += finalPoints;
+                break;
+            case 'THUNDER_STORM':
+                this.thunderstormScore += finalPoints;
+                break;
+            case 'GRAZE':
+                this.grazeScore += finalPoints;
+                break;
+            case 'FREEZE_GRAZE':
+                this.freezeGrazeScore += finalPoints;
+                break;
+            case 'FLASH_GRAZE':
+                this.flashGrazeScore += finalPoints;
+                break;
+            case 'PLASMA':
+                this.plasmaScore += finalPoints;
+                break;
+            case 'OVERLOAD_BUSTER':
+                this.overloadBusterScore += finalPoints;
+                break;
         }
 
         useGameStore.getState().setScore(Math.floor(this.score));
@@ -248,7 +273,6 @@ export default class HeatManager {
             useGameStore.getState().setMultipliers(
                 totalMult,
                 this.getHeatMultiplier(),
-                this.getFlashMultiplier(),
                 this.getOverloadMultiplier(),
                 this.getIceFireMultiplier()
             );

@@ -11,7 +11,7 @@ const DamageText = ({ text, xOffset, yOffset, isPlasma, onComplete }: any) => {
         // Trigger animation after next paint
         const frame = requestAnimationFrame(() => setActive(true));
         // Auto cleanup
-        const t = setTimeout(onComplete, 800);
+        const t = setTimeout(onComplete, 1400);
         return () => {
             cancelAnimationFrame(frame);
             clearTimeout(t);
@@ -25,20 +25,20 @@ const DamageText = ({ text, xOffset, yOffset, isPlasma, onComplete }: any) => {
 
     return (
         <div
-            className="absolute pointer-events-none font-mono font-bold whitespace-nowrap transition-all duration-700 ease-out z-50 origin-bottom"
+            className="absolute pointer-events-none font-mono font-bold whitespace-nowrap z-50 origin-bottom"
             style={{
                 left: `calc(50% + ${xOffset}px)`,
-                top: `calc(20% + ${yOffset}px)`, // Start from the upper half of the Boss portait instead of the bottom
-                // Use extremely bright base colors
+                top: `calc(20% + ${yOffset}px)`,
                 color: isPlasma ? '#FFEA00' : '#88FFFF',
                 fontSize: isPlasma ? '28px' : '20px',
                 fontWeight: 900,
-                // Pure CSS glow effect without the heavy black boxes
                 textShadow: isPlasma
                     ? '0 0 8px rgba(255,165,0,1), 0 0 16px rgba(255,69,0,0.8), 1px 1px 3px rgba(0,0,0,1)'
                     : '0 0 8px rgba(0,255,255,1), 0 0 16px rgba(0,100,255,0.8), 1px 1px 3px rgba(0,0,0,1)',
                 transform: active ? `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px) scale(1.1)` : 'translate(0px, 0px) scale(0.8)',
-                opacity: active ? 0 : 1
+                // Original bounce: 700ms ease-out for transform, opacity fades after 0.6s delay
+                transition: 'transform 700ms ease-out, opacity 700ms ease-out 600ms',
+                opacity: active ? 0 : 1,
             }}
         >
             {text}
@@ -183,11 +183,25 @@ export const BossWidget: React.FC = () => {
             }}>
                 {/* Detailed Vinyl Record Style */}
                 <div className="w-full h-full rounded-full bg-gray-900 flex items-center justify-center animate-[spin_4s_linear_infinite] shadow-lg">
-                    {/* Grooves */}
-                    <div className="absolute inset-1 border border-gray-800 rounded-full opacity-50" />
-                    <div className="absolute inset-2 border border-gray-800 rounded-full opacity-50" />
-                    <div className="absolute inset-3 border border-gray-800 rounded-full opacity-50" />
-                    <div className="absolute inset-4 border border-gray-800 rounded-full opacity-50" />
+                    {/* Realistic Vinyl Grooves - Dense concentric rings with subtle color variation */}
+                    {Array.from({ length: 40 }).map((_, i) => {
+                        // Spread grooves evenly from outer edge to just before the label
+                        const insetPx = 2 + i * 0.55;
+                        // Alternate between slightly lighter and darker grays
+                        const isLight = i % 3 === 0;
+                        const isMid = i % 3 === 1;
+                        const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
+                        return (
+                            <div
+                                key={i}
+                                className="absolute rounded-full"
+                                style={{
+                                    inset: `${insetPx}px`,
+                                    border: `0.5px solid ${borderColor}`,
+                                }}
+                            />
+                        );
+                    })}
 
                     {/* Label (Color Gradient) */}
                     <div className={clsx("absolute w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br shadow-inner", trackVisuals.color)}>

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 // import * as Tone from 'tone'; // Refactored to MusicManager
 import Player from '../entities/Player';
 import BulletManager from '../managers/BulletManager';
-import HeatManager, { useGameStore } from '../managers/HeatManager';
+import HeatManager, { useGameStore, type ScoreType } from '../managers/HeatManager';
 import LaserManager from '../managers/LaserManager'; // Added
 import { StatsHelper } from '../data/StatsHelper';
 import { useGameSaveStore } from '../managers/GameSaveStore';
@@ -462,10 +462,13 @@ export default class MainScene extends Phaser.Scene {
                 // Send game:over to UI to show Settlement
                 const survivalTime = this.getSurvivalTime();
                 const score = this.heatManager.getScore();
-                const { survival: survivalScore, graze: grazeScore, plasma: plasmaScore } = this.heatManager.getSplitScores();
+                const splitScores = this.heatManager.getSplitScores();
+                
+                const trackId = musicManager.getCurrentTrackId() || 'default';
+                const configClearScore = useLevelConfigStore.getState().getConfig(trackId)?.clearScore || 3000;
+                const isCleared = score >= configClearScore;
 
                 // Save Score
-                const trackId = musicManager.getCurrentTrackId() || 'default';
                 const savedScores = useGameSaveStore.getState().scores;
                 const currentHighScore = savedScores[trackId]?.highScore || 0;
                 const currentMaxTime = savedScores[trackId]?.maxSurvivalTime || 0;
@@ -474,11 +477,18 @@ export default class MainScene extends Phaser.Scene {
                 const isNewTimeRecord = survivalTime > currentMaxTime;
 
                 if (score > 0 || survivalTime > 0) {
-                    useGameSaveStore.getState().saveScore(trackId, score, survivalTime);
+                    useGameSaveStore.getState().saveScore(trackId, score, survivalTime, isCleared);
                 }
 
                 window.dispatchEvent(new CustomEvent('game:over', {
-                    detail: { survivalTime, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord, isManualExit: true }
+                    detail: { 
+                        survivalTime, 
+                        isNewRecord, 
+                        isNewTimeRecord, 
+                        isManualExit: true,
+                        scoreDetails: splitScores,
+                        isCleared
+                    }
                 }));
 
                 // FIX: Purge the scene so next session starts fresh.
@@ -998,7 +1008,6 @@ export default class MainScene extends Phaser.Scene {
                     if (this.beatFlashCombo > 0) {
                         console.log("[Flash] Combo Dropped (Timeout).");
                         this.beatFlashCombo = 0;
-                        this.heatManager.setBeatCombo(0);
                         this.tweens.add({ targets: this.beatComboText, alpha: 0, duration: 200 });
                     }
                 }
@@ -1286,8 +1295,7 @@ export default class MainScene extends Phaser.Scene {
                         duration: 300,
                         onComplete: () => historyGraphics.destroy()
                     });
-
-                    this.triggerBossHitVisuals(scoreAward, true, 'GRAZE');
+                    this.triggerBossHitVisuals(scoreAward, true, 'FREEZE_GRAZE');
                 }
             });
         } else if (isFrozen) {
@@ -1342,7 +1350,7 @@ export default class MainScene extends Phaser.Scene {
                                 ease: 'Power2',
                                 onComplete: () => {
                                     line.destroy();
-                                    this.triggerBossHitVisuals(scoreAward, false, 'GRAZE');
+                                    this.triggerBossHitVisuals(scoreAward, false, 'FREEZE_GRAZE');
                                 }
                             });
                         }
@@ -1372,7 +1380,7 @@ export default class MainScene extends Phaser.Scene {
                 ease: 'Linear',
                 onComplete: () => {
                     line.destroy();
-                    this.triggerBossHitVisuals(scoreAward, false);
+                    this.triggerBossHitVisuals(scoreAward, false, 'GRAZE');
                 }
             });
         }
@@ -1383,17 +1391,18 @@ export default class MainScene extends Phaser.Scene {
         if (this.isFlashActive && StatsHelper.isBeatFlashUnlocked()) {
             if (_bullet.active) {
                 // Determine Score Award (Same as Graze, possibly affected by Flash Combo multiplier)
-                let scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier();
-                // We add an extra bonus for Flash Counter (Optional, currently just base + combo mult)
-                if (this.beatFlashCombo > 0) {
-                    scoreReward *= (1 + (this.beatFlashCombo * StatsHelper.getBeatFlashScoreMultPerCombo()));
-                }
+                const scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier();
 
                 // Attribute to Plasma/Skill handled within hit visuals
 
                 // Spawn Meteor
                 const reverseAngle = player.getLastFacing().angle() + Math.PI;
-                this.spawnFlashComboMeteor(_bullet.x, _bullet.y, scoreReward, reverseAngle);
+                const meteorCount = Math.min(10, StatsHelper.getFlashMeteorCount(this.beatFlashCombo));
+
+                for (let i = 0; i < meteorCount; i++) {
+                    const angleOffset = (i === 0) ? 0 : (Math.random() - 0.5) * 0.5;
+                    this.spawnFlashComboMeteor(_bullet.x, _bullet.y, scoreReward, reverseAngle + angleOffset);
+                }
 
                 // Destroy Bullet
                 _bullet.setActive(false);
@@ -1439,11 +1448,14 @@ export default class MainScene extends Phaser.Scene {
         // Game Over Text removed - handled by React Overlay
         const survivalTime = this.getSurvivalTime(); // Use the robust survival time calculation
         const score = this.heatManager.getScore();
-        const { survival: survivalScore, graze: grazeScore, plasma: plasmaScore } = this.heatManager.getSplitScores();
-
+        const splitScores = this.heatManager.getSplitScores();
+        
         // SAVE SCORE & CHECK NEW RECORD
         const trackId = musicManager.getCurrentTrackId();
         const savedScores = useGameSaveStore.getState().scores;
+        // Track isCleared state
+        const configClearScore = useLevelConfigStore.getState().getConfig(trackId)?.clearScore || 3000;
+        const isCleared = score >= configClearScore;
         const currentHighScore = savedScores[trackId]?.highScore || 0;
         const currentMaxTime = savedScores[trackId]?.maxSurvivalTime || 0;
 
@@ -1452,12 +1464,19 @@ export default class MainScene extends Phaser.Scene {
 
         // Persist
         if (score > 0 || survivalTime > 0) {
-            useGameSaveStore.getState().saveScore(trackId, score, survivalTime);
+            useGameSaveStore.getState().saveScore(trackId, score, survivalTime, isCleared);
             console.log(`[MainScene] Score Saved for ${trackId}: ${score} (New? ${isNewRecord}) | Time: ${survivalTime} (New? ${isNewTimeRecord})`);
         }
 
         window.dispatchEvent(new CustomEvent('game:over', {
-            detail: { survivalTime, score, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord }
+            detail: { 
+                survivalTime, 
+                score, 
+                isNewRecord, 
+                isNewTimeRecord,
+                scoreDetails: splitScores,
+                isCleared
+            }
         }));
 
         // Defined handlers for cleanup
@@ -1511,7 +1530,7 @@ export default class MainScene extends Phaser.Scene {
         // Extract Final Scores
         const survivalTime = this.getSurvivalTime();
         const score = this.heatManager.getScore();
-        const { survival: survivalScore, graze: grazeScore, plasma: plasmaScore } = this.heatManager.getSplitScores();
+
 
         const trackId = musicManager.getCurrentTrackId();
         const savedScores = useGameSaveStore.getState().scores;
@@ -1521,7 +1540,7 @@ export default class MainScene extends Phaser.Scene {
         const isNewTimeRecord = survivalTime > currentMaxTime;
 
         if (score > 0 || survivalTime > 0) {
-            useGameSaveStore.getState().saveScore(trackId, score, survivalTime);
+            useGameSaveStore.getState().saveScore(trackId, score, survivalTime, true);
         }
 
         // STAGE 2: Hyper-Dash
@@ -1685,7 +1704,14 @@ export default class MainScene extends Phaser.Scene {
                             onComplete: () => {
                                 flash.destroy();
                                 window.dispatchEvent(new CustomEvent('game:over', {
-                                    detail: { survivalTime, score, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord }
+                                    detail: { 
+                                        survivalTime, 
+                                        score, 
+                                        isNewRecord, 
+                                        isNewTimeRecord,
+                                        scoreDetails: this.heatManager.getSplitScores(),
+                                        isCleared: true
+                                    }
                                 }));
                                 this.scene.pause();
                             }
@@ -1836,7 +1862,14 @@ export default class MainScene extends Phaser.Scene {
                                                     onComplete: () => {
                                                         // Tell GameCanvas to show ScoreScreen natively
                                                         window.dispatchEvent(new CustomEvent('game:over', {
-                                                            detail: { survivalTime, score, survivalScore, grazeScore, plasmaScore, isNewRecord, isNewTimeRecord }
+                                                            detail: { 
+                                                                survivalTime, 
+                                                                score, 
+                                                                isNewRecord, 
+                                                                isNewTimeRecord,
+                                                                scoreDetails: this.heatManager.getSplitScores(),
+                                                                isCleared: true
+                                                            }
                                                         }));
                                                         this.scene.pause(); // Fully pause engine processing
                                                     }
@@ -1926,7 +1959,7 @@ export default class MainScene extends Phaser.Scene {
                     projectile.destroy();
                     trail.stop();
                     setTimeout(() => trail.destroy(), 500);
-                    this.triggerBossHitVisuals(scoreAward, true, 'PLASMA');
+                    this.triggerBossHitVisuals(scoreAward, false, 'FLASH_GRAZE');
                 }
             });
         } else {
@@ -1940,7 +1973,7 @@ export default class MainScene extends Phaser.Scene {
                     projectile.destroy();
                     trail.stop();
                     setTimeout(() => trail.destroy(), 500);
-                    this.triggerBossHitVisuals(scoreAward, true, 'PLASMA');
+                    this.triggerBossHitVisuals(scoreAward, false, 'FLASH_GRAZE');
                 }
             });
         }
@@ -2265,7 +2298,6 @@ export default class MainScene extends Phaser.Scene {
         if (this.flashPhase === 'COMBO_WINDOW') {
             // SUCCESSFUL CHAIN
             this.beatFlashCombo++;
-            this.heatManager.setBeatCombo(this.beatFlashCombo);
             isChainSuccess = true;
             console.log(`[Flash] Chain Success! Combo: ${this.beatFlashCombo}`);
         } else {
@@ -2274,7 +2306,6 @@ export default class MainScene extends Phaser.Scene {
                 console.log("[Flash] Combo Dropped.");
             }
             this.beatFlashCombo = 0;
-            this.heatManager.setBeatCombo(0);
         }
 
         // Apply Bonus (Cost Reduction)
@@ -2485,13 +2516,16 @@ export default class MainScene extends Phaser.Scene {
                             );
 
                             if (distSq <= 2500) { // 50px radius (50^2 = 2500), slightly more generous
-                                let scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier(); // Base score from tech tree * Multiplier
-                                if (this.beatFlashCombo > 0) {
-                                    scoreReward *= (1 + (this.beatFlashCombo * StatsHelper.getBeatFlashScoreMultPerCombo()));
-                                }
-                                // attribute to plasma handled inside meteor hit
-                                const reverseAngle = vec.angle() + Math.PI;
-                                this.spawnFlashComboMeteor(bullet.x, bullet.y, scoreReward, reverseAngle);
+                            const scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier(); // Base score from tech tree * Multiplier
+                            // attribute to plasma handled inside meteor hit
+                            const reverseAngle = vec.angle() + Math.PI;
+                            const meteorCount = Math.min(10, StatsHelper.getFlashMeteorCount(this.beatFlashCombo));
+                            
+                            for (let i = 0; i < meteorCount; i++) {
+                                const angleOffset = (i === 0) ? 0 : (Math.random() - 0.5) * 0.5;
+                                this.spawnFlashComboMeteor(bullet.x, bullet.y, scoreReward, reverseAngle + angleOffset);
+                            }
+
 
                                 bullet.setActive(false);
                                 bullet.setVisible(false);
@@ -2517,8 +2551,13 @@ export default class MainScene extends Phaser.Scene {
                     const clearedBullets = this.bulletManager.clearBulletsInRadius(targetX, targetY, clearRadius);
                     const forwardAngle = vec.angle(); // Dash direction
                     const baseScore = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier(); // Parameterized multiplier
+                    const meteorCount = Math.min(10, StatsHelper.getFlashMeteorCount(this.beatFlashCombo));
+
                     clearedBullets.forEach(pos => {
-                        this.spawnFlashComboMeteor(pos.x, pos.y, baseScore, forwardAngle);
+                        for (let i = 0; i < meteorCount; i++) {
+                            const angleOffset = (i === 0) ? 0 : (Math.random() - 0.5) * 0.5;
+                            this.spawnFlashComboMeteor(pos.x, pos.y, baseScore, forwardAngle + angleOffset);
+                        }
                     });
                     if (clearedBullets.length > 0) {
                         musicManager.playGrazeSound();
@@ -2570,8 +2609,11 @@ export default class MainScene extends Phaser.Scene {
     }
 
     // --- BOSS HIT FEEDBACK MODULE ---
-    public triggerBossHitVisuals(scoreAmount: number, isPlasma = false, scoreType: 'SURVIVAL' | 'GRAZE' | 'PLASMA' | 'OTHER' = 'OTHER') {
+    public triggerBossHitVisuals(scoreAmount: number, isPlasma = false, scoreType: ScoreType = 'OTHER') {
         if (scoreAmount > 0 && this.heatManager) {
+            if (scoreType === 'FLASH_GRAZE') {
+                console.log(`[FlashDebug] --- triggerBossHitVisuals: Adding ${scoreAmount} to HeatManager ---`);
+            }
             this.heatManager.addScore(scoreAmount, scoreType);
         }
 
@@ -2596,8 +2638,8 @@ export default class MainScene extends Phaser.Scene {
     private spawnSurvivalProjectile(startX: number, startY: number, scoreAward: number) {
         // --- 雷鳴風暴 (Thunderstorm) 獨立判定 ---
         if (StatsHelper.isThunderstormUnlocked() && Math.random() <= StatsHelper.getThunderstormChance()) {
-            // Give Thunderstorm a base multiplier similar to Time Thunder, but maybe times 2 because it's stronger
-            this.spawnThunderstorm(startX, startY, scoreAward * 2, StatsHelper.getThunderstormCount());
+            // Apply 0.5x base (weaker per-bolt than Time Thunder) × Time Thunder's upgrade multiplier
+            this.spawnThunderstorm(startX, startY, scoreAward * 0.5 * StatsHelper.getTimeThunderMultiplier(), StatsHelper.getThunderstormCount());
         }
 
         // --- 時間雷鳴 (Time Thunder) 獨立判定 ---
@@ -2742,7 +2784,7 @@ export default class MainScene extends Phaser.Scene {
         });
 
         // Trigger generic sparks and score addition immediately
-        this.triggerBossHitVisuals(scoreAward, false, 'SURVIVAL');
+        this.triggerBossHitVisuals(scoreAward, false, 'TIME_THUNDER');
 
         // Add massive localized sparks for Thunder hit
         this.hitSparks.setPosition(targetX, targetY);
@@ -2775,7 +2817,7 @@ export default class MainScene extends Phaser.Scene {
                 const sx = startX;
                 const sy = startY;
                 const tx = this.BOSS_TARGET_X + Phaser.Math.Between(-45, 10);
-                const ty = this.BOSS_TARGET_Y + Phaser.Math.Between(-40, 40);
+                const ty = this.BOSS_TARGET_Y - 36 + Phaser.Math.Between(-30, 30); // Centered on record (Y-36), +/- 30px spread
 
                 const graphics = this.add.graphics().setDepth(85);
                 graphics.lineStyle(3, 0xffffff, 1); // White core
@@ -2832,7 +2874,7 @@ export default class MainScene extends Phaser.Scene {
                     onComplete: () => impactFlash.destroy()
                 });
 
-                this.triggerBossHitVisuals(baseScoreAward, false, 'SURVIVAL');
+                this.triggerBossHitVisuals(baseScoreAward, false, 'THUNDER_STORM');
                 this.hitSparks.setPosition(tx, ty);
                 this.hitSparks.explode(Phaser.Math.Between(30, 50));
 
@@ -2866,6 +2908,7 @@ export default class MainScene extends Phaser.Scene {
 
         console.log("[Discharge Success] Stopping Time & Charging Shockwave!");
         this.isDischargeActive = true;
+        window.dispatchEvent(new CustomEvent('discharge:fire'));
         this.isSafetyActive = true; // Stop enemy fire
         this.isInvulnerable = true; // Player is invincible
 
@@ -3080,21 +3123,47 @@ export default class MainScene extends Phaser.Scene {
 
             // 4. Energy Rings -> Breathing Impact Rings & Expanding Thrust Rings
             const breatheMultiplier = 1.0 + 0.15 * Math.sin(this.time.now / 50);
+            
+            // Calculate Angle of Laser
+            const laserAngle = Phaser.Math.Angle.Between(tipPos.x, tipPos.y, this.BOSS_TARGET_X, targetY);
+            // Rings should be perpendicular, so we don't rotate them by 90 deg, we just set the rotation of the ellipse itself
+            // Wait, standard ellipse draws horizontally (0 deg). If the laser is pointing right (0 deg), the rings should be vertical.
+            // So we want the ellipse rotation to be laserAngle. An ellipse with radiusY > radiusX drawn at laserAngle will be perpendicular.
+            // Actually, if we draw radiusY as the height (thickness of laser) and radiusX as the ring's forward width, then rotate by laserAngle, it perfectly points.
+            // Wait, we want the long axis to be perpendicular to the laser.
+            // `ellipse(x, y, radiusX, radiusY, rotation, startAngle, endAngle, anticlockwise)`
 
             // A. Breathing Static Rings (Very Large)
             const ringSizes = [coreWidth * 1.8 * breatheMultiplier, innerAuraWidth * 1.6 * breatheMultiplier, outerAuraWidth * 1.2 * breatheMultiplier];
-            laser.lineStyle(8, 0xffffff, Math.min(0.9 * progress + 0.1, 1.0)); // Thicker and brighter
             ringSizes.forEach((r, idx) => {
                 if (r < 5) return;
-                const radiusX = r;
-                const radiusY = Math.max(r / 4, 4);
+                const radiusY = r;             // Long axis (perpendicular to laser)
+                const radiusX = Math.max(r / 4, 4);  // Short axis (along the laser)
                 
                 // Outer ring gets orange tint
+                laser.lineStyle(8, 0xffffff, Math.min(0.9 * progress + 0.1, 1.0)); // Thicker and brighter
                 if (idx === 2) laser.lineStyle(10, 0xff5500, Math.min(0.6 * progress, 1.0));
-                
-                laser.strokeEllipse(tipPos.x, tipPos.y, radiusX, radiusY); // Base ring
+
+                const drawRotatedEllipse = (cx: number, cy: number, rx: number, ry: number, angle: number) => {
+                    laser.beginPath();
+                    for (let step = 0; step <= 36; step++) {
+                        const theta = (step / 36) * Math.PI * 2;
+                        const unrotatedX = Math.cos(theta) * rx;
+                        const unrotatedY = Math.sin(theta) * ry;
+                        
+                        const rotatedX = unrotatedX * Math.cos(angle) - unrotatedY * Math.sin(angle);
+                        const rotatedY = unrotatedX * Math.sin(angle) + unrotatedY * Math.cos(angle);
+                        
+                        if (step === 0) laser.moveTo(cx + rotatedX, cy + rotatedY);
+                        else laser.lineTo(cx + rotatedX, cy + rotatedY);
+                    }
+                    laser.strokePath();
+                };
+
+                drawRotatedEllipse(tipPos.x, tipPos.y, radiusX, radiusY, laserAngle);
+
                 if (!this.isLevelClearing) {
-                    laser.strokeEllipse(this.BOSS_TARGET_X, targetY, radiusX * 1.5, radiusY * 1.5); // Impact ring
+                    drawRotatedEllipse(this.BOSS_TARGET_X, targetY, radiusX * 1.5, radiusY * 1.5, laserAngle);
                 }
             });
             
@@ -3103,15 +3172,37 @@ export default class MainScene extends Phaser.Scene {
             for (let i = 0; i < ringCount; i++) {
                 const t = ((this.time.now + i * 250) % 1000) / 1000; // 0.0 to 1.0 looping
                 const scale = Phaser.Math.Easing.Cubic.Out(t);
-                const rWidth = 200 * scale * progress * breatheMultiplier; // Increased from 150 to 200
-                const rHeight = 50 * scale * progress * breatheMultiplier; // Increased from 40 to 50
+                
+                // radiusY = height (perpendicular), radiusX = width (parallel)
+                // Originally width was wider, height was shorter for a horizontal laser.
+                // We want the ring to expand OUTWARD along the beam, or be a disc perpendicular to it.
+                const radiusY = 200 * scale * progress * breatheMultiplier; // Perpendicular spread
+                const radiusX = 50 * scale * progress * breatheMultiplier;  // Forward thickness
+                
                 const alpha = (1.0 - t) * progress;
                 
-                if (rWidth > 2) {
+                if (radiusY > 2) {
+                    const drawRotatedEllipseScale = (cx: number, cy: number, rx: number, ry: number, angle: number) => {
+                        laser.beginPath();
+                        for (let step = 0; step <= 36; step++) {
+                            const theta = (step / 36) * Math.PI * 2;
+                            const unrotatedX = Math.cos(theta) * rx;
+                            const unrotatedY = Math.sin(theta) * ry;
+                            
+                            const rotatedX = unrotatedX * Math.cos(angle) - unrotatedY * Math.sin(angle);
+                            const rotatedY = unrotatedX * Math.sin(angle) + unrotatedY * Math.cos(angle);
+                            
+                            if (step === 0) laser.moveTo(cx + rotatedX, cy + rotatedY);
+                            else laser.lineTo(cx + rotatedX, cy + rotatedY);
+                        }
+                        laser.strokePath();
+                    };
+
                     laser.lineStyle(8 * (1.0 - t), 0xffffff, alpha);
-                    laser.strokeEllipse(tipPos.x, tipPos.y, rWidth, rHeight);
+                    drawRotatedEllipseScale(tipPos.x, tipPos.y, radiusX, radiusY, laserAngle);
+
                     laser.lineStyle(16 * (1.0 - t), 0xff0000, alpha * 0.5);
-                    laser.strokeEllipse(tipPos.x, tipPos.y, rWidth * 0.9, rHeight * 0.9);
+                    drawRotatedEllipseScale(tipPos.x, tipPos.y, radiusX * 0.9, radiusY * 0.9, laserAngle);
                 }
             }
 
@@ -3123,7 +3214,7 @@ export default class MainScene extends Phaser.Scene {
                 const scoreTick = totalScorePool * dt;
 
                 // Direct score add to bypass triggerBossHitVisuals overload
-                this.heatManager.addScore(scoreTick, 'PLASMA');
+                this.heatManager.addScore(scoreTick, 'OVERLOAD_BUSTER');
 
                 // Continuous heavy sparks on impact
                 if (Math.random() < 0.8) { // 80% chance to spray sparks continuously

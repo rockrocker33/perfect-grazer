@@ -5,6 +5,7 @@ import { starMapNodes, type StarNode } from '../data/StarMapData';
 export interface ScoreData {
     highScore: number;
     maxSurvivalTime: number; // ms
+    isCleared?: boolean; // Track if the level has been beaten
 }
 
 // StarmapNode definition removed in favor of Shared StarNode
@@ -45,8 +46,14 @@ export interface GameSaveState {
     lastSettlementResult: {
         survivalTime: number;
         survivalScore: number;
+        timeThunderScore: number;
+        thunderstormScore: number;
         grazeScore: number;
-        plasmaScore?: number; // Added
+        freezeGrazeScore: number;
+        flashGrazeScore: number;
+        plasmaScore: number;
+        overloadBusterScore: number;
+        isCleared: boolean;
         isNewRecord: boolean; // Score Record
         isNewTimeRecord: boolean; // Time Record
     } | null;
@@ -54,7 +61,7 @@ export interface GameSaveState {
     // Actions
     setSettings: (settings: Partial<GameSaveState['settings']>) => void;
     setLastSettlementResult: (result: GameSaveState['lastSettlementResult']) => void;
-    saveScore: (trackId: string, score: number, time: number) => void;
+    saveScore: (trackId: string, score: number, time: number, isCleared: boolean) => void;
     unlockNode: (nodeId: string) => void;
     visitNode: (nodeId: string) => void;
     updateStarmapNodes: (nodes: any[], lastUnlockedId?: string) => void; // Optional tracking
@@ -100,14 +107,15 @@ export const useGameSaveStore = create<GameSaveState>()(
             setLastSettlementResult: (result) => set({ lastSettlementResult: result }),
 
             // ... (score actions)
-            saveScore: (trackId, score, time) => set((state) => {
-                const current = state.scores[trackId] || { highScore: 0, maxSurvivalTime: 0 };
+            saveScore: (trackId, score, time, isCleared) => set((state) => {
+                const current = state.scores[trackId] || { highScore: 0, maxSurvivalTime: 0, isCleared: false };
                 return {
                     scores: {
                         ...state.scores,
                         [trackId]: {
                             highScore: Math.max(current.highScore, score),
-                            maxSurvivalTime: Math.max(current.maxSurvivalTime, time)
+                            maxSurvivalTime: Math.max(current.maxSurvivalTime, time),
+                            isCleared: current.isCleared || isCleared // Once cleared, stays cleared
                         }
                     }
                 };

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
-import { Play, RotateCcw, Home, Star, ArrowUpCircle, Triangle, Square, Pentagon, Keyboard } from 'lucide-react';
+import { Play, RotateCcw, Home, ArrowUpCircle, Triangle, Square, Pentagon, Keyboard } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
@@ -10,17 +10,28 @@ import { StatsHelper } from '../game/data/StatsHelper';
 // --- CONFIG ---
 const TICK_INTERVAL = 50; // Audio tick rate
 
-interface SettlementScreenProps {
-    survivalTimeMs: number;
+interface ScoreDetails {
+    survivalTime: number;
     survivalScore: number;
+    timeThunderScore: number;
+    thunderstormScore: number;
     grazeScore: number;
-    plasmaScore?: number; // Optional
+    freezeGrazeScore: number;
+    flashGrazeScore: number;
+    plasmaScore: number;
+    overloadBusterScore: number;
+    isNewRecord: boolean;
+    isNewTimeRecord: boolean;
+    isCleared: boolean;
+    isManualExit?: boolean;
+}
+
+interface SettlementScreenProps {
+    scoreDetails: ScoreDetails;
     onRetry: () => void;
     onMainMenu: () => void;
     onUpgrade: () => void; // Go to Tech Tree
     onNextLevel?: () => void; // Optional if exists
-    isNewRecord?: boolean;
-    isNewTimeRecord?: boolean;
     initialSkipped?: boolean;
 }
 
@@ -33,18 +44,23 @@ const formatTime = (ms: number) => {
 };
 
 export const SettlementScreen: React.FC<SettlementScreenProps> = ({
-    survivalTimeMs,
-    survivalScore,
-    grazeScore,
-    plasmaScore = 0,
+    scoreDetails,
     onRetry,
     onMainMenu,
     onUpgrade,
     onNextLevel,
-    isNewRecord,
-    isNewTimeRecord,
     initialSkipped = false
 }) => {
+    const { 
+        survivalTime, 
+        survivalScore, timeThunderScore, thunderstormScore, 
+        grazeScore, freezeGrazeScore, flashGrazeScore, 
+        plasmaScore, overloadBusterScore,
+        isNewRecord, isNewTimeRecord, isCleared, isManualExit
+    } = scoreDetails;
+    
+    // Fallbacks
+    const survivalTimeMs = survivalTime || 0;
     const { t } = useLanguageStore();
     const [isSkipped, setIsSkipped] = useState(initialSkipped);
 
@@ -60,7 +76,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     const lastTickTime = useRef(0);
 
     // Calculated Finals
-    const totalScore = survivalScore + grazeScore + plasmaScore;
+    const totalScore = survivalScore + timeThunderScore + thunderstormScore + 
+                       grazeScore + freezeGrazeScore + flashGrazeScore + 
+                       plasmaScore + overloadBusterScore;
 
     // Check if Data Collection is Unlocked (Data Extractor Node)
     // If not unlocked, resources gained is 0
@@ -108,23 +126,22 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
     // Derived Display Values
     const displayTime = isSkipped ? survivalTimeMs : Math.floor(survivalTimeMs * timeProgress);
-    const displaySurvivalScore = isSkipped ? survivalScore : Math.floor(survivalScore * scoreProgress);
-    const displayGrazeScore = isSkipped ? grazeScore : Math.floor(grazeScore * scoreProgress);
-    const displayPlasmaScore = isSkipped ? plasmaScore : Math.floor(plasmaScore * scoreProgress);
+    const displayScores = {
+        survival: isSkipped ? survivalScore : Math.floor(survivalScore * scoreProgress),
+        timeThunder: isSkipped ? timeThunderScore : Math.floor(timeThunderScore * scoreProgress),
+        thunderstorm: isSkipped ? thunderstormScore : Math.floor(thunderstormScore * scoreProgress),
+        graze: isSkipped ? grazeScore : Math.floor(grazeScore * scoreProgress),
+        freezeGraze: isSkipped ? freezeGrazeScore : Math.floor(freezeGrazeScore * scoreProgress),
+        flashGraze: isSkipped ? flashGrazeScore : Math.floor(flashGrazeScore * scoreProgress),
+        plasma: isSkipped ? plasmaScore : Math.floor(plasmaScore * scoreProgress),
+        overload: isSkipped ? overloadBusterScore : Math.floor(overloadBusterScore * scoreProgress),
+    };
     const displayTotalScore = isSkipped ? totalScore : Math.floor(totalScore * scoreProgress);
 
     const displayResourcesBlue = isSkipped ? blueGained : Math.floor(blueGained * resourceProgress);
     const displayResourcesYellow = isSkipped ? yellowGained : Math.floor(yellowGained * resourceProgress);
     const displayResourcesRed = isSkipped ? redGained : Math.floor(redGained * resourceProgress);
 
-    // Star Logic (30s Bronze, 60s Silver, 90s Gold)
-    const starsEarned = React.useMemo(() => {
-        let stars = 0;
-        if (survivalTimeMs >= 30000) stars++;
-        if (survivalTimeMs >= 60000) stars++;
-        if (survivalTimeMs >= 90000) stars++;
-        return stars;
-    }, [survivalTimeMs]);
 
     // --- ANIMATION SEQUENCE ENGINE ---
     useEffect(() => {
@@ -330,135 +347,172 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             onClick={handleSkip}
             className="absolute inset-0 z-[100] flex bg-black/95 backdrop-blur-md overflow-hidden animate-in fade-in duration-300"
         >
-            {/* LEFT PANEL: STATS */}
-            <div className="w-1/2 h-full flex flex-col justify-center px-12 border-r border-white/10 relative">
-                {/* Decoration Lines */}
-                <div className="absolute top-0 bottom-0 left-0 w-1 bg-gradient-to-b from-cyan-500/0 via-cyan-500/50 to-cyan-500/0" />
-
-                <h1 className="text-6xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 mb-12 tracking-tighter">
-                    {t.settlement.title}
-                </h1>
-
-                {/* SURVIVAL TIME / STARS */}
-                <div className="mb-12 relative">
-                    <div className="flex items-center gap-4 mb-2">
-                        <span className="text-gray-500 font-mono tracking-widest text-sm">{t.settlement.survivalTime}</span>
-                        {/* NEW TIME RECORD BADGE */}
-                        {isNewTimeRecord && (phase === 'TIME' || phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
-                            <span className="bg-yellow-500 text-black font-black text-[10px] px-2 py-0.5 rounded shadow shadow-yellow-500/50 animate-bounce transform -rotate-12">
-                                {t.settlement.newRecord}
-                            </span>
-                        )}
-                    </div>
-                    <div className="flex items-baseline gap-6">
-                        <span className="text-7xl font-mono font-bold text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">
-                            {formatTime(displayTime)}
-                        </span>
-
-                        {/* Stars */}
-                        <div className="flex gap-2">
-                            {[1, 2, 3].map(i => {
-                                const isUnlocked = starsEarned >= i && (phase !== 'TIME' || timeProgress > (i * 0.3)); // Stagger star reveal
-                                return (
-                                    <Star
-                                        key={i}
-                                        size={32}
-                                        className={clsx(
-                                            "transition-all duration-500",
-                                            isUnlocked ? "fill-yellow-400 text-yellow-400 scale-100 rotate-0" : "text-gray-800 scale-75 rotate-180"
-                                        )}
-                                    />
-                                );
-                            })}
-                        </div>
-                    </div>
+                <div className="absolute top-12 left-1/2 -translate-x-1/2 z-10 text-center pointer-events-none">
+                    <h1 className="text-8xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-gray-400 drop-shadow-[0_0_20px_rgba(255,255,255,0.4)] tracking-tighter">
+                        RESULT
+                    </h1>
                 </div>
 
-                {/* SCORE BREAKDOWN */}
-                <div className="space-y-4 mb-12">
-                    <div className="flex justify-between items-end border-b border-gray-800 pb-2">
-                        <span className="text-gray-400 font-mono">{t.settlement.survivalScore}</span>
-                        <span className="text-2xl font-mono text-white">{displaySurvivalScore.toLocaleString()}</span>
-                    </div>
-                    {grazeScore > 0 && (
-                        <div className="flex justify-between items-end border-b border-gray-800 pb-2">
-                            <span className="text-gray-400 font-mono">{t.settlement.grazeScore}</span>
-                            <span className="text-2xl font-mono text-pink-400">{displayGrazeScore.toLocaleString()}</span>
-                        </div>
-                    )}
-                    {/* PLASMA SCORE (Conditional) */}
-                    {plasmaScore > 0 && (
-                        <div className="flex justify-between items-end border-b border-gray-800 pb-2 animate-fade-in">
-                            <span className="text-yellow-400/80 font-mono glow-yellow">{t.settlement.plasmaScore}</span>
-                            <span className="text-2xl font-mono text-yellow-400 font-bold drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">
-                                {displayPlasmaScore.toLocaleString()}
-                            </span>
-                        </div>
-                    )}
-                    <div className="flex justify-between items-end pt-2 relative">
-                        <div className="flex flex-col">
-                            <span className="text-cyan-500 font-bold font-mono text-lg">{t.settlement.totalScore}</span>
-                            {/* NEW RECORD BADGE - Adjusted Position (-top-4 to move down) */}
+                {/* LEFT PANEL: STATS */}
+                <div className="w-1/2 h-full flex flex-col justify-center px-16 relative pt-12 overflow-hidden">
+                    {/* Decoration Lines */}
+                    <div className="absolute top-0 bottom-0 left-0 w-1 bg-gradient-to-b from-cyan-500/0 via-cyan-500/50 to-cyan-500/0" />
+
+                    {/* TOTAL SCORE & CLEAR STATUS */}
+                    <div className="flex items-end gap-6 mb-2">
+                        <div className="flex flex-col relative">
+                            <span className="text-cyan-500 font-bold font-mono text-xl">{t.settlement.totalScore}</span>
                             {isNewRecord && (phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
-                                <span className="absolute -top-4 -left-8 bg-yellow-500 text-black font-black text-xs px-2 py-1 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform -rotate-12">
+                                <span className="absolute -top-4 -right-12 bg-yellow-500 text-black font-black text-xs px-2 py-0.5 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform rotate-12 z-20">
                                     {t.settlement.newRecord}
                                 </span>
                             )}
+                            <span className={clsx(
+                                "font-mono font-black text-white tracking-tight drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]",
+                                displayTotalScore.toLocaleString().length > 10 ? "text-5xl" :
+                                displayTotalScore.toLocaleString().length > 8 ? "text-6xl" : "text-7xl"
+                            )}>
+                                {displayTotalScore.toLocaleString()}
+                            </span>
                         </div>
-                        <span className="text-4xl font-mono font-bold text-white tracking-tight">{displayTotalScore.toLocaleString()}</span>
+                        {/* CLEAR BADGE */}
+                        {isCleared && !isManualExit ? (
+                            <div className="mb-2 px-6 py-2 border border-cyan-400 bg-cyan-900/30 rounded-lg text-4xl font-black font-mono text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.8)] tracking-widest animate-pulse shadow-[inset_0_0_15px_rgba(34,211,238,0.4),0_0_10px_rgba(34,211,238,0.2)]">
+                                CLEAR
+                            </div>
+                        ) : (
+                            <div className="mb-2 px-4 py-2 border border-red-900 bg-red-900/50 rounded-lg text-4xl font-black font-mono text-red-500 tracking-widest shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
+                                {isManualExit ? "ABORTED" : "FAILED"}
+                            </div>
+                        )}
                     </div>
-                </div>
 
-                {/* RESOURCE CONVERSION */}
-                <div className={clsx(
-                    "bg-blue-950/30 p-6 rounded-xl border border-blue-500/30 transition-all duration-500",
-                    phase === 'RESOURCE' || phase === 'DONE' ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-                )}>
-                    <div className="flex justify-between items-center mb-2">
-                        <span className="text-sm font-mono text-blue-200">{t.settlement.scoreConversion}</span>
-                        <span className="text-xs text-blue-400 font-bold animate-pulse">
-                            {phase === 'RESOURCE' ? t.settlement.extracting : t.settlement.complete}
+                    {/* SURVIVAL TIME & NEW RECORD */}
+                    <div className="flex items-center gap-4 mb-8">
+                        {isNewTimeRecord && (phase === 'TIME' || phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
+                            <span className="bg-yellow-500 text-black font-black text-xs px-2 py-0.5 rounded shadow shadow-yellow-500/50 animate-bounce">
+                                {t.settlement.newRecord}
+                            </span>
+                        )}
+                        <span className="text-gray-500 font-mono tracking-widest text-sm">{t.settlement.survivalTime}</span>
+                        <span className="text-3xl font-mono text-gray-300">
+                            {formatTime(displayTime)}
                         </span>
                     </div>
 
-                    <div className="flex flex-col gap-2">
-                        {/* RED (Expert) */}
-                        {isRedUnlocked && (
-                            <div className="flex items-center gap-4 text-red-400">
-                                <div className="relative">
-                                    <Pentagon size={24} className="fill-red-500 text-red-500" />
-                                    <div className="absolute inset-0 bg-red-400 blur-md opacity-50" />
+                    {/* SCORE BREAKDOWN */}
+                    <div className="flex flex-col gap-4 pr-8 overflow-y-auto min-h-[40vh] max-h-[50vh] scrollbar-thin scrollbar-thumb-cyan-900 scrollbar-track-transparent pb-12">
+                        
+                        {/* Survival Categorization */}
+                        { (displayScores.survival > 0 || displayScores.timeThunder > 0 || displayScores.thunderstorm > 0) && (
+                            <div className="space-y-1">
+                                <div className="text-cyan-500 font-bold font-mono text-sm border-b-2 border-cyan-900/50 pb-1 mb-2 flex justify-between">
+                                    <span className="tracking-widest">{t.settlement.survivalScore}</span>
+                                    <span className="text-white text-lg font-black">
+                                        {(displayScores.survival + displayScores.timeThunder + displayScores.thunderstorm).toLocaleString()}
+                                    </span>
                                 </div>
-                                <span className="text-2xl font-black">{displayResourcesRed}</span>
-                                <span className="font-mono text-white text-sm">RED ({redRate}:1)</span>
+                                {displayScores.survival > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-gray-400 font-mono text-sm">Base Survival</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-lg font-mono text-gray-300">{displayScores.survival.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.survival/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
+                                {displayScores.timeThunder > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-cyan-600 font-mono text-sm">Time Thunder</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-lg font-mono text-cyan-300">{displayScores.timeThunder.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.timeThunder/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
+                                {displayScores.thunderstorm > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-cyan-500 font-mono text-sm">Thunder Storm</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-lg font-mono text-cyan-200 font-bold">{displayScores.thunderstorm.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.thunderstorm/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         )}
 
-                        {/* YELLOW (Advanced) */}
-                        {isYellowUnlocked && (
-                            <div className="flex items-center gap-4 text-yellow-400">
-                                <div className="relative">
-                                    <Square size={24} className="fill-yellow-500 text-yellow-500 rotate-45" />
-                                    <div className="absolute inset-0 bg-yellow-400 blur-md opacity-50" />
+                        {/* Graze Categorization */}
+                        { (displayScores.graze > 0 || displayScores.freezeGraze > 0 || displayScores.flashGraze > 0) && (
+                            <div className="space-y-1">
+                                <div className="text-pink-600 font-bold font-mono text-sm border-b-2 border-pink-900/50 pb-1 mb-2 flex justify-between">
+                                    <span className="tracking-widest">{t.settlement.grazeScore}</span>
+                                    <span className="text-white text-lg font-black">
+                                        {(displayScores.graze + displayScores.freezeGraze + displayScores.flashGraze).toLocaleString()}
+                                    </span>
                                 </div>
-                                <span className="text-2xl font-black">{displayResourcesYellow}</span>
-                                <span className="font-mono text-white text-sm">YEL ({yellowRate}:1)</span>
+                                {displayScores.graze > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-gray-400 font-mono text-sm">Base Graze</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-lg font-mono text-pink-300">{displayScores.graze.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.graze/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
+                                {displayScores.freezeGraze > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-teal-400 font-mono text-sm">Freeze Graze</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-lg font-mono text-teal-200">{displayScores.freezeGraze.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.freezeGraze/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
+                                {displayScores.flashGraze > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-purple-400 font-mono text-sm">Flash Graze</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-lg font-mono text-purple-200 font-bold drop-shadow-[0_0_5px_rgba(168,85,247,0.5)]">{displayScores.flashGraze.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.flashGraze/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         )}
 
-                        {/* BLUE (Standard) */}
-                        <div className="flex items-center gap-4 text-cyan-400">
-                            {/* Blue Triangle Icon */}
-                            <div className="relative">
-                                <Triangle size={32} className="fill-cyan-400 text-cyan-400" />
-                                <div className="absolute inset-0 bg-cyan-400 blur-md opacity-50" />
+                        {/* Weapons Categorization */}
+                        { (displayScores.plasma > 0 || displayScores.overload > 0) && (
+                            <div className="space-y-1">
+                                <div className="text-yellow-600 font-bold font-mono text-sm border-b-2 border-yellow-900/50 pb-1 mb-2 flex justify-between">
+                                    <span className="tracking-widest">WEAPON SCORES</span>
+                                    <span className="text-white text-lg font-black">
+                                        {(displayScores.plasma + displayScores.overload).toLocaleString()}
+                                    </span>
+                                </div>
+                                {displayScores.plasma > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-yellow-500 font-mono text-sm">Plasma Target</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-lg font-mono text-yellow-300">{displayScores.plasma.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.plasma/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
+                                {displayScores.overload > 0 && (
+                                    <div className="flex justify-between items-end border-b border-gray-800/50 pb-1 pl-4">
+                                        <span className="text-red-500 font-mono font-bold text-sm">Overload Buster</span>
+                                        <div className="flex items-baseline gap-4">
+                                            <span className="text-xl font-mono text-red-400 font-black tracking-tighter drop-shadow-[0_0_8px_rgba(239,68,68,0.8)]">{displayScores.overload.toLocaleString()}</span>
+                                            <span className="text-xs font-mono text-gray-500 text-right w-12">{totalScore > 0 ? ((displayScores.overload/totalScore)*100).toFixed(1) : 0}%</span>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
-                            <span className="text-4xl font-black">{displayResourcesBlue}</span>
-                            <span className="font-mono text-white text-lg">{t.settlement.blueData} ({conversionRate}:1)</span>
-                        </div>
+                        )}
+
                     </div>
                 </div>
-            </div>
 
             {/* RIGHT PANEL: ACTIONS */}
             <div className="w-1/2 h-full flex flex-col justify-center items-center gap-6 relative">
@@ -469,6 +523,58 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         <span className="text-xs font-mono">{t.settlement.skip}</span>
                     </div>
                 )}
+
+                {/* RESOURCE CONVERSION (Moved to top right) */}
+                <div className={clsx(
+                    "w-80 bg-blue-950/20 p-6 rounded-xl border border-blue-500/20 backdrop-blur-md transition-all duration-700 delay-300 mb-4",
+                    phase === 'RESOURCE' || phase === 'DONE' ? "opacity-100 translate-x-0" : "opacity-0 translate-x-10"
+                )}>
+                    <div className="flex justify-between items-center mb-4 border-b border-blue-500/10 pb-2">
+                        <span className="text-xs font-mono text-blue-300 tracking-widest">{t.settlement.scoreConversion}</span>
+                        <span className={clsx("text-[10px] font-bold px-2 py-0.5 rounded", phase === 'RESOURCE' ? "bg-amber-500/20 text-amber-400 animate-pulse" : "bg-green-500/20 text-green-400")}>
+                            {phase === 'RESOURCE' ? t.settlement.extracting : t.settlement.complete}
+                        </span>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
+                        {/* RED (Expert) */}
+                        {isRedUnlocked && (
+                            <div className="flex items-center justify-between text-red-400">
+                                <div className="flex items-center gap-3">
+                                    <div className="relative">
+                                        <Pentagon size={20} className="fill-red-500/20 text-red-500" />
+                                    </div>
+                                    <span className="font-mono text-white/50 text-xs">RED ({redRate}:1)</span>
+                                </div>
+                                <span className="text-xl font-black font-mono">{displayResourcesRed}</span>
+                            </div>
+                        )}
+
+                        {/* YELLOW (Advanced) */}
+                        {isYellowUnlocked && (
+                            <div className="flex items-center justify-between text-yellow-400">
+                                <div className="flex items-center gap-3">
+                                    <div className="relative">
+                                        <Square size={20} className="fill-yellow-500/20 text-yellow-500 rotate-45" />
+                                    </div>
+                                    <span className="font-mono text-white/50 text-xs">YEL ({yellowRate}:1)</span>
+                                </div>
+                                <span className="text-xl font-black font-mono">{displayResourcesYellow}</span>
+                            </div>
+                        )}
+
+                        {/* BLUE (Standard) */}
+                        <div className="flex items-center justify-between text-cyan-400">
+                            <div className="flex items-center gap-3">
+                                <div className="relative">
+                                    <Triangle size={24} className="fill-cyan-400/20 text-cyan-400" />
+                                </div>
+                                <span className="font-mono text-white/70 text-sm">{t.settlement.blueData} ({conversionRate}:1)</span>
+                            </div>
+                            <span className="text-3xl font-black font-mono drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">{displayResourcesBlue}</span>
+                        </div>
+                    </div>
+                </div>
 
                 {/* NEXT TRACK (Conditional) */}
                 {onNextLevel && phase === 'DONE' && (

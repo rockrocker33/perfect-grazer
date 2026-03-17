@@ -13,7 +13,7 @@ interface GameHUDProps {
 }
 
 export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
-    const { heat, totalMultiplier, heatMultiplier, flashMultiplier, overloadMultiplier, iceFireMultiplier } = useGameStore();
+    const { heat, totalMultiplier, heatMultiplier, overloadMultiplier, iceFireMultiplier } = useGameStore();
 
     // DEBUG HUD
     useEffect(() => {
@@ -45,13 +45,71 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
     // Survival Score Projectile Flash
     const [survivalFlash, setSurvivalFlash] = useState(false);
 
+    // Discharge Fire Animation State
+    const [dischargeFired, setDischargeFired] = useState(false);
+
     useEffect(() => {
         const handleSurvivalProj = () => {
             setSurvivalFlash(true);
-            setTimeout(() => setSurvivalFlash(false), 50); // Shorter flash duration to prevent staying "on" due to 100ms tick rate
+            setTimeout(() => setSurvivalFlash(false), 50);
+        };
+        const handleDischargeFire = () => {
+            setDischargeFired(true);
+            setTimeout(() => setDischargeFired(false), 2000); // Show FIRE for 2s
         };
         window.addEventListener('survival:projectile', handleSurvivalProj);
-        return () => window.removeEventListener('survival:projectile', handleSurvivalProj);
+        window.addEventListener('discharge:fire', handleDischargeFire);
+        return () => {
+            window.removeEventListener('survival:projectile', handleSurvivalProj);
+            window.removeEventListener('discharge:fire', handleDischargeFire);
+        };
+    }, []);
+
+    // --- Animated Heat Display (fills/drains one bar at a time) ---
+    const targetHeatRef = useRef(0);
+    const displayedHeatRef = useRef(0);
+    const [displayedHeat, setDisplayedHeat] = useState(0);
+
+    // Keep target in sync
+    targetHeatRef.current = heat;
+
+    // Detect instant reset (Overload → 0)
+    useEffect(() => {
+        if (heat === 0) {
+            displayedHeatRef.current = 0;
+            setDisplayedHeat(0);
+        }
+    }, [heat]);
+
+    // Animation loop: interpolate displayedHeat toward heat at ~150 units/sec
+    useEffect(() => {
+        let rafId: number;
+        let lastTime = performance.now();
+
+        const animate = (now: number) => {
+            const dt = Math.min((now - lastTime) / 1000, 0.1); // cap at 100ms
+            lastTime = now;
+
+            const target = targetHeatRef.current;
+            const current = displayedHeatRef.current;
+            const diff = target - current;
+
+            if (Math.abs(diff) > 0.5) {
+                const speed = 300; // heat units per second (~0.33s per bar)
+                const maxStep = speed * dt;
+                const step = Math.min(Math.abs(diff), maxStep) * Math.sign(diff);
+                displayedHeatRef.current = current + step;
+                setDisplayedHeat(displayedHeatRef.current);
+            } else if (displayedHeatRef.current !== target) {
+                displayedHeatRef.current = target;
+                setDisplayedHeat(target);
+            }
+
+            rafId = requestAnimationFrame(animate);
+        };
+
+        rafId = requestAnimationFrame(animate);
+        return () => cancelAnimationFrame(rafId);
     }, []);
 
     useEffect(() => {
@@ -137,17 +195,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                                     Heat x{heatMultiplier.toFixed(1)}
                                 </span>
                             )}
-                            {flashMultiplier > 1.0 && (
-                                <span className="bg-cyan-900/80 text-cyan-200 px-1.5 py-0.5 rounded border border-cyan-700/50">
-                                    Flash x{flashMultiplier.toFixed(1)}
-                                </span>
-                            )}
                             {overloadMultiplier > 1.0 && (
                                 <span className="bg-purple-900/80 text-purple-200 px-1.5 py-0.5 rounded border border-purple-700/50">
                                     Overload x{overloadMultiplier.toFixed(1)}
                                 </span>
                             )}
                         </div>
+
                     </div>
                 )}
             </div>
@@ -155,40 +209,77 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
             {/* Top Center: Boss Widget */}
             <BossWidget />
 
-            {/* CHARGE READY Text (Overlay) */}
-            {heat >= 1000 && StatsHelper.isOverloadUnlocked() && (
-                <div className="fixed bottom-[12%] left-1/2 -translate-x-1/2 flex flex-col items-center justify-center z-50 pointer-events-none font-mono">
-                    <div className="flex items-center mb-1">
-                        {/* Left Warning Stripes */}
-                        <div className="flex gap-1 skew-x-[-15deg] mr-2 opacity-90">
-                            <div className="w-2.5 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
-                            <div className="w-1 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
-                        </div>
+            {/* CHARGE READY / FIRE Text (Overlay) */}
+            {((heat >= 1000 && StatsHelper.isOverloadUnlocked()) || dischargeFired) && (
+                <div className={clsx(
+                    "fixed bottom-[6%] left-1/2 -translate-x-1/2 flex flex-col items-center justify-center z-50 pointer-events-none font-mono transition-all duration-300",
+                    dischargeFired ? "scale-100" : "scale-[0.85]"
+                )}>
+                    {!dischargeFired ? (
+                        /* === SYSTEM READY STATE === */
+                        <>
+                            <div className="flex items-center mb-0.5">
+                                {/* Left Warning Stripes */}
+                                <div className="flex gap-0.5 skew-x-[-15deg] mr-1.5 opacity-90">
+                                    <div className="w-2 h-6 bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
+                                    <div className="w-0.5 h-6 bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
+                                </div>
 
-                        {/* Main Container */}
-                        <div className="relative flex items-center justify-center bg-gradient-to-r from-red-950/80 via-black/90 to-red-950/80 border border-red-500/50 backdrop-blur-md px-8 py-1 skew-x-[-15deg] shadow-[0_0_15px_rgba(239,68,68,0.3)]">
-                            <div className="flex items-center skew-x-[15deg]">
-                                <span className="text-red-500 animate-pulse text-2xl drop-shadow-[0_0_8px_rgba(255,0,0,0.8)] mr-3">⚠</span>
-                                <span className="block text-2xl font-black italic tracking-[0.2em] text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-white to-red-500 drop-shadow-[0_0_8px_rgba(255,0,0,0.8)] animate-pulse">
-                                    OVERLOAD BUSTER
-                                </span>
-                                <span className="text-red-500 animate-pulse text-2xl drop-shadow-[0_0_8px_rgba(255,0,0,0.8)] ml-3">⚠</span>
+                                {/* Main Container */}
+                                <div className="relative flex items-center justify-center bg-gradient-to-r from-red-950/80 via-black/90 to-red-950/80 border border-red-500/50 backdrop-blur-md px-6 py-1 skew-x-[-15deg] shadow-[0_0_12px_rgba(239,68,68,0.3)]">
+                                    <div className="flex items-center skew-x-[15deg]">
+                                        <span className="text-red-500 animate-pulse text-lg drop-shadow-[0_0_6px_rgba(255,0,0,0.8)] mr-2">⚠</span>
+                                        <span className="block text-lg font-black italic tracking-[0.15em] text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-white to-red-500 drop-shadow-[0_0_6px_rgba(255,0,0,0.8)] animate-pulse">
+                                            OVERLOAD BUSTER
+                                        </span>
+                                        <span className="text-red-500 animate-pulse text-lg drop-shadow-[0_0_6px_rgba(255,0,0,0.8)] ml-2">⚠</span>
+                                    </div>
+                                </div>
+
+                                {/* Right Warning Stripes */}
+                                <div className="flex gap-0.5 skew-x-[-15deg] ml-1.5 opacity-90">
+                                    <div className="w-0.5 h-6 bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
+                                    <div className="w-2 h-6 bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.8)]" />
+                                </div>
+                            </div>
+
+                            {/* Subtext */}
+                            <div className="relative flex items-center gap-2 text-red-200 font-mono text-xs tracking-[0.3em] font-bold bg-black/80 border-y border-red-500/50 px-6 py-0.5 shadow-[0_0_8px_rgba(255,0,0,0.5)]">
+                                <span className="w-1 h-1 bg-red-500 animate-ping rotate-45" />
+                                <span>SYSTEM READY</span>
+                                <span className="w-1 h-1 bg-red-500 animate-ping rotate-45" />
+                            </div>
+                        </>
+                    ) : (
+                        /* === FIRE STATE === */
+                        <div className="relative flex flex-col items-center">
+                            {/* Expanding particle ring */}
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="w-40 h-40 rounded-full border-2 border-red-500/60 animate-ping" style={{ animationDuration: '600ms' }} />
+                                <div className="absolute w-28 h-28 rounded-full border border-orange-400/40 animate-ping" style={{ animationDuration: '800ms', animationDelay: '100ms' }} />
+                                <div className="absolute w-20 h-20 rounded-full bg-red-500/20 animate-ping" style={{ animationDuration: '500ms' }} />
+                            </div>
+
+                            {/* FIRE text */}
+                            <div className="relative flex items-center">
+                                <div className="flex gap-0.5 skew-x-[-15deg] mr-2 opacity-90">
+                                    <div className="w-2 h-6 bg-orange-500 shadow-[0_0_10px_rgba(255,165,0,0.8)]" />
+                                    <div className="w-1 h-6 bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]" />
+                                </div>
+
+                                <div className="relative flex items-center justify-center bg-gradient-to-r from-red-950/90 via-black/95 to-red-950/90 border-2 border-red-500 backdrop-blur-md px-6 py-0.5 skew-x-[-15deg] shadow-[0_0_30px_rgba(239,68,68,0.6)]">
+                                    <span className="block text-xl font-black italic tracking-[0.125em] skew-x-[15deg] text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-white to-red-400 drop-shadow-[0_0_15px_rgba(255,100,0,1)]" style={{ animation: 'pulse 300ms ease-in-out infinite' }}>
+                                        F I R E
+                                    </span>
+                                </div>
+
+                                <div className="flex gap-0.5 skew-x-[-15deg] ml-2 opacity-90">
+                                    <div className="w-1 h-6 bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]" />
+                                    <div className="w-2 h-6 bg-orange-500 shadow-[0_0_10px_rgba(255,165,0,0.8)]" />
+                                </div>
                             </div>
                         </div>
-
-                        {/* Right Warning Stripes */}
-                        <div className="flex gap-1 skew-x-[-15deg] ml-2 opacity-90">
-                            <div className="w-1 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
-                            <div className="w-2.5 h-8 bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
-                        </div>
-                    </div>
-
-                    {/* Subtext */}
-                    <div className="relative flex items-center gap-3 text-red-200 font-mono text-sm tracking-[0.4em] font-bold bg-black/80 border-y border-red-500/50 px-8 py-0.5 shadow-[0_0_10px_rgba(255,0,0,0.5)]">
-                        <span className="w-1.5 h-1.5 bg-red-500 animate-ping rotate-45" />
-                        <span>SYSTEM READY</span>
-                        <span className="w-1.5 h-1.5 bg-red-500 animate-ping rotate-45" />
-                    </div>
+                    )}
                 </div>
             )}
 
@@ -205,20 +296,15 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                             </span>
                         </div>
 
-                        {/* Bar Container */}
+                        {/* Bar Container - uses displayedHeat for sequential fill/drain */}
                         <div className="flex gap-1 h-6">
                             {Array.from({ length: Math.max(1, StatsHelper.getMaxHeat() / 100) }).map((_, i) => {
-                                // 1 Segment = 100 Heat
                                 const segmentMax = 100;
                                 const segmentStart = i * segmentMax;
 
-                                // Calculate fill ratio for this segment (0.0 to 1.0)
-                                const rawFill = (heat - segmentStart) / segmentMax;
+                                // Use displayedHeat (animated) for fill ratio
+                                const rawFill = (displayedHeat - segmentStart) / segmentMax;
                                 const fillRatio = Math.max(0, Math.min(1, rawFill));
-
-                                // Detect Reset
-                                const isReset = heat === 0 && prevHeat > 10;
-                                const transitionClass = isReset ? "transition-none" : "transition-transform duration-300 ease-out";
 
                                 return (
                                     <div
@@ -228,18 +314,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                                         <div
                                             className={clsx(
                                                 "absolute inset-0 origin-left",
-                                                transitionClass,
                                                 // Distinct Gradient (Yellow -> Orange -> Red -> Deep Red -> Purple)
-                                                i === 0 ? "bg-gradient-to-r from-yellow-300 to-yellow-400" :             // 1: Yellow
-                                                    i === 1 ? "bg-gradient-to-r from-yellow-400 to-orange-300" :             // 2: Yellow -> Orange
-                                                        i === 2 ? "bg-gradient-to-r from-orange-300 to-orange-500" :             // 3: Orange
-                                                            i === 3 ? "bg-gradient-to-r from-orange-500 to-red-400" :                // 4: Orange -> Red
-                                                                i === 4 ? "bg-gradient-to-r from-red-400 to-red-500" :                   // 5: Red
-                                                                    i === 5 ? "bg-gradient-to-r from-red-500 to-red-600" :                   // 6: Red
-                                                                        i === 6 ? "bg-gradient-to-r from-red-600 to-red-700" :                   // 7: Deep Red
-                                                                            i === 7 ? "bg-gradient-to-r from-red-700 to-red-900" :                   // 8: Deep Red
-                                                                                i === 8 ? "bg-gradient-to-r from-red-900 to-purple-900" :                // 9: Red -> Purple
-                                                                                    "bg-gradient-to-r from-purple-600 to-purple-950 animate-pulse" // 10+: OVERLOAD (Deep Purple)
+                                                i === 0 ? "bg-gradient-to-r from-yellow-300 to-yellow-400" :
+                                                    i === 1 ? "bg-gradient-to-r from-yellow-400 to-orange-300" :
+                                                        i === 2 ? "bg-gradient-to-r from-orange-300 to-orange-500" :
+                                                            i === 3 ? "bg-gradient-to-r from-orange-500 to-red-400" :
+                                                                i === 4 ? "bg-gradient-to-r from-red-400 to-red-500" :
+                                                                    i === 5 ? "bg-gradient-to-r from-red-500 to-red-600" :
+                                                                        i === 6 ? "bg-gradient-to-r from-red-600 to-red-700" :
+                                                                            i === 7 ? "bg-gradient-to-r from-red-700 to-red-900" :
+                                                                                i === 8 ? "bg-gradient-to-r from-red-900 to-purple-900" :
+                                                                                    "bg-gradient-to-r from-purple-600 to-purple-950 animate-pulse"
                                             )}
                                             style={{
                                                 transform: `scaleX(${fillRatio})`,

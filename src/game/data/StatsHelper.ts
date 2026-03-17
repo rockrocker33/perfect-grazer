@@ -694,20 +694,36 @@ export class StatsHelper {
         return 0.10; // 10% min
     }
 
-    static getBeatFlashScoreMultPerCombo(): number {
-        let multiplier = 0.2; // Base 0.2x
+    static getFlashMeteorCount(combo: number): number {
+        let count = 1;
 
-        const nodes = this.getUnlockedNodes();
+        // Chance for 2 meteors: base 5% + 1% per combo step
+        const chance2 = Math.min(1.0, 0.05 + combo * 0.01);
+        if (Math.random() <= chance2) {
+            count = 2;
 
-        // flash_score_1: +0.2x per level
-        const s1 = nodes.find(n => n.id === 'flash_score_1' && n.unlocked);
-        if (s1) multiplier += (s1.level || 0) * 0.2;
+            const nodes = this.getUnlockedNodes();
 
-        // flash_score_2: +0.4x per level
-        const s2 = nodes.find(n => n.id === 'flash_score_2' && n.unlocked);
-        if (s2) multiplier += (s2.level || 0) * 0.4;
+            // Chance for 3 meteors
+            const s1 = nodes.find(n => n.id === 'meteor_shower_1' && n.unlocked);
+            if (s1) {
+                const chance3 = Math.min(1.0, 0.10 + (s1.level || 0) * 0.10);
+                if (Math.random() <= chance3) {
+                    count = 3;
 
-        return multiplier;
+                    // Chance for 4 meteors
+                    const s2 = nodes.find(n => n.id === 'meteor_shower_2' && n.unlocked);
+                    if (s2) {
+                        const chance4 = Math.min(1.0, 0.10 + (s2.level || 0) * 0.10);
+                        if (Math.random() <= chance4) {
+                            count = 4;
+                        }
+                    }
+                }
+            }
+        }
+
+        return count;
     }
 
     static getBeatFlashConsecutiveBeats(): number {

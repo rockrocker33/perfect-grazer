@@ -188,8 +188,8 @@ export const zh: Translations = {
         flash_safety: { title: "閃現安全", desc: "安全判定提前 +0.1秒" },
         flash_discount_1: { title: "閃現節能 I", desc: "連擊消耗 -0.5%" },
         flash_discount_2: { title: "閃現節能 II", desc: "連擊消耗 -0.5%" },
-        flash_score_1: { title: "閃現得分 I", desc: "連擊得分 +0.2倍" },
-        flash_score_2: { title: "閃現得分 II", desc: "連擊得分 +0.4倍" },
+        flash_score_1: { title: "閃現得分 I", desc: "連擊得分 +2%" },
+        flash_score_2: { title: "閃現得分 II", desc: "連擊得分 +2%" },
 
         unlock_ice_fire: { title: "冰與火", desc: "凍結期間擦彈熱能 +50%" },
         unlock_beat_flash: { title: "節奏閃現", desc: "解鎖 Flash Combo" },
@@ -268,7 +268,7 @@ export const zh: Translations = {
 
         // Flash
         flash_meteor: { title: "反擊流星", desc: "解鎖基本版 Flash 爆風流星" },
-        flash_meteor_multiplier: { title: "流星增幅", desc: "反擊流星基礎得分倍率 +0.5" },
+        flash_meteor_multiplier: { title: "流星增幅", desc: "反擊流星基礎得分倍率 +0.2" },
 
         // Time Thunder
         time_thunder: { title: "時間雷鳴", desc: "生存光彈隨機變異為雷電重擊 Boss，獲得 3.0 倍加成分數" },

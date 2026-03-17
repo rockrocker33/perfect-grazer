@@ -189,12 +189,12 @@ export const en: Translations = {
         flash_safety: { title: "Flash Safety", desc: "Safety Window +0.1s" },
         flash_discount_1: { title: "Efficiency I", desc: "Combo Cost -0.5%" },
         flash_discount_2: { title: "Efficiency II", desc: "Combo Cost -0.5%" },
-        flash_score_1: { title: "Flash Score I", desc: "Combo Score +0.2x" },
-        flash_score_2: { title: "Flash Score II", desc: "Combo Score +0.4x" },
+        flash_score_1: { title: "Flash Score I", desc: "Combo Score +2%" },
+        flash_score_2: { title: "Flash Score II", desc: "Combo Score +2%" },
 
-        // Missing Flash Nodes
-        flash_meteor: { title: "Shooting Star", desc: "Basic Flash clears bullets with Meteors." },
-        flash_meteor_multiplier: { title: "Meteor Yield", desc: "Meteor Base Multiplier +0.5x." },
+        // Missing        // Flash
+        flash_meteor: { title: "Counter Meteor", desc: "Unlock basic Flash blast meteor" },
+        flash_meteor_multiplier: { title: "Meteor Amplify", desc: "Flash Meteor Base Score Multiplier +0.2" },
 
         // Time Thunder
         time_thunder: { title: "Time Thunder", desc: "Survival projectiles gain a chance to strike as Lightning (3.0x Score)." },

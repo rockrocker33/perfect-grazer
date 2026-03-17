@@ -717,12 +717,12 @@
       "maxLevel": 5
     },
     {
-      "id": "flash_score_1",
-      "type": "stat_flash_score",
+      "id": "meteor_shower_1",
+      "type": "stat_meteor_shower",
       "x": -625,
       "y": 125,
-      "label": "Flash Score I",
-      "description": "Combo Score +0.2x",
+      "label": "Meteor Shower I",
+      "description": "3 Meteors Chance +10%",
       "cost": 50,
       "currencyType": "blue",
       "unlocked": false,
@@ -730,12 +730,12 @@
       "maxLevel": 4
     },
     {
-      "id": "flash_score_2",
-      "type": "stat_flash_score",
+      "id": "meteor_shower_2",
+      "type": "stat_meteor_shower",
       "x": -625,
       "y": 750,
-      "label": "Flash Score II",
-      "description": "Combo Score +0.4x",
+      "label": "Meteor Shower II",
+      "description": "4 Meteors Chance +10%",
       "cost": 250,
       "currencyType": "blue",
       "unlocked": false,
@@ -1560,7 +1560,7 @@
   ],
   "edges": [
     {
-      "from": "plasma_unlock",
+      "from": "burst_unlock",
       "to": "plasma_unlock_transfer"
     },
     {
