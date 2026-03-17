@@ -3,9 +3,19 @@ import Phaser from 'phaser';
 // Reusable vector to avoid GC churn
 const tempVec = new Phaser.Math.Vector2();
 
+// Cached screen bounds — updated once on resize, read by thousands of bullets per frame
+let cachedWidth = 1920;
+let cachedHeight = 1080;
+
 export default class Bullet extends Phaser.Physics.Arcade.Image {
     public static SpeedMultiplier: number = 1.0;
     public grazed: boolean = false;
+
+    /** Call once from MainScene.create() and on resize to cache screen dimensions */
+    static updateBounds(w: number, h: number) {
+        cachedWidth = w;
+        cachedHeight = h;
+    }
 
     constructor(scene: Phaser.Scene) {
         super(scene, 0, 0, 'bullet'); // 'bullet' texture needs to be created or loaded
@@ -23,10 +33,20 @@ export default class Bullet extends Phaser.Physics.Arcade.Image {
     private baseRotation: number = 0;
     private waveFreq: number = 0;
     private waveAmp: number = 0;
-    private wavePhase: number = 0; // New
+    private wavePhase: number = 0;
 
     // Bounce Props
     private bounceCount: number = 0;
+
+    /** Properly deactivate bullet and free its physics body back to the pool */
+    private kill() {
+        this.setActive(false);
+        this.setVisible(false);
+        if (this.body) {
+            (this.body as Phaser.Physics.Arcade.Body).stop(); // Zero velocity
+            this.body.enable = false; // Remove from physics tree
+        }
+    }
 
     fire(x: number, y: number, angle: number, speed: number, texture: string = 'bullet', tint: number = 0xffffff, behavior: 'NORMAL' | 'HOMING' | 'WAVE' | 'CURVE' | 'BOUNCE' = 'NORMAL', target: Phaser.GameObjects.Components.Transform | null = null, options?: { curveRate?: number, scale?: number, turnRate?: number, homingDuration?: number, waveFreq?: number, waveAmp?: number, wavePhase?: number, bounceCount?: number, bodySize?: { width: number, height: number }, hitbox?: { type: 'circle' | 'rectangle', width?: number, height?: number, radius?: number } }) {
         this.body!.reset(x, y);
@@ -66,10 +86,17 @@ export default class Bullet extends Phaser.Physics.Arcade.Image {
     }
 
     preUpdate(time: number, delta: number) {
+        // NORMAL bullets: physics handles constant velocity, only check bounds
+        if (this.behavior === 'NORMAL') {
+            if (this.y < -100 || this.y > cachedHeight + 100 || this.x < -100 || this.x > cachedWidth + 100) {
+                this.kill();
+            }
+            return;
+        }
+
         // Homing Logic
         const targetGO = this.target as unknown as Phaser.GameObjects.GameObject;
         if (this.behavior === 'HOMING' && targetGO && targetGO.active && (time - this.fireTime < this.homingDuration)) {
-            // ... existing homing ...
             const targetAngle = Phaser.Math.Angle.Between(this.x, this.y, (this.target as any).x, (this.target as any).y);
             const currentAngle = this.rotation;
             const turnRate = this.turnRate * (delta / 16);
@@ -79,13 +106,11 @@ export default class Bullet extends Phaser.Physics.Arcade.Image {
         }
 
         else if (this.behavior === 'CURVE') {
-            // Curve Logic
             this.rotation += this.curveRate * (delta / 1000);
             tempVec.setToPolar(this.rotation, this.speed * Bullet.SpeedMultiplier);
             this.setVelocity(tempVec.x, tempVec.y);
         }
         else if (this.behavior === 'WAVE') {
-            // Sine Wave Logic (Rotate back and forth)
             const elapsed = (time - this.fireTime) / 1000;
             const offset = Math.sin(elapsed * this.waveFreq + this.wavePhase) * Phaser.Math.DegToRad(this.waveAmp);
             this.rotation = this.baseRotation + offset;
@@ -93,45 +118,34 @@ export default class Bullet extends Phaser.Physics.Arcade.Image {
             this.setVelocity(tempVec.x, tempVec.y);
         }
         else if (this.behavior === 'BOUNCE') {
-            // Velocity handles movement, but we check bounds to Reflect
-            const { width, height } = this.scene.scale;
-            const halfW = (this.width * this.scaleX) / 2;
-
-            // Check Bounds (Inset slightly to bounce ON screen)
             if (this.bounceCount > 0) {
                 let bounced = false;
                 const v = this.body!.velocity;
 
                 if (this.x < 10 && v.x < 0) {
                     v.x = -v.x; bounced = true;
-                } else if (this.x > width - 10 && v.x > 0) {
+                } else if (this.x > cachedWidth - 10 && v.x > 0) {
                     v.x = -v.x; bounced = true;
                 }
 
                 if (this.y < 10 && v.y < 0) {
                     v.y = -v.y; bounced = true;
-                } else if (this.y > height - 10 && v.y > 0) {
+                } else if (this.y > cachedHeight - 10 && v.y > 0) {
                     v.y = -v.y; bounced = true;
                 }
 
                 if (bounced) {
                     this.bounceCount--;
-                    // Update rotation to match new velocity
                     this.rotation = v.angle();
-                    this.baseRotation = this.rotation; // Support if we mixed with other logic (not recommended)
+                    this.baseRotation = this.rotation;
                     this.setVelocity(v.x, v.y);
                 }
             }
         }
 
-        // Determine if out of bounds
-        // Optimization: Use cached world bounds if possible, but scene.scale is fast property access
-        const { width, height } = this.scene.scale;
-
-        // 100px buffer (Relaxed from 50px)
-        if (this.y < -100 || this.y > height + 100 || this.x < -100 || this.x > width + 100) {
-            this.setActive(false);
-            this.setVisible(false);
+        // Out of bounds check (using cached dimensions)
+        if (this.y < -100 || this.y > cachedHeight + 100 || this.x < -100 || this.x > cachedWidth + 100) {
+            this.kill();
         }
     }
 }

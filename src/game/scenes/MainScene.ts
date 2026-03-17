@@ -180,7 +180,7 @@ export default class MainScene extends Phaser.Scene {
             this.isDischargeActive = false;
 
             const { width, height } = this.scale;
-            // ... existing ...
+            Bullet.updateBounds(width, height); // Cache screen bounds for bullet OOB checks
 
             // Infinity Grid & EQ Background
             this.bgGridGraphics = this.add.graphics().setDepth(0);
@@ -338,6 +338,7 @@ export default class MainScene extends Phaser.Scene {
             this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
                 const { width, height } = gameSize;
                 this.physics.world.setBounds(0, 0, width, height);
+                Bullet.updateBounds(width, height); // Keep bullet bounds cache in sync
                 console.log(`Game Resized to: ${width}x${height}`);
             });
 
@@ -1415,7 +1416,7 @@ export default class MainScene extends Phaser.Scene {
             return; // Immune to hit
         }
 
-        if (!this.player.active || this.isFlashActive || this.isInvulnerable) return;
+        if (!this.player.active || this.isFlashActive || this.isInvulnerable || this.isDischargeActive) return;
 
         console.log("Player Hit! Game Over.");
 
