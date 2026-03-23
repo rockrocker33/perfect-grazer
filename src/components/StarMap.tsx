@@ -5,7 +5,7 @@ import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import clsx from 'clsx';
-import { Lock, Zap, Triangle, Square, Pentagon, AlertTriangle } from 'lucide-react'; // Added icons
+import { Lock, Zap, Triangle, Square, Pentagon, AlertTriangle, Flame, Cpu, Activity, Gauge, Sparkles, Hexagon, Snowflake, Bomb, ChevronsUp, Clock, Plus, ChevronsRight } from 'lucide-react';
 
 const getNodeCost = (node: StarNode) => {
     // If levelCosts exists, use it for the current cost to UPGRADE
@@ -20,6 +20,83 @@ const getNodeCost = (node: StarNode) => {
         return node.cost * (levelIndex + 1);
     }
     return node.cost;
+};
+
+const getNodeIcon = (node: StarNode, isEditing: boolean): { icon: React.ReactNode, modifier?: React.ReactNode, isUnlock?: boolean, isLargeModifier?: boolean } => {
+    if (!node.unlocked && !isEditing) {
+        return { icon: <Lock size={20} className="text-gray-400" /> };
+    }
+
+    const className = isEditing ? "text-yellow-500" : "text-cyan-400";
+    const size = 24;
+    const modSize = 16;
+    const modClass = "text-yellow-300 drop-shadow-[0_0_2px_rgba(253,224,71,1)]";
+
+    let icon = <Zap size={size} className={className} />;
+    let modifier = null;
+    let isUnlock = false;
+    let isLargeModifier = false;
+
+    // Determine Modifier based on sub-type keywords
+    if (node.type.includes('duration') || node.type.includes('cooldown') || node.type.includes('time')) {
+        modifier = <Clock size={modSize} className={modClass} />;
+    } else if (node.type.includes('score')) {
+        modifier = <Plus size={modSize} className={modClass} />;
+    } else if (node.type.includes('radius') || node.type.includes('size') || node.type.includes('multi')) {
+        modifier = <ChevronsUp size={18} strokeWidth={3} className={modClass} />;
+        isLargeModifier = true;
+    }
+
+
+
+    // Detect Unlock Status
+    if (
+        node.type === 'start' ||
+        node.type.includes('unlock') ||
+        node.id.includes('unlock') ||
+        node.id === 'flash_meteor' ||
+        node.id === 'time_thunder' ||
+        node.id.includes('overload') ||
+        node.id === 'Grazer'
+    ) {
+        isUnlock = true;
+    }
+
+    // Specific IDs first
+    if (node.id.includes('gear')) icon = <Gauge size={size} className={className} />;
+    else if (node.id.includes('freeze') || node.id === 'unlock_ice_fire') icon = <Snowflake size={size} className={className} />;
+    else if (node.id === 'time_thunder') icon = <Zap size={size} className={className} />;
+    else if (['thunderstorm_unlock', 'thunder_chance_1', 'thunder_count_1'].includes(node.id)) {
+        icon = (
+            <div className="relative flex items-center justify-center w-full h-full">
+                <Zap size={size} className={clsx(className, "absolute -translate-x-1.5 opacity-60 scale-90")} />
+                <Zap size={size} className={clsx(className, "absolute translate-x-1.5 opacity-60 scale-90")} />
+                <Zap size={size} className={clsx(className, "absolute z-10")} />
+            </div>
+        );
+    }
+    else if (node.id.includes('overload')) icon = <AlertTriangle size={size} className={className} />;
+    else if (node.id === 'Grazer') icon = <Sparkles size={size} className={className} />;
+    else if (node.id === 'burst_unlock') icon = <Bomb size={size} className={className} />;
+    else if (node.id === 'flash_unlock' || node.id === 'flash_meteor' || node.id === 'unlock_beat_flash') icon = <ChevronsRight size={size} className={className} />;
+    else if (node.id === 'heat_unlock') icon = <Flame size={size} className={className} />;
+    else if (node.id === 'flash_meteor') icon = <ChevronsRight size={size} className={className} />;
+
+    // fallback mapping based on type substring
+    else if (node.type.includes('heat')) icon = <Flame size={size} className={className} />;
+    else if (node.type.includes('graze')) icon = <Sparkles size={size} className={className} />;
+    else if (node.type.includes('plasma')) icon = <Bomb size={size} className={className} />;
+    else if (node.type.includes('flash')) icon = <ChevronsRight size={size} className={className} />;
+    else if (node.type.includes('speed')) icon = <Gauge size={size} className={className} />;
+    else if (node.type.includes('size')) icon = <Hexagon size={size} className={className} />;
+    else if (node.type.includes('efficiency')) icon = <Activity size={size} className={className} />;
+    else if (node.type.includes('score')) icon = <Activity size={size} className={className} />;
+
+    // Very generic fallbacks
+    else if (node.type === 'start') icon = <Hexagon size={size} className={className} />;
+    else if (node.type === 'passive_mechanic') icon = <Cpu size={size} className={className} />;
+
+    return { icon, modifier, isUnlock, isLargeModifier };
 };
 
 export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -400,7 +477,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             });
             return;
         }
-        
+
         // Pass to existing node dragging logic if not dragging map
         handleMouseMove(e);
     };
@@ -825,7 +902,34 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                             isFocused ? "border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.5)]" : ""
                                         )}
                                     >
-                                        {node.unlocked || isEditing ? <Zap size={24} className={isEditing ? "text-yellow-500" : "text-cyan-400"} /> : <Lock size={20} className="text-gray-400" />}
+                                        {/* Dynamic Icon Generation */}
+                                        {(() => {
+                                            const { icon, modifier, isUnlock, isLargeModifier } = getNodeIcon(node, isEditing);
+                                            return (
+                                                <>
+                                                    {/* Double Circle Effect for Unlocks */}
+                                                    {isUnlock && (
+                                                        <div className={clsx(
+                                                            "absolute inset-[-8px] rounded-full border-[3px] pointer-events-none",
+                                                            isEditing
+                                                                ? "border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.6),inset_0_0_10px_rgba(234,179,8,0.4)]"
+                                                                : (node.unlocked
+                                                                    ? "border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.6),inset_0_0_10px_rgba(34,211,238,0.4)]"
+                                                                    : "border-gray-500/50 shadow-[0_0_10px_rgba(107,114,128,0.4)]")
+                                                        )} />
+                                                    )}
+                                                    {icon}
+                                                    {modifier && (
+                                                        <div className={clsx(
+                                                            "absolute bg-black/80 rounded-full p-0 border border-yellow-500/80 z-10 shadow-[0_0_5px_rgba(0,0,0,1)] flex items-center justify-center",
+                                                            isLargeModifier ? "top-0.5 right-0.5 w-[18px] h-[18px]" : "top-[3px] right-[3px] w-4 h-4"
+                                                        )}>
+                                                            {modifier}
+                                                        </div>
+                                                    )}
+                                                </>
+                                            );
+                                        })()}
                                     </button>
 
                                     {!isEditing && (

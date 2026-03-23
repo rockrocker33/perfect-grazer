@@ -1,4 +1,4 @@
-import { Snowflake, Gauge } from 'lucide-react';
+import { Snowflake, Gauge, Bomb } from 'lucide-react';
 import { useGameStore } from '../game/managers/HeatManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useLanguageStore } from '../game/managers/LanguageManager';
@@ -38,6 +38,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
     const [timeStr, setTimeStr] = useState("00:00.00");
     const [currentTime, setCurrentTime] = useState(0);
     const [freezeState, setFreezeState] = useState({ lastUsed: 0, total: 3000, unlocked: false });
+    const [plasmaState, setPlasmaState] = useState({ lastUsed: 0, total: 3000, unlocked: false });
     const [gear, setGear] = useState(3);
     const [gearState, setGearState] = useState({ unlocked: false, min: 3, max: 3 });
     const reqRef = useRef<number | null>(null);
@@ -136,6 +137,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                         lastUsed: scene.lastFreezeTime || 0,
                         total: scene.FREEZE_COOLDOWN || 3000,
                         unlocked: StatsHelper.isFreezeUnlocked()
+                    });
+
+                    // Poll Plasma State
+                    setPlasmaState({
+                        lastUsed: scene.lastPlasmaTime || 0,
+                        total: scene.PLASMA_COOLDOWN || 3000,
+                        unlocked: StatsHelper.isPlasmaUnlocked()
                     });
 
                     // Poll Gear
@@ -403,17 +411,30 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                     </div>
                 )}
 
-                {/* Skill Icons */}
-                {freezeState.unlocked && (
-                    <SkillIcon
-                        label={t.hud.skillFreeze}
-                        icon={<Snowflake size={24} />}
-                        cooldownTotal={freezeState.total}
-                        lastUsed={freezeState.lastUsed}
-                        currentTime={currentTime}
-                        isUnlocked={freezeState.unlocked}
-                    />
-                )}
+                {/* Skill Icons Container */}
+                <div className="flex gap-2">
+                    {freezeState.unlocked && (
+                        <SkillIcon
+                            label={t.hud.skillFreeze || "FREEZE"}
+                            icon={<Snowflake size={24} />}
+                            cooldownTotal={freezeState.total}
+                            lastUsed={freezeState.lastUsed}
+                            currentTime={currentTime}
+                            isUnlocked={freezeState.unlocked}
+                        />
+                    )}
+
+                    {plasmaState.unlocked && (
+                        <SkillIcon
+                            label={t.hud.skillPlasma || "PLASMA"}
+                            icon={<Bomb size={24} className="text-yellow-400" />}
+                            cooldownTotal={plasmaState.total}
+                            lastUsed={plasmaState.lastUsed}
+                            currentTime={currentTime}
+                            isUnlocked={plasmaState.unlocked}
+                        />
+                    )}
+                </div>
             </div>
         </div>
     );

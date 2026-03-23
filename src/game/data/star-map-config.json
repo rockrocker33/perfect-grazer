@@ -638,6 +638,32 @@
       "maxLevel": 1
     },
     {
+      "id": "plasma_cooldown_1",
+      "type": "stat_plasma_cooldown",
+      "x": 250,
+      "y": 1250,
+      "label": "Plasma Recoil I",
+      "description": "Cooldown -1s",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_cooldown_2",
+      "type": "stat_plasma_cooldown",
+      "x": 250,
+      "y": 1375,
+      "label": "Plasma Recoil II",
+      "description": "Cooldown -1s",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
       "id": "size_reduction_1",
       "type": "stat_size_reduction",
       "x": 625,
@@ -719,8 +745,8 @@
     {
       "id": "meteor_shower_1",
       "type": "stat_meteor_shower",
-      "x": -625,
-      "y": 125,
+      "x": 375,
+      "y": -375,
       "label": "Meteor Shower I",
       "description": "3 Meteors Chance +10%",
       "cost": 50,
@@ -732,8 +758,8 @@
     {
       "id": "meteor_shower_2",
       "type": "stat_meteor_shower",
-      "x": -625,
-      "y": 750,
+      "x": 375,
+      "y": -500,
       "label": "Meteor Shower II",
       "description": "4 Meteors Chance +10%",
       "cost": 250,
@@ -1556,6 +1582,30 @@
       "unlocked": false,
       "level": 0,
       "maxLevel": 5
+    },
+    {
+      "id": "flash_score_1",
+      "type": "stat_flash_score",
+      "x": -625,
+      "y": 125,
+      "label": "Flash Score I",
+      "description": "Combo Score +2%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "maxLevel": 5
+    },
+    {
+      "id": "flash_score_2",
+      "type": "stat_flash_score",
+      "x": -625,
+      "y": 750,
+      "label": "Flash Score II",
+      "description": "Combo Score +2%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "maxLevel": 4
     }
   ],
   "edges": [
@@ -2034,6 +2084,22 @@
     {
       "from": "thunderstorm_unlock",
       "to": "thunder_count_1"
+    },
+    {
+      "from": "burst_unlock",
+      "to": "plasma_cooldown_1"
+    },
+    {
+      "from": "plasma_cooldown_1",
+      "to": "plasma_cooldown_2"
+    },
+    {
+      "from": "flash_meteor",
+      "to": "meteor_shower_1"
+    },
+    {
+      "from": "meteor_shower_1",
+      "to": "meteor_shower_2"
     }
   ]
 }

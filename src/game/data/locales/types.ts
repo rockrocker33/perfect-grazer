@@ -24,6 +24,7 @@ export type Translations = {
         overdrive: string;
         speedGear: string;
         skillFreeze: string;
+        skillPlasma: string;
     };
     pause: {
         title: string;

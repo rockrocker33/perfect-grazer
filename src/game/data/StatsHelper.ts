@@ -369,6 +369,18 @@ export class StatsHelper {
         return duration;
     }
 
+    static getPlasmaCooldown(): number {
+        let cooldown = 3000;
+        const nodes = this.getUnlockedNodes();
+
+        // plasma_cooldown_1: -1s
+        if (nodes.find(n => n.id === 'plasma_cooldown_1' && n.unlocked)) cooldown -= 1000;
+        // plasma_cooldown_2: -1s
+        if (nodes.find(n => n.id === 'plasma_cooldown_2' && n.unlocked)) cooldown -= 1000;
+
+        return Math.max(1000, cooldown); // Minimum 1 second CD
+    }
+
     static isPlasmaTransferUnlocked(): boolean {
         return this.getUnlockedNodes().some(n => n.id === 'plasma_unlock_transfer' && n.unlocked);
     }

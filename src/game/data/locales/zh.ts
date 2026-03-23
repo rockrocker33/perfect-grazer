@@ -23,7 +23,8 @@ export const zh: Translations = {
         overload: ">>> 系統過載 <<<",
         overdrive: ">>> 極限運轉 <<<",
         speedGear: "變速齒輪",
-        skillFreeze: "凍結系統"
+        skillFreeze: "凍結系統",
+        skillPlasma: "電漿系統"
     },
     pause: {
         title: "暫停",
@@ -135,13 +136,13 @@ export const zh: Translations = {
             title: "系統初始化",
             movementTitle: "移動操作",
             movementDesc: "使用 W A S D 或方向鍵操作戰機。\n閃避彈幕。判定點為機體中央的青色核心。",
-            scoringTitle: "得分機制",
-            scoringDesc: "存活以持續獲得分數。\n擦彈 (Graze) 可獲得分數與熱能。\n高熱能 (HEAT) = 更高的分數倍率！",
+            scoringTitle: "傷害與得分機制",
+            scoringDesc: "射擊傷害取決於你的生存時間與擦彈次數！\n持續擦彈將同時累積高額熱能 (HEAT)。\n熱能越高，造成的傷害倍率越驚人！",
             engage: "系統啟動"
         },
         systems: {
             heatTitle: "系統解鎖：熱能 (HEAT)",
-            heatDesc: "熱能代表機體的動能！\n透過擦彈累積熱能。\n高熱能將大幅提升分數倍率。\n熱能會隨時間衰退—保持擦彈以維持熱度！",
+            heatDesc: "熱能代表機體的動能！\n透過擦彈累積熱能。\n高熱能將大幅提升傷害倍率。\n熱能會隨時間衰退—保持擦彈以維持熱度！",
             freezeTitle: "系統解鎖：凍結 (FREEZE)",
             freezeDesc: "按下 [L] 發動時間凍結。\n大幅減緩子彈與自身速度。\n持續 3 秒。\n用於穿越無法閃避的彈幕！",
             gearTitle: "系統解鎖：手排檔 (GEAR)",
@@ -153,11 +154,11 @@ export const zh: Translations = {
             plasmaTransferTitle: '能量轉換',
             plasmaTransferDesc: 'Plasma 將子彈轉化為黃金光球',
             overloadTitle: '系統解鎖：超載運轉',
-            overloadDesc: '熱能槽最後階段 (901-1000%) 已解鎖！\n區域顏色：暗紅。\n熱能獲取：+50%。\n分數倍率：+100%。\n警告：達到 1000% 將觸發過熱 (熱能歸零)！',
+            overloadDesc: '熱能槽最後階段 (901-1000%) 已解鎖！\n區域顏色：暗紅。\n熱能獲取：+50%。\n傷害倍率：+100%。\n警告：達到 1000% 將觸發過熱 (熱能歸零)！',
             starMapIntroTitle: "科研系統上線",
             starMapIntroDesc: "歡迎來到科研網絡。\n\n解鎖 [數據收集器] 節點以開始從戰鬥中收集研究數據。\n\n(選擇中央閃爍的節點進行解鎖！)",
             dataExtractorInitTitle: "數據收集模組初始化",
-            dataExtractorInitDesc: "數據提取演算法已上線。\n\n現在可從戰鬥數據中生成 [藍色數據]。\n\n執行高技巧操作以生成研究數據。\n\n(數據將在結算階段開始時根據您的分數進行處理與發放。)"
+            dataExtractorInitDesc: "數據提取演算法已上線。\n\n現在可從戰鬥數據中生成 [藍色數據]。\n\n執行高技巧操作以生成研究數據。\n\n(數據將在結算階段開始時根據您的戰鬥表現進行處理與發放。)"
         }
     },
     starmapNodes: {
@@ -203,7 +204,7 @@ export const zh: Translations = {
         unlock_gear_4: { title: "高速檔 I", desc: "解鎖 4 檔 (高速巡航)" },
         unlock_gear_5: { title: "高速檔 II", desc: "解鎖 5 檔 (極速過載)" },
 
-        heat_1: { title: "冷卻系統 I", desc: "熱能衰退 +10%" },
+        heat_1: { title: "Warmer I", desc: "熱能衰退 +10%" },
         heat_decay_2: { title: "熱防護 II", desc: "熱能衰退 -1/s" },
         heat_decay_3: { title: "熱防護 III", desc: "熱能衰退 -1/s" },
         heat_decay_4: { title: "熱防護 IV", desc: "熱能衰退 -1/s" },
@@ -215,9 +216,9 @@ export const zh: Translations = {
         heat_maintain_4: { title: "穩定器 IV", desc: "熱能維持 +0.5s" },
         heat_maintain_5: { title: "穩定器 V", desc: "熱能維持 +0.5s" },
 
-        heat_capacity_1: { title: "散熱器擴充 I", desc: "熱能上限 +100%" },
-        heat_capacity_2: { title: "散熱器擴充 II", desc: "熱能上限 +100%" },
-        heat_capacity_3: { title: "散熱器擴充 III", desc: "熱能上限 +100%" },
+        heat_capacity_1: { title: "HEAT Gauge EXTEND I", desc: "熱能上限 +100%" },
+        heat_capacity_2: { title: "HEAT Gauge EXTEND II", desc: "熱能上限 +100%" },
+        heat_capacity_3: { title: "HEAT Gauge EXTEND III", desc: "熱能上限 +100%" },
 
         heat_multiplier_1: { title: "積分增幅 I", desc: "倍率成長幅度 +10%" },
         heat_multiplier_2: { title: "積分增幅 II", desc: "倍率成長幅度 +10%" },
@@ -235,32 +236,32 @@ export const zh: Translations = {
         graze_range_2: { title: "傳感器 II", desc: "擦彈範圍 +5" },
         graze_range_3: { title: "傳感器 III", desc: "擦彈範圍 +5" },
 
-        graze_score_1: { title: "數據挖掘 I", desc: "擦彈分數 +50" },
-        graze_score_2: { title: "數據挖掘 II", desc: "擦彈分數 +100" },
-        graze_score_3: { title: "數據挖掘 III", desc: "擦彈分數 +500" },
-        graze_score_4: { title: "數據挖掘 IV", desc: "擦彈分數 +1000" },
-        graze_score_5: { title: "數據挖掘 V", desc: "擦彈分數 +5000" },
+        graze_score_1: { title: "擦彈射擊傷害 I", desc: "擦彈分數 +50" },
+        graze_score_2: { title: "擦彈射擊傷害 II", desc: "擦彈分數 +100" },
+        graze_score_3: { title: "擦彈射擊傷害 III", desc: "擦彈分數 +500" },
+        graze_score_4: { title: "擦彈射擊傷害 IV", desc: "擦彈分數 +1000" },
+        graze_score_5: { title: "擦彈射擊傷害 V", desc: "擦彈分數 +5000" },
 
-        graze_heat_1: { title: "熱能虹吸 I", desc: "擦彈熱能 +5" },
-        graze_heat_2: { title: "熱能虹吸 II", desc: "擦彈熱能 +5" },
-        graze_heat_3: { title: "熱能虹吸 III", desc: "擦彈熱能 +5" },
-        graze_heat_4: { title: "熱能虹吸 IV", desc: "擦彈熱能 +5" },
-        graze_heat_5: { title: "熱能虹吸 V", desc: "擦彈熱能 +5" },
+        graze_heat_1: { title: "熱能增幅 I", desc: "擦彈熱能 +5" },
+        graze_heat_2: { title: "熱能增幅 II", desc: "擦彈熱能 +5" },
+        graze_heat_3: { title: "熱能增幅 III", desc: "擦彈熱能 +5" },
+        graze_heat_4: { title: "熱能增幅 IV", desc: "擦彈熱能 +5" },
+        graze_heat_5: { title: "熱能增幅 V", desc: "擦彈熱能 +5" },
 
-        score_rate_1: { title: "生存者 I", desc: "生存分數 +5/0.1s" },
-        score_rate_2: { title: "生存者 II", desc: "生存分數 +10/0.1s" },
-        score_rate_3: { title: "生存者 III", desc: "生存分數 +50/0.1s" },
-        score_rate_4: { title: "生存者 IV", desc: "生存分數 +100/0.1s" },
-        score_rate_5: { title: "生存者 V", desc: "生存分數 +500/0.1s" },
+        score_rate_1: { title: "時間射擊傷害 I", desc: "生存分數 +5/0.1s" },
+        score_rate_2: { title: "時間射擊傷害 II", desc: "生存分數 +10/0.1s" },
+        score_rate_3: { title: "時間射擊傷害 III", desc: "生存分數 +50/0.1s" },
+        score_rate_4: { title: "時間射擊傷害 IV", desc: "生存分數 +100/0.1s" },
+        score_rate_5: { title: "時間射擊傷害 V", desc: "生存分數 +500/0.1s" },
 
         // Plasma
-        plasma_radius_1: { title: "廣域光束 I", desc: "Plasma 半徑 +25" },
-        plasma_radius_2: { title: "廣域光束 II", desc: "Plasma 半徑 +50" },
-        plasma_radius_3: { title: "廣域光束 III", desc: "Plasma 半徑 +50" },
+        plasma_radius_1: { title: "Gigantic Plasma I", desc: "Plasma 半徑 +25" },
+        plasma_radius_2: { title: "Gigantic Plasma II", desc: "Plasma 半徑 +50" },
+        plasma_radius_3: { title: "Gigantic Plasma III", desc: "Plasma 半徑 +50" },
 
-        plasma_duration_1: { title: "殘留力場 I", desc: "Plasma 時間 +250ms" },
-        plasma_duration_2: { title: "殘留力場 II", desc: "Plasma 時間 +250ms" },
-        plasma_duration_3: { title: "殘留力場 III", desc: "Plasma 時間 +250ms" },
+        plasma_duration_1: { title: "Stasic Field I", desc: "Plasma 時間 +250ms" },
+        plasma_duration_2: { title: "Stasic Field II", desc: "Plasma 時間 +250ms" },
+        plasma_duration_3: { title: "Stasic Field III", desc: "Plasma 時間 +250ms" },
 
         plasma_cost_1: { title: "高效核心 I", desc: "Plasma 消耗 -10" },
         plasma_cost_2: { title: "高效核心 II", desc: "Plasma 消耗 -10" },
@@ -300,8 +301,8 @@ export const zh: Translations = {
         freeze_cooldown_3: { title: "急速冷卻 III", desc: "冷卻 -1s (最低 3s)" },
 
         // Ice & Fire Upgrades
-        ice_fire_heat_1: { title: "熱能虹吸 I", desc: "冰火熱能獲取 +10%" },
-        ice_fire_heat_2: { title: "熱能虹吸 II", desc: "冰火熱能獲取 +10%" },
+        ice_fire_heat_1: { title: "熱能增幅 I", desc: "冰火熱能獲取 +10%" },
+        ice_fire_heat_2: { title: "熱能增幅 II", desc: "冰火熱能獲取 +10%" },
         ice_fire_score_1: { title: "霜寒字節 I", desc: "冰火分數倍率 +0.2x" },
         ice_fire_score_2: { title: "霜寒字節 II", desc: "冰火分數倍率 +0.4x" },
 

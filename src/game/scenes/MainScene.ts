@@ -80,6 +80,8 @@ export default class MainScene extends Phaser.Scene {
     private hitSparks!: Phaser.GameObjects.Particles.ParticleEmitter;
 
     // PLASMA State
+    public lastPlasmaTime = 0;
+    public PLASMA_COOLDOWN = 3000;
     private isPlasmaActive = false;
     private isFlashActive = false;
     private isInvulnerable = false;
@@ -2193,8 +2195,14 @@ export default class MainScene extends Phaser.Scene {
         const currentHeat = this.heatManager.getHeat();
         if (currentHeat < cost) return;
 
-        // 3. EXECUTE
+        // 3. Check Cooldown
+        if (this.time.now - this.lastPlasmaTime < this.PLASMA_COOLDOWN) return;
+
+        // 4. EXECUTE
         this.heatManager.addHeat(-cost);
+        
+        this.lastPlasmaTime = this.time.now;
+        this.PLASMA_COOLDOWN = StatsHelper.getPlasmaCooldown();
 
         this.isPlasmaActive = true;
         this.plasmaStartTime = this.time.now;

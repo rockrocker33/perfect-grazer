@@ -23,7 +23,8 @@ export const ja: Translations = {
         overload: ">>> オーバーロード <<<",
         overdrive: ">>> オーバードライブ <<<",
         speedGear: "スピードギア",
-        skillFreeze: "フリーズ"
+        skillFreeze: "フリーズ",
+        skillPlasma: "プラズマ"
     },
     pause: {
         title: "PAUSE",
@@ -135,13 +136,13 @@ export const ja: Translations = {
             title: "システム初期化",
             movementTitle: "移動操作",
             movementDesc: "W A S D または矢印キーで操作します。\n弾幕を回避してください。当たり判定は機体中央の青いコアのみです。",
-            scoringTitle: "スコアシステム",
-            scoringDesc: "生存するだけでスコアが入ります。\nグレイズ（かすり）でスコアと熱（ヒート）を獲得。\n高ヒート状態 = スコア倍率アップ！",
+            scoringTitle: "ダメージ＆スコア",
+            scoringDesc: "生存時間とかすり回数が射撃ダメージに直結します！\nグレイズ（かすり）で熱（ヒート）も獲得。\n高ヒート状態 = ダメージ倍率が大幅に上昇！",
             engage: "システム起動"
         },
         systems: {
             heatTitle: "システム解除：ヒート",
-            heatDesc: "ヒートは機体の運動エネルギーです！\n弾にかすってヒートを溜めろ。\nヒートが高いほどスコア倍率が上昇します。\nヒートは時間とともに減少します。攻め続けろ！",
+            heatDesc: "ヒートは機体の運動エネルギーです！\n弾にかすってヒートを溜めろ。\nヒートが高いほどダメージ倍率が上昇します。\nヒートは時間とともに減少します。攻め続けろ！",
             freezeTitle: "システム解除：フリーズ",
             freezeDesc: "[L] キーで時間凍結を発動。\n弾と自機の速度を劇的に遅くします。\n効果は3秒間。\n不可避な弾幕を切り抜ける切り札です！",
             gearTitle: "システム解除：マニュアルギア",
@@ -153,11 +154,11 @@ export const ja: Translations = {
             plasmaTransferTitle: 'エネルギー変換',
             plasmaTransferDesc: 'Plasmaは弾丸を金のオーブに変える',
             overloadTitle: 'システム解除：オーバーロード',
-            overloadDesc: '最終ヒート段階 (901-1000%) が開放されました！\nゾーン色：ダークレッド。\nヒート取得：+50%。\nスコア倍率：+100%。\n警告：1000%に達するとオーバーヒート (0にリセット) します！',
+            overloadDesc: '最終ヒート段階 (901-1000%) が開放されました！\nゾーン色：ダークレッド。\nヒート取得：+50%。\nダメージ倍率：+100%。\n警告：1000%に達するとオーバーヒート (0にリセット) します！',
             starMapIntroTitle: "研究システム起動",
             starMapIntroDesc: "研究グリッドへようこそ。\n\n[データ抽出機] ノードを解除して、戦闘データから研究データを収集しましょう。\n\n(中央で点滅しているノードを選択して解除してください！)",
             dataExtractorInitTitle: "データ収集モジュール初期化",
-            dataExtractorInitDesc: "データ抽出アルゴリズムがオンラインになりました。\n\n戦闘データから [青いデータ] を生成できるようになりました。\n\n高度な操作を行い、研究データを生成してください。\n\n(データはリザルト画面の開始時に、スコアに基づいて処理・配布されます。)"
+            dataExtractorInitDesc: "データ抽出アルゴリズムがオンラインになりました。\n\n戦闘データから [青いデータ] を生成できるようになりました。\n\n高度な操作を行い、研究データを生成してください。\n\n(データはリザルト画面の開始時に、戦闘実績に基づいて処理・配布されます。)"
         }
     },
     starmapNodes: {
@@ -203,7 +204,7 @@ export const ja: Translations = {
         unlock_gear_4: { title: "ハイギア I", desc: "4速 (高速) 解除" },
         unlock_gear_5: { title: "ハイギア II", desc: "5速 (過負荷) 解除" },
 
-        heat_1: { title: "冷却装置 I", desc: "熱減衰 +10%" },
+        heat_1: { title: "Warmer I", desc: "熱減衰 +10%" },
         heat_decay_2: { title: "熱シールド II", desc: "熱減衰 -1/s" },
         heat_decay_3: { title: "熱シールド III", desc: "熱減衰 -1/s" },
         heat_decay_4: { title: "熱シールド IV", desc: "熱減衰 -1/s" },
@@ -215,9 +216,9 @@ export const ja: Translations = {
         heat_maintain_4: { title: "スタビライザー IV", desc: "熱維持時間 +0.5s" },
         heat_maintain_5: { title: "スタビライザー V", desc: "熱維持時間 +0.5s" },
 
-        heat_capacity_1: { title: "ヒートシンク I", desc: "最大ヒート +100%" },
-        heat_capacity_2: { title: "ヒートシンク II", desc: "最大ヒート +100%" },
-        heat_capacity_3: { title: "ヒートシンク III", desc: "最大ヒート +100%" },
+        heat_capacity_1: { title: "HEAT Gauge EXTEND I", desc: "最大ヒート +100%" },
+        heat_capacity_2: { title: "HEAT Gauge EXTEND II", desc: "最大ヒート +100%" },
+        heat_capacity_3: { title: "HEAT Gauge EXTEND III", desc: "最大ヒート +100%" },
 
         heat_multiplier_1: { title: "スコアブースト I", desc: "倍率上昇率 +10%" },
         heat_multiplier_2: { title: "スコアブースト II", desc: "倍率上昇率 +10%" },
@@ -235,32 +236,32 @@ export const ja: Translations = {
         graze_range_2: { title: "センサー II", desc: "かすり範囲 +5" },
         graze_range_3: { title: "センサー III", desc: "かすり範囲 +5" },
 
-        graze_score_1: { title: "データマイナー I", desc: "かすりスコア +50" },
-        graze_score_2: { title: "データマイナー II", desc: "かすりスコア +100" },
-        graze_score_3: { title: "データマイナー III", desc: "かすりスコア +500" },
-        graze_score_4: { title: "データマイナー IV", desc: "かすりスコア +1000" },
-        graze_score_5: { title: "データマイナー V", desc: "かすりスコア +5000" },
+        graze_score_1: { title: "Graze shot DMG I", desc: "かすりスコア +50" },
+        graze_score_2: { title: "Graze shot DMG II", desc: "かすりスコア +100" },
+        graze_score_3: { title: "Graze shot DMG III", desc: "かすりスコア +500" },
+        graze_score_4: { title: "Graze shot DMG IV", desc: "かすりスコア +1000" },
+        graze_score_5: { title: "Graze shot DMG V", desc: "かすりスコア +5000" },
 
-        graze_heat_1: { title: "熱サイフォン I", desc: "かすり熱 +5" },
-        graze_heat_2: { title: "熱サイフォン II", desc: "かすり熱 +5" },
-        graze_heat_3: { title: "熱サイフォン III", desc: "かすり熱 +5" },
-        graze_heat_4: { title: "熱サイフォン IV", desc: "かすり熱 +5" },
-        graze_heat_5: { title: "熱サイフォン V", desc: "かすり熱 +5" },
+        graze_heat_1: { title: "HEATER I", desc: "かすり熱 +5" },
+        graze_heat_2: { title: "HEATER II", desc: "かすり熱 +5" },
+        graze_heat_3: { title: "HEATER III", desc: "かすり熱 +5" },
+        graze_heat_4: { title: "HEATER IV", desc: "かすり熱 +5" },
+        graze_heat_5: { title: "HEATER V", desc: "かすり熱 +5" },
 
-        score_rate_1: { title: "サバイバー I", desc: "生存スコア +5/0.1s" },
-        score_rate_2: { title: "サバイバー II", desc: "生存スコア +10/0.1s" },
-        score_rate_3: { title: "サバイバー III", desc: "生存スコア +50/0.1s" },
-        score_rate_4: { title: "サバイバー IV", desc: "生存スコア +100/0.1s" },
-        score_rate_5: { title: "サバイバー V", desc: "生存スコア +500/0.1s" },
+        score_rate_1: { title: "Time Shot DMG I", desc: "生存スコア +5/0.1s" },
+        score_rate_2: { title: "Time Shot DMG II", desc: "生存スコア +10/0.1s" },
+        score_rate_3: { title: "Time Shot DMG III", desc: "生存スコア +50/0.1s" },
+        score_rate_4: { title: "Time Shot DMG IV", desc: "生存スコア +100/0.1s" },
+        score_rate_5: { title: "Time Shot DMG V", desc: "生存スコア +500/0.1s" },
 
         // Plasma
-        plasma_radius_1: { title: "ワイドビーム I", desc: "Plasma 半径 +25" },
-        plasma_radius_2: { title: "ワイドビーム II", desc: "Plasma 半径 +50" },
-        plasma_radius_3: { title: "ワイドビーム III", desc: "Plasma 半径 +50" },
+        plasma_radius_1: { title: "Gigantic Plasma I", desc: "Plasma 半径 +25" },
+        plasma_radius_2: { title: "Gigantic Plasma II", desc: "Plasma 半径 +50" },
+        plasma_radius_3: { title: "Gigantic Plasma III", desc: "Plasma 半径 +50" },
 
-        plasma_duration_1: { title: "残留フィールド I", desc: "Plasma 時間 +250ms" },
-        plasma_duration_2: { title: "残留フィールド II", desc: "Plasma 時間 +250ms" },
-        plasma_duration_3: { title: "残留フィールド III", desc: "Plasma 時間 +250ms" },
+        plasma_duration_1: { title: "Stasic Field I", desc: "Plasma 時間 +250ms" },
+        plasma_duration_2: { title: "Stasic Field II", desc: "Plasma 時間 +250ms" },
+        plasma_duration_3: { title: "Stasic Field III", desc: "Plasma 時間 +250ms" },
 
         plasma_cost_1: { title: "高効率コア I", desc: "Plasma 消費 -10" },
         plasma_cost_2: { title: "高効率コア II", desc: "Plasma 消費 -10" },
@@ -289,8 +290,8 @@ export const ja: Translations = {
         freeze_cooldown_3: { title: "急速冷却 III", desc: "CD -1s (最低 3s)" },
 
         // Ice & Fire Upgrades
-        ice_fire_heat_1: { title: "サーマルサイフォン I", desc: "氷炎ヒート増加 +10%" },
-        ice_fire_heat_2: { title: "サーマルサイフォン II", desc: "氷炎ヒート増加 +10%" },
+        ice_fire_heat_1: { title: "HEATER I", desc: "氷炎ヒート増加 +10%" },
+        ice_fire_heat_2: { title: "HEATER II", desc: "氷炎ヒート増加 +10%" },
         ice_fire_score_1: { title: "フロストバイト I", desc: "氷炎スコア倍率 +0.2x" },
         ice_fire_score_2: { title: "フロストバイト II", desc: "氷炎スコア倍率 +0.4x" },
 

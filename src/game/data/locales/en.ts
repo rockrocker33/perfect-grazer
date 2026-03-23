@@ -23,7 +23,8 @@ export const en: Translations = {
         overload: ">>> SYSTEM OVERLOAD <<<",
         overdrive: ">>> MAXIMUM OVERDRIVE <<<",
         speedGear: "SPEED GEAR",
-        skillFreeze: "FREEZE"
+        skillFreeze: "FREEZE",
+        skillPlasma: "PLASMA"
     },
     pause: {
         title: "PAUSED",
@@ -135,13 +136,13 @@ export const en: Translations = {
             title: "SYSTEM INITIALIZED",
             movementTitle: "MOVEMENT",
             movementDesc: "Use W A S D or Arrow Keys to pilot your ship.\nEvade incoming fire. Your hitbox is the small Cyan Core.",
-            scoringTitle: "SCORING",
-            scoringDesc: "SURVIVE to earn points.\nGRAZE bullets to earn Score and Heat.\nHigh HEAT = Higher Score Multiplier!",
+            scoringTitle: "SCORING & DAMAGE",
+            scoringDesc: "SURVIVE and GRAZE bullets to increase your base Damage output!\nGRAZE bullets to also generate HEAT.\nHigh HEAT amplifies your Damage Multiplier!",
             engage: "ENGAGE SYSTEMS"
         },
         systems: {
             heatTitle: "SYSTEM UNLOCKED: HEAT",
-            heatDesc: "Heat represents your kinetic energy!\nGraze bullets to build HEAT.\nHigh Heat increases your SCORE MULTIPLIER.\nHeat decays over time—keep grazing to maintain it!",
+            heatDesc: "Heat represents your kinetic energy!\nGraze bullets to build HEAT.\nHigh Heat increases your DAMAGE MULTIPLIER.\nHeat decays over time—keep grazing to maintain it!",
             freezeTitle: "SYSTEM UNLOCKED: FREEZE",
             freezeDesc: "Press [L] to Freeze Time.\nSlows down bullets and yourself.\nLasts for 3 seconds.\nUse this to navigate impossible patterns!",
             gearTitle: "SYSTEM UNLOCKED: MANUAL GEARS",
@@ -153,11 +154,11 @@ export const en: Translations = {
             plasmaTransferTitle: 'ENERGY CONVERSION',
             plasmaTransferDesc: 'Plasma turns bullets into Gold Orbs.',
             overloadTitle: "SYSTEM UNLOCKED: OVERLOAD",
-            overloadDesc: "The final heat bar (901-1000%) is now open!\nZone Color: DARK RED.\nHeat Gain: 50%.\nScore Bonus: +100% Multiplier.\nWARNING: Reaching 1000% triggers OVER HEAT (0 Heat reset)!",
+            overloadDesc: "The final heat bar (901-1000%) is now open!\nZone Color: DARK RED.\nHeat Gain: 50%.\nDamage Bonus: +100% Multiplier.\nWARNING: Reaching 1000% triggers OVER HEAT (0 Heat reset)!",
             starMapIntroTitle: "RESEARCH SYSTEMS ONLINE",
             starMapIntroDesc: "Welcome to the Research Grid.\n\nUnlock the [DATA EXTRACTOR] node to begin collecting research data from combat.\n\n(Select the flashing Center Node to unlock it!)",
             dataExtractorInitTitle: "DATA COLLECTION MODULE INIT",
-            dataExtractorInitDesc: "Data Extraction Algorithm Online.\n\n[BLUE DATA] is now generated from combat data.\n\nPerform skilled maneuvers to generate Research Data.\n\n(Data is processed and awarded at the START of the Settlement phase based on your Score.)"
+            dataExtractorInitDesc: "Data Extraction Algorithm Online.\n\n[BLUE DATA] is now generated from combat data.\n\nPerform skilled maneuvers to generate Research Data.\n\n(Data is processed and awarded at the START of the Settlement phase based on your Performance.)"
         }
     },
     starmapNodes: {
@@ -230,7 +231,7 @@ export const en: Translations = {
         unlock_gear_5: { title: "High Gear II", desc: "Unlock Gear 5 (Overdrive)" },
 
         // Heat
-        heat_1: { title: "Provide HEAT I", desc: "Heat Decay +10%" }, // Legacy name?
+        heat_1: { title: "Warmer I", desc: "Heat Decay +10%" }, // Legacy name?
         heat_decay_2: { title: "Heat Guard II", desc: "Heat Decay -1/s" },
         heat_decay_3: { title: "Heat Guard III", desc: "Heat Decay -1/s" },
         heat_decay_4: { title: "Heat Guard IV", desc: "Heat Decay -1/s" },
@@ -242,9 +243,9 @@ export const en: Translations = {
         heat_maintain_4: { title: "Stabilizer IV", desc: "Heat Hold +0.5s" },
         heat_maintain_5: { title: "Stabilizer V", desc: "Heat Hold +0.5s" },
 
-        heat_capacity_1: { title: "Heat Sink I", desc: "Max Heat +100%" },
-        heat_capacity_2: { title: "Heat Sink II", desc: "Max Heat +100%" },
-        heat_capacity_3: { title: "Heat Sink III", desc: "Max Heat +100%" },
+        heat_capacity_1: { title: "HEAT Gauge EXTEND I", desc: "Max Heat +100%" },
+        heat_capacity_2: { title: "HEAT Gauge EXTEND II", desc: "Max Heat +100%" },
+        heat_capacity_3: { title: "HEAT Gauge EXTEND III", desc: "Max Heat +100%" },
 
         heat_multiplier_1: { title: "Score Booster I", desc: "Multiplier Gain +10%" },
         heat_multiplier_2: { title: "Score Booster II", desc: "Multiplier Gain +10%" },
@@ -263,32 +264,32 @@ export const en: Translations = {
         graze_range_2: { title: "Sensors II", desc: "Graze Range +5" },
         graze_range_3: { title: "Sensors III", desc: "Graze Range +5" },
 
-        graze_score_1: { title: "Data Miner", desc: "Graze Score +50" },
-        graze_score_2: { title: "Data Miner II", desc: "Graze Score +100" },
-        graze_score_3: { title: "Data Miner III", desc: "Graze Score +500" },
-        graze_score_4: { title: "Data Miner IV", desc: "Graze Score +1000" },
-        graze_score_5: { title: "Data Miner V", desc: "Graze Score +5000" },
+        graze_score_1: { title: "Graze shot DMG I", desc: "Graze Score +50" },
+        graze_score_2: { title: "Graze shot DMG II", desc: "Graze Score +100" },
+        graze_score_3: { title: "Graze shot DMG III", desc: "Graze Score +500" },
+        graze_score_4: { title: "Graze shot DMG IV", desc: "Graze Score +1000" },
+        graze_score_5: { title: "Graze shot DMG V", desc: "Graze Score +5000" },
 
-        graze_heat_1: { title: "Thermal Syphon", desc: "Graze Heat +5" },
-        graze_heat_2: { title: "Syphon II", desc: "Graze Heat +5" },
-        graze_heat_3: { title: "Syphon III", desc: "Graze Heat +5" },
-        graze_heat_4: { title: "Syphon IV", desc: "Graze Heat +5" },
-        graze_heat_5: { title: "Syphon V", desc: "Graze Heat +5" },
+        graze_heat_1: { title: "HEATER I", desc: "Graze Heat +5" },
+        graze_heat_2: { title: "HEATER II", desc: "Graze Heat +5" },
+        graze_heat_3: { title: "HEATER III", desc: "Graze Heat +5" },
+        graze_heat_4: { title: "HEATER IV", desc: "Graze Heat +5" },
+        graze_heat_5: { title: "HEATER V", desc: "Graze Heat +5" },
 
-        score_rate_1: { title: "Survivor I", desc: "Survival Score +5/0.1s" },
-        score_rate_2: { title: "Survivor II", desc: "Sec Score +10" },
-        score_rate_3: { title: "Survivor III", desc: "Sec Score +50" },
-        score_rate_4: { title: "Survivor IV", desc: "Sec Score +100" },
-        score_rate_5: { title: "Survivor V", desc: "Sec Score +500" },
+        score_rate_1: { title: "Time Shot DMG I", desc: "Survival Score +5/0.1s" },
+        score_rate_2: { title: "Time Shot DMG II", desc: "Sec Score +10" },
+        score_rate_3: { title: "Time Shot DMG III", desc: "Sec Score +50" },
+        score_rate_4: { title: "Time Shot DMG IV", desc: "Sec Score +100" },
+        score_rate_5: { title: "Time Shot DMG V", desc: "Sec Score +500" },
 
         // Plasma Upgrades
-        plasma_radius_1: { title: "Wide Beam I", desc: "Plasma Radius +25" },
-        plasma_radius_2: { title: "Wide Beam II", desc: "Plasma Radius +50" },
-        plasma_radius_3: { title: "Wide Beam III", desc: "Plasma Radius +50" },
+        plasma_radius_1: { title: "Gigantic Plasma I", desc: "Plasma Radius +25" },
+        plasma_radius_2: { title: "Gigantic Plasma II", desc: "Plasma Radius +50" },
+        plasma_radius_3: { title: "Gigantic Plasma III", desc: "Plasma Radius +50" },
 
-        plasma_duration_1: { title: "Lingering Field I", desc: "Plasma Time +250ms" },
-        plasma_duration_2: { title: "Lingering Field II", desc: "Plasma Time +250ms" },
-        plasma_duration_3: { title: "Lingering Field III", desc: "Plasma Time +250ms" },
+        plasma_duration_1: { title: "Stasic Field I", desc: "Plasma Time +250ms" },
+        plasma_duration_2: { title: "Stasic Field II", desc: "Plasma Time +250ms" },
+        plasma_duration_3: { title: "Stasic Field III", desc: "Plasma Time +250ms" },
 
         plasma_cost_1: { title: "Efficient Core I", desc: "Plasma Cost -10" },
         plasma_cost_2: { title: "Efficient Core II", desc: "Plasma Cost -10" },
@@ -308,8 +309,8 @@ export const en: Translations = {
         freeze_cooldown_3: { title: "Rapid Cool III", desc: "Cooldown -1s (Min 3s)" },
 
         // Ice & Fire Upgrades
-        ice_fire_heat_1: { title: "Thermal Syphon I", desc: "Ice Fire Heat +10%" },
-        ice_fire_heat_2: { title: "Thermal Syphon II", desc: "Ice Fire Heat +10%" },
+        ice_fire_heat_1: { title: "HEATER I", desc: "Ice Fire Heat +10%" },
+        ice_fire_heat_2: { title: "HEATER II", desc: "Ice Fire Heat +10%" },
         ice_fire_score_1: { title: "Frost Bytes I", desc: "Ice Fire Score +0.2x" },
         ice_fire_score_2: { title: "Frost Bytes II", desc: "Ice Fire Score +0.4x" },
 
