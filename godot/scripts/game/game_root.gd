@@ -1172,10 +1172,11 @@ func _refresh_labels() -> void:
 	($HUD/Root/HeatLabel as Label).text = LanguageManager.t("hud.heat")
 	($HUD/Root/BossLabel as Label).text = "BOSS"
 	($PauseLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.paused")
-	($PauseLayer/Panel/VBox/ResumeBtn as Button).text = LanguageManager.t("menu.back")
+	($PauseLayer/Panel/VBox/ResumeBtn as Button).text = LanguageManager.t("pause.resume")
+	($PauseLayer/Panel/VBox/RestartBtn as Button).text = LanguageManager.t("pause.restart")
+	($PauseLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("pause.exit")
 	if _combat_hud:
 		_combat_hud.refresh_labels()
-	($PauseLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("game.menu")
 	($GameOverLayer/Panel/VBox/RetryBtn as Button).text = LanguageManager.t("game.retry")
 	($GameOverLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("game.menu")
 
@@ -1186,10 +1187,62 @@ func _on_resume() -> void:
 	MusicController.pause_music(false)
 
 
+func _on_restart_pressed() -> void:
+	_show_pause_confirm(
+		LanguageManager.t("pause.restart_confirm"),
+		LanguageManager.t("pause.restart_message"),
+		LanguageManager.t("pause.restart"),
+		_do_restart
+	)
+
+
 func _on_menu() -> void:
+	# Pause exit asks for confirmation (Phaser PauseMenu); game-over exits immediately.
+	if pause_layer.visible and GameState.is_paused:
+		_show_pause_confirm(
+			LanguageManager.t("pause.exit_confirm"),
+			LanguageManager.t("pause.exit_message"),
+			LanguageManager.t("pause.exit"),
+			_do_exit_to_menu
+		)
+		return
+	_do_exit_to_menu()
+
+
+func _do_restart() -> void:
 	GameState.is_paused = false
+	pause_layer.visible = false
+	MusicController.pause_music(false)
+	get_tree().reload_current_scene()
+
+
+func _do_exit_to_menu() -> void:
+	GameState.is_paused = false
+	pause_layer.visible = false
 	MusicController.stop()
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+func _show_pause_confirm(title: String, message: String, confirm_label: String, on_ok: Callable) -> void:
+	# Replace any prior dialog so smoke / rapid clicks stay clean.
+	var existing := pause_layer.get_node_or_null("PauseConfirm")
+	if existing:
+		existing.queue_free()
+	var dlg := ConfirmationDialog.new()
+	dlg.name = "PauseConfirm"
+	dlg.title = title
+	dlg.dialog_text = message
+	dlg.ok_button_text = confirm_label
+	dlg.cancel_button_text = LanguageManager.t("menu.cancel")
+	dlg.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_layer.add_child(dlg)
+	dlg.confirmed.connect(func():
+		dlg.queue_free()
+		on_ok.call()
+	)
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.close_requested.connect(dlg.queue_free)
+	dlg.popup_centered()
 
 
 func _on_retry() -> void:

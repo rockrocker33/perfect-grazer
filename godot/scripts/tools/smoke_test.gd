@@ -708,6 +708,43 @@ func _run() -> void:
 	root.set_process(true)
 	print("[smoke] flash combo cue OK ring_r=", ring_r)
 
+	# Pause menu: Restart + Exit confirmation dialogs (Phaser PauseMenu).
+	root.call("_refresh_labels")
+	var restart_btn = root.get_node_or_null("PauseLayer/Panel/VBox/RestartBtn")
+	if restart_btn == null:
+		printerr("[smoke] pause RestartBtn missing")
+		quit(1)
+		return
+	var gs_pause: Node = get_root().get_node("GameState")
+	gs_pause.set("is_paused", true)
+	root.get("pause_layer").visible = true
+	root.call("_on_restart_pressed")
+	await process_frame
+	var restart_dlg = root.get_node_or_null("PauseLayer/PauseConfirm")
+	if restart_dlg == null:
+		printerr("[smoke] pause restart confirm missing")
+		quit(1)
+		return
+	if str(restart_dlg.dialog_text).find("遺失") < 0 and str(restart_dlg.dialog_text).find("lost") < 0 and str(restart_dlg.dialog_text).find("失わ") < 0:
+		printerr("[smoke] pause restart message bad: ", restart_dlg.dialog_text)
+		quit(1)
+		return
+	restart_dlg.call("hide")
+	restart_dlg.queue_free()
+	await process_frame
+	root.call("_on_menu")
+	await process_frame
+	var exit_dlg = root.get_node_or_null("PauseLayer/PauseConfirm")
+	if exit_dlg == null:
+		printerr("[smoke] pause exit confirm missing")
+		quit(1)
+		return
+	exit_dlg.call("hide")
+	exit_dlg.queue_free()
+	gs_pause.set("is_paused", false)
+	root.get("pause_layer").visible = false
+	print("[smoke] pause restart/exit confirm OK labels=", restart_btn.text)
+
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

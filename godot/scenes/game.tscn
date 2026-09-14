@@ -199,10 +199,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -140.0
-offset_top = -100.0
-offset_right = 140.0
-offset_bottom = 100.0
+offset_left = -160.0
+offset_top = -140.0
+offset_right = 160.0
+offset_bottom = 140.0
 
 [node name="VBox" type="VBoxContainer" parent="PauseLayer/Panel"]
 layout_mode = 2
@@ -216,11 +216,15 @@ horizontal_alignment = 1
 
 [node name="ResumeBtn" type="Button" parent="PauseLayer/Panel/VBox"]
 layout_mode = 2
-text = "BACK"
+text = "RESUME"
+
+[node name="RestartBtn" type="Button" parent="PauseLayer/Panel/VBox"]
+layout_mode = 2
+text = "RESTART"
 
 [node name="MenuBtn" type="Button" parent="PauseLayer/Panel/VBox"]
 layout_mode = 2
-text = "MENU"
+text = "EXIT"
 
 [node name="GameOverLayer" type="CanvasLayer" parent="."]
 layer = 11
@@ -262,6 +266,7 @@ layout_mode = 2
 text = "MENU"
 
 [connection signal="pressed" from="PauseLayer/Panel/VBox/ResumeBtn" to="." method="_on_resume"]
+[connection signal="pressed" from="PauseLayer/Panel/VBox/RestartBtn" to="." method="_on_restart_pressed"]
 [connection signal="pressed" from="PauseLayer/Panel/VBox/MenuBtn" to="." method="_on_menu"]
 [connection signal="pressed" from="GameOverLayer/Panel/VBox/RetryBtn" to="." method="_on_retry"]
 [connection signal="pressed" from="GameOverLayer/Panel/VBox/MenuBtn" to="." method="_on_menu"]
