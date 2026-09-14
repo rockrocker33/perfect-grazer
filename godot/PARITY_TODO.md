@@ -1,0 +1,50 @@
+# Godot ↔ Phaser parity tracker
+
+Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping a slice.
+
+## Done
+
+- [x] Core combat: Multimesh bullets, lasers, spectrum events, pattern library
+- [x] Heat / graze / overload scoring + difficulty rate caps
+- [x] Skills: Plasma (J), Flash (K), Freeze (L), Overload Buster (I)
+- [x] Plasma transfer orbs, flash meteors, Beat Flash, Ice & Fire, survival bolts
+- [x] Sniper salvos, silence punishment, manual gear
+- [x] Combat HUD, boss widget, player heat arc, EQ bars
+- [x] Flash combo cue, Flash Safety early COMBO handoff
+- [x] Pause Resume/Restart/Exit + confirms
+- [x] Heat-stage border + graze burst VFX, death burst, overload banner, shake
+- [x] Settlement panel (basic), ACH_FIRST_DEATH, start overlay, tutorials
+- [x] Star-map catalog (compact), paid upgrade confirm dialog
+- [x] Star-map / settlement / system unlock tutorials
+- [x] Settings: language, volume buses, achievements, reset save
+- [x] Plasma duration (Lingering Field) + Energy Recovery after buster
+
+## Todo — high impact
+
+- [ ] Combat / UI SFX (bus + sliders exist; need playback triggers)
+- [ ] Settlement cascading data extraction + phased reveal + Next Track
+- [ ] CROSS_SWEEP / PAD routing fidelity
+- [ ] Grazer unlock gate for graze system
+- [ ] Per-track LevelConfig (clear score / schedule / stages)
+
+## Todo — medium
+
+- [ ] Star-map visual graph (edges, icons, pan/zoom) + fuller catalog
+- [ ] Music import, carousel UI, auto BPM
+- [ ] Controls UI, fullscreen toggle, gamepad binds
+- [ ] Overload suck-in particles, richer buster juice
+- [ ] Ship visual scale tied to hitbox upgrades
+- [ ] Focus-loss pause, main-menu quit confirm
+- [ ] Matrix-rain starfield
+
+## Todo — low / tools
+
+- [ ] Level editor (Phaser-only today)
+- [ ] Procedural generate-music menu
+- [ ] Menu nav SFX polish
+
+## Verify
+
+```bash
+godot --headless --path godot -s res://scripts/tools/smoke_test.gd
+```

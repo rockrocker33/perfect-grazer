@@ -1117,6 +1117,74 @@ func _run() -> void:
 		return
 	print("[smoke] star map confirm upgrade OK spent=", blue_before - blue_after)
 
+	# Plasma duration upgrades + Energy Recovery after Overload Buster.
+	if absf(StatsHelper.get_plasma_duration() - 0.5) > 0.001:
+		printerr("[smoke] base plasma duration expected 0.5 got ", StatsHelper.get_plasma_duration())
+		quit(1)
+		return
+	sm.call("unlock_node", "plasma_duration", 3)
+	if absf(StatsHelper.get_plasma_duration() - 1.25) > 0.001:
+		printerr("[smoke] plasma duration Lv3 expected 1.25 got ", StatsHelper.get_plasma_duration())
+		quit(1)
+		return
+	err_sys = change_scene_to_file("res://scenes/game.tscn")
+	if err_sys != OK:
+		printerr("[smoke] failed to reload game for plasma/energy tests")
+		quit(1)
+		return
+	for _pe in 8:
+		await process_frame
+	root = current_scene
+	sm = get_root().get_node("SaveManager")
+	heat = root.get("heat")
+	player = root.get("player")
+	var vfx_pe = root.get("skill_vfx")
+	heat.call("set_heat", 500.0)
+	root.set("_plasma_cd", 0.0)
+	root.call("_cast_plasma")
+	await process_frame
+	var p_dur: float = float(vfx_pe.call("get_plasma_duration"))
+	var p_rem: float = float(vfx_pe.call("get_plasma_remaining"))
+	if absf(p_dur - 1.25) > 0.001:
+		printerr("[smoke] plasma VFX duration not applied ", p_dur)
+		quit(1)
+		return
+	if p_rem < 1.0:
+		printerr("[smoke] plasma remaining too low after cast ", p_rem)
+		quit(1)
+		return
+	print("[smoke] plasma duration OK dur=", p_dur, " rem=", p_rem)
+
+	sm.call("unlock_node", "overload_buster")
+	sm.call("unlock_node", "energy_recovery", 3)
+	if absf(StatsHelper.get_energy_recovery_rate() - 150.0) > 0.1:
+		printerr("[smoke] energy recovery Lv3 expected 150 got ", StatsHelper.get_energy_recovery_rate())
+		quit(1)
+		return
+	# Cap at 250.
+	sm.call("unlock_node", "energy_recovery", 5)
+	if absf(StatsHelper.get_energy_recovery_rate() - 250.0) > 0.1:
+		printerr("[smoke] energy recovery cap expected 250 got ", StatsHelper.get_energy_recovery_rate())
+		quit(1)
+		return
+	sm.call("unlock_node", "energy_recovery", 3)
+	heat.call("set_heat", 1000.0)
+	root.set("_game_over", false)
+	root.call("_cast_buster")
+	for _eb in 200:
+		await process_frame
+		if not bool(root.get("_buster").call("is_active")):
+			break
+	# Ensure finished callback ran.
+	for _eb2 in 10:
+		await process_frame
+	var heat_rec: float = float(heat.get("heat"))
+	if absf(heat_rec - 150.0) > 1.0:
+		printerr("[smoke] energy recovery heat expected ~150 got ", heat_rec)
+		quit(1)
+		return
+	print("[smoke] energy recovery OK heat=", heat_rec)
+
 	# Reload game for reset section.
 	err_sys = change_scene_to_file("res://scenes/game.tscn")
 	if err_sys != OK:

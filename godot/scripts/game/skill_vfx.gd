@@ -5,6 +5,7 @@ extends Node2D
 signal combo_banner_finished
 
 var _plasma_t := 0.0
+var _plasma_dur := 0.35
 var _plasma_pos := Vector2.ZERO
 var _plasma_radius := 120.0
 var _flash_t := 0.0
@@ -53,10 +54,11 @@ func _ready() -> void:
 	root.add_child(_combo_label)
 
 
-func play_plasma(at: Vector2, radius: float) -> void:
+func play_plasma(at: Vector2, radius: float, duration: float = 0.5) -> void:
 	_plasma_pos = at
 	_plasma_radius = radius
-	_plasma_t = 0.35
+	_plasma_dur = maxf(0.05, duration)
+	_plasma_t = _plasma_dur
 	_rebuild_bolts()
 	queue_redraw()
 
@@ -108,6 +110,14 @@ func clear_flash_phase() -> void:
 	_cue_invuln_left = 0.0
 	_cue_combo_left = 0.0
 	queue_redraw()
+
+
+func get_plasma_remaining() -> float:
+	return maxf(0.0, _plasma_t)
+
+
+func get_plasma_duration() -> float:
+	return _plasma_dur
 
 
 func is_plasma_playing() -> bool:
@@ -173,7 +183,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _plasma_t > 0.0:
-		var a := clampf(_plasma_t / 0.35, 0.0, 1.0)
+		var a := clampf(_plasma_t / maxf(0.05, _plasma_dur), 0.0, 1.0)
 		draw_circle(_plasma_pos, _plasma_radius, Color(0.0, 0.0, 1.0, a * 0.15))
 		draw_arc(_plasma_pos, _plasma_radius, 0.0, TAU, 48, Color(0.29, 0.0, 0.51, a * 0.85), 4.0, true)
 		draw_arc(_plasma_pos, _plasma_radius, 0.0, TAU, 48, Color(0.82, 0.0, 1.0, a), 2.0, true)

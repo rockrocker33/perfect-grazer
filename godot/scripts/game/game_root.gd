@@ -779,7 +779,7 @@ func _cast_plasma() -> void:
 	var radius := StatsHelper.get_plasma_radius()
 	var cleared := bullet_pool.clear_in_radius(player.global_position, radius)
 	if skill_vfx:
-		skill_vfx.play_plasma(player.global_position, radius)
+		skill_vfx.play_plasma(player.global_position, radius, StatsHelper.get_plasma_duration())
 	if StatsHelper.is_plasma_transfer_unlocked():
 		_spawn_plasma_orbs(cleared)
 	else:
@@ -1094,7 +1094,8 @@ func _on_buster_tick(score: float, damage: float) -> void:
 
 
 func _on_buster_finished() -> void:
-	heat.set_heat(0.0)
+	# Phaser MainScene: restore heat via Energy Recovery (level * 50, else 0).
+	heat.set_heat(StatsHelper.get_energy_recovery_rate())
 	bullet_pool.freeze_all(false)
 	if _safety <= 0.0 and _flash_left <= 0.0 and _flash_invuln_overlap <= 0.0:
 		bullet_pool.set_invulnerable(false)

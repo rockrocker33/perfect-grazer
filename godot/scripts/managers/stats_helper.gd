@@ -148,6 +148,16 @@ static func get_plasma_cooldown() -> float:
 	return maxf(1.0, 3.0 - float(lvl("plasma_cooldown")) * 1.0)
 
 
+static func get_plasma_duration() -> float:
+	## Seconds. Phaser StatsHelper.getPlasmaDuration: base 500ms + 250ms per plasma_duration level.
+	return 0.5 + float(lvl("plasma_duration")) * 0.25
+
+
+static func get_energy_recovery_rate() -> float:
+	## Heat restored after Overload Buster finishes. Phaser: level * 50 (max 250 at 5).
+	return minf(250.0, float(lvl("energy_recovery")) * 50.0)
+
+
 static func get_plasma_boss_damage_per_clear() -> float:
 	return 25.0 + float(lvl("plasma_radius")) * 10.0
 

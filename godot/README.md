@@ -27,6 +27,7 @@ godot --path godot
 - 14 patterns (spread, rain, spiral, ring, homing, bounce, wave, lotus, sweep, crossfire, galaxy, dna, prism, mandala)
 - Heat / graze / overload scoring with star-map stats (`StatsHelper`)
 - Skills: Plasma (J), Flash (K), Freeze (L) — unlocked/tuned via star map
+- Plasma duration (Lingering Field) + Energy Recovery after Overload Buster
 - Boss target + HP bar; plasma orbs / graze sparks strike the boss
 - Plasma energy convert (Gold/Gem orbs) gated by star-map transfer nodes
 - Graze counter-attack sparks (score on boss hit; freeze tints + 2× score)

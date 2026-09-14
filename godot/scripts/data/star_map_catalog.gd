@@ -35,6 +35,7 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "plasma_radius", "label": "Plasma Radius", "cost": 90, "currency": "yellow", "x": 0.42, "y": 0.18, "max": 3, "req": ["plasma_unlock"], "desc": "+25 radius / level"},
 		{"id": "plasma_cooldown", "label": "Plasma CD", "cost": 90, "currency": "yellow", "x": 0.58, "y": 0.18, "max": 2, "req": ["plasma_unlock"], "desc": "-1s cooldown / level"},
 		{"id": "plasma_cost", "label": "Plasma Cost", "cost": 100, "currency": "yellow", "x": 0.50, "y": 0.20, "max": 3, "req": ["plasma_unlock"], "desc": "-10 heat cost / level"},
+		{"id": "plasma_duration", "label": "Lingering Field", "cost": 50, "currency": "blue", "x": 0.44, "y": 0.26, "max": 3, "req": ["plasma_unlock"], "desc": "+0.25s plasma VFX / level"},
 		{"id": "plasma_transfer", "label": "Energy Convert", "cost": 160, "currency": "yellow", "x": 0.50, "y": 0.24, "max": 1, "req": ["plasma_unlock"], "desc": "Plasma clears spawn orbs that strike the boss"},
 		{"id": "plasma_score", "label": "Orb Score I", "cost": 100, "currency": "yellow", "x": 0.38, "y": 0.12, "max": 5, "req": ["plasma_transfer"], "desc": "+500 orb score / level"},
 		{"id": "plasma_score_2", "label": "Orb Score II", "cost": 140, "currency": "red", "x": 0.50, "y": 0.12, "max": 5, "req": ["plasma_score"], "desc": "+2500 orb score / level"},
@@ -73,6 +74,7 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "overload_multiplier", "label": "Overload Mult", "cost": 150, "currency": "red", "x": 0.50, "y": 0.0, "max": 5, "req": ["overload_unlock"], "desc": "+0.5 overload score / level"},
 		{"id": "overload_dampener", "label": "Overload Dampener", "cost": 140, "currency": "red", "x": 0.58, "y": 0.06, "max": 3, "req": ["overload_unlock"], "desc": "-10% overload heat gain / level"},
 		{"id": "overload_buster", "label": "Overload Buster", "cost": 300, "currency": "red", "x": 0.42, "y": 0.04, "max": 1, "req": ["overload_unlock"], "desc": "Press I at 1000+ heat to fire the mega laser"},
+		{"id": "energy_recovery", "label": "Energy Recovery", "cost": 300, "currency": "yellow", "x": 0.34, "y": 0.04, "max": 5, "req": ["overload_buster"], "desc": "+50 heat after buster / level (max 250)"},
 
 		{"id": "unlock_gear", "label": "Manual Gear", "cost": 300, "currency": "blue", "x": 0.72, "y": 0.62, "max": 1, "req": ["heat_1"], "desc": "Unlock gear shifting (2-3) with [ ] / mouse wheel"},
 		{"id": "unlock_gear_1", "label": "Low Gear", "cost": 300, "currency": "blue", "x": 0.80, "y": 0.62, "max": 1, "req": ["unlock_gear"], "desc": "Unlock gear 1 (precision)"},
