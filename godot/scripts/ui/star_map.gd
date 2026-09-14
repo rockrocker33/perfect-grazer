@@ -49,10 +49,20 @@ func _build_confirm_modal() -> void:
 	root.add_child(dim)
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -200.0
-	panel.offset_right = 200.0
-	panel.offset_top = -140.0
-	panel.offset_bottom = 140.0
+	panel.offset_left = -210.0
+	panel.offset_right = 210.0
+	panel.offset_top = -150.0
+	panel.offset_bottom = 150.0
+	var pstyle := StyleBoxFlat.new()
+	pstyle.bg_color = Color(0.05, 0.07, 0.12, 0.96)
+	pstyle.border_color = Color(0.35, 0.75, 1.0, 0.55)
+	pstyle.set_border_width_all(2)
+	pstyle.set_corner_radius_all(10)
+	pstyle.content_margin_left = 20
+	pstyle.content_margin_right = 20
+	pstyle.content_margin_top = 18
+	pstyle.content_margin_bottom = 18
+	panel.add_theme_stylebox_override("panel", pstyle)
 	root.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
