@@ -36,6 +36,13 @@ var _last_audio_at := 0.0
 var _last_punish_at := -999.0
 var _sniper_firing := false
 var _gear := 3
+var _spawn_sec_bucket := -1
+var _spawns_this_sec := 0
+var _level_clearing := false
+var _clear_bg_mult := 1.0
+var _border: Line2D
+var _border_pulse := 0.0
+var _clear_banner: Label
 
 
 func _ready() -> void:
@@ -95,17 +102,23 @@ func _ready() -> void:
 	GameState.heat_changed.connect(_on_heat_ui)
 	GameState.multipliers_changed.connect(_on_mult_ui)
 	_init_gear()
+	_setup_border()
+	_setup_clear_banner()
 
 
 func _process(delta: float) -> void:
 	if _game_over or GameState.is_paused:
 		return
+	if _level_clearing:
+		_update_border(delta)
+		return
 	_survival += delta
 	heat.update(delta)
 	_update_buster_heat()
 	player.set_overload_visuals(heat.is_overload())
-	starfield.set_speed_boost((1.0 + heat.heat / 500.0) * StatsHelper.get_gear_bg_mult(_gear))
+	starfield.set_speed_boost((1.0 + heat.heat / 500.0) * StatsHelper.get_gear_bg_mult(_gear) * _clear_bg_mult)
 	_intensity = clampf(0.25 + _survival / 90.0 + heat.heat / 2000.0, 0.25, 1.6)
+	_update_border(delta)
 
 	_plasma_cd = maxf(0.0, _plasma_cd - delta)
 	_flash_cd = maxf(0.0, _flash_cd - delta)
@@ -143,12 +156,22 @@ func _process(delta: float) -> void:
 
 
 func _on_audio(kind: StringName, intensity: float) -> void:
-	if _game_over or GameState.is_paused:
+	if _game_over or GameState.is_paused or _level_clearing:
 		return
 	_last_audio_at = _survival
+	_border_pulse = maxf(_border_pulse, clampf(intensity, 0.2, 1.0))
+	var bucket := int(floor(_survival))
+	if bucket != _spawn_sec_bucket:
+		_spawn_sec_bucket = bucket
+		_spawns_this_sec = 0
+	var cap := director.get_rate_cap(_survival)
+	if _spawns_this_sec >= cap:
+		($HUD/Root/EventLabel as Label).text = "%s  %.2f  CAP%d" % [String(kind), intensity, cap]
+		return
 	var vp := get_viewport().get_visible_rect().size
-	director.handle_event(kind, maxf(intensity, _intensity), _survival, bullet_pool, vp, get_tree(), laser_pool, player)
-	($HUD/Root/EventLabel as Label).text = "%s  %.2f" % [String(kind), intensity]
+	var spawned := director.handle_event(kind, maxf(intensity, _intensity), _survival, bullet_pool, vp, get_tree(), laser_pool, player)
+	_spawns_this_sec += spawned
+	($HUD/Root/EventLabel as Label).text = "%s  %.2f  %d/%d" % [String(kind), intensity, _spawns_this_sec, cap]
 
 
 func _on_graze(pos: Vector2) -> void:
@@ -198,7 +221,7 @@ func _beam_to_boss(from: Vector2) -> void:
 
 
 func _on_hit() -> void:
-	if _game_over or _safety > 0.0 or _flash_left > 0.0 or (_buster != null and _buster.is_active()):
+	if _game_over or _level_clearing or _safety > 0.0 or _flash_left > 0.0 or (_buster != null and _buster.is_active()):
 		return
 	_game_over = true
 	player.kill()
@@ -235,11 +258,91 @@ func _grant_currency() -> void:
 
 
 func _on_clear() -> void:
-	bullet_pool.clear_in_radius(player.global_position, 300.0)
+	if _level_clearing or _game_over:
+		return
+	_level_clearing = true
+	player.is_disabled = true
+	bullet_pool.freeze_all(true, 0.0)
 	laser_pool.clear_all()
 	bullet_pool.set_invulnerable(true)
 	laser_pool.set_invulnerable(true)
-	_safety = 1.5
+	_safety = maxf(_safety, 3.0)
+	_clear_bg_mult = 1.0
+	if _clear_banner:
+		_clear_banner.visible = true
+		_clear_banner.modulate.a = 1.0
+		_clear_banner.text = "LEVEL CLEAR"
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(self, "_clear_bg_mult", 6.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func():
+		bullet_pool.clear_all()
+		orb_pool.clear_all()
+		graze_sparks.clear_all()
+		flash_meteors.clear_all()
+		survival_bolts.clear_all()
+	)
+	tw.tween_property(self, "_clear_bg_mult", 0.2, 0.35).set_ease(Tween.EASE_OUT)
+	if _clear_banner:
+		tw.parallel().tween_property(_clear_banner, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(_finish_level_clear)
+
+
+func _finish_level_clear() -> void:
+	_clear_bg_mult = 1.0
+	_level_clearing = false
+	player.is_disabled = false
+	bullet_pool.freeze_all(false)
+	if _clear_banner:
+		_clear_banner.visible = false
+	if _safety <= 0.0 and _flash_left <= 0.0:
+		bullet_pool.set_invulnerable(false)
+		laser_pool.set_invulnerable(false)
+
+
+func _setup_border() -> void:
+	_border = Line2D.new()
+	_border.width = 4.0
+	_border.default_color = Color(0.2, 0.9, 1.0, 0.15)
+	_border.z_index = 80
+	_border.closed = true
+	add_child(_border)
+	_refresh_border_points()
+	get_viewport().size_changed.connect(_refresh_border_points)
+
+
+func _refresh_border_points() -> void:
+	if _border == null:
+		return
+	var s := get_viewport().get_visible_rect().size
+	var m := 3.0
+	_border.points = PackedVector2Array([
+		Vector2(m, m), Vector2(s.x - m, m), Vector2(s.x - m, s.y - m), Vector2(m, s.y - m)
+	])
+
+
+func _update_border(delta: float) -> void:
+	if _border == null:
+		return
+	_border_pulse = maxf(0.0, _border_pulse - delta * 1.8)
+	var p := _border_pulse
+	_border.width = 4.0 + p * 12.0
+	_border.default_color = Color(0.25 + p * 0.5, 0.85, 1.0, 0.12 + p * 0.45)
+
+
+func _setup_clear_banner() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 8
+	add_child(layer)
+	_clear_banner = Label.new()
+	_clear_banner.visible = false
+	_clear_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clear_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_clear_banner.add_theme_font_size_override("font_size", 48)
+	_clear_banner.add_theme_color_override("font_color", Color(1.0, 0.95, 0.4))
+	_clear_banner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_clear_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_clear_banner)
 
 
 func _on_boss_damaged(_amount: float, _source: StringName) -> void:

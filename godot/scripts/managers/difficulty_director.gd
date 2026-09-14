@@ -23,9 +23,31 @@ var schedule := {
 	"SNIPER": 45.0,
 }
 
+## Phaser LevelConfigStore defaults: max bullets spawned per second by survival time.
+const RATE_STAGES := [
+	{"time": 0.0, "rate_cap": 8},
+	{"time": 10.0, "rate_cap": 20},
+	{"time": 20.0, "rate_cap": 40},
+	{"time": 30.0, "rate_cap": 80},
+]
+const ENDLESS_RAMP_START := 40.0
+const ENDLESS_RAMP_RATE := 1.0
+
 
 func _enabled(pid: String, sec: float) -> bool:
 	return sec >= float(schedule.get(pid, 9999.0))
+
+
+func get_rate_cap(survival_sec: float) -> int:
+	var cap := 80
+	for stage in RATE_STAGES:
+		if survival_sec >= float(stage["time"]):
+			cap = int(stage["rate_cap"])
+		else:
+			break
+	if survival_sec > ENDLESS_RAMP_START:
+		cap += int(floor((survival_sec - ENDLESS_RAMP_START) * ENDLESS_RAMP_RATE))
+	return maxi(1, cap)
 
 
 func is_sniper_ready(sec: float) -> bool:

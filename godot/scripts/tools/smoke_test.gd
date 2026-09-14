@@ -153,5 +153,51 @@ func _run() -> void:
 		quit(1)
 		return
 
+	# Spawn rate cap: early survival allows only 8 bullets/sec.
+	pool.call("clear_all")
+	root.set("_survival", 0.5)
+	root.set("_spawn_sec_bucket", -1)
+	root.set("_spawns_this_sec", 0)
+	var cap0: int = int(root.get("director").call("get_rate_cap", 0.5))
+	var cap10: int = int(root.get("director").call("get_rate_cap", 10.0))
+	var cap45: int = int(root.get("director").call("get_rate_cap", 45.0))
+	print("[smoke] rate caps ", cap0, "/", cap10, "/", cap45)
+	if cap0 != 8 or cap10 != 20 or cap45 != 85:
+		printerr("[smoke] unexpected rate caps")
+		quit(1)
+		return
+	root.call("_on_audio", &"BEAT", 1.0)
+	var after1: int = int(pool.call("get_active_count"))
+	root.call("_on_audio", &"BEAT", 1.0)
+	var after2: int = int(pool.call("get_active_count"))
+	print("[smoke] rate-capped spawns ", after1, " -> ", after2)
+	if after1 <= 0:
+		printerr("[smoke] first beat spawned nothing")
+		quit(1)
+		return
+	if after2 != after1:
+		printerr("[smoke] rate cap failed to block second beat spawn")
+		quit(1)
+		return
+
+	# Level clear cinematic: freeze/clear and restore.
+	pool.call("fire", 100.0, 100.0, 90.0, 200.0, Color.WHITE)
+	root.call("_on_clear")
+	if not bool(root.get("_level_clearing")):
+		printerr("[smoke] level clear did not start")
+		quit(1)
+		return
+	for _c in 240:
+		await process_frame
+	if bool(root.get("_level_clearing")):
+		printerr("[smoke] level clear did not finish")
+		quit(1)
+		return
+	if int(pool.call("get_active_count")) != 0:
+		printerr("[smoke] bullets remained after level clear")
+		quit(1)
+		return
+	print("[smoke] level clear OK")
+
 	print("[smoke] OK")
 	quit(0)

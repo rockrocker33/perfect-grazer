@@ -37,6 +37,8 @@ godot --path godot
 - Sniper salvos (edge warning → cyan aim shots; BPM-scaled count/interval)
 - Silence punishment: after 12s without audio events, spam weak red homing
 - Manual Gear ([ ] / mouse wheel): star-map unlocks gears 1–5; scales move + starfield speed
+- Spawn rate cap by survival time (8→20→40→80 + endless ramp) matching Phaser difficulty stages
+- Level clear cinematic (freeze, warp starfield, full clear) + spectrum border pulse
 - Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls
