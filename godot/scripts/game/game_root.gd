@@ -152,6 +152,7 @@ func _process(delta: float) -> void:
 	heat.update(delta)
 	_update_buster_heat()
 	player.set_overload_visuals(heat.is_overload())
+	player.set_heat_visuals(heat.heat)
 	var bg := (1.0 + heat.heat / 500.0) * StatsHelper.get_gear_bg_mult(_gear) * _clear_bg_mult
 	if _freeze_stack > 0:
 		bg *= pow(StatsHelper.get_freeze_slow(), float(_freeze_stack))
@@ -1017,6 +1018,7 @@ func _cast_buster() -> void:
 	bullet_pool.clear_all()
 	_safety = maxf(_safety, 3.0)
 	player.set_overload_visuals(true)
+	player.set_heat_visuals(heat.heat)
 	_buster.start(player, boss, absorbed, StatsHelper.get_graze_score())
 	if _overload_banner:
 		_overload_banner.show_fire(2.0)
@@ -1045,6 +1047,7 @@ func _on_buster_finished() -> void:
 		bullet_pool.set_invulnerable(false)
 		laser_pool.set_invulnerable(false)
 	player.set_overload_visuals(heat.is_overload())
+	player.set_heat_visuals(heat.heat)
 
 
 
@@ -1144,6 +1147,8 @@ func _on_heat_ui(h: float) -> void:
 	($HUD/Root/HeatBar as ProgressBar).modulate = Color(1, 0.25, 0.15) if heat.is_overload() else Color(1, 1, 0.45)
 	if _combat_hud:
 		_combat_hud.set_heat(h, heat.get_max_heat())
+	if player:
+		player.set_heat_visuals(h)
 
 
 func _on_mult_ui(total: float, heat_m: float, overload_m: float) -> void:

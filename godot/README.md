@@ -46,6 +46,7 @@ godot --path godot
 - SYSTEM READY start overlay (target score + press any key)
 - Combat HUD: survival timer, segmented heat gauge, gear bars, skill CD icons
 - Boss widget: vinyl core, clear-score progress bar, floating +score, shatter on clear
+- Player heat arc: screen-aligned 135°–225° gauge (cyan→yellow→orange→magenta)
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
 - Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save

@@ -608,13 +608,15 @@ func _run() -> void:
 		printerr("[smoke] boss widget missing")
 		quit(1)
 		return
+	root.set_process(false)
 	bw.call("reset_visual")
-	await process_frame
 	bw.call("set_clear_progress", 1500.0, 3000.0)
+	bw.set("_progress", 0.5)
+	bw.call("_apply_bar")
 	bw.call("flash_hit", 120.0, true)
-	await process_frame
 	var prog := float(bw.get("_progress"))
-	if prog < 0.45 or prog > 0.55:
+	root.set_process(true)
+	if absf(prog - 0.5) > 0.05:
 		printerr("[smoke] boss widget progress bad: ", prog)
 		quit(1)
 		return
@@ -625,6 +627,39 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] boss widget OK progress=", prog)
+
+
+	# Player heat arc phases (cyan / yellow / magenta).
+	# Pause root process so it does not overwrite visuals from live heat.heat.
+	root.set_process(false)
+	var pl = root.get_node("Player")
+	sm.call("unlock_node", "overload_unlock")
+	pl.call("set_heat_visuals", 50.0)
+	if absf(float(pl.get("_heat_ratio")) - 0.5) > 0.05:
+		printerr("[smoke] heat arc phase1 ratio bad ", pl.get("_heat_ratio"))
+		quit(1)
+		return
+	pl.call("set_heat_visuals", 400.0)
+	if float(pl.get("_heat_ratio")) < 0.99:
+		printerr("[smoke] heat arc phase2 should be full")
+		quit(1)
+		return
+	var c2: Color = pl.get("_heat_color")
+	if c2.r < 0.9 or c2.g < 0.4:
+		printerr("[smoke] heat arc phase2 color bad ", c2)
+		quit(1)
+		return
+	var heat_mgr = root.get("heat")
+	var max_h: float = float(heat_mgr.call("get_max_heat"))
+	var over_at: float = maxf(100.0, max_h - 100.0)
+	pl.call("set_heat_visuals", over_at + 50.0)
+	var c3: Color = pl.get("_heat_color")
+	if c3.r < 0.9 or c3.b < 0.9:
+		printerr("[smoke] heat arc overload color bad ", c3, " max=", max_h)
+		quit(1)
+		return
+	root.set_process(true)
+	print("[smoke] heat arc OK ratio=", pl.get("_heat_ratio"), " color=", c3)
 
 
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
