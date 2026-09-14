@@ -1,5 +1,5 @@
 extends Node
-## Music playback + spectrum-driven beat events (KICK/HAT/PAD/VOCAL/FALLBACK).
+## Music playback + spectrum-driven beat events.
 
 signal audio_event(event_type: StringName, intensity: float)
 signal track_started(track_id: String)
@@ -31,7 +31,6 @@ func _ready() -> void:
 	player = AudioStreamPlayer.new()
 	player.bus = "Music"
 	add_child(player)
-	# Spectrum effect is on Music bus index 1, effect 0 (see default_bus_layout.tres)
 	var music_idx := AudioServer.get_bus_index("Music")
 	if music_idx >= 0 and AudioServer.get_bus_effect_count(music_idx) > 0:
 		_spectrum = AudioServer.get_bus_effect_instance(music_idx, 0) as AudioEffectSpectrumAnalyzerInstance
@@ -79,7 +78,6 @@ func _process(delta: float) -> void:
 	if not is_playing or player.stream_paused:
 		return
 	_analyze_spectrum()
-	# Beat clock fallback for visual pulse even if spectrum is quiet
 	_beat_accum += delta
 	var beat_sec := 60.0 / maxf(bpm, 1.0)
 	if _beat_accum >= beat_sec:
@@ -91,7 +89,6 @@ func _analyze_spectrum() -> void:
 	if _spectrum == null:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
-	# Magnitudes are linear; convert roughly to dB-like thresholds
 	var kick_m := _band(20.0, 120.0)
 	var pad_m := _band(200.0, 500.0)
 	var vocal_m := _band(700.0, 2000.0)

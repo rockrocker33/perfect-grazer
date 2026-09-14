@@ -10,8 +10,13 @@ var settings := {
 	"language": "zh",
 }
 
-var starmap_unlocked: Dictionary = {"data_extractor": 1, "graze_1": 0, "heat_1": 0}
-var currency := {"blue": 0, "yellow": 0, "red": 0, "score": 0}
+var starmap_unlocked: Dictionary = {
+	"data_extractor": 1,
+	"plasma_unlock": 1,
+	"graze_1": 0,
+	"heat_1": 0,
+}
+var currency := {"blue": 200, "yellow": 0, "red": 0, "score": 0}
 
 
 func _ready() -> void:
@@ -34,6 +39,11 @@ func load_save() -> void:
 		starmap_unlocked = data.starmap_unlocked
 	if data.has("currency"):
 		currency.merge(data.currency, true)
+	# Ensure MVP defaults always present.
+	if int(starmap_unlocked.get("data_extractor", 0)) <= 0:
+		starmap_unlocked["data_extractor"] = 1
+	if int(starmap_unlocked.get("plasma_unlock", 0)) <= 0:
+		starmap_unlocked["plasma_unlock"] = 1
 
 
 func save() -> void:

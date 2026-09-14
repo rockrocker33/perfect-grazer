@@ -1,0 +1,54 @@
+class_name StarMapCatalog
+extends RefCounted
+## Compact star-map node catalog for the Godot port.
+
+
+static func nodes() -> Array[Dictionary]:
+	return [
+		{"id": "data_extractor", "label": "Data Extractor", "cost": 0, "currency": "blue", "x": 0.50, "y": 0.52, "max": 1, "req": [], "desc": "Enable blue data from score"},
+		{"id": "data_extractor_yellow", "label": "Yellow Data", "cost": 200, "currency": "blue", "x": 0.58, "y": 0.58, "max": 1, "req": ["data_extractor"], "desc": "Enable yellow data conversion"},
+		{"id": "data_extractor_red", "label": "Red Data", "cost": 200, "currency": "yellow", "x": 0.42, "y": 0.58, "max": 1, "req": ["data_extractor_yellow"], "desc": "Enable red data conversion"},
+		{"id": "extraction_efficiency", "label": "Blue Efficiency", "cost": 60, "currency": "blue", "x": 0.50, "y": 0.66, "max": 5, "req": ["data_extractor"], "desc": "-10% blue rate / level"},
+		{"id": "extraction_efficiency_yellow", "label": "Yellow Efficiency", "cost": 90, "currency": "yellow", "x": 0.62, "y": 0.68, "max": 5, "req": ["data_extractor_yellow"], "desc": "-10% yellow rate / level"},
+		{"id": "extraction_efficiency_red", "label": "Red Efficiency", "cost": 110, "currency": "red", "x": 0.38, "y": 0.68, "max": 5, "req": ["data_extractor_red"], "desc": "-10% red rate / level"},
+
+		{"id": "graze_1", "label": "Sensors I", "cost": 40, "currency": "blue", "x": 0.32, "y": 0.38, "max": 1, "req": ["data_extractor"], "desc": "+5 graze radius"},
+		{"id": "graze_range", "label": "Sensors II", "cost": 80, "currency": "blue", "x": 0.20, "y": 0.28, "max": 5, "req": ["graze_1"], "desc": "+5 radius / level"},
+		{"id": "graze_heat", "label": "Graze Heat", "cost": 70, "currency": "blue", "x": 0.28, "y": 0.48, "max": 5, "req": ["graze_1"], "desc": "+5 heat / graze / level"},
+		{"id": "graze_score", "label": "Graze Score", "cost": 70, "currency": "blue", "x": 0.28, "y": 0.60, "max": 5, "req": ["graze_1"], "desc": "+50 score / graze / level"},
+		{"id": "score_rate", "label": "Survival Score", "cost": 80, "currency": "blue", "x": 0.18, "y": 0.42, "max": 5, "req": ["graze_1"], "desc": "+50 survival score / sec / level"},
+		{"id": "size_reduction", "label": "Hitbox Cut", "cost": 120, "currency": "yellow", "x": 0.18, "y": 0.55, "max": 3, "req": ["graze_1"], "desc": "-1 hitbox / level"},
+
+		{"id": "heat_1", "label": "Heat Decay I", "cost": 40, "currency": "blue", "x": 0.68, "y": 0.38, "max": 1, "req": ["data_extractor"], "desc": "-1 heat decay"},
+		{"id": "heat_decay", "label": "Heat Decay II", "cost": 80, "currency": "blue", "x": 0.80, "y": 0.28, "max": 5, "req": ["heat_1"], "desc": "-1 decay / level"},
+		{"id": "heat_capacity", "label": "Heat Capacity", "cost": 100, "currency": "yellow", "x": 0.82, "y": 0.42, "max": 5, "req": ["heat_1"], "desc": "+100 max heat / level"},
+		{"id": "heat_multiplier", "label": "Heat Mult", "cost": 120, "currency": "yellow", "x": 0.82, "y": 0.54, "max": 5, "req": ["heat_1"], "desc": "+0.1 mult gain / level"},
+		{"id": "heat_maintain", "label": "Heat Hold", "cost": 90, "currency": "yellow", "x": 0.74, "y": 0.48, "max": 5, "req": ["heat_1"], "desc": "+0.5s maintain / level"},
+
+		{"id": "plasma_unlock", "label": "Plasma Unlock", "cost": 150, "currency": "blue", "x": 0.50, "y": 0.30, "max": 1, "req": ["data_extractor"], "desc": "Enable J Plasma"},
+		{"id": "plasma_radius", "label": "Plasma Radius", "cost": 90, "currency": "yellow", "x": 0.42, "y": 0.18, "max": 3, "req": ["plasma_unlock"], "desc": "+25 radius / level"},
+		{"id": "plasma_cooldown", "label": "Plasma CD", "cost": 90, "currency": "yellow", "x": 0.58, "y": 0.18, "max": 2, "req": ["plasma_unlock"], "desc": "-1s cooldown / level"},
+		{"id": "plasma_cost", "label": "Plasma Cost", "cost": 100, "currency": "yellow", "x": 0.50, "y": 0.20, "max": 3, "req": ["plasma_unlock"], "desc": "-10 heat cost / level"},
+
+		{"id": "flash_unlock", "label": "Flash Unlock", "cost": 180, "currency": "yellow", "x": 0.36, "y": 0.78, "max": 1, "req": ["plasma_unlock"], "desc": "Enable K Flash"},
+		{"id": "flash_duration", "label": "Flash Duration", "cost": 100, "currency": "yellow", "x": 0.26, "y": 0.88, "max": 3, "req": ["flash_unlock"], "desc": "+0.1s invuln / level"},
+		{"id": "flash_cooldown", "label": "Flash CD", "cost": 100, "currency": "yellow", "x": 0.40, "y": 0.90, "max": 3, "req": ["flash_unlock"], "desc": "-0.5s cooldown / level"},
+		{"id": "flash_cost", "label": "Flash Cost", "cost": 110, "currency": "yellow", "x": 0.32, "y": 0.86, "max": 3, "req": ["flash_unlock"], "desc": "-5 heat cost / level"},
+
+		{"id": "freeze_unlock", "label": "Freeze Unlock", "cost": 200, "currency": "yellow", "x": 0.64, "y": 0.78, "max": 1, "req": ["plasma_unlock"], "desc": "Enable L Freeze"},
+		{"id": "freeze_duration", "label": "Freeze Duration", "cost": 110, "currency": "red", "x": 0.74, "y": 0.88, "max": 3, "req": ["freeze_unlock"], "desc": "+1s freeze / level"},
+		{"id": "freeze_cooldown", "label": "Freeze CD", "cost": 110, "currency": "red", "x": 0.60, "y": 0.90, "max": 3, "req": ["freeze_unlock"], "desc": "-1s cooldown / level"},
+		{"id": "freeze_slow", "label": "Deep Freeze", "cost": 130, "currency": "red", "x": 0.70, "y": 0.72, "max": 3, "req": ["freeze_unlock"], "desc": "Stronger bullet slow"},
+		{"id": "freeze_heat", "label": "Freeze Cost", "cost": 120, "currency": "red", "x": 0.66, "y": 0.84, "max": 3, "req": ["freeze_unlock"], "desc": "-10 heat cost / level"},
+
+		{"id": "overload_unlock", "label": "Overload", "cost": 250, "currency": "red", "x": 0.50, "y": 0.08, "max": 1, "req": ["heat_capacity"], "desc": "+100 max heat, overload bonus"},
+		{"id": "overload_multiplier", "label": "Overload Mult", "cost": 150, "currency": "red", "x": 0.50, "y": 0.0, "max": 5, "req": ["overload_unlock"], "desc": "+0.5 overload score / level"},
+		{"id": "overload_dampener", "label": "Overload Dampener", "cost": 140, "currency": "red", "x": 0.58, "y": 0.06, "max": 3, "req": ["overload_unlock"], "desc": "-10% overload heat gain / level"},
+	]
+
+
+static func by_id(id: String) -> Dictionary:
+	for n in nodes():
+		if str(n.get("id", "")) == id:
+			return n
+	return {}

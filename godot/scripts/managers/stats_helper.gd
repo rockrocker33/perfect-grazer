@@ -1,34 +1,187 @@
 class_name StatsHelper
 extends RefCounted
+## Star-map driven stats (aligned with Phaser StatsHelper; compact Godot node IDs).
+
+
+static func lvl(id: String) -> int:
+	return SaveManager.get_node_level(id)
+
+
+static func unlocked(id: String) -> bool:
+	return SaveManager.is_node_unlocked(id)
 
 
 static func get_player_speed() -> float:
 	return 400.0
 
 
+static func get_player_hitbox() -> float:
+	var size := 4.0
+	size -= float(lvl("size_reduction"))
+	return maxf(1.0, size)
+
+
 static func get_graze_radius() -> float:
 	var r := 30.0
-	if SaveManager.is_node_unlocked("graze_1"):
+	if unlocked("graze_1"):
 		r += 5.0
-	r += float(SaveManager.get_node_level("graze_range")) * 5.0
+	r += float(lvl("graze_range")) * 5.0
 	return r
 
 
 static func get_heat_decay() -> float:
 	var d := 10.0
-	if SaveManager.is_node_unlocked("heat_1"):
+	if unlocked("heat_1"):
 		d -= 1.0
-	d -= float(SaveManager.get_node_level("heat_decay"))
+	d -= float(lvl("heat_decay"))
 	return maxf(0.0, d)
 
 
+static func get_heat_maintain_sec() -> float:
+	return 1.0 + float(lvl("heat_maintain")) * 0.5
+
+
 static func get_max_heat() -> float:
-	return 1000.0
+	if not unlocked("heat_1") and not unlocked("heat_capacity") and not unlocked("overload_unlock"):
+		# Heat system available from the start in Godot MVP (matches playable Phaser defaults).
+		pass
+	var mx := 1000.0
+	mx += float(lvl("heat_capacity")) * 100.0
+	if unlocked("overload_unlock"):
+		mx += 100.0
+	return mx
+
+
+static func get_overload_threshold() -> float:
+	return maxf(100.0, get_max_heat() - 100.0)
+
+
+static func get_overload_heat_gain_mult() -> float:
+	var mult := 0.5
+	var reduction := float(lvl("overload_dampener")) * 0.1
+	reduction = minf(1.0, reduction)
+	return maxf(0.0, mult * (1.0 - reduction))
 
 
 static func get_graze_heat() -> float:
-	return 8.0 + float(SaveManager.get_node_level("graze_heat"))
+	return 10.0 + float(lvl("graze_heat")) * 5.0
 
 
 static func get_graze_score() -> float:
-	return 10.0 + float(SaveManager.get_node_level("graze_score")) * 2.0
+	var reward := 100.0
+	reward += float(lvl("graze_score")) * 50.0
+	return reward
+
+
+static func get_survival_score_rate() -> float:
+	## Score awarded every second.
+	return 100.0 + float(lvl("score_rate")) * 50.0
+
+
+static func get_heat_level_multiplier_gain() -> float:
+	return 0.1 + float(lvl("heat_multiplier")) * 0.1
+
+
+static func get_overload_score_bonus() -> float:
+	return 1.0 + float(lvl("overload_multiplier")) * 0.5
+
+
+static func is_plasma_unlocked() -> bool:
+	return unlocked("plasma_unlock")
+
+
+static func is_flash_unlocked() -> bool:
+	return unlocked("flash_unlock")
+
+
+static func is_freeze_unlocked() -> bool:
+	return unlocked("freeze_unlock")
+
+
+static func is_overload_unlocked() -> bool:
+	return unlocked("overload_unlock")
+
+
+static func is_data_collection_unlocked() -> bool:
+	return unlocked("data_extractor")
+
+
+static func is_yellow_data_unlocked() -> bool:
+	return unlocked("data_extractor_yellow")
+
+
+static func is_red_data_unlocked() -> bool:
+	return unlocked("data_extractor_red")
+
+
+static func get_blue_conversion_rate() -> float:
+	## Score points needed per 1 blue.
+	var reduction := float(lvl("extraction_efficiency")) * 0.10
+	reduction = minf(0.9, reduction)
+	return floorf(100.0 * (1.0 - reduction))
+
+
+static func get_yellow_conversion_rate() -> float:
+	var reduction := float(lvl("extraction_efficiency_yellow")) * 0.10
+	reduction = minf(0.9, reduction)
+	return floorf(10000.0 * (1.0 - reduction))
+
+
+static func get_red_conversion_rate() -> float:
+	var reduction := float(lvl("extraction_efficiency_red")) * 0.10
+	reduction = minf(0.9, reduction)
+	return floorf(1000000.0 * (1.0 - reduction))
+
+
+static func get_plasma_radius() -> float:
+	var r := 125.0
+	r += float(lvl("plasma_radius")) * 25.0
+	return r
+
+
+static func get_plasma_heat_cost() -> float:
+	return maxf(10.0, 50.0 - float(lvl("plasma_cost")) * 10.0)
+
+
+static func get_plasma_cooldown() -> float:
+	## Seconds.
+	return maxf(1.0, 3.0 - float(lvl("plasma_cooldown")) * 1.0)
+
+
+static func get_plasma_boss_damage_per_clear() -> float:
+	return 25.0 + float(lvl("plasma_radius")) * 10.0
+
+
+static func get_flash_heat_cost() -> float:
+	return maxf(5.0, 30.0 - float(lvl("flash_cost")) * 5.0)
+
+
+static func get_flash_duration() -> float:
+	## Seconds.
+	return 0.5 + float(lvl("flash_duration")) * 0.1
+
+
+static func get_flash_cooldown() -> float:
+	return maxf(2.0, 4.0 - float(lvl("flash_cooldown")) * 0.5)
+
+
+static func get_freeze_heat_cost() -> float:
+	return maxf(10.0, 70.0 - float(lvl("freeze_heat")) * 10.0)
+
+
+static func get_freeze_duration() -> float:
+	## Seconds.
+	return 3.0 + float(lvl("freeze_duration")) * 1.0
+
+
+static func get_freeze_cooldown() -> float:
+	var cd := 3.0
+	cd += float(lvl("freeze_duration")) * 1.0
+	cd -= float(lvl("freeze_cooldown")) * 1.0
+	return maxf(3.0, cd)
+
+
+static func get_freeze_slow() -> float:
+	## Bullet time_scale while frozen (lower = slower). Phaser base 0.8 with -0.1/level.
+	var factor := 0.8 - float(lvl("freeze_slow")) * 0.1
+	return clampf(factor, 0.1, 1.0)

@@ -1,9 +1,10 @@
 extends Node2D
-## Main gameplay loop: music spectrum -> patterns, graze/heat, skills.
+## Main gameplay: spectrum -> patterns/lasers, graze/heat, skills, boss target.
 
 @onready var player: Player = $Player
 @onready var bullet_pool: BulletPool = $BulletPool
-@onready var hud: CanvasLayer = $HUD
+@onready var laser_pool: LaserPool = $LaserPool
+@onready var boss: BossTarget = $BossTarget
 @onready var pause_layer: CanvasLayer = $PauseLayer
 @onready var game_over_layer: CanvasLayer = $GameOverLayer
 
@@ -15,12 +16,12 @@ var _survival := 0.0
 var _intensity := 0.25
 var _game_over := false
 var _safety := 2.0
-var _survival_score_t := 0.0
 var _plasma_cd := 0.0
 var _flash_cd := 0.0
 var _freeze_cd := 0.0
 var _flash_left := 0.0
 var _freeze_left := 0.0
+var _currency_granted := false
 
 
 func _ready() -> void:
@@ -33,15 +34,25 @@ func _ready() -> void:
 	move_child(starfield, 0)
 
 	var vp := get_viewport().get_visible_rect().size
+	player.hit_radius = StatsHelper.get_player_hitbox()
+	player.graze_radius = StatsHelper.get_graze_radius()
+	player.base_speed = StatsHelper.get_player_speed()
 	player.global_position = Vector2(vp.x * 0.5, vp.y * 0.78)
+
 	bullet_pool.bind_player(player, player.hit_radius, player.graze_radius)
 	bullet_pool.player_hit.connect(_on_hit)
 	bullet_pool.bullet_grazed.connect(_on_graze)
+	laser_pool.bind_player(player, player.hit_radius)
+	laser_pool.player_hit.connect(_on_hit)
 	heat.level_clear_reached.connect(_on_clear)
+	boss.reset_hp(10000.0)
+	boss.damaged.connect(_on_boss_damaged)
 
+	($HUD/Root/HeatBar as ProgressBar).max_value = heat.get_max_heat()
 	pause_layer.visible = false
 	game_over_layer.visible = false
 	bullet_pool.set_invulnerable(true)
+	laser_pool.set_invulnerable(true)
 
 	if not MusicController.audio_event.is_connected(_on_audio):
 		MusicController.audio_event.connect(_on_audio)
@@ -51,6 +62,7 @@ func _ready() -> void:
 		MusicController.play_track(MusicController.current_track_id)
 
 	_refresh_labels()
+	_update_boss_hud()
 	LanguageManager.language_changed.connect(func(_l): _refresh_labels())
 	GameState.score_changed.connect(_on_score_ui)
 	GameState.heat_changed.connect(_on_heat_ui)
@@ -74,6 +86,7 @@ func _process(delta: float) -> void:
 		_flash_left -= delta
 		if _flash_left <= 0.0 and _safety <= 0.0:
 			bullet_pool.set_invulnerable(false)
+			laser_pool.set_invulnerable(false)
 	if _freeze_left > 0.0:
 		_freeze_left -= delta
 		if _freeze_left <= 0.0:
@@ -83,11 +96,7 @@ func _process(delta: float) -> void:
 		_safety -= delta
 		if _safety <= 0.0 and _flash_left <= 0.0:
 			bullet_pool.set_invulnerable(false)
-
-	_survival_score_t += delta
-	if _survival_score_t >= 0.25:
-		_survival_score_t = 0.0
-		heat.add_score(1.0, &"SURVIVAL")
+			laser_pool.set_invulnerable(false)
 
 	_update_skill_hud()
 
@@ -96,7 +105,7 @@ func _on_audio(kind: StringName, intensity: float) -> void:
 	if _game_over or GameState.is_paused:
 		return
 	var vp := get_viewport().get_visible_rect().size
-	director.handle_event(kind, maxf(intensity, _intensity), _survival, bullet_pool, vp, get_tree())
+	director.handle_event(kind, maxf(intensity, _intensity), _survival, bullet_pool, vp, get_tree(), laser_pool, player)
 	($HUD/Root/EventLabel as Label).text = "%s  %.2f" % [String(kind), intensity]
 
 
@@ -119,24 +128,64 @@ func _spark(pos: Vector2) -> void:
 	tw.tween_callback(s.queue_free)
 
 
+func _beam_to_boss(from: Vector2) -> void:
+	var line := Line2D.new()
+	line.width = 2.0
+	line.default_color = Color(1.0, 0.85, 0.2, 0.85)
+	line.points = PackedVector2Array([from, boss.global_position])
+	line.z_index = 25
+	add_child(line)
+	var tw := create_tween()
+	tw.tween_property(line, "modulate:a", 0.0, 0.28)
+	tw.tween_callback(line.queue_free)
+
+
 func _on_hit() -> void:
 	if _game_over or _safety > 0.0 or _flash_left > 0.0:
 		return
 	_game_over = true
 	player.kill()
 	bullet_pool.clear_all()
+	laser_pool.clear_all()
 	MusicController.pause_music(true)
 	game_over_layer.visible = true
 	($GameOverLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.over")
-	SaveManager.currency["score"] = int(SaveManager.currency.get("score", 0)) + int(heat.score)
-	SaveManager.currency["blue"] = int(SaveManager.currency.get("blue", 0)) + int(heat.score / 100.0)
+	_grant_currency()
+
+
+func _grant_currency() -> void:
+	if _currency_granted:
+		return
+	_currency_granted = true
+	var sc := int(heat.score)
+	SaveManager.currency["score"] = int(SaveManager.currency.get("score", 0)) + sc
+	if StatsHelper.is_data_collection_unlocked():
+		var blue_rate := maxf(1.0, StatsHelper.get_blue_conversion_rate())
+		SaveManager.currency["blue"] = int(SaveManager.currency.get("blue", 0)) + int(floor(float(sc) / blue_rate))
+		if StatsHelper.is_yellow_data_unlocked():
+			var y_rate := maxf(1.0, StatsHelper.get_yellow_conversion_rate())
+			SaveManager.currency["yellow"] = int(SaveManager.currency.get("yellow", 0)) + int(floor(float(sc) / y_rate))
+		if StatsHelper.is_red_data_unlocked():
+			var r_rate := maxf(1.0, StatsHelper.get_red_conversion_rate())
+			SaveManager.currency["red"] = int(SaveManager.currency.get("red", 0)) + int(floor(float(sc) / r_rate))
 	SaveManager.save()
 
 
 func _on_clear() -> void:
 	bullet_pool.clear_in_radius(player.global_position, 300.0)
+	laser_pool.clear_all()
 	bullet_pool.set_invulnerable(true)
+	laser_pool.set_invulnerable(true)
 	_safety = 1.5
+
+
+func _on_boss_damaged(_amount: float, _source: StringName) -> void:
+	_update_boss_hud()
+
+
+func _update_boss_hud() -> void:
+	($HUD/Root/BossBar as ProgressBar).value = boss.get_hp_ratio() * 100.0
+	($HUD/Root/BossValue as Label).text = "%d / %d" % [int(boss.hp), int(boss.max_hp)]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -156,28 +205,52 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _cast_plasma() -> void:
-	_plasma_cd = 3.0
-	var cleared := bullet_pool.clear_in_radius(player.global_position, 220.0)
-	heat.add_score(float(cleared.size()) * 2.0, &"PLASMA")
+	if not StatsHelper.is_plasma_unlocked():
+		return
+	var cost := StatsHelper.get_plasma_heat_cost()
+	if not heat.spend_heat(cost):
+		return
+	_plasma_cd = StatsHelper.get_plasma_cooldown()
+	var radius := StatsHelper.get_plasma_radius()
+	var cleared := bullet_pool.clear_in_radius(player.global_position, radius)
+	var dmg := float(cleared.size()) * StatsHelper.get_plasma_boss_damage_per_clear()
+	if dmg > 0.0:
+		boss.apply_damage(dmg, &"PLASMA")
+		_beam_to_boss(player.global_position)
+	heat.add_score(float(cleared.size()) * 2.0 + dmg * 0.1, &"PLASMA")
 	for p in cleared:
 		_spark(p)
 
 
 func _cast_flash() -> void:
-	_flash_cd = 5.0
-	_flash_left = 1.2
+	if not StatsHelper.is_flash_unlocked():
+		return
+	var cost := StatsHelper.get_flash_heat_cost()
+	if not heat.spend_heat(cost):
+		return
+	_flash_cd = StatsHelper.get_flash_cooldown()
+	_flash_left = StatsHelper.get_flash_duration()
 	bullet_pool.set_invulnerable(true)
+	laser_pool.set_invulnerable(true)
 
 
 func _cast_freeze() -> void:
-	_freeze_cd = 8.0
-	_freeze_left = 2.0
-	bullet_pool.freeze_all(true)
+	if not StatsHelper.is_freeze_unlocked():
+		return
+	var cost := StatsHelper.get_freeze_heat_cost()
+	if not heat.spend_heat(cost):
+		return
+	_freeze_cd = StatsHelper.get_freeze_cooldown()
+	_freeze_left = StatsHelper.get_freeze_duration()
+	bullet_pool.freeze_all(true, StatsHelper.get_freeze_slow())
 
 
 func _update_skill_hud() -> void:
-	($HUD/Root/Skills as Label).text = "J Plasma %.1f | K Flash %.1f | L Freeze %.1f | Bullets %d" % [
-		_plasma_cd, _flash_cd, _freeze_cd, bullet_pool.get_active_count()
+	var p := "J Plasma %.1f" % _plasma_cd if StatsHelper.is_plasma_unlocked() else "J locked"
+	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
+	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
+	($HUD/Root/Skills as Label).text = "%s | %s | %s | B %d L %d" % [
+		p, f, z, bullet_pool.get_active_count(), laser_pool.get_active_count()
 	]
 
 
@@ -188,7 +261,7 @@ func _on_score_ui(score: int, _s: int, graze: int) -> void:
 func _on_heat_ui(h: float) -> void:
 	($HUD/Root/HeatBar as ProgressBar).value = h
 	($HUD/Root/HeatValue as Label).text = str(int(h))
-	($HUD/Root/HeatBar as ProgressBar).modulate = Color(1, 0.25, 0.15) if h >= 900.0 else Color(1, 1, 0.45)
+	($HUD/Root/HeatBar as ProgressBar).modulate = Color(1, 0.25, 0.15) if heat.is_overload() else Color(1, 1, 0.45)
 
 
 func _on_mult_ui(total: float, _h: float, _o: float) -> void:
@@ -198,6 +271,7 @@ func _on_mult_ui(total: float, _h: float, _o: float) -> void:
 func _refresh_labels() -> void:
 	($HUD/Root/ScoreLabel as Label).text = LanguageManager.t("hud.score")
 	($HUD/Root/HeatLabel as Label).text = LanguageManager.t("hud.heat")
+	($HUD/Root/BossLabel as Label).text = "BOSS"
 	($PauseLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.paused")
 	($PauseLayer/Panel/VBox/ResumeBtn as Button).text = LanguageManager.t("menu.back")
 	($PauseLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("game.menu")

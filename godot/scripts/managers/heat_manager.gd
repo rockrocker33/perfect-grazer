@@ -4,15 +4,19 @@ extends RefCounted
 signal level_clear_reached
 
 const CLEAR_SCORE := 3000
-const MAINTAIN_MS := 1000
 
 var heat := 0.0
 var score := 0.0
 var survival_score := 0.0
 var graze_score := 0.0
+var plasma_score := 0.0
 var is_cleared := false
 var _last_heat_ms := 0
 var _decay := 10.0
+var _maintain_ms := 1000
+var _max_heat := 1000.0
+var _overload_at := 900.0
+var _survival_accrual := 0.0
 
 
 func reset() -> void:
@@ -20,18 +24,31 @@ func reset() -> void:
 	score = 0.0
 	survival_score = 0.0
 	graze_score = 0.0
+	plasma_score = 0.0
 	is_cleared = false
 	_decay = StatsHelper.get_heat_decay()
+	_maintain_ms = int(StatsHelper.get_heat_maintain_sec() * 1000.0)
+	_max_heat = StatsHelper.get_max_heat()
+	_overload_at = StatsHelper.get_overload_threshold()
+	_survival_accrual = 0.0
 	_push()
 
 
 func add_heat(amount: float) -> void:
 	_last_heat_ms = Time.get_ticks_msec()
 	var eff := amount
-	if heat >= 900.0:
-		eff *= 0.5
-	heat = minf(heat + eff, StatsHelper.get_max_heat())
+	if heat >= _overload_at:
+		eff *= StatsHelper.get_overload_heat_gain_mult()
+	heat = minf(heat + eff, _max_heat)
 	_push()
+
+
+func spend_heat(amount: float) -> bool:
+	if heat < amount:
+		return false
+	heat -= amount
+	_push()
+	return true
 
 
 func add_score(points: float, kind: StringName = &"OTHER") -> void:
@@ -39,6 +56,8 @@ func add_score(points: float, kind: StringName = &"OTHER") -> void:
 	score += final_p
 	if kind in [&"GRAZE", &"FLASH_GRAZE", &"FREEZE_GRAZE"]:
 		graze_score += final_p
+	elif kind == &"PLASMA":
+		plasma_score += final_p
 	else:
 		survival_score += final_p
 	_push()
@@ -48,17 +67,25 @@ func add_score(points: float, kind: StringName = &"OTHER") -> void:
 
 
 func update(delta: float) -> void:
-	if heat > 0.0 and Time.get_ticks_msec() - _last_heat_ms > MAINTAIN_MS:
+	_survival_accrual += delta
+	if _survival_accrual >= 1.0:
+		var ticks := floorf(_survival_accrual)
+		_survival_accrual -= ticks
+		add_score(StatsHelper.get_survival_score_rate() * ticks, &"SURVIVAL")
+	if heat > 0.0 and Time.get_ticks_msec() - _last_heat_ms > _maintain_ms:
 		heat = maxf(0.0, heat - _decay * delta)
 		_push()
 
 
 func get_heat_multiplier() -> float:
-	return 1.0 + floorf((heat + 50.0) / 100.0) * 0.1
+	var gain := StatsHelper.get_heat_level_multiplier_gain()
+	return 1.0 + floorf((heat + 50.0) / 100.0) * gain
 
 
 func get_overload_multiplier() -> float:
-	return 2.0 if heat >= 900.0 else 1.0
+	if not is_overload():
+		return 1.0
+	return 1.0 + StatsHelper.get_overload_score_bonus()
 
 
 func get_total_multiplier() -> float:
@@ -66,7 +93,11 @@ func get_total_multiplier() -> float:
 
 
 func is_overload() -> bool:
-	return heat >= 900.0
+	return StatsHelper.is_overload_unlocked() and heat >= _overload_at
+
+
+func get_max_heat() -> float:
+	return _max_heat
 
 
 func _push() -> void:

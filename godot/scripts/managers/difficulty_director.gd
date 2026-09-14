@@ -18,6 +18,8 @@ var schedule := {
 	"PRISM": 32.0,
 	"MANDALA": 50.0,
 	"CHAOTIC_RAIN": 38.0,
+	"LOCK_ON_LASER": 25.0,
+	"MULTI_LASER": 55.0,
 }
 
 
@@ -25,7 +27,16 @@ func _enabled(pid: String, sec: float) -> bool:
 	return sec >= float(schedule.get(pid, 9999.0))
 
 
-func handle_event(kind: StringName, intensity: float, survival_sec: float, pool: BulletPool, vp: Vector2, tree: SceneTree) -> int:
+func handle_event(
+	kind: StringName,
+	intensity: float,
+	survival_sec: float,
+	pool: BulletPool,
+	vp: Vector2,
+	tree: SceneTree,
+	lasers: LaserPool = null,
+	player: Node2D = null
+) -> int:
 	var spawned := 0
 	match String(kind):
 		"KICK":
@@ -38,7 +49,9 @@ func handle_event(kind: StringName, intensity: float, survival_sec: float, pool:
 			elif _enabled("BASIC", survival_sec):
 				PatternLibrary.basic_spread(pool, intensity, vp); spawned = 8
 		"HAT":
-			if _enabled("BOUNCE", survival_sec) and randf() < 0.25:
+			if lasers and player and _enabled("MULTI_LASER", survival_sec) and randf() < 0.28:
+				_fire_laser(lasers, player, vp, true); spawned = 5
+			elif _enabled("BOUNCE", survival_sec) and randf() < 0.25:
 				PatternLibrary.bounce(pool, intensity, vp); spawned = 5
 			elif _enabled("CHAOTIC_RAIN", survival_sec) and randf() < 0.3:
 				PatternLibrary.rain(pool, intensity, vp, true); spawned = 20
@@ -47,7 +60,9 @@ func handle_event(kind: StringName, intensity: float, survival_sec: float, pool:
 			elif _enabled("RAIN", survival_sec):
 				PatternLibrary.rain(pool, intensity, vp, false); spawned = 4
 		"PAD":
-			if _enabled("SPIRAL", survival_sec) and randf() < 0.4:
+			if lasers and player and _enabled("LOCK_ON_LASER", survival_sec) and randf() < 0.3:
+				_fire_laser(lasers, player, vp, false); spawned = 1
+			elif _enabled("SPIRAL", survival_sec) and randf() < 0.4:
 				PatternLibrary.spiral(pool, intensity, vp, tree); spawned = 60
 			elif _enabled("SWEEP", survival_sec) and randf() < 0.3:
 				PatternLibrary.sweep(pool, intensity, vp, tree); spawned = 60
@@ -66,3 +81,24 @@ func handle_event(kind: StringName, intensity: float, survival_sec: float, pool:
 			if _enabled("BASIC", survival_sec):
 				PatternLibrary.basic_spread(pool, intensity * 0.7, vp); spawned = 8
 	return spawned
+
+
+func _fire_laser(lasers: LaserPool, player: Node2D, vp: Vector2, multi: bool) -> void:
+	var side := randi() % 4
+	var buf := 40.0
+	var x := 0.0
+	var y := 0.0
+	match side:
+		0:
+			x = randf_range(buf, vp.x - buf); y = buf
+		1:
+			x = randf_range(buf, vp.x - buf); y = vp.y - buf
+		2:
+			x = buf; y = randf_range(buf, vp.y - buf)
+		_:
+			x = vp.x - buf; y = randf_range(buf, vp.y - buf)
+	var ang := Vector2(player.global_position.x - x, player.global_position.y - y).angle()
+	if multi:
+		lasers.fire_fan(x, y, rad_to_deg(ang), 5, 60.0, 1500.0)
+	else:
+		lasers.fire_lock_on(x, y, ang, 1500.0)
