@@ -995,8 +995,60 @@ func _run() -> void:
 	root.get("bullet_pool").call("set_invulnerable", false)
 	root.get("laser_pool").call("set_invulnerable", false)
 
-	# Re-bind sm for reset section.
-	sm = sm2
+	# Star-map system unlock tutorials (Phaser StarMap unlock popups).
+	var err_sys := change_scene_to_file("res://scenes/star_map.tscn")
+	if err_sys != OK:
+		printerr("[smoke] failed to load star map for system tutorials")
+		quit(1)
+		return
+	for _si in 8:
+		await process_frame
+	var smap2 := current_scene
+	# Dismiss any boot tutorial first.
+	var sys_tut = smap2.get("_tutorial")
+	if sys_tut != null and bool(sys_tut.call("is_active")):
+		sys_tut.call("hide_overlay")
+	smap2.call("_after_unlock", "flash_unlock", true)
+	await process_frame
+	sys_tut = smap2.get("_tutorial")
+	if sys_tut == null or not bool(sys_tut.call("is_active")):
+		printerr("[smoke] flash unlock tutorial not shown")
+		quit(1)
+		return
+	if str(sys_tut.get("_kind")) != "flash":
+		printerr("[smoke] expected flash system tutorial got ", sys_tut.get("_kind"))
+		quit(1)
+		return
+	var flash_title: String = str(sys_tut.get("_title").text) if sys_tut.get("_title") else ""
+	if flash_title.find("FLASH") < 0 and flash_title.find("閃現") < 0 and flash_title.find("フラッシュ") < 0:
+		printerr("[smoke] flash tutorial title bad: ", flash_title)
+		quit(1)
+		return
+	sys_tut.call("hide_overlay")
+	smap2.call("_after_unlock", "freeze_unlock", true)
+	await process_frame
+	if str(sys_tut.get("_kind")) != "freeze" or not bool(sys_tut.call("is_active")):
+		printerr("[smoke] freeze unlock tutorial not shown")
+		quit(1)
+		return
+	sys_tut.call("hide_overlay")
+	smap2.call("_after_unlock", "overload_unlock", true)
+	await process_frame
+	if str(sys_tut.get("_kind")) != "overload" or not bool(sys_tut.call("is_active")):
+		printerr("[smoke] overload unlock tutorial not shown")
+		quit(1)
+		return
+	print("[smoke] system unlock tutorials OK kinds=flash/freeze/overload")
+
+	# Reload game for reset section.
+	err_sys = change_scene_to_file("res://scenes/game.tscn")
+	if err_sys != OK:
+		printerr("[smoke] failed to reload game after system tutorials")
+		quit(1)
+		return
+	for _sj in 6:
+		await process_frame
+	sm = get_root().get_node("SaveManager")
 
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")

@@ -153,13 +153,13 @@ func _on_node(n: Dictionary) -> void:
 		info.text = "%s already maxed" % str(n.get("label", ""))
 		return
 	var cost := _next_cost(n, lvl)
-	var was_extractor := id == "data_extractor" and lvl <= 0
+	var first_unlock := lvl <= 0
 	if cost <= 0:
 		SaveManager.unlock_node(id, maxi(1, lvl + 1))
 		info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), maxi(1, lvl + 1)]
 		_refresh_currency()
 		await _build_nodes()
-		_after_unlock(was_extractor)
+		_after_unlock(id, first_unlock)
 		return
 	var have := int(SaveManager.currency.get(cur, 0))
 	if have < cost:
@@ -171,14 +171,33 @@ func _on_node(n: Dictionary) -> void:
 	info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), new_lvl]
 	_refresh_currency()
 	await _build_nodes()
-	_after_unlock(was_extractor)
+	_after_unlock(id, first_unlock)
 
 
-func _after_unlock(was_extractor: bool) -> void:
-	if was_extractor:
+func _after_unlock(node_id: String, first_unlock: bool) -> void:
+	if node_id == "data_extractor" and first_unlock:
 		_set_extractor_pulse(false)
 		if not SaveManager.is_tutorial_seen("dataIntroSeen"):
 			_tutorial.show_data_intro()
+			return
+	if not first_unlock:
+		return
+	# Phaser StarMap unlock tutorials (one-shot popups on first unlock).
+	match node_id:
+		"heat_1":
+			_tutorial.show_system(&"heat")
+		"plasma_unlock":
+			_tutorial.show_system(&"plasma")
+		"plasma_transfer":
+			_tutorial.show_system(&"transfer")
+		"flash_unlock":
+			_tutorial.show_system(&"flash")
+		"freeze_unlock":
+			_tutorial.show_system(&"freeze")
+		"unlock_gear":
+			_tutorial.show_system(&"gear")
+		"overload_unlock":
+			_tutorial.show_system(&"overload")
 
 
 func _on_back() -> void:

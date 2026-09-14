@@ -92,6 +92,12 @@ func show_settlement_guide() -> void:
 	_show(&"settlement", LanguageManager.t("tutorial.settlement.title"), LanguageManager.t("tutorial.settlement.body"), LanguageManager.t("tutorial.acknowledge"))
 
 
+func show_system(system_id: StringName) -> void:
+	# Phaser StarMap unlock popups (heat / plasma / flash / freeze / gear / overload / transfer).
+	var key := String(system_id)
+	_show(system_id, LanguageManager.t("tutorial.sys.%s.title" % key), LanguageManager.t("tutorial.sys.%s.body" % key), LanguageManager.t("tutorial.acknowledge"))
+
+
 func _show(kind: StringName, title: String, body: String, hint: String) -> void:
 	_kind = kind
 	_title.text = title
