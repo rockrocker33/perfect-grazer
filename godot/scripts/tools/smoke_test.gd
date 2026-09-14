@@ -745,6 +745,70 @@ func _run() -> void:
 	root.get("pause_layer").visible = false
 	print("[smoke] pause restart/exit confirm OK labels=", restart_btn.text)
 
+	# Heat-stage border colors (Phaser MainScene cyan→green→yellow→orange→magenta).
+	var border_line = root.get("_border")
+	if border_line == null:
+		printerr("[smoke] border Line2D missing")
+		quit(1)
+		return
+	root.set_process(false)
+	var heat_b = root.get("heat")
+	heat_b.call("set_heat", 50.0)
+	var c_low: Color = root.call("border_color_for_heat", 50.0)
+	if c_low.b < 0.9 or c_low.r > 0.2:
+		printerr("[smoke] border low-heat should be cyan ", c_low)
+		quit(1)
+		return
+	var c_g: Color = root.call("border_color_for_heat", 250.0)
+	if c_g.g < 0.9 or c_g.r > 0.2:
+		printerr("[smoke] border mid-heat should be green ", c_g)
+		quit(1)
+		return
+	var c_y: Color = root.call("border_color_for_heat", 600.0)
+	if c_y.r < 0.9 or c_y.g < 0.9 or c_y.b > 0.2:
+		printerr("[smoke] border high-heat should be yellow ", c_y)
+		quit(1)
+		return
+	var c_o: Color = root.call("border_color_for_heat", 850.0)
+	if c_o.r < 0.9 or c_o.g < 0.4 or c_o.g > 0.7:
+		printerr("[smoke] border very-high should be orange ", c_o)
+		quit(1)
+		return
+	var c_m: Color = root.call("border_color_for_heat", 950.0)
+	if c_m.r < 0.9 or c_m.b < 0.9 or c_m.g > 0.2:
+		printerr("[smoke] border overload should be magenta ", c_m)
+		quit(1)
+		return
+	heat_b.call("set_heat", 950.0)
+	root.set("_border_pulse", 1.0)
+	root.call("_update_border", 0.0)
+	var applied: Color = border_line.default_color
+	if absf(applied.r - c_m.r) > 0.05 or absf(applied.b - c_m.b) > 0.05:
+		printerr("[smoke] border color not applied ", applied, " want ", c_m)
+		quit(1)
+		return
+	print("[smoke] heat border colors OK magenta=", applied)
+
+	# Graze burst VFX (Phaser grazeCore + grazeParticles).
+	var kids0 := root.get_child_count()
+	root.call("_spark", Vector2(640, 360), 18)
+	await process_frame
+	var found_burst := false
+	for c in root.get_children():
+		if c is Node2D and c.get_script() != null and str(c.get_script().resource_path).ends_with("graze_burst.gd"):
+			found_burst = true
+			if int(c.get("_intensity")) < 12:
+				printerr("[smoke] graze burst intensity too low")
+				quit(1)
+				return
+			break
+	if not found_burst:
+		printerr("[smoke] graze burst not spawned kids=", root.get_child_count(), " was=", kids0)
+		quit(1)
+		return
+	root.set_process(true)
+	print("[smoke] graze burst VFX OK")
+
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

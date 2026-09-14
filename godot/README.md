@@ -49,6 +49,8 @@ godot --path godot
 - Player heat arc: screen-aligned 135°–225° gauge (cyan→yellow→orange→magenta)
 - Flash combo window cue: pale-yellow shrink ring (last 0.25s invuln) → pulsing yellow orb
 - Pause menu: Resume / Restart / Exit with confirm dialogs (Phaser PauseMenu)
+- Heat-stage screen border: cyan→green→yellow→orange→magenta + BPM pulse
+- Graze burst VFX: white-hot core flash + gold/orange particle shower
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
 - Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save

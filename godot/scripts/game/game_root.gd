@@ -30,6 +30,7 @@ var _freeze_remainings: Array[float] = []
 var _freeze_overlay: ColorRect
 var _currency_granted := false
 var _last_graze_spark_ms := 0
+var _last_graze_vfx_ms := 0
 var _flash_combo := 0
 var _combo_window_left := 0.0
 var _buster: OverloadBuster
@@ -240,6 +241,7 @@ func _on_graze(pos: Vector2) -> void:
 	var heat_gain := StatsHelper.get_graze_heat()
 	var score := StatsHelper.get_graze_score()
 	var spark_mode := GrazeSparkPool.Mode.NORMAL
+	var vfx_intensity := 12
 	if _freeze_stack > 0:
 		score *= 2.0
 		spark_mode = GrazeSparkPool.Mode.ICE
@@ -247,8 +249,9 @@ func _on_graze(pos: Vector2) -> void:
 			heat_gain *= StatsHelper.get_ice_and_fire_heat_bonus()
 			score *= StatsHelper.get_ice_and_fire_score_multiplier()
 			spark_mode = GrazeSparkPool.Mode.FIRE
+			vfx_intensity = 36
 	heat.add_heat(heat_gain)
-	_spark(pos)
+	_spark(pos, vfx_intensity)
 	var now := Time.get_ticks_msec()
 	if now - _last_graze_spark_ms < 30:
 		_maybe_show_graze_tutorial()
@@ -258,17 +261,15 @@ func _on_graze(pos: Vector2) -> void:
 	_maybe_show_graze_tutorial()
 
 
-func _spark(pos: Vector2) -> void:
-	var s := Polygon2D.new()
-	s.color = Color(1, 1, 0.35, 0.9)
-	s.polygon = PackedVector2Array([Vector2(0, -4), Vector2(3, 0), Vector2(0, 4), Vector2(-3, 0)])
-	s.global_position = pos
-	s.z_index = 30
-	add_child(s)
-	var tw := create_tween()
-	tw.tween_property(s, "modulate:a", 0.0, 0.22)
-	tw.parallel().tween_property(s, "scale", Vector2(2.4, 2.4), 0.22)
-	tw.tween_callback(s.queue_free)
+func _spark(pos: Vector2, intensity: int = 12) -> void:
+	# Phaser grazeCore + grazeParticles (rate-limited ~20ms).
+	var now := Time.get_ticks_msec()
+	if now - _last_graze_vfx_ms < 20:
+		return
+	_last_graze_vfx_ms = now
+	var burst := GrazeBurst.new()
+	add_child(burst)
+	burst.play_at(pos, intensity)
 
 
 func _beam_to_boss(from: Vector2) -> void:
@@ -614,7 +615,7 @@ func _spawn_death_burst(at: Vector2) -> void:
 func _setup_border() -> void:
 	_border = Line2D.new()
 	_border.width = 4.0
-	_border.default_color = Color(0.2, 0.9, 1.0, 0.15)
+	_border.default_color = Color(0.0, 1.0, 1.0, 0.1)
 	_border.z_index = 80
 	_border.closed = true
 	add_child(_border)
@@ -632,13 +633,39 @@ func _refresh_border_points() -> void:
 	])
 
 
+func border_color_for_heat(heat_v: float) -> Color:
+	# Phaser MainScene heat-stage border palette.
+	if heat_v >= 900.0:
+		return Color(1.0, 0.0, 1.0) # overload magenta
+	if heat_v >= 800.0:
+		return Color(1.0, 0.533, 0.0) # orange
+	if heat_v >= 500.0:
+		return Color(1.0, 1.0, 0.0) # yellow
+	if heat_v >= 200.0:
+		return Color(0.0, 1.0, 0.0) # green
+	return Color(0.0, 1.0, 1.0) # cyan
+
+
 func _update_border(delta: float) -> void:
 	if _border == null:
 		return
 	_border_pulse = maxf(0.0, _border_pulse - delta * 1.8)
 	var p := _border_pulse
+	# Phaser: BPM-synced exp decay pulse (half-speed when BPM > 80).
+	if MusicController.is_playing and MusicController.player != null and not GameState.is_paused:
+		var bpm := maxf(MusicController.bpm, 1.0)
+		var beat_dur := 60.0 / bpm
+		if bpm > 80.0:
+			beat_dur *= 2.0
+		var t := MusicController.player.get_playback_position()
+		var phase := fposmod(t, beat_dur) / beat_dur
+		p = maxf(p, exp(-5.0 * phase))
+	var heat_v := 0.0
+	if heat != null:
+		heat_v = float(heat.heat)
+	var col := border_color_for_heat(heat_v)
 	_border.width = 4.0 + p * 12.0
-	_border.default_color = Color(0.25 + p * 0.5, 0.85, 1.0, 0.12 + p * 0.45)
+	_border.default_color = Color(col.r, col.g, col.b, 0.1 + p * 0.4)
 
 
 func _setup_clear_banner() -> void:
