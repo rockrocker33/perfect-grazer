@@ -56,6 +56,7 @@ var _start_overlay: StartOverlay
 var _overload_banner: OverloadBanner
 var _shake: ScreenShake
 var _waiting_for_start := false
+var _combat_hud: CombatHud
 
 
 func _ready() -> void:
@@ -96,6 +97,14 @@ func _ready() -> void:
 	boss.damaged.connect(_on_boss_damaged)
 
 	($HUD/Root/HeatBar as ProgressBar).max_value = heat.get_max_heat()
+	# Legacy debug heat/skills/score replaced by CombatHud (keep nodes for boss).
+	($HUD/Root/ScoreLabel as CanvasItem).visible = false
+	($HUD/Root/ScoreValue as CanvasItem).visible = false
+	($HUD/Root/HeatLabel as CanvasItem).visible = false
+	($HUD/Root/HeatBar as CanvasItem).visible = false
+	($HUD/Root/HeatValue as CanvasItem).visible = false
+	($HUD/Root/MultValue as CanvasItem).visible = false
+	($HUD/Root/Skills as CanvasItem).visible = false
 	pause_layer.visible = false
 	game_over_layer.visible = false
 	bullet_pool.set_invulnerable(true)
@@ -125,6 +134,7 @@ func _ready() -> void:
 	_setup_start_overlay()
 	_setup_overload_banner()
 	_setup_screen_shake()
+	_setup_combat_hud()
 
 
 func _process(delta: float) -> void:
@@ -177,6 +187,18 @@ func _process(delta: float) -> void:
 	_process_silence_punishment()
 	_update_skill_hud()
 	_update_overload_banner()
+	if _combat_hud:
+		_combat_hud.set_survival(_survival)
+		_combat_hud.set_skill(&"freeze", StatsHelper.is_freeze_unlocked(), _freeze_cd, StatsHelper.get_freeze_cooldown(), "L")
+		_combat_hud.set_skill(&"plasma", StatsHelper.is_plasma_unlocked(), _plasma_cd, StatsHelper.get_plasma_cooldown(), "J")
+		_combat_hud.set_skill(&"flash", StatsHelper.is_flash_unlocked(), _flash_cd, StatsHelper.get_flash_cooldown(), "K")
+		if _freeze_stack > 0 and StatsHelper.is_ice_and_fire_unlocked():
+			_combat_hud.set_multipliers(
+				GameState.total_multiplier,
+				GameState.heat_multiplier,
+				GameState.overload_multiplier,
+				StatsHelper.get_ice_and_fire_score_multiplier()
+			)
 
 
 func _on_audio(kind: StringName, intensity: float) -> void:
@@ -505,6 +527,40 @@ func _setup_screen_shake() -> void:
 	_shake.setup(self)
 
 
+func _setup_combat_hud() -> void:
+	_combat_hud = CombatHud.new()
+	add_child(_combat_hud)
+	_combat_hud.refresh_labels()
+	_sync_combat_hud()
+
+
+func _sync_combat_hud() -> void:
+	if _combat_hud == null:
+		return
+	_combat_hud.set_survival(_survival)
+	var max_h := heat.get_max_heat() if heat else 1000.0
+	var h := heat.heat if heat else 0.0
+	_combat_hud.set_heat(h, max_h)
+	var ice := 1.0
+	if _freeze_stack > 0 and StatsHelper.is_ice_and_fire_unlocked():
+		ice = StatsHelper.get_ice_and_fire_score_multiplier()
+	_combat_hud.set_multipliers(
+		GameState.total_multiplier,
+		GameState.heat_multiplier,
+		GameState.overload_multiplier,
+		ice
+	)
+	_combat_hud.set_gear(
+		_gear,
+		StatsHelper.get_min_gear(),
+		StatsHelper.get_max_gear(),
+		StatsHelper.is_gear_unlocked()
+	)
+	_combat_hud.set_skill(&"freeze", StatsHelper.is_freeze_unlocked(), _freeze_cd, StatsHelper.get_freeze_cooldown(), "L")
+	_combat_hud.set_skill(&"plasma", StatsHelper.is_plasma_unlocked(), _plasma_cd, StatsHelper.get_plasma_cooldown(), "J")
+	_combat_hud.set_skill(&"flash", StatsHelper.is_flash_unlocked(), _flash_cd, StatsHelper.get_flash_cooldown(), "K")
+
+
 func _update_overload_banner() -> void:
 	if _overload_banner == null or _game_over:
 		return
@@ -736,6 +792,8 @@ func _on_survival_tick(base_score: float) -> void:
 	if _game_over or _safety > 0.0:
 		return
 	survival_bolts.spawn_from_hud(base_score)
+	if _combat_hud:
+		_combat_hud.flash_survival()
 
 
 func _on_survival_bolt_hit(score: float, damage: float, kind: StringName) -> void:
@@ -1035,30 +1093,41 @@ func _cast_freeze() -> void:
 
 
 func _update_skill_hud() -> void:
-	var p := "J Plasma %.1f" % _plasma_cd if StatsHelper.is_plasma_unlocked() else "J locked"
-	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
-	var z := ("L Freeze x%d %.1f" % [_freeze_stack, _freeze_cd] if _freeze_stack > 0 else "L Freeze %.1f" % _freeze_cd) if StatsHelper.is_freeze_unlocked() else "L locked"
-	var b := "I Buster" if StatsHelper.is_overload_buster_unlocked() else "I locked"
-	var g := ("G%d" % _gear) if StatsHelper.is_gear_unlocked() else "G-"
+	# Skills / gear live on CombatHud; keep Skills label as a hidden debug dump.
 	var combo := (" x%d" % _flash_combo) if _flash_combo > 0 else ""
-	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | %s | %s | B %d L %d O %d S %d M %d V %d" % [
-		p, f, combo, z, b, g, bullet_pool.get_active_count(), laser_pool.get_active_count(),
-		orb_pool.get_active_count(), graze_sparks.get_active_count(), flash_meteors.get_active_count(), survival_bolts.get_active_count()
+	($HUD/Root/Skills as Label).text = "P%.1f F%.1f%s Z%.1f G%d" % [
+		_plasma_cd, _flash_cd, combo, _freeze_cd, _gear
 	]
+	if _combat_hud:
+		_combat_hud.set_gear(
+			_gear,
+			StatsHelper.get_min_gear(),
+			StatsHelper.get_max_gear(),
+			StatsHelper.is_gear_unlocked()
+		)
 
 
 func _on_score_ui(score: int, _s: int, graze: int) -> void:
 	($HUD/Root/ScoreValue as Label).text = "%d   G %d" % [score, graze]
+	if _combat_hud:
+		_combat_hud.set_score(score, graze)
 
 
 func _on_heat_ui(h: float) -> void:
 	($HUD/Root/HeatBar as ProgressBar).value = h
 	($HUD/Root/HeatValue as Label).text = str(int(h))
 	($HUD/Root/HeatBar as ProgressBar).modulate = Color(1, 0.25, 0.15) if heat.is_overload() else Color(1, 1, 0.45)
+	if _combat_hud:
+		_combat_hud.set_heat(h, heat.get_max_heat())
 
 
-func _on_mult_ui(total: float, _h: float, _o: float) -> void:
+func _on_mult_ui(total: float, heat_m: float, overload_m: float) -> void:
 	($HUD/Root/MultValue as Label).text = "x%.1f" % total
+	if _combat_hud:
+		var ice := 1.0
+		if _freeze_stack > 0 and StatsHelper.is_ice_and_fire_unlocked():
+			ice = StatsHelper.get_ice_and_fire_score_multiplier()
+		_combat_hud.set_multipliers(total, heat_m, overload_m, ice)
 
 
 func _refresh_labels() -> void:
@@ -1067,6 +1136,8 @@ func _refresh_labels() -> void:
 	($HUD/Root/BossLabel as Label).text = "BOSS"
 	($PauseLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.paused")
 	($PauseLayer/Panel/VBox/ResumeBtn as Button).text = LanguageManager.t("menu.back")
+	if _combat_hud:
+		_combat_hud.refresh_labels()
 	($PauseLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("game.menu")
 	($GameOverLayer/Panel/VBox/RetryBtn as Button).text = LanguageManager.t("game.retry")
 	($GameOverLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("game.menu")

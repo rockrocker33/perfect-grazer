@@ -44,6 +44,7 @@ godot --path godot
 - Achievement toast: `ACH_FIRST_DEATH` (Bon voyage!) + settings achievements list
 - Intro / first-graze tutorial overlays (pause until J / Space / Enter)
 - SYSTEM READY start overlay (target score + press any key)
+- Combat HUD: survival timer, segmented heat gauge, gear bars, skill CD icons
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
 - Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save

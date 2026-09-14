@@ -568,6 +568,40 @@ func _run() -> void:
 		return
 	print("[smoke] start overlay cleared")
 
+	# Combat HUD: timer / heat segments / skills / gear.
+	var ch = root.get("_combat_hud")
+	if ch == null:
+		printerr("[smoke] combat hud missing")
+		quit(1)
+		return
+	ch.call("set_survival", 65.432)
+	ch.call("set_score", 12345, 67)
+	ch.call("set_heat", 450.0, 1000.0)
+	ch.call("set_multipliers", 2.5, 1.5, 1.5, 1.0)
+	sm.call("unlock_node", "unlock_gear")
+	sm.call("unlock_node", "unlock_gear_1")
+	sm.call("unlock_node", "unlock_gear_4")
+	sm.call("unlock_node", "plasma_unlock")
+	sm.call("unlock_node", "freeze_unlock")
+	sm.call("unlock_node", "flash_unlock")
+	ch.call("set_gear", 4, 1, 4, true)
+	ch.call("set_skill", &"plasma", true, 1.25, 3.0, "J")
+	ch.call("set_skill", &"freeze", true, 0.0, 3.0, "L")
+	ch.call("set_skill", &"flash", true, 0.5, 2.0, "K")
+	ch.call("flash_survival")
+	await process_frame
+	var timer_txt := str(ch.get("_timer_label").text) if ch.get("_timer_label") else ""
+	if not timer_txt.begins_with("01:05"):
+		printerr("[smoke] combat hud timer bad: ", timer_txt)
+		quit(1)
+		return
+	var segs = ch.get("_segment_fills")
+	if segs == null or int(segs.size()) < 4:
+		printerr("[smoke] combat hud segments missing")
+		quit(1)
+		return
+	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size())
+
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

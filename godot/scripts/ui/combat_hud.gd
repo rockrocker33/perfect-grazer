@@ -1,0 +1,440 @@
+class_name CombatHud
+extends CanvasLayer
+## Phaser-style combat HUD: survival timer, segmented heat, gear + skill CDs.
+
+const SEG_COLORS: Array[Color] = [
+	Color(1.0, 0.95, 0.35),
+	Color(1.0, 0.75, 0.25),
+	Color(1.0, 0.55, 0.2),
+	Color(1.0, 0.4, 0.25),
+	Color(0.95, 0.25, 0.25),
+	Color(0.85, 0.15, 0.2),
+	Color(0.7, 0.1, 0.2),
+	Color(0.55, 0.08, 0.25),
+	Color(0.45, 0.1, 0.45),
+	Color(0.55, 0.2, 0.75),
+]
+
+var _timer_label: Label
+var _timer_title: Label
+var _score_title: Label
+var _score_value: Label
+var _mult_total: Label
+var _mult_heat: Label
+var _mult_overload: Label
+var _mult_ice: Label
+var _heat_title: Label
+var _heat_value: Label
+var _heat_status: Label
+var _segments_box: HBoxContainer
+var _segment_fills: Array[ColorRect] = []
+var _gear_box: HBoxContainer
+var _gear_bars: Array[ColorRect] = []
+var _gear_root: Control
+var _skills_box: HBoxContainer
+var _skill_panels: Dictionary = {} # id -> {panel, fill, cd, label, key}
+
+var _displayed_heat := 0.0
+var _target_heat := 0.0
+var _max_heat := 1000.0
+var _survival_flash := 0.0
+var _gear := 3
+var _gear_min := 3
+var _gear_max := 3
+var _gear_unlocked := false
+
+
+func _ready() -> void:
+	layer = 8
+	_build()
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	_animate_heat(delta)
+	if _survival_flash > 0.0:
+		_survival_flash = maxf(0.0, _survival_flash - delta)
+		var f := clampf(_survival_flash / 0.08, 0.0, 1.0)
+		_timer_label.modulate = Color(0.55, 1.0, 1.0).lerp(Color.WHITE, 1.0 - f)
+		_timer_label.scale = Vector2.ONE * (1.0 + 0.12 * f)
+	else:
+		_timer_label.modulate = Color(1, 1, 1)
+		_timer_label.scale = Vector2.ONE
+
+
+func set_survival(seconds: float) -> void:
+	var ms := int(seconds * 1000.0)
+	var minutes := ms / 60000
+	var secs := (ms % 60000) / 1000
+	var centis := (ms % 1000) / 10
+	_timer_label.text = "%02d:%02d.%02d" % [minutes, secs, centis]
+
+
+func set_score(score: int, graze: int) -> void:
+	_score_value.text = "%d   G %d" % [score, graze]
+
+
+func flash_survival() -> void:
+	_survival_flash = 0.08
+
+
+func set_heat(heat: float, max_heat: float) -> void:
+	_max_heat = maxf(100.0, max_heat)
+	_target_heat = clampf(heat, 0.0, _max_heat)
+	if heat <= 0.01:
+		_displayed_heat = 0.0
+		_apply_segments()
+	_heat_value.text = "%d%%" % int(heat)
+	var overload_at := maxf(100.0, _max_heat - 100.0)
+	if heat >= _max_heat - 0.5:
+		_heat_status.text = LanguageManager.t("hud.overload")
+		_heat_status.modulate = Color(1.0, 0.25, 0.35)
+	elif heat >= overload_at:
+		_heat_status.text = LanguageManager.t("hud.overdrive")
+		_heat_status.modulate = Color(1.0, 0.45, 0.75)
+	else:
+		_heat_status.text = ""
+
+
+func set_multipliers(total: float, heat_m: float, overload_m: float, ice_fire: float = 1.0) -> void:
+	_mult_total.text = "x%.2f" % total
+	_mult_total.modulate = Color(1.0, 0.9, 0.2) if total > 1.01 else Color(0.55, 0.55, 0.6)
+	_mult_heat.visible = heat_m > 1.01
+	_mult_heat.text = "Heat x%.1f" % heat_m
+	_mult_overload.visible = overload_m > 1.01
+	_mult_overload.text = "Overload x%.1f" % overload_m
+	_mult_ice.visible = ice_fire > 1.01
+	_mult_ice.text = "Ice & Fire x%.1f" % ice_fire
+
+
+func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
+	_gear = gear
+	_gear_min = gear_min
+	_gear_max = gear_max
+	_gear_unlocked = unlocked
+	_gear_root.visible = unlocked
+	if not unlocked:
+		return
+	for i in range(_gear_bars.size()):
+		var g := i + 1
+		var bar := _gear_bars[i]
+		var locked := g < gear_min or g > gear_max
+		if locked:
+			bar.color = Color(0.12, 0.12, 0.14)
+			bar.custom_minimum_size = Vector2(10, 6)
+			bar.modulate.a = 0.45
+		elif g <= gear:
+			bar.color = Color(0.25, 0.95, 1.0)
+			bar.custom_minimum_size = Vector2(10, 16 if g == gear else 10)
+			bar.modulate.a = 1.0
+		else:
+			bar.color = Color(0.2, 0.22, 0.25)
+			bar.custom_minimum_size = Vector2(10, 8)
+			bar.modulate.a = 1.0
+
+
+func set_skill(id: StringName, unlocked: bool, cd_left: float, cd_total: float, key_hint: String) -> void:
+	if not _skill_panels.has(id):
+		return
+	var pack: Dictionary = _skill_panels[id]
+	var panel: Control = pack["panel"]
+	panel.visible = unlocked
+	if not unlocked:
+		return
+	var fill: ColorRect = pack["fill"]
+	var cd_lab: Label = pack["cd"]
+	var ready := cd_left <= 0.05
+	var ratio := 0.0 if cd_total <= 0.0 else clampf(1.0 - cd_left / cd_total, 0.0, 1.0)
+	fill.anchor_top = 1.0 - ratio
+	fill.color = Color(0.15, 0.55, 0.65, 0.45) if ready else Color(0, 0, 0, 0.55)
+	cd_lab.visible = not ready
+	if not ready:
+		cd_lab.text = "%.1f" % cd_left
+	(pack["label"] as Label).modulate = Color(0.35, 0.95, 1.0) if ready else Color(0.45, 0.45, 0.5)
+	(pack["key"] as Label).text = key_hint
+
+
+func refresh_labels() -> void:
+	_timer_title.text = LanguageManager.t("hud.survival_time")
+	_score_title.text = LanguageManager.t("hud.score")
+	_heat_title.text = LanguageManager.t("hud.heat")
+	if _skill_panels.has(&"freeze"):
+		(_skill_panels[&"freeze"]["label"] as Label).text = LanguageManager.t("hud.skill_freeze")
+	if _skill_panels.has(&"plasma"):
+		(_skill_panels[&"plasma"]["label"] as Label).text = LanguageManager.t("hud.skill_plasma")
+	if _skill_panels.has(&"flash"):
+		(_skill_panels[&"flash"]["label"] as Label).text = LanguageManager.t("hud.skill_flash")
+
+
+func _animate_heat(delta: float) -> void:
+	var diff := _target_heat - _displayed_heat
+	if absf(diff) <= 0.5:
+		_displayed_heat = _target_heat
+	else:
+		var step := mini(absf(diff), 300.0 * delta) * signf(diff)
+		_displayed_heat += step
+	_apply_segments()
+
+
+func _apply_segments() -> void:
+	var seg_count := maxi(1, int(ceil(_max_heat / 100.0)))
+	_ensure_segments(seg_count)
+	for i in range(_segment_fills.size()):
+		var start := float(i) * 100.0
+		var raw := (_displayed_heat - start) / 100.0
+		var fill := clampf(raw, 0.0, 1.0)
+		var rect := _segment_fills[i]
+		rect.anchor_right = fill
+		rect.visible = fill > 0.001
+		rect.color = SEG_COLORS[mini(i, SEG_COLORS.size() - 1)]
+
+
+func _ensure_segments(count: int) -> void:
+	while _segment_fills.size() < count:
+		var slot := Control.new()
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot.custom_minimum_size = Vector2(8, 22)
+		slot.clip_contents = true
+		var bg := ColorRect.new()
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bg.color = Color(0.08, 0.09, 0.12, 0.85)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(bg)
+		var fill := ColorRect.new()
+		fill.anchor_left = 0.0
+		fill.anchor_top = 0.0
+		fill.anchor_right = 0.0
+		fill.anchor_bottom = 1.0
+		fill.offset_left = 1.0
+		fill.offset_top = 1.0
+		fill.offset_right = -1.0
+		fill.offset_bottom = -1.0
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(fill)
+		_segments_box.add_child(slot)
+		_segment_fills.append(fill)
+	for i in range(_segment_fills.size()):
+		_segment_fills[i].get_parent().visible = i < count
+
+
+func _build() -> void:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	# Top-left: survival timer + multipliers
+	var left := VBoxContainer.new()
+	left.position = Vector2(18, 14)
+	left.add_theme_constant_override("separation", 4)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(left)
+
+	_timer_title = Label.new()
+	_timer_title.add_theme_font_size_override("font_size", 16)
+	_timer_title.add_theme_color_override("font_color", Color(0.25, 0.85, 1.0, 0.85))
+	_timer_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_timer_title)
+
+	_timer_label = Label.new()
+	_timer_label.add_theme_font_size_override("font_size", 34)
+	_timer_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	_timer_label.pivot_offset = Vector2(80, 20)
+	_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_timer_label)
+
+	_score_title = Label.new()
+	_score_title.add_theme_font_size_override("font_size", 12)
+	_score_title.add_theme_color_override("font_color", Color(0.55, 0.75, 0.9))
+	_score_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_score_title)
+
+	_score_value = Label.new()
+	_score_value.add_theme_font_size_override("font_size", 20)
+	_score_value.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	_score_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_score_value)
+
+	_mult_total = Label.new()
+	_mult_total.add_theme_font_size_override("font_size", 24)
+	_mult_total.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_mult_total)
+
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 6)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(chips)
+	_mult_heat = _chip(Color(0.9, 0.35, 0.35))
+	_mult_overload = _chip(Color(0.75, 0.35, 0.95))
+	_mult_ice = _chip(Color(0.35, 0.85, 1.0))
+	chips.add_child(_mult_heat)
+	chips.add_child(_mult_overload)
+	chips.add_child(_mult_ice)
+
+	# Top-right: segmented heat
+	var right := VBoxContainer.new()
+	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right.anchor_left = 1.0
+	right.anchor_right = 1.0
+	right.offset_left = -420.0
+	right.offset_right = -18.0
+	right.offset_top = 14.0
+	right.offset_bottom = 90.0
+	right.add_theme_constant_override("separation", 4)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(right)
+
+	var heat_row := HBoxContainer.new()
+	heat_row.alignment = BoxContainer.ALIGNMENT_END
+	heat_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(heat_row)
+	_heat_title = Label.new()
+	_heat_title.add_theme_font_size_override("font_size", 14)
+	_heat_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	_heat_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heat_row.add_child(_heat_title)
+	_heat_value = Label.new()
+	_heat_value.add_theme_font_size_override("font_size", 20)
+	_heat_value.add_theme_color_override("font_color", Color(1, 1, 1))
+	_heat_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heat_row.add_child(_heat_value)
+
+	_segments_box = HBoxContainer.new()
+	_segments_box.add_theme_constant_override("separation", 3)
+	_segments_box.custom_minimum_size = Vector2(0, 22)
+	_segments_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(_segments_box)
+
+	_heat_status = Label.new()
+	_heat_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_heat_status.add_theme_font_size_override("font_size", 12)
+	_heat_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(_heat_status)
+
+	# Bottom-left: gear + skills
+	var bottom := HBoxContainer.new()
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	bottom.anchor_top = 1.0
+	bottom.anchor_bottom = 1.0
+	bottom.offset_left = 16.0
+	bottom.offset_right = 420.0
+	bottom.offset_top = -92.0
+	bottom.offset_bottom = -16.0
+	bottom.add_theme_constant_override("separation", 12)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bottom)
+
+	_gear_root = VBoxContainer.new()
+	_gear_root.add_theme_constant_override("separation", 4)
+	_gear_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(_gear_root)
+	var gear_lab := Label.new()
+	gear_lab.text = "GEAR"
+	gear_lab.add_theme_font_size_override("font_size", 10)
+	gear_lab.add_theme_color_override("font_color", Color(0.55, 0.55, 0.6))
+	gear_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear_root.add_child(gear_lab)
+	_gear_box = HBoxContainer.new()
+	_gear_box.add_theme_constant_override("separation", 4)
+	_gear_box.alignment = BoxContainer.ALIGNMENT_END
+	_gear_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear_root.add_child(_gear_box)
+	for _i in range(5):
+		var bar := ColorRect.new()
+		bar.custom_minimum_size = Vector2(10, 8)
+		bar.color = Color(0.2, 0.22, 0.25)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gear_box.add_child(bar)
+		_gear_bars.append(bar)
+
+	_skills_box = HBoxContainer.new()
+	_skills_box.add_theme_constant_override("separation", 8)
+	_skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(_skills_box)
+	_add_skill(&"freeze", Color(0.45, 0.85, 1.0))
+	_add_skill(&"plasma", Color(1.0, 0.85, 0.25))
+	_add_skill(&"flash", Color(0.55, 0.75, 1.0))
+
+	set_survival(0.0)
+	set_score(0, 0)
+	set_multipliers(1.0, 1.0, 1.0, 1.0)
+	set_heat(0.0, 1000.0)
+	set_gear(3, 3, 3, false)
+	refresh_labels()
+
+
+func _chip(col: Color) -> Label:
+	var lab := Label.new()
+	lab.add_theme_font_size_override("font_size", 11)
+	lab.add_theme_color_override("font_color", col)
+	lab.visible = false
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return lab
+
+
+func _add_skill(id: StringName, accent: Color) -> void:
+	var panel := Control.new()
+	panel.custom_minimum_size = Vector2(56, 56)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skills_box.add_child(panel)
+
+	var bg := ColorRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.05, 0.06, 0.08, 0.75)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(bg)
+
+	var fill := ColorRect.new()
+	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fill.color = Color(0, 0, 0, 0.55)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(fill)
+
+	var border := ColorRect.new()
+	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	border.color = Color(0, 0, 0, 0)
+	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Use thin frame via modulate on a StyleBox-less approach: four edges skipped; tint bg instead.
+	bg.color = Color(accent.r * 0.12, accent.g * 0.12, accent.b * 0.12, 0.8)
+	panel.add_child(border)
+
+	var name_lab := Label.new()
+	name_lab.set_anchors_preset(Control.PRESET_CENTER)
+	name_lab.offset_left = -26.0
+	name_lab.offset_right = 26.0
+	name_lab.offset_top = -6.0
+	name_lab.offset_bottom = 14.0
+	name_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lab.add_theme_font_size_override("font_size", 9)
+	name_lab.add_theme_color_override("font_color", accent)
+	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(name_lab)
+
+	var key_lab := Label.new()
+	key_lab.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	key_lab.offset_top = 2.0
+	key_lab.offset_bottom = 16.0
+	key_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key_lab.add_theme_font_size_override("font_size", 10)
+	key_lab.add_theme_color_override("font_color", Color(0.7, 0.7, 0.75))
+	key_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(key_lab)
+
+	var cd_lab := Label.new()
+	cd_lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cd_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cd_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cd_lab.add_theme_font_size_override("font_size", 14)
+	cd_lab.add_theme_color_override("font_color", Color(1, 1, 1))
+	cd_lab.visible = false
+	cd_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(cd_lab)
+
+	_skill_panels[id] = {
+		"panel": panel,
+		"fill": fill,
+		"cd": cd_lab,
+		"label": name_lab,
+		"key": key_lab,
+	}
+	panel.visible = false
