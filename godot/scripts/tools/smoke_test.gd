@@ -7,11 +7,16 @@ func _init() -> void:
 
 
 func _run() -> void:
+	# Pre-mark tutorials so deferred boot goes straight to start overlay, then we clear it.
+	var sm_boot: Node = get_root().get_node("SaveManager")
+	sm_boot.call("mark_tutorial_seen", "introSeen")
+	sm_boot.call("mark_tutorial_seen", "grazeSeen")
 	var err := change_scene_to_file("res://scenes/game.tscn")
 	if err != OK:
 		printerr("[smoke] failed to load game: ", err)
 		quit(1)
 		return
+	await process_frame
 	await process_frame
 	await process_frame
 	await process_frame
@@ -32,16 +37,17 @@ func _run() -> void:
 		printerr("[smoke] missing nodes")
 		quit(1)
 		return
-	# Suppress tutorials so combat smoke is not paused.
+	# Clear start overlay / pause so combat smoke can run.
 	var sm0: Node = get_root().get_node("SaveManager")
-	sm0.call("mark_tutorial_seen", "introSeen")
-	sm0.call("mark_tutorial_seen", "grazeSeen")
-	root.set("_game_over", false)
+	root.call("_on_run_started")
 	var gs0: Node = get_root().get_node("GameState")
 	gs0.set("is_paused", false)
 	var tut = root.get("_tutorial")
 	if tut:
 		tut.call("hide_overlay")
+	var start_ov = root.get("_start_overlay")
+	if start_ov:
+		start_ov.call("hide_overlay")
 	pool.call("fire", 100.0, 100.0, 45.0, 200.0, Color.CYAN)
 	pool.call("fire", 200.0, 50.0, 90.0, 300.0, Color.MAGENTA, 4, {"bounce_count": 2})
 	lasers.call("fire_lock_on", 40.0, 40.0, deg_to_rad(45.0), 800.0)
@@ -529,6 +535,63 @@ func _run() -> void:
 		printerr("[smoke] master bus not attenuated")
 		quit(1)
 		return
+
+	# Start overlay: show READY then initialize.
+	root.set("_game_over", false)
+	root.set("_currency_granted", true)
+	root.set("_waiting_for_start", false)
+	gs0.set("is_paused", false)
+	var start_clear = root.get("_start_overlay")
+	if start_clear:
+		start_clear.call("hide_overlay")
+	var tut_clear = root.get("_tutorial")
+	if tut_clear:
+		tut_clear.call("hide_overlay")
+	root.call("_show_start_overlay")
+	await process_frame
+	var start2 = root.get("_start_overlay")
+	if start2 == null or not bool(start2.call("is_active")):
+		printerr("[smoke] start overlay not active")
+		quit(1)
+		return
+	if not bool(root.get("_waiting_for_start")):
+		printerr("[smoke] waiting_for_start not set")
+		quit(1)
+		return
+	print("[smoke] start overlay active")
+	start2.emit_signal("started")
+	root.call("_on_run_started")
+	await process_frame
+	if bool(root.get("_waiting_for_start")) or bool(start2.call("is_active")):
+		printerr("[smoke] start overlay did not clear")
+		quit(1)
+		return
+	print("[smoke] start overlay cleared")
+
+	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
+	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
+	sm.call("save_run_score", "neon_space", 999, 99.0, true)
+	sm.call("mark_tutorial_seen", "introSeen")
+	sm.call("set_volume", "master", 42.0)
+	sm.call("reset_progress")
+	if bool(sm.call("has_achievement", "ACH_FIRST_DEATH")):
+		printerr("[smoke] reset did not clear achievements")
+		quit(1)
+		return
+	var wiped: Dictionary = sm.call("get_track_score", "neon_space")
+	if int(wiped.get("high_score", 1)) != 0:
+		printerr("[smoke] reset did not clear scores")
+		quit(1)
+		return
+	if bool(sm.call("is_tutorial_seen", "introSeen")):
+		printerr("[smoke] reset did not clear tutorials")
+		quit(1)
+		return
+	if absf(float(sm.get("settings")["master_volume"]) - 42.0) > 0.1:
+		printerr("[smoke] reset wiped volume settings")
+		quit(1)
+		return
+	print("[smoke] reset progress OK")
 
 	print("[smoke] OK")
 	quit(0)

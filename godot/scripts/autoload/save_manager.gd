@@ -189,3 +189,26 @@ func list_achievements() -> Array:
 		},
 	]
 
+
+func reset_progress() -> void:
+	## Wipe starmap / currency / scores / achievements / tutorials; keep audio + language.
+	starmap_unlocked = {
+		"data_extractor": 1,
+		"plasma_unlock": 1,
+		"plasma_transfer": 1,
+		"graze_1": 0,
+		"heat_1": 0,
+	}
+	currency = {"blue": 200, "yellow": 0, "red": 0, "score": 0}
+	scores = {}
+	achievements = []
+	tutorials = {
+		"introSeen": false,
+		"grazeSeen": false,
+		"dataIntroSeen": false,
+		"settlementGuideSeen": false,
+		"starMapGuideSeen": false,
+	}
+	settings["last_gear"] = 3
+	save()
+

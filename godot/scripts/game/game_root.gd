@@ -52,8 +52,10 @@ var skill_vfx: SkillVfx
 var _settlement: SettlementPanel
 var _ach_toast: AchievementToast
 var _tutorial: TutorialOverlay
+var _start_overlay: StartOverlay
 var _overload_banner: OverloadBanner
 var _shake: ScreenShake
+var _waiting_for_start := false
 
 
 func _ready() -> void:
@@ -120,12 +122,13 @@ func _ready() -> void:
 	_setup_skill_vfx()
 	_setup_settlement()
 	_setup_tutorial()
+	_setup_start_overlay()
 	_setup_overload_banner()
 	_setup_screen_shake()
 
 
 func _process(delta: float) -> void:
-	if _game_over or GameState.is_paused:
+	if _game_over or GameState.is_paused or _waiting_for_start:
 		return
 	if _level_clearing:
 		_update_border(delta)
@@ -410,21 +413,63 @@ func _setup_tutorial() -> void:
 	add_child(_tutorial)
 	_tutorial.dismissed.connect(_on_tutorial_dismissed)
 	# Defer so HUD / pools finish _ready before we pause.
-	call_deferred("_maybe_show_intro_tutorial")
+	call_deferred("_boot_start_flow")
+
+
+func _setup_start_overlay() -> void:
+	_start_overlay = StartOverlay.new()
+	add_child(_start_overlay)
+	_start_overlay.started.connect(_on_run_started)
+
+
+func _boot_start_flow() -> void:
+	if _game_over:
+		return
+	if not SaveManager.is_tutorial_seen("introSeen"):
+		if _tutorial and not _tutorial.is_active():
+			GameState.is_paused = true
+			MusicController.pause_music(true)
+			_tutorial.show_intro()
+		return
+	_show_start_overlay()
+
+
+func _show_start_overlay() -> void:
+	if _game_over:
+		return
+	if _tutorial != null and _tutorial.is_active():
+		return
+	if _waiting_for_start and _start_overlay != null and _start_overlay.is_active():
+		return
+	_waiting_for_start = true
+	GameState.is_paused = true
+	MusicController.pause_music(true)
+	pause_layer.visible = false
+	var target := 3000
+	if heat != null:
+		target = int(HeatManager.CLEAR_SCORE)
+	if _start_overlay:
+		_start_overlay.show_ready(target)
+
+
+func _on_run_started() -> void:
+	_waiting_for_start = false
+	GameState.is_paused = false
+	pause_layer.visible = false
+	if _start_overlay:
+		_start_overlay.hide_overlay()
+	_safety = maxf(_safety, 2.0)
+	if not _game_over:
+		MusicController.pause_music(false)
 
 
 func _maybe_show_intro_tutorial() -> void:
-	if _game_over or SaveManager.is_tutorial_seen("introSeen"):
-		return
-	if _tutorial == null or _tutorial.is_active():
-		return
-	GameState.is_paused = true
-	MusicController.pause_music(true)
-	_tutorial.show_intro()
+	# Kept for smoke / manual calls; prefer _boot_start_flow.
+	_boot_start_flow()
 
 
 func _maybe_show_graze_tutorial() -> void:
-	if _game_over or _level_clearing:
+	if _game_over or _level_clearing or _waiting_for_start:
 		return
 	if SaveManager.is_tutorial_seen("grazeSeen"):
 		return
@@ -438,11 +483,14 @@ func _maybe_show_graze_tutorial() -> void:
 func _on_tutorial_dismissed(kind: StringName) -> void:
 	if kind == &"intro":
 		SaveManager.mark_tutorial_seen("introSeen")
+		# After intro, wait for explicit start key (Phaser waiting-start).
+		_show_start_overlay()
+		return
 	elif kind == &"graze":
 		SaveManager.mark_tutorial_seen("grazeSeen")
 	GameState.is_paused = false
 	pause_layer.visible = false
-	if not _game_over:
+	if not _game_over and not _waiting_for_start:
 		MusicController.pause_music(false)
 
 
@@ -536,11 +584,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and not _game_over:
 		if _tutorial != null and _tutorial.is_active():
 			return
+		if _waiting_for_start:
+			return
 		GameState.is_paused = not GameState.is_paused
 		pause_layer.visible = GameState.is_paused
 		MusicController.pause_music(GameState.is_paused)
 		return
-	if _game_over or GameState.is_paused:
+	if _game_over or GameState.is_paused or _waiting_for_start:
 		return
 	if event.is_action_pressed("skill_plasma") and _plasma_cd <= 0.0:
 		_cast_plasma()

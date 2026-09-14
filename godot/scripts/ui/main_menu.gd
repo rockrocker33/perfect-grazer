@@ -40,6 +40,9 @@ func _refresh() -> void:
 	var ach_btn := get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
 	if ach_btn:
 		ach_btn.text = LanguageManager.t("achievements.menu")
+	var reset_btn := get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	if reset_btn:
+		reset_btn.text = LanguageManager.t("settings.reset")
 	_refresh_volume_labels()
 	_refresh_achievements_list()
 
@@ -82,8 +85,33 @@ func _build_volume_controls() -> void:
 		vbox.add_child(row)
 		vbox.move_child(row, lang_row.get_index() + 1)
 		_vol_sliders[kind] = {"slider": slider, "label": lab, "value": val}
-	settings_panel.offset_top = -200.0
-	settings_panel.offset_bottom = 200.0
+
+	var reset_btn := Button.new()
+	reset_btn.name = "ResetBtn"
+	reset_btn.text = LanguageManager.t("settings.reset")
+	reset_btn.pressed.connect(_on_reset_pressed)
+	vbox.add_child(reset_btn)
+	var back := $SettingsPanel/VBox/BackBtn as Button
+	vbox.move_child(reset_btn, back.get_index())
+	settings_panel.offset_top = -230.0
+	settings_panel.offset_bottom = 230.0
+
+
+func _on_reset_pressed() -> void:
+	var dlg := ConfirmationDialog.new()
+	dlg.title = LanguageManager.t("settings.reset")
+	dlg.dialog_text = LanguageManager.t("settings.reset_confirm")
+	dlg.ok_button_text = LanguageManager.t("settings.reset_yes")
+	dlg.cancel_button_text = LanguageManager.t("settings.reset_no")
+	add_child(dlg)
+	dlg.confirmed.connect(func():
+		SaveManager.reset_progress()
+		_refresh_achievements_list()
+		dlg.queue_free()
+	)
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.close_requested.connect(dlg.queue_free)
+	dlg.popup_centered()
 
 
 func _refresh_volume_labels() -> void:

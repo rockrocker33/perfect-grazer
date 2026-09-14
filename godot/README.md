@@ -43,9 +43,10 @@ godot --path godot
 - Settlement panel: survival stars (30/60/90s), score splits, data gains, new-record flags
 - Achievement toast: `ACH_FIRST_DEATH` (Bon voyage!) + settings achievements list
 - Intro / first-graze tutorial overlays (pause until J / Space / Enter)
+- SYSTEM READY start overlay (target score + press any key)
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
-- Settings: language, volume sliders (master/BGM/SFX), achievements list
+- Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save
 - Pattern unlock schedule aligned with Phaser LevelConfig defaults
 - Freeze stacking (L): multiplicative bullet slow + cyan overlay; free cast at 1000 heat with Overload
 - Per-track high score / best survival / stars on music select (persisted)
