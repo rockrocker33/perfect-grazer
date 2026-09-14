@@ -32,6 +32,7 @@ godot --path godot
 - Graze counter-attack sparks (score on boss hit; freeze tints + 2× score)
 - Flash counter meteors + Beat Flash combo (cost window, bullet convert)
 - Ice & Fire graze sparks (ice eject / fire bezier) with freeze heat/score bonuses
+- Survival bolts to boss (cyan orb / Time Thunder / Thunderstorm)
 - Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls

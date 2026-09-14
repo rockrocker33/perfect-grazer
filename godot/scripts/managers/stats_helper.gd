@@ -278,3 +278,27 @@ static func get_ice_and_fire_score_multiplier() -> float:
 	multi += float(lvl("ice_fire_score_2")) * 0.4
 	return multi
 
+
+static func is_time_thunder_unlocked() -> bool:
+	return unlocked("time_thunder")
+
+
+static func get_time_thunder_chance() -> float:
+	return minf(1.0, 0.05 + float(lvl("time_thunder_chance")) * 0.05)
+
+
+static func get_time_thunder_multiplier() -> float:
+	return 3.0 + float(lvl("time_thunder_multiplier")) * 0.5
+
+
+static func is_thunderstorm_unlocked() -> bool:
+	return unlocked("thunderstorm_unlock")
+
+
+static func get_thunderstorm_chance() -> float:
+	return minf(1.0, 0.05 + float(lvl("thunder_chance_1")) * 0.05)
+
+
+static func get_thunderstorm_count() -> int:
+	return 3 + int(lvl("thunder_count_1"))
+

@@ -25,9 +25,10 @@ func _run() -> void:
 	var orbs := root.get_node_or_null("OrbPool")
 	var sparks := root.get_node_or_null("GrazeSparkPool")
 	var meteors := root.get_node_or_null("FlashMeteorPool")
+	var bolts := root.get_node_or_null("SurvivalBoltPool")
 	var player := root.get_node_or_null("Player")
 	var boss := root.get_node_or_null("BossTarget")
-	if pool == null or lasers == null or orbs == null or sparks == null or meteors == null or player == null or boss == null:
+	if pool == null or lasers == null or orbs == null or sparks == null or meteors == null or bolts == null or player == null or boss == null:
 		printerr("[smoke] missing nodes")
 		quit(1)
 		return
@@ -46,14 +47,17 @@ func _run() -> void:
 	meteors.call("bind_boss", boss)
 	meteors.call("spawn", 600.0, 480.0, 150.0)
 	meteors.call("spawn", 680.0, 500.0, 250.0, 1.2)
+	bolts.call("bind_boss", boss)
+	bolts.call("spawn_orb", 170.0, 75.0, 100.0)
+	bolts.call("spawn_thunder", 200.0, 80.0, 300.0)
 	var hp0: float = float(boss.get("hp"))
 	print("[smoke] bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"),
-		" orbs=", orbs.call("get_active_count"), " sparks=", sparks.call("get_active_count"), " meteors=", meteors.call("get_active_count"), " boss_hp=", hp0)
+		" orbs=", orbs.call("get_active_count"), " sparks=", sparks.call("get_active_count"), " meteors=", meteors.call("get_active_count"), " bolts=", bolts.call("get_active_count"), " boss_hp=", hp0)
 	for _i in 180:
 		await process_frame
 	var hp1: float = float(boss.get("hp"))
 	print("[smoke] after ticks bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"),
-		" orbs=", orbs.call("get_active_count"), " sparks=", sparks.call("get_active_count"), " meteors=", meteors.call("get_active_count"), " boss_hp=", hp1)
+		" orbs=", orbs.call("get_active_count"), " sparks=", sparks.call("get_active_count"), " meteors=", meteors.call("get_active_count"), " bolts=", bolts.call("get_active_count"), " boss_hp=", hp1)
 	if hp1 >= hp0:
 		printerr("[smoke] boss did not take orb/spark damage")
 		quit(1)
@@ -64,6 +68,10 @@ func _run() -> void:
 		return
 	if int(meteors.call("get_active_count")) != 0:
 		printerr("[smoke] flash meteors still active")
+		quit(1)
+		return
+	if int(bolts.call("get_active_count")) != 0:
+		printerr("[smoke] survival bolts still active")
 		quit(1)
 		return
 	print("[smoke] OK")

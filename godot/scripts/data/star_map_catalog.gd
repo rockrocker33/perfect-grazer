@@ -17,6 +17,12 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "graze_heat", "label": "Graze Heat", "cost": 70, "currency": "blue", "x": 0.28, "y": 0.48, "max": 5, "req": ["graze_1"], "desc": "+5 heat / graze / level"},
 		{"id": "graze_score", "label": "Graze Score", "cost": 70, "currency": "blue", "x": 0.28, "y": 0.60, "max": 5, "req": ["graze_1"], "desc": "+50 score / graze / level"},
 		{"id": "score_rate", "label": "Survival Score", "cost": 80, "currency": "blue", "x": 0.18, "y": 0.42, "max": 5, "req": ["graze_1"], "desc": "+50 survival score / sec / level"},
+		{"id": "time_thunder", "label": "Time Thunder", "cost": 160, "currency": "yellow", "x": 0.10, "y": 0.36, "max": 1, "req": ["score_rate"], "desc": "Chance survival ticks become lightning"},
+		{"id": "time_thunder_chance", "label": "Thunder Chance", "cost": 100, "currency": "yellow", "x": 0.04, "y": 0.30, "max": 5, "req": ["time_thunder"], "desc": "+5% thunder chance / level"},
+		{"id": "time_thunder_multiplier", "label": "Thunder Power", "cost": 120, "currency": "red", "x": 0.04, "y": 0.40, "max": 5, "req": ["time_thunder"], "desc": "+0.5x thunder score / level"},
+		{"id": "thunderstorm_unlock", "label": "Thunderstorm", "cost": 200, "currency": "red", "x": 0.12, "y": 0.24, "max": 1, "req": ["time_thunder"], "desc": "Chance for a multi-bolt storm with survival ticks"},
+		{"id": "thunder_chance_1", "label": "Storm Chance", "cost": 120, "currency": "red", "x": 0.06, "y": 0.18, "max": 4, "req": ["thunderstorm_unlock"], "desc": "+5% storm chance / level"},
+		{"id": "thunder_count_1", "label": "Storm Bolts", "cost": 130, "currency": "red", "x": 0.16, "y": 0.16, "max": 5, "req": ["thunderstorm_unlock"], "desc": "+1 storm bolt / level"},
 		{"id": "size_reduction", "label": "Hitbox Cut", "cost": 120, "currency": "yellow", "x": 0.18, "y": 0.55, "max": 3, "req": ["graze_1"], "desc": "-1 hitbox / level"},
 
 		{"id": "heat_1", "label": "Heat Decay I", "cost": 40, "currency": "blue", "x": 0.68, "y": 0.38, "max": 1, "req": ["data_extractor"], "desc": "-1 heat decay"},

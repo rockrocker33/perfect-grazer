@@ -2,6 +2,7 @@ class_name HeatManager
 extends RefCounted
 
 signal level_clear_reached
+signal survival_tick(base_score: float)
 
 const CLEAR_SCORE := 3000
 
@@ -71,7 +72,8 @@ func update(delta: float) -> void:
 	if _survival_accrual >= 1.0:
 		var ticks := floorf(_survival_accrual)
 		_survival_accrual -= ticks
-		add_score(StatsHelper.get_survival_score_rate() * ticks, &"SURVIVAL")
+		# Score is applied when the survival bolt hits the boss (Phaser parity).
+		survival_tick.emit(StatsHelper.get_survival_score_rate() * ticks)
 	if heat > 0.0 and Time.get_ticks_msec() - _last_heat_ms > _maintain_ms:
 		heat = maxf(0.0, heat - _decay * delta)
 		_push()

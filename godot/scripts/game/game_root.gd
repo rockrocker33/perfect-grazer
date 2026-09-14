@@ -7,6 +7,7 @@ extends Node2D
 @onready var orb_pool: OrbPool = $OrbPool
 @onready var graze_sparks: GrazeSparkPool = $GrazeSparkPool
 @onready var flash_meteors: FlashMeteorPool = $FlashMeteorPool
+@onready var survival_bolts: SurvivalBoltPool = $SurvivalBoltPool
 @onready var boss: BossTarget = $BossTarget
 @onready var pause_layer: CanvasLayer = $PauseLayer
 @onready var game_over_layer: CanvasLayer = $GameOverLayer
@@ -56,6 +57,9 @@ func _ready() -> void:
 	graze_sparks.boss_hit.connect(_on_graze_spark_hit)
 	flash_meteors.bind_boss(boss)
 	flash_meteors.boss_hit.connect(_on_flash_meteor_hit)
+	survival_bolts.bind_boss(boss)
+	survival_bolts.boss_hit.connect(_on_survival_bolt_hit)
+	heat.survival_tick.connect(_on_survival_tick)
 	heat.level_clear_reached.connect(_on_clear)
 	boss.reset_hp(10000.0)
 	boss.damaged.connect(_on_boss_damaged)
@@ -187,6 +191,7 @@ func _on_hit() -> void:
 	orb_pool.clear_all()
 	graze_sparks.clear_all()
 	flash_meteors.clear_all()
+	survival_bolts.clear_all()
 	_flash_combo = 0
 	_combo_window_left = 0.0
 	MusicController.pause_music(true)
@@ -337,6 +342,20 @@ func _spawn_flash_meteors(cleared: Array[Vector2], base_angle: float) -> void:
 			flash_meteors.spawn(pos.x, pos.y, score, ang)
 
 
+
+func _on_survival_tick(base_score: float) -> void:
+	if _game_over or _safety > 0.0:
+		return
+	survival_bolts.spawn_from_hud(base_score)
+
+
+func _on_survival_bolt_hit(score: float, damage: float, kind: StringName) -> void:
+	heat.add_score(score, kind)
+	if damage > 0.0:
+		boss.apply_damage(damage, kind)
+	_spark(boss.global_position)
+
+
 func _cast_flash() -> void:
 	if not StatsHelper.is_flash_unlocked():
 		return
@@ -388,9 +407,9 @@ func _update_skill_hud() -> void:
 	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
 	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
 	var combo := (" x%d" % _flash_combo) if _flash_combo > 0 else ""
-	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | B %d L %d O %d S %d M %d" % [
+	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | B %d L %d O %d S %d M %d V %d" % [
 		p, f, combo, z, bullet_pool.get_active_count(), laser_pool.get_active_count(),
-		orb_pool.get_active_count(), graze_sparks.get_active_count(), flash_meteors.get_active_count()
+		orb_pool.get_active_count(), graze_sparks.get_active_count(), flash_meteors.get_active_count(), survival_bolts.get_active_count()
 	]
 
 
