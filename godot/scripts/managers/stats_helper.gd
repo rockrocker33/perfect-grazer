@@ -244,6 +244,11 @@ static func get_beat_flash_min_cost_ratio() -> float:
 	return 0.10
 
 
+static func get_flash_safety_offset() -> float:
+	# Phaser StatsHelper.getFlashSafetyOffset: +100ms per flash_safety level.
+	return float(lvl("flash_safety")) * 0.1
+
+
 static func get_flash_meteor_count(combo: int) -> int:
 	var count := 1
 	var chance2 := minf(1.0, 0.05 + float(combo) * 0.01)

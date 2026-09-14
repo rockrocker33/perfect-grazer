@@ -24,6 +24,7 @@ var _plasma_cd := 0.0
 var _flash_cd := 0.0
 var _freeze_cd := 0.0
 var _flash_left := 0.0
+var _flash_invuln_overlap := 0.0
 var _freeze_left := 0.0
 var _freeze_stack := 0
 var _freeze_remainings: Array[float] = []
@@ -179,17 +180,32 @@ func _process(delta: float) -> void:
 		_flash_left -= delta
 		if StatsHelper.is_beat_flash_unlocked():
 			_convert_flash_bullets()
-		if _flash_left <= 0.0:
-			if StatsHelper.is_beat_flash_unlocked():
+			# Phaser: hand off to COMBO_WINDOW when remaining invuln <= safety offset.
+			var safety_off := StatsHelper.get_flash_safety_offset()
+			if _combo_window_left <= 0.0 and _flash_left <= safety_off:
+				_flash_invuln_overlap = maxf(0.0, safety_off)
+				_flash_left = 0.0
+				_combo_window_left = StatsHelper.get_beat_flash_window()
+		if _flash_left <= 0.0 and _flash_invuln_overlap <= 0.0:
+			if _combo_window_left <= 0.0 and StatsHelper.is_beat_flash_unlocked():
 				_combo_window_left = StatsHelper.get_beat_flash_window()
 			if _safety <= 0.0:
 				bullet_pool.set_invulnerable(false)
 				laser_pool.set_invulnerable(false)
+
+	if _flash_invuln_overlap > 0.0:
+		_flash_invuln_overlap = maxf(0.0, _flash_invuln_overlap - delta)
+		bullet_pool.set_invulnerable(true)
+		laser_pool.set_invulnerable(true)
+		if _flash_invuln_overlap <= 0.0 and _flash_left <= 0.0 and _safety <= 0.0:
+			bullet_pool.set_invulnerable(false)
+			laser_pool.set_invulnerable(false)
+
 	_tick_freeze(delta)
 
 	if _safety > 0.0:
 		_safety -= delta
-		if _safety <= 0.0 and _flash_left <= 0.0:
+		if _safety <= 0.0 and _flash_left <= 0.0 and _flash_invuln_overlap <= 0.0:
 			bullet_pool.set_invulnerable(false)
 			laser_pool.set_invulnerable(false)
 
@@ -285,7 +301,7 @@ func _beam_to_boss(from: Vector2) -> void:
 
 
 func _on_hit() -> void:
-	if _game_over or _level_clearing or _safety > 0.0 or _flash_left > 0.0 or (_buster != null and _buster.is_active()):
+	if _game_over or _level_clearing or _safety > 0.0 or _flash_left > 0.0 or _flash_invuln_overlap > 0.0 or (_buster != null and _buster.is_active()):
 		return
 	_game_over = true
 	var death_pos := player.global_position
@@ -305,6 +321,7 @@ func _on_hit() -> void:
 		hit_sparks.clear_all()
 	_flash_combo = 0
 	_combo_window_left = 0.0
+	_flash_invuln_overlap = 0.0
 	MusicController.pause_music(true)
 	if SaveManager.unlock_achievement("ACH_FIRST_DEATH") and _ach_toast:
 		_ach_toast.enqueue("ACH_FIRST_DEATH")
@@ -873,6 +890,7 @@ func _cast_flash() -> void:
 	else:
 		_flash_combo = 0
 	_combo_window_left = 0.0
+	_flash_invuln_overlap = 0.0
 
 	var cost := StatsHelper.get_flash_heat_cost()
 	if _flash_combo > 0:
@@ -1078,7 +1096,7 @@ func _on_buster_tick(score: float, damage: float) -> void:
 func _on_buster_finished() -> void:
 	heat.set_heat(0.0)
 	bullet_pool.freeze_all(false)
-	if _safety <= 0.0 and _flash_left <= 0.0:
+	if _safety <= 0.0 and _flash_left <= 0.0 and _flash_invuln_overlap <= 0.0:
 		bullet_pool.set_invulnerable(false)
 		laser_pool.set_invulnerable(false)
 	player.set_overload_visuals(heat.is_overload())
@@ -1282,3 +1300,7 @@ func _on_settlement_upgrade() -> void:
 	GameState.is_paused = false
 	MusicController.stop()
 	get_tree().change_scene_to_file("res://scenes/star_map.tscn")
+
+
+func get_flash_safety_offset_sec() -> float:
+	return StatsHelper.get_flash_safety_offset()

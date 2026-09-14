@@ -953,6 +953,48 @@ func _run() -> void:
 		return
 	print("[smoke] settlement guide + upgrade OK")
 
+	# Flash Safety: early INVULN→COMBO handoff with invuln overlap (Phaser getFlashSafetyOffset).
+	sm2.call("unlock_node", "flash_unlock")
+	sm2.call("unlock_node", "unlock_beat_flash")
+	sm2.call("unlock_node", "flash_safety", 3)
+	var safety_sec: float = float(root.call("get_flash_safety_offset_sec"))
+	if absf(safety_sec - 0.3) > 0.001:
+		printerr("[smoke] flash safety offset expected 0.3 got ", safety_sec)
+		quit(1)
+		return
+	gs_sg.set("is_paused", false)
+	root.set("_waiting_for_start", false)
+	root.set("_game_over", false)
+	root.set("_safety", 0.0)
+	root.set("_flash_left", 0.25)
+	root.set("_combo_window_left", 0.0)
+	root.set("_flash_invuln_overlap", 0.0)
+	root.get("bullet_pool").call("set_invulnerable", true)
+	root.get("laser_pool").call("set_invulnerable", true)
+	root.set_process(true)
+	await process_frame
+	await process_frame
+	var fl: float = float(root.get("_flash_left"))
+	var cw: float = float(root.get("_combo_window_left"))
+	var ov: float = float(root.get("_flash_invuln_overlap"))
+	if fl > 0.001:
+		printerr("[smoke] flash safety should zero invuln timer fl=", fl)
+		quit(1)
+		return
+	if cw <= 0.0:
+		printerr("[smoke] flash safety should open combo window")
+		quit(1)
+		return
+	if ov < 0.2:
+		printerr("[smoke] flash safety overlap too low ", ov)
+		quit(1)
+		return
+	print("[smoke] flash safety handoff OK offset=", safety_sec, " overlap=", ov, " combo=", cw)
+	root.set("_flash_invuln_overlap", 0.0)
+	root.set("_combo_window_left", 0.0)
+	root.get("bullet_pool").call("set_invulnerable", false)
+	root.get("laser_pool").call("set_invulnerable", false)
+
 	# Re-bind sm for reset section.
 	sm = sm2
 

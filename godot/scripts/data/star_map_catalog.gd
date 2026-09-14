@@ -54,6 +54,7 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "flash_window_2", "label": "Combo Window II", "cost": 140, "currency": "red", "x": 0.08, "y": 0.66, "max": 3, "req": ["flash_window"], "desc": "+0.2s combo window / level"},
 		{"id": "flash_discount_1", "label": "Combo Discount I", "cost": 110, "currency": "yellow", "x": 0.18, "y": 0.64, "max": 5, "req": ["unlock_beat_flash"], "desc": "+0.5% cost cut / combo / level"},
 		{"id": "flash_discount_2", "label": "Combo Discount II", "cost": 150, "currency": "red", "x": 0.12, "y": 0.58, "max": 5, "req": ["flash_discount_1"], "desc": "+0.5% cost cut / combo / level"},
+		{"id": "flash_safety", "label": "Flash Safety", "cost": 130, "currency": "red", "x": 0.16, "y": 0.54, "max": 5, "req": ["unlock_beat_flash"], "desc": "Open combo window +0.1s early / level"},
 		{"id": "meteor_shower_1", "label": "Meteor Shower I", "cost": 130, "currency": "red", "x": 0.08, "y": 0.80, "max": 5, "req": ["flash_meteor"], "desc": "Chance for 3 meteors per clear"},
 		{"id": "meteor_shower_2", "label": "Meteor Shower II", "cost": 170, "currency": "red", "x": 0.04, "y": 0.86, "max": 5, "req": ["meteor_shower_1"], "desc": "Chance for 4 meteors per clear"},
 

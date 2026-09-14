@@ -52,6 +52,7 @@ godot --path godot
 - Heat-stage screen border: cyan→green→yellow→orange→magenta + BPM pulse
 - Graze burst VFX: white-hot core flash + gold/orange particle shower
 - Star-map tutorials: research intro + data extractor init; settlement guide + Upgrade CTA
+- Flash Safety: early INVULN→COMBO handoff (+0.1s/level) with overlapping invulnerability
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
 - Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save
