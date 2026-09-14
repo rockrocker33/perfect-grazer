@@ -251,5 +251,55 @@ func _run() -> void:
 	if mc:
 		print("[smoke] bands=", mc.call("get_bands"))
 
+	# Skill VFX + Flash Combo banner / dash.
+	sm.unlock_node("plasma_unlock")
+	sm.unlock_node("flash_unlock")
+	sm.unlock_node("unlock_beat_flash")
+	heat.set_heat(500.0)
+	root.set("_plasma_cd", 0.0)
+	root.set("_flash_cd", 0.0)
+	root.set("_flash_combo", 0)
+	root.set("_combo_window_left", 0.0)
+	var pos0: Vector2 = player.global_position
+	root.call("_cast_plasma")
+	var vfx = root.get("skill_vfx")
+	if vfx == null:
+		printerr("[smoke] missing skill_vfx")
+		quit(1)
+		return
+	await process_frame
+	if not bool(vfx.call("is_plasma_playing")):
+		printerr("[smoke] plasma VFX did not play")
+		quit(1)
+		return
+	root.call("_cast_flash")
+	await process_frame
+	if not bool(vfx.call("is_flash_playing")):
+		printerr("[smoke] flash dash VFX did not play")
+		quit(1)
+		return
+	var pos1: Vector2 = player.global_position
+	if pos0.distance_to(pos1) < 1.0:
+		printerr("[smoke] flash did not dash player")
+		quit(1)
+		return
+	# Force combo window then chain cast.
+	root.set("_flash_cd", 0.0)
+	root.set("_combo_window_left", 1.0)
+	root.set("_flash_combo", 0)
+	heat.set_heat(500.0)
+	root.call("_cast_flash")
+	await process_frame
+	var combo: int = int(root.get("_flash_combo"))
+	print("[smoke] flash combo=", combo, " banner=", vfx.call("is_combo_visible"), " moved=", pos0.distance_to(pos1))
+	if combo != 1:
+		printerr("[smoke] flash combo did not increment")
+		quit(1)
+		return
+	if not bool(vfx.call("is_combo_visible")):
+		printerr("[smoke] flash combo banner not visible")
+		quit(1)
+		return
+
 	print("[smoke] OK")
 	quit(0)

@@ -1,0 +1,184 @@
+class_name SkillVfx
+extends Node2D
+## Plasma ring / Flash dash beam / Flash Combo banner (Phaser skill graphics).
+
+signal combo_banner_finished
+
+var _plasma_t := 0.0
+var _plasma_pos := Vector2.ZERO
+var _plasma_radius := 120.0
+var _flash_t := 0.0
+var _flash_from := Vector2.ZERO
+var _flash_to := Vector2.ZERO
+var _flash_chain := false
+var _star_t := 0.0
+var _star_pos := Vector2.ZERO
+var _bolts: Array[PackedVector2Array] = []
+var _combo_label: Label
+
+
+func _ready() -> void:
+	z_index = 45
+	var layer := CanvasLayer.new()
+	layer.layer = 9
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	_combo_label = Label.new()
+	_combo_label.visible = false
+	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_combo_label.add_theme_font_size_override("font_size", 28)
+	_combo_label.add_theme_color_override("font_color", Color(1.0, 0.67, 0.0))
+	_combo_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_combo_label.add_theme_constant_override("outline_size", 4)
+	_combo_label.anchor_left = 0.5
+	_combo_label.anchor_right = 0.5
+	_combo_label.anchor_top = 0.0
+	_combo_label.anchor_bottom = 0.0
+	_combo_label.offset_left = -220.0
+	_combo_label.offset_right = 220.0
+	_combo_label.offset_top = 200.0
+	_combo_label.offset_bottom = 260.0
+	_combo_label.pivot_offset = Vector2(220.0, 30.0)
+	_combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_combo_label)
+
+
+func play_plasma(at: Vector2, radius: float) -> void:
+	_plasma_pos = at
+	_plasma_radius = radius
+	_plasma_t = 0.35
+	_rebuild_bolts()
+	queue_redraw()
+
+
+func play_flash_dash(from: Vector2, to: Vector2, is_chain: bool = false) -> void:
+	_flash_from = from
+	_flash_to = to
+	_flash_chain = is_chain
+	_flash_t = 0.28
+	if is_chain:
+		_star_pos = from
+		_star_t = 0.6
+	queue_redraw()
+
+
+func show_flash_combo(combo: int) -> void:
+	if _combo_label == null or combo <= 0:
+		return
+	_combo_label.text = "FLASH COMBO x%d" % combo
+	_combo_label.visible = true
+	_combo_label.modulate.a = 1.0
+	_combo_label.scale = Vector2(1.5, 1.5)
+	var tw := create_tween()
+	tw.tween_property(_combo_label, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.55)
+	tw.tween_property(_combo_label, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(func():
+		_combo_label.visible = false
+		combo_banner_finished.emit()
+	)
+
+
+func hide_flash_combo() -> void:
+	if _combo_label == null:
+		return
+	_combo_label.visible = false
+	_combo_label.modulate.a = 0.0
+
+
+func is_plasma_playing() -> bool:
+	return _plasma_t > 0.0
+
+
+func is_flash_playing() -> bool:
+	return _flash_t > 0.0
+
+
+func is_combo_visible() -> bool:
+	return _combo_label != null and _combo_label.visible and _combo_label.modulate.a > 0.05
+
+
+func _rebuild_bolts() -> void:
+	_bolts.clear()
+	var n := randi_range(5, 8)
+	for _i in n:
+		var ang := randf() * TAU
+		var edge := _plasma_pos + Vector2(cos(ang), sin(ang)) * (_plasma_radius * 0.9)
+		var mid1 := _plasma_pos.lerp(edge, 0.33) + Vector2(randf_range(-20, 20), randf_range(-20, 20))
+		var mid2 := _plasma_pos.lerp(edge, 0.66) + Vector2(randf_range(-20, 20), randf_range(-20, 20))
+		_bolts.append(PackedVector2Array([_plasma_pos, mid1, mid2, edge]))
+
+
+func _process(delta: float) -> void:
+	if GameState.is_paused:
+		return
+	var dirty := false
+	if _plasma_t > 0.0:
+		_plasma_t = maxf(0.0, _plasma_t - delta)
+		dirty = true
+	if _flash_t > 0.0:
+		_flash_t = maxf(0.0, _flash_t - delta)
+		dirty = true
+	if _star_t > 0.0:
+		_star_t = maxf(0.0, _star_t - delta)
+		dirty = true
+	if dirty:
+		queue_redraw()
+
+
+func _draw() -> void:
+	if _plasma_t > 0.0:
+		var a := clampf(_plasma_t / 0.35, 0.0, 1.0)
+		draw_circle(_plasma_pos, _plasma_radius, Color(0.0, 0.0, 1.0, a * 0.15))
+		draw_arc(_plasma_pos, _plasma_radius, 0.0, TAU, 48, Color(0.29, 0.0, 0.51, a * 0.85), 4.0, true)
+		draw_arc(_plasma_pos, _plasma_radius, 0.0, TAU, 48, Color(0.82, 0.0, 1.0, a), 2.0, true)
+		for bolt in _bolts:
+			if bolt.size() >= 2:
+				draw_polyline(bolt, Color(0.88, 0.5, 1.0, a), 3.0, true)
+	if _star_t > 0.0:
+		var sa := clampf(_star_t / 0.6, 0.0, 1.0)
+		var gold := Color(1.0, 0.84, 0.0, sa)
+		var sz := 50.0 * (0.5 + 0.5 * sa)
+		draw_colored_polygon(PackedVector2Array([
+			_star_pos + Vector2(-sz, 0), _star_pos + Vector2(0, -5), _star_pos + Vector2(0, 5)
+		]), gold)
+		draw_colored_polygon(PackedVector2Array([
+			_star_pos + Vector2(sz, 0), _star_pos + Vector2(0, -5), _star_pos + Vector2(0, 5)
+		]), gold)
+		draw_colored_polygon(PackedVector2Array([
+			_star_pos + Vector2(0, -sz), _star_pos + Vector2(-5, 0), _star_pos + Vector2(5, 0)
+		]), gold)
+		draw_colored_polygon(PackedVector2Array([
+			_star_pos + Vector2(0, sz), _star_pos + Vector2(-5, 0), _star_pos + Vector2(5, 0)
+		]), gold)
+		draw_circle(_star_pos, 10.0 * sa, Color(1, 1, 1, sa))
+	if _flash_t > 0.0:
+		var a2 := clampf(_flash_t / 0.28, 0.0, 1.0)
+		var col := Color(1.0, 0.84, 0.0, a2) if _flash_chain else Color(0.0, 1.0, 1.0, a2)
+		draw_line(_flash_from, _flash_to, Color(col.r, col.g, col.b, a2 * 0.3), 16.0, true)
+		draw_line(_flash_from, _flash_to, Color(col.r, col.g, col.b, a2 * 0.85), 6.0, true)
+		draw_line(_flash_from, _flash_to, Color(1, 1, 1, a2), 2.0, true)
+		draw_circle(_flash_from, 8.0, Color(col.r, col.g, col.b, a2 * 0.85))
+		draw_circle(_flash_from, 3.0, Color(1, 1, 1, a2))
+		# Spindle tip at destination (Phaser flash end-cap).
+		var dir := (_flash_to - _flash_from).normalized()
+		if dir.length_squared() < 0.001:
+			dir = Vector2.UP
+		var perp := Vector2(-dir.y, dir.x)
+		var tip := PackedVector2Array([
+			_flash_to + dir * 35.0,
+			_flash_to + perp * 12.0,
+			_flash_to - dir * 35.0,
+			_flash_to - perp * 12.0,
+		])
+		draw_colored_polygon(tip, Color(col.r, col.g, col.b, a2 * 0.9))
+		draw_colored_polygon(PackedVector2Array([
+			_flash_to + dir * 25.0,
+			_flash_to + perp * 5.0,
+			_flash_to - dir * 25.0,
+			_flash_to - perp * 5.0,
+		]), Color(1, 1, 1, a2))

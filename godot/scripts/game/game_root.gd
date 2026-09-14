@@ -48,6 +48,7 @@ var _border_pulse := 0.0
 var _clear_banner: Label
 var _eq_hud: EqHud
 var hit_sparks: HitSparkPool
+var skill_vfx: SkillVfx
 
 
 func _ready() -> void:
@@ -111,6 +112,7 @@ func _ready() -> void:
 	_setup_clear_banner()
 	_setup_freeze_overlay()
 	_setup_eq_and_sparks()
+	_setup_skill_vfx()
 
 
 func _process(delta: float) -> void:
@@ -326,6 +328,11 @@ func _setup_eq_and_sparks() -> void:
 	add_child(hit_sparks)
 
 
+func _setup_skill_vfx() -> void:
+	skill_vfx = SkillVfx.new()
+	add_child(skill_vfx)
+
+
 func _setup_border() -> void:
 	_border = Line2D.new()
 	_border.width = 4.0
@@ -444,6 +451,8 @@ func _cast_plasma() -> void:
 	_plasma_cd = StatsHelper.get_plasma_cooldown()
 	var radius := StatsHelper.get_plasma_radius()
 	var cleared := bullet_pool.clear_in_radius(player.global_position, radius)
+	if skill_vfx:
+		skill_vfx.play_plasma(player.global_position, radius)
 	if StatsHelper.is_plasma_transfer_unlocked():
 		_spawn_plasma_orbs(cleared)
 	else:
@@ -565,6 +574,14 @@ func _cast_flash() -> void:
 	bullet_pool.set_invulnerable(true)
 	laser_pool.set_invulnerable(true)
 
+	var chain := _flash_combo > 0
+	_do_flash_dash(chain)
+	if skill_vfx:
+		if chain:
+			skill_vfx.show_flash_combo(_flash_combo)
+		else:
+			skill_vfx.hide_flash_combo()
+
 	# Basic Counter Meteor: blast nearby bullets into boss-bound meteors.
 	if StatsHelper.is_flash_meteor_unlocked() and not StatsHelper.is_beat_flash_unlocked():
 		var radius := StatsHelper.get_graze_radius() * 3.0
@@ -574,6 +591,26 @@ func _cast_flash() -> void:
 		# Beat Flash also clears a small burst on cast.
 		_convert_flash_bullets()
 
+
+func _flash_dash_dir() -> Vector2:
+	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if dir != Vector2.ZERO:
+		return dir.normalized()
+	# Player rotation faces "up" at 0; movement facing is rotation - PI/2.
+	return Vector2.from_angle(player.rotation - PI * 0.5)
+
+
+func _do_flash_dash(is_chain: bool) -> void:
+	const DIST := 250.0
+	var from := player.global_position
+	var dir := _flash_dash_dir()
+	var vp := get_viewport().get_visible_rect().size
+	var to := from + dir * DIST
+	to.x = clampf(to.x, 20.0, vp.x - 20.0)
+	to.y = clampf(to.y, 50.0, vp.y - 50.0)
+	player.global_position = to
+	if skill_vfx:
+		skill_vfx.play_flash_dash(from, to, is_chain)
 
 
 func _process_sniper() -> void:
