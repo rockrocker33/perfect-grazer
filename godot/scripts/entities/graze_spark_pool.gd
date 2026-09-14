@@ -2,7 +2,7 @@ class_name GrazeSparkPool
 extends Node2D
 ## Graze counter-attack sparks (normal / ice eject / ice-fire bezier).
 
-signal boss_hit(score: float, damage: float)
+signal boss_hit(score: float, damage: float, mode: int)
 
 enum Mode { NORMAL, ICE, FIRE }
 
@@ -239,8 +239,9 @@ func _bezier(i: int, t: float) -> Vector2:
 func _hit(i: int) -> void:
 	var sc := score_v[i]
 	var dmg := sc * 0.04
+	var mode := int(mode_v[i])
 	_kill(i)
-	boss_hit.emit(sc, dmg)
+	boss_hit.emit(sc, dmg, mode)
 
 
 func _process(delta: float) -> void:

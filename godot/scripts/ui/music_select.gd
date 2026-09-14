@@ -16,8 +16,12 @@ func _ready() -> void:
 		var cleared := bool(sc.get("cleared", false))
 		var btn := Button.new()
 		var mark := " ★" if cleared else ""
+		var stars := int(sc.get("stars", 0))
+		if stars <= 0 and surv > 0.0:
+			stars = LevelStars.count_for_survival(surv)
+		var star_txt := LevelStars.glyphs(stars) if stars > 0 or hs > 0 else ""
 		if hs > 0 or surv > 0.0:
-			btn.text = "%s%s\nHi %d · Best %.0fs" % [str(t.title), mark, hs, surv]
+			btn.text = "%s%s\n%s  Hi %d · Best %.0fs" % [str(t.title), mark, star_txt, hs, surv]
 		else:
 			btn.text = str(t.title)
 		btn.custom_minimum_size = Vector2(420, 64)

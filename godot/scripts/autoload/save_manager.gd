@@ -19,8 +19,9 @@ var starmap_unlocked: Dictionary = {
 	"heat_1": 0,
 }
 var currency := {"blue": 200, "yellow": 0, "red": 0, "score": 0}
-## track_id -> {high_score, max_survival, cleared}
+## track_id -> {high_score, max_survival, cleared, stars}
 var scores: Dictionary = {}
+var achievements: Array = []
 
 
 func _ready() -> void:
@@ -45,6 +46,8 @@ func load_save() -> void:
 		currency.merge(data.currency, true)
 	if data.has("scores") and typeof(data.scores) == TYPE_DICTIONARY:
 		scores = data.scores
+	if data.has("achievements") and typeof(data.achievements) == TYPE_ARRAY:
+		achievements = data.achievements
 	# Ensure MVP defaults always present.
 	if int(starmap_unlocked.get("data_extractor", 0)) <= 0:
 		starmap_unlocked["data_extractor"] = 1
@@ -60,6 +63,7 @@ func save() -> void:
 		"starmap_unlocked": starmap_unlocked,
 		"currency": currency,
 		"scores": scores,
+		"achievements": achievements,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -96,17 +100,41 @@ func get_track_score(track_id: String) -> Dictionary:
 		"high_score": int(cur.get("high_score", 0)),
 		"max_survival": float(cur.get("max_survival", 0.0)),
 		"cleared": bool(cur.get("cleared", false)),
+		"stars": int(cur.get("stars", 0)),
 	}
 
 
-func save_run_score(track_id: String, score: int, survival_sec: float, cleared: bool = false) -> void:
+func save_run_score(track_id: String, score: int, survival_sec: float, cleared: bool = false) -> Dictionary:
 	if track_id == "":
 		track_id = "unknown"
 	var cur := get_track_score(track_id)
+	var stars := LevelStars.count_for_survival(survival_sec)
+	var new_record := score > int(cur["high_score"])
+	var new_time := survival_sec > float(cur["max_survival"])
 	scores[track_id] = {
 		"high_score": maxi(int(cur["high_score"]), score),
 		"max_survival": maxf(float(cur["max_survival"]), survival_sec),
 		"cleared": bool(cur["cleared"]) or cleared,
+		"stars": maxi(int(cur["stars"]), stars),
 	}
 	save()
+	return {
+		"new_record": new_record,
+		"new_time": new_time,
+		"stars": stars,
+		"high_score": int(scores[track_id]["high_score"]),
+		"max_survival": float(scores[track_id]["max_survival"]),
+	}
+
+
+func has_achievement(id: String) -> bool:
+	return achievements.has(id)
+
+
+func unlock_achievement(id: String) -> bool:
+	if has_achievement(id):
+		return false
+	achievements.append(id)
+	save()
+	return true
 

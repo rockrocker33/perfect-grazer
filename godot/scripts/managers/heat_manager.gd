@@ -10,7 +10,12 @@ var heat := 0.0
 var score := 0.0
 var survival_score := 0.0
 var graze_score := 0.0
+var freeze_graze_score := 0.0
+var flash_graze_score := 0.0
 var plasma_score := 0.0
+var time_thunder_score := 0.0
+var thunderstorm_score := 0.0
+var overload_buster_score := 0.0
 var is_cleared := false
 var _last_heat_ms := 0
 var _decay := 10.0
@@ -25,7 +30,12 @@ func reset() -> void:
 	score = 0.0
 	survival_score = 0.0
 	graze_score = 0.0
+	freeze_graze_score = 0.0
+	flash_graze_score = 0.0
 	plasma_score = 0.0
+	time_thunder_score = 0.0
+	thunderstorm_score = 0.0
+	overload_buster_score = 0.0
 	is_cleared = false
 	_decay = StatsHelper.get_heat_decay()
 	_maintain_ms = int(StatsHelper.get_heat_maintain_sec() * 1000.0)
@@ -61,16 +71,40 @@ func set_heat(value: float) -> void:
 func add_score(points: float, kind: StringName = &"OTHER") -> void:
 	var final_p := points * get_total_multiplier()
 	score += final_p
-	if kind in [&"GRAZE", &"FLASH_GRAZE", &"FREEZE_GRAZE"]:
-		graze_score += final_p
-	elif kind == &"PLASMA":
-		plasma_score += final_p
-	else:
-		survival_score += final_p
+	match kind:
+		&"GRAZE":
+			graze_score += final_p
+		&"FREEZE_GRAZE":
+			freeze_graze_score += final_p
+		&"FLASH_GRAZE":
+			flash_graze_score += final_p
+		&"PLASMA":
+			plasma_score += final_p
+		&"TIME_THUNDER":
+			time_thunder_score += final_p
+		&"THUNDER_STORM":
+			thunderstorm_score += final_p
+		&"OVERLOAD_BUSTER":
+			overload_buster_score += final_p
+		_:
+			survival_score += final_p
 	_push()
 	if not is_cleared and score >= CLEAR_SCORE:
 		is_cleared = true
 		level_clear_reached.emit()
+
+
+func get_split_scores() -> Dictionary:
+	return {
+		"survival": int(survival_score),
+		"time_thunder": int(time_thunder_score),
+		"thunderstorm": int(thunderstorm_score),
+		"graze": int(graze_score),
+		"freeze_graze": int(freeze_graze_score),
+		"flash_graze": int(flash_graze_score),
+		"plasma": int(plasma_score),
+		"overload_buster": int(overload_buster_score),
+	}
 
 
 func update(delta: float) -> void:

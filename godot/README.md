@@ -40,9 +40,11 @@ godot --path godot
 - Spawn rate cap by survival time (8→20→40→80 + endless ramp) matching Phaser difficulty stages
 - Spectrum EQ bars (bottom-right) + boss hit spark shower on damage
 - Flash Combo banner + Plasma/Flash cast VFX (ring/bolts, dash beam, chain star)
+- Settlement panel: survival stars (30/60/90s), score splits, data gains, new-record flags
+- Achievement toast: `ACH_FIRST_DEATH` (Bon voyage!)
 - Freeze stacking (L): multiplicative bullet slow + cyan overlay; free cast at 1000 heat with Overload
-- Per-track high score / best survival on music select (persisted)
-- Level clear cinematic (freeze, warp starfield, full clear) + spectrum border pulse
+- Per-track high score / best survival / stars on music select (persisted)
+- Level clear cinematic → settlement (run ends like Phaser)
 - Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls

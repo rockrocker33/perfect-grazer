@@ -106,10 +106,17 @@ func _run() -> void:
 
 	# Sniper salvo: warning then cyan aim shots.
 	pool.call("clear_all")
+	root.set("_game_over", false)
+	root.set("_sniper_firing", false)
+	root.set("_safety", 0.0)
+	player.call("revive", player.global_position)
 	var before_snip: int = int(pool.call("get_active_count"))
 	root.call("_fire_sniper_salvo", 3)
-	for _k in 120:
+	# Warning tween is ~1s; wait wall-clock via many frames.
+	for _k in 300:
 		await process_frame
+		if int(pool.call("get_active_count")) > before_snip:
+			break
 	var after_snip: int = int(pool.call("get_active_count"))
 	print("[smoke] sniper bullets ", before_snip, " -> ", after_snip)
 	if after_snip <= before_snip:
@@ -180,7 +187,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# Level clear cinematic: freeze/clear and restore.
+	# Level clear cinematic: freeze/clear then settlement (run ends like Phaser).
 	pool.call("fire", 100.0, 100.0, 90.0, 200.0, Color.WHITE)
 	root.call("_on_clear")
 	if not bool(root.get("_level_clearing")):
@@ -197,7 +204,27 @@ func _run() -> void:
 		printerr("[smoke] bullets remained after level clear")
 		quit(1)
 		return
-	print("[smoke] level clear OK")
+	if not bool(root.get("_game_over")):
+		printerr("[smoke] level clear did not end run for settlement")
+		quit(1)
+		return
+	var sett = root.get("_settlement")
+	if sett == null or not bool(sett.visible):
+		printerr("[smoke] settlement panel not shown after clear")
+		quit(1)
+		return
+	print("[smoke] level clear -> settlement OK")
+	# Reset for remaining systems tests.
+	root.set("_game_over", false)
+	root.set("_currency_granted", false)
+	root.set("_survival", 5.0)
+	player.call("revive", Vector2(640, 500))
+	player.set("is_disabled", false)
+	sett.call("hide_result")
+	root.get_node("GameOverLayer").visible = false
+	var mc0 = get_root().get_node_or_null("MusicController")
+	if mc0:
+		mc0.call("pause_music", false)
 
 	# Freeze stacking: two casts deepen slow (time_scale = base^stack).
 	sm.unlock_node("freeze_unlock")
@@ -298,6 +325,67 @@ func _run() -> void:
 		return
 	if not bool(vfx.call("is_combo_visible")):
 		printerr("[smoke] flash combo banner not visible")
+		quit(1)
+		return
+
+	# Settlement stars + first-death achievement.
+	var stars30 := LevelStars.count_for_survival(30.0)
+	var stars60 := LevelStars.count_for_survival(60.0)
+	var stars90 := LevelStars.count_for_survival(90.0)
+	var stars10 := LevelStars.count_for_survival(10.0)
+	print("[smoke] stars ", stars10, "/", stars30, "/", stars60, "/", stars90)
+	if stars10 != 0 or stars30 != 1 or stars60 != 2 or stars90 != 3:
+		printerr("[smoke] star thresholds incorrect")
+		quit(1)
+		return
+
+	# Force a death settlement + ACH_FIRST_DEATH.
+	sm.set("achievements", [])
+	root.set("_game_over", false)
+	root.set("_currency_granted", false)
+	root.set("_survival", 65.0)
+	root.set("_safety", 0.0)
+	root.set("_flash_left", 0.0)
+	root.set("_level_clearing", false)
+	heat.call("reset")
+	heat.call("set_heat", 200.0)
+	heat.call("add_score", 400.0, &"GRAZE")
+	heat.call("add_score", 150.0, &"PLASMA")
+	heat.call("add_score", 80.0, &"FLASH_GRAZE")
+	heat.call("add_score", 50.0, &"OVERLOAD_BUSTER")
+	var splits: Dictionary = heat.call("get_split_scores")
+	print("[smoke] splits ", splits)
+	if int(splits.get("graze", 0)) <= 0 or int(splits.get("plasma", 0)) <= 0:
+		printerr("[smoke] split scores missing")
+		quit(1)
+		return
+	player.call("revive", Vector2(640, 500))
+	player.set("is_dead", false)
+	root.call("_on_hit")
+	await process_frame
+	if not bool(root.get("_game_over")):
+		printerr("[smoke] death did not set game over")
+		quit(1)
+		return
+	var sett2 = root.get("_settlement")
+	if sett2 == null or not bool(sett2.visible):
+		printerr("[smoke] settlement missing on death")
+		quit(1)
+		return
+	if not bool(sm.call("has_achievement", "ACH_FIRST_DEATH")):
+		printerr("[smoke] ACH_FIRST_DEATH not unlocked")
+		quit(1)
+		return
+	# Second death should not re-unlock.
+	var unlocked_again: bool = bool(sm.call("unlock_achievement", "ACH_FIRST_DEATH"))
+	if unlocked_again:
+		printerr("[smoke] achievement unlocked twice")
+		quit(1)
+		return
+	var track_sc: Dictionary = sm.call("get_track_score", "neon_space")
+	print("[smoke] settlement stars=", track_sc.get("stars", 0), " ach=", sm.get("achievements"))
+	if int(track_sc.get("stars", 0)) < 2:
+		printerr("[smoke] expected >=2 stars for 65s survival")
 		quit(1)
 		return
 

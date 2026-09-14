@@ -49,6 +49,8 @@ var _clear_banner: Label
 var _eq_hud: EqHud
 var hit_sparks: HitSparkPool
 var skill_vfx: SkillVfx
+var _settlement: SettlementPanel
+var _ach_toast: AchievementToast
 
 
 func _ready() -> void:
@@ -113,6 +115,7 @@ func _ready() -> void:
 	_setup_freeze_overlay()
 	_setup_eq_and_sparks()
 	_setup_skill_vfx()
+	_setup_settlement()
 
 
 func _process(delta: float) -> void:
@@ -249,29 +252,67 @@ func _on_hit() -> void:
 	_flash_combo = 0
 	_combo_window_left = 0.0
 	MusicController.pause_music(true)
-	game_over_layer.visible = true
-	($GameOverLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.over")
-	_grant_currency()
+	if SaveManager.unlock_achievement("ACH_FIRST_DEATH") and _ach_toast:
+		_ach_toast.enqueue("ACH_FIRST_DEATH")
+	_show_settlement(false)
 
 
-func _grant_currency() -> void:
+func _grant_currency(force_cleared: bool = false) -> Dictionary:
 	if _currency_granted:
-		return
+		return {}
 	_currency_granted = true
 	var sc := int(heat.score)
+	var blue := 0
+	var yellow := 0
+	var red := 0
 	SaveManager.currency["score"] = int(SaveManager.currency.get("score", 0)) + sc
 	if StatsHelper.is_data_collection_unlocked():
 		var blue_rate := maxf(1.0, StatsHelper.get_blue_conversion_rate())
-		SaveManager.currency["blue"] = int(SaveManager.currency.get("blue", 0)) + int(floor(float(sc) / blue_rate))
+		blue = int(floor(float(sc) / blue_rate))
+		SaveManager.currency["blue"] = int(SaveManager.currency.get("blue", 0)) + blue
 		if StatsHelper.is_yellow_data_unlocked():
 			var y_rate := maxf(1.0, StatsHelper.get_yellow_conversion_rate())
-			SaveManager.currency["yellow"] = int(SaveManager.currency.get("yellow", 0)) + int(floor(float(sc) / y_rate))
+			yellow = int(floor(float(sc) / y_rate))
+			SaveManager.currency["yellow"] = int(SaveManager.currency.get("yellow", 0)) + yellow
 		if StatsHelper.is_red_data_unlocked():
 			var r_rate := maxf(1.0, StatsHelper.get_red_conversion_rate())
-			SaveManager.currency["red"] = int(SaveManager.currency.get("red", 0)) + int(floor(float(sc) / r_rate))
+			red = int(floor(float(sc) / r_rate))
+			SaveManager.currency["red"] = int(SaveManager.currency.get("red", 0)) + red
 	SaveManager.save()
+	var cleared := force_cleared or heat.is_cleared
 	var track := MusicController.current_track_id
-	SaveManager.save_run_score(track, sc, _survival, heat.is_cleared)
+	var meta: Dictionary = SaveManager.save_run_score(track, sc, _survival, cleared)
+	meta["blue"] = blue
+	meta["yellow"] = yellow
+	meta["red"] = red
+	meta["score"] = sc
+	meta["survival"] = _survival
+	meta["splits"] = heat.get_split_scores()
+	meta["cleared"] = cleared
+	return meta
+
+
+func _show_settlement(cleared: bool) -> void:
+	game_over_layer.visible = true
+	var data := _grant_currency(cleared)
+	if data.is_empty():
+		# Already granted — still show a minimal panel from current heat state.
+		data = {
+			"score": int(heat.score),
+			"survival": _survival,
+			"splits": heat.get_split_scores(),
+			"cleared": cleared or heat.is_cleared,
+			"stars": LevelStars.count_for_survival(_survival),
+			"blue": 0,
+			"yellow": 0,
+			"red": 0,
+			"new_record": false,
+			"new_time": false,
+		}
+	else:
+		data["cleared"] = cleared or bool(data.get("cleared", false))
+	if _settlement:
+		_settlement.show_result(data)
 
 
 func _on_clear() -> void:
@@ -308,17 +349,18 @@ func _on_clear() -> void:
 
 
 func _finish_level_clear() -> void:
-	SaveManager.save_run_score(MusicController.current_track_id, int(heat.score), _survival, true)
 	_clear_bg_mult = 1.0
 	_level_clearing = false
-	player.is_disabled = false
-	bullet_pool.freeze_all(false)
 	if _clear_banner:
 		_clear_banner.visible = false
-	if _safety <= 0.0 and _flash_left <= 0.0:
-		bullet_pool.set_invulnerable(false)
-		laser_pool.set_invulnerable(false)
-
+	# Phaser ends the run at settlement after the clear cinematic.
+	_game_over = true
+	player.is_disabled = true
+	bullet_pool.freeze_all(false)
+	bullet_pool.clear_all()
+	laser_pool.clear_all()
+	MusicController.pause_music(true)
+	_show_settlement(true)
 
 
 func _setup_eq_and_sparks() -> void:
@@ -331,6 +373,21 @@ func _setup_eq_and_sparks() -> void:
 func _setup_skill_vfx() -> void:
 	skill_vfx = SkillVfx.new()
 	add_child(skill_vfx)
+
+
+func _setup_settlement() -> void:
+	var old_panel := get_node_or_null("GameOverLayer/Panel") as Control
+	if old_panel:
+		old_panel.visible = false
+	var old_dim := get_node_or_null("GameOverLayer/Dim") as Control
+	if old_dim:
+		old_dim.visible = false
+	_settlement = SettlementPanel.new()
+	add_child(_settlement)
+	_settlement.retry_pressed.connect(_on_retry)
+	_settlement.menu_pressed.connect(_on_menu)
+	_ach_toast = AchievementToast.new()
+	add_child(_ach_toast)
 
 
 func _setup_border() -> void:
@@ -500,8 +557,11 @@ func _on_orb_boss_hit(score: float, damage: float, is_gem: bool) -> void:
 	_spark(boss.global_position)
 
 
-func _on_graze_spark_hit(score: float, damage: float) -> void:
-	heat.add_score(score, &"GRAZE")
+func _on_graze_spark_hit(score: float, damage: float, mode: int = 0) -> void:
+	var kind: StringName = &"GRAZE"
+	if mode == GrazeSparkPool.Mode.ICE or mode == GrazeSparkPool.Mode.FIRE:
+		kind = &"FREEZE_GRAZE"
+	heat.add_score(score, kind)
 	if damage > 0.0:
 		boss.apply_damage(damage, &"GRAZE")
 	_spark(boss.global_position)
@@ -689,8 +749,6 @@ func _spawn_sniper_shots(sx: float, sy: float, count: int) -> void:
 			break
 		var ang := rad_to_deg(atan2(player.global_position.y - sy, player.global_position.x - sx))
 		bullet_pool.fire(sx, sy, ang, 675.0, Color(0.0, 1.0, 1.0), BulletPool.Behavior.NORMAL, {"radius": 7.0})
-		if i < count - 1:
-			await get_tree().create_timer(0.1).timeout
 	_sniper_firing = false
 
 
