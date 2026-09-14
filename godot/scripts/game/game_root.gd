@@ -5,6 +5,7 @@ extends Node2D
 @onready var bullet_pool: BulletPool = $BulletPool
 @onready var laser_pool: LaserPool = $LaserPool
 @onready var orb_pool: OrbPool = $OrbPool
+@onready var graze_sparks: GrazeSparkPool = $GrazeSparkPool
 @onready var boss: BossTarget = $BossTarget
 @onready var pause_layer: CanvasLayer = $PauseLayer
 @onready var game_over_layer: CanvasLayer = $GameOverLayer
@@ -23,6 +24,7 @@ var _freeze_cd := 0.0
 var _flash_left := 0.0
 var _freeze_left := 0.0
 var _currency_granted := false
+var _last_graze_spark_ms := 0
 
 
 func _ready() -> void:
@@ -47,6 +49,8 @@ func _ready() -> void:
 	laser_pool.player_hit.connect(_on_hit)
 	orb_pool.bind_boss(boss)
 	orb_pool.boss_hit.connect(_on_orb_boss_hit)
+	graze_sparks.bind_boss(boss)
+	graze_sparks.boss_hit.connect(_on_graze_spark_hit)
 	heat.level_clear_reached.connect(_on_clear)
 	boss.reset_hp(10000.0)
 	boss.damaged.connect(_on_boss_damaged)
@@ -113,9 +117,17 @@ func _on_audio(kind: StringName, intensity: float) -> void:
 
 
 func _on_graze(pos: Vector2) -> void:
+	# Phaser: heat on graze; score arrives when the counter-attack spark hits the boss.
 	heat.add_heat(StatsHelper.get_graze_heat())
-	heat.add_score(StatsHelper.get_graze_score(), &"GRAZE")
 	_spark(pos)
+	var now := Time.get_ticks_msec()
+	if now - _last_graze_spark_ms < 30:
+		return
+	_last_graze_spark_ms = now
+	var score := StatsHelper.get_graze_score()
+	if _freeze_left > 0.0:
+		score *= 2.0
+	graze_sparks.spawn(pos.x, pos.y, score, _freeze_left > 0.0)
 
 
 func _spark(pos: Vector2) -> void:
@@ -151,6 +163,7 @@ func _on_hit() -> void:
 	bullet_pool.clear_all()
 	laser_pool.clear_all()
 	orb_pool.clear_all()
+	graze_sparks.clear_all()
 	MusicController.pause_music(true)
 	game_over_layer.visible = true
 	($GameOverLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.over")
@@ -264,6 +277,13 @@ func _on_orb_boss_hit(score: float, damage: float, is_gem: bool) -> void:
 	_spark(boss.global_position)
 
 
+func _on_graze_spark_hit(score: float, damage: float) -> void:
+	heat.add_score(score, &"GRAZE")
+	if damage > 0.0:
+		boss.apply_damage(damage, &"GRAZE")
+	_spark(boss.global_position)
+
+
 func _cast_flash() -> void:
 	if not StatsHelper.is_flash_unlocked():
 		return
@@ -291,8 +311,9 @@ func _update_skill_hud() -> void:
 	var p := "J Plasma %.1f" % _plasma_cd if StatsHelper.is_plasma_unlocked() else "J locked"
 	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
 	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
-	($HUD/Root/Skills as Label).text = "%s | %s | %s | B %d L %d O %d" % [
-		p, f, z, bullet_pool.get_active_count(), laser_pool.get_active_count(), orb_pool.get_active_count()
+	($HUD/Root/Skills as Label).text = "%s | %s | %s | B %d L %d O %d S %d" % [
+		p, f, z, bullet_pool.get_active_count(), laser_pool.get_active_count(),
+		orb_pool.get_active_count(), graze_sparks.get_active_count()
 	]
 
 

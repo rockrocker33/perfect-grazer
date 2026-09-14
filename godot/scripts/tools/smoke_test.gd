@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless smoke: bullets, lasers, plasma orbs -> boss.
+## Headless smoke: bullets, lasers, plasma orbs, graze sparks -> boss.
 
 
 func _init() -> void:
@@ -23,9 +23,10 @@ func _run() -> void:
 	var pool := root.get_node_or_null("BulletPool")
 	var lasers := root.get_node_or_null("LaserPool")
 	var orbs := root.get_node_or_null("OrbPool")
+	var sparks := root.get_node_or_null("GrazeSparkPool")
 	var player := root.get_node_or_null("Player")
 	var boss := root.get_node_or_null("BossTarget")
-	if pool == null or lasers == null or orbs == null or player == null or boss == null:
+	if pool == null or lasers == null or orbs == null or sparks == null or player == null or boss == null:
 		printerr("[smoke] missing nodes")
 		quit(1)
 		return
@@ -37,14 +38,23 @@ func _run() -> void:
 	orbs.call("bind_boss", boss)
 	orbs.call("spawn_gold", 640.0, 400.0, 500.0)
 	orbs.call("spawn_gem", 700.0, 420.0, 50000.0)
+	sparks.call("bind_boss", boss)
+	sparks.call("spawn", 640.0, 500.0, 100.0, false)
+	sparks.call("spawn", 700.0, 520.0, 200.0, true)
 	var hp0: float = float(boss.get("hp"))
-	print("[smoke] bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"), " orbs=", orbs.call("get_active_count"), " boss_hp=", hp0)
+	print("[smoke] bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"),
+		" orbs=", orbs.call("get_active_count"), " sparks=", sparks.call("get_active_count"), " boss_hp=", hp0)
 	for _i in 120:
 		await process_frame
 	var hp1: float = float(boss.get("hp"))
-	print("[smoke] after ticks bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"), " orbs=", orbs.call("get_active_count"), " boss_hp=", hp1)
+	print("[smoke] after ticks bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"),
+		" orbs=", orbs.call("get_active_count"), " sparks=", sparks.call("get_active_count"), " boss_hp=", hp1)
 	if hp1 >= hp0:
-		printerr("[smoke] boss did not take orb damage")
+		printerr("[smoke] boss did not take orb/spark damage")
+		quit(1)
+		return
+	if int(sparks.call("get_active_count")) != 0:
+		printerr("[smoke] graze sparks still active")
 		quit(1)
 		return
 	print("[smoke] OK")
