@@ -602,6 +602,31 @@ func _run() -> void:
 		return
 	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size())
 
+	# Boss widget: clear progress + floater + shatter.
+	var bw = root.get("_boss_widget")
+	if bw == null:
+		printerr("[smoke] boss widget missing")
+		quit(1)
+		return
+	bw.call("reset_visual")
+	await process_frame
+	bw.call("set_clear_progress", 1500.0, 3000.0)
+	bw.call("flash_hit", 120.0, true)
+	await process_frame
+	var prog := float(bw.get("_progress"))
+	if prog < 0.45 or prog > 0.55:
+		printerr("[smoke] boss widget progress bad: ", prog)
+		quit(1)
+		return
+	bw.call("play_shatter")
+	await process_frame
+	if not bool(bw.get("_shattered")):
+		printerr("[smoke] boss widget did not shatter")
+		quit(1)
+		return
+	print("[smoke] boss widget OK progress=", prog)
+
+
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

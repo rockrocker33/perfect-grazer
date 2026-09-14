@@ -68,7 +68,7 @@ func set_heat(value: float) -> void:
 	_push()
 
 
-func add_score(points: float, kind: StringName = &"OTHER") -> void:
+func add_score(points: float, kind: StringName = &"OTHER") -> float:
 	var final_p := points * get_total_multiplier()
 	score += final_p
 	match kind:
@@ -92,6 +92,7 @@ func add_score(points: float, kind: StringName = &"OTHER") -> void:
 	if not is_cleared and score >= CLEAR_SCORE:
 		is_cleared = true
 		level_clear_reached.emit()
+	return final_p
 
 
 func get_split_scores() -> Dictionary:

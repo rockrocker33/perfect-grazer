@@ -1,0 +1,245 @@
+class_name BossWidget
+extends CanvasLayer
+## Phaser BossWidget: vinyl core, clear-score progress bar, floating +score.
+
+const CLEAR_TARGET := HeatManager.CLEAR_SCORE
+
+var _root: Control
+var _vinyl: Control
+var _bar_bg: ColorRect
+var _bar_fill: ColorRect
+var _pct: Label
+var _floater_layer: Control
+
+var _progress := 0.0
+var _bar_width := 0.0
+var _spin := 0.0
+var _hit_t := 0.0
+var _shake := Vector2.ZERO
+var _plasma_hit := false
+var _shattered := false
+var _intro_t := 0.0
+var _accent := Color(0.25, 0.9, 1.0)
+
+
+func _ready() -> void:
+	layer = 9
+	_build()
+	set_process(true)
+	_play_intro()
+
+
+func set_accent(color: Color) -> void:
+	_accent = color
+	if _vinyl:
+		_vinyl.queue_redraw()
+
+
+func set_clear_progress(score: float, clear_score: float = CLEAR_TARGET) -> void:
+	if _shattered:
+		return
+	_progress = clampf(score / maxf(1.0, clear_score), 0.0, 1.0)
+	_apply_bar()
+
+
+func flash_hit(score_amount: float, is_plasma: bool = false) -> void:
+	if _shattered or score_amount <= 0.0:
+		return
+	_hit_t = 0.12
+	_plasma_hit = is_plasma
+	_shake = Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0))
+	_spawn_floater(score_amount, is_plasma)
+	if _vinyl:
+		_vinyl.queue_redraw()
+
+
+func play_shatter() -> void:
+	_shattered = true
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_root, "modulate:a", 0.0, 0.35)
+	tw.tween_property(_root, "scale", Vector2(0.72, 0.72), 0.35)
+	tw.tween_property(_vinyl, "modulate", Color(2, 2, 2, 0), 0.28)
+
+
+func reset_visual() -> void:
+	_shattered = false
+	_progress = 0.0
+	_root.modulate = Color.WHITE
+	_root.scale = Vector2.ONE
+	_vinyl.modulate = Color.WHITE
+	_vinyl.position = Vector2.ZERO
+	_apply_bar()
+	_play_intro()
+
+
+func _process(delta: float) -> void:
+	_spin += delta * 1.55
+	if _vinyl:
+		_vinyl.queue_redraw()
+	if _hit_t > 0.0:
+		_hit_t = maxf(0.0, _hit_t - delta)
+		var k := _hit_t / 0.12
+		_vinyl.position = _shake * k
+		_vinyl.modulate = Color(1.45, 1.35, 0.85) if _plasma_hit else Color(1.3, 1.3, 1.3)
+		_vinyl.scale = Vector2.ONE * (1.0 + 0.07 * k)
+	elif _intro_t >= 1.0:
+		_vinyl.position = Vector2.ZERO
+		_vinyl.modulate = Color.WHITE
+		_vinyl.scale = Vector2.ONE
+	if _intro_t < 1.0:
+		_intro_t = minf(1.0, _intro_t + delta * 1.35)
+		var s := lerpf(2.6, 1.0, ease(_intro_t, 0.4))
+		_vinyl.scale = Vector2.ONE * s
+		_bar_width = lerpf(0.0, 380.0, clampf((_intro_t - 0.35) / 0.65, 0.0, 1.0))
+		_bar_bg.custom_minimum_size.x = _bar_width
+		_bar_bg.size.x = _bar_width
+		_pct.modulate.a = clampf((_intro_t - 0.5) * 2.0, 0.0, 1.0)
+		_apply_bar()
+
+
+func _play_intro() -> void:
+	_intro_t = 0.0
+	_bar_width = 0.0
+	_pct.modulate.a = 0.0
+	if _vinyl:
+		_vinyl.scale = Vector2(2.6, 2.6)
+
+
+func _apply_bar() -> void:
+	if _bar_fill == null:
+		return
+	var w := _bar_width * _progress
+	_bar_fill.size = Vector2(w, 12)
+	_bar_fill.custom_minimum_size = Vector2(w, 12)
+	_bar_fill.color = _bar_color()
+	_pct.text = "%.1f%%" % (_progress * 100.0)
+	if _progress >= 1.0:
+		_bar_bg.modulate = Color(1.0, 0.35, 0.4)
+	elif _progress >= 0.5:
+		_bar_bg.modulate = Color(1.0, 0.65, 0.35)
+	else:
+		_bar_bg.modulate = Color(1.0, 0.9, 0.45)
+
+
+func _bar_color() -> Color:
+	if _progress < 0.5:
+		return Color(1.0, 0.85, 0.2).lerp(Color(1.0, 0.55, 0.15), _progress * 2.0)
+	return Color(1.0, 0.55, 0.15).lerp(Color(1.0, 0.22, 0.28), (_progress - 0.5) * 2.0)
+
+
+func _spawn_floater(amount: float, is_plasma: bool) -> void:
+	var lab := Label.new()
+	lab.text = "+%d" % int(round(amount))
+	lab.add_theme_font_size_override("font_size", 28 if is_plasma else 20)
+	lab.add_theme_color_override("font_color", Color(1.0, 0.92, 0.2) if is_plasma else Color(0.55, 1.0, 1.0))
+	lab.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	lab.add_theme_constant_override("outline_size", 4)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lab.position = Vector2(randf_range(-100.0, 100.0), randf_range(-6.0, 20.0))
+	_floater_layer.add_child(lab)
+	var ang := randf_range(1.2, 1.85) * PI
+	var dest := lab.position + Vector2(cos(ang), sin(ang)) * randf_range(55.0, 115.0)
+	lab.scale = Vector2(0.8, 0.8)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lab, "position", dest, 0.7).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lab, "scale", Vector2(1.12, 1.12), 0.7).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lab, "modulate:a", 0.0, 0.7).set_delay(0.55)
+	tw.chain().tween_callback(lab.queue_free)
+
+
+func _build() -> void:
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.pivot_offset = Vector2(640, 70)
+	add_child(_root)
+
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	col.anchor_left = 0.5
+	col.anchor_right = 0.5
+	col.offset_left = -200.0
+	col.offset_right = 200.0
+	col.offset_top = 6.0
+	col.offset_bottom = 170.0
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 4)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(col)
+
+	_vinyl = Control.new()
+	_vinyl.custom_minimum_size = Vector2(96, 96)
+	_vinyl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vinyl.pivot_offset = Vector2(48, 48)
+	_vinyl.draw.connect(_draw_vinyl)
+	col.add_child(_vinyl)
+
+	var bar_wrap := Control.new()
+	bar_wrap.custom_minimum_size = Vector2(380, 16)
+	bar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(bar_wrap)
+
+	_bar_bg = ColorRect.new()
+	_bar_bg.position = Vector2(0, 2)
+	_bar_bg.size = Vector2(0, 12)
+	_bar_bg.color = Color(0.08, 0.09, 0.12, 0.9)
+	_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_wrap.add_child(_bar_bg)
+
+	_bar_fill = ColorRect.new()
+	_bar_fill.position = Vector2(0, 2)
+	_bar_fill.size = Vector2(0, 12)
+	_bar_fill.color = Color(1.0, 0.85, 0.2)
+	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_wrap.add_child(_bar_fill)
+
+	_pct = Label.new()
+	_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pct.add_theme_font_size_override("font_size", 14)
+	_pct.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
+	_pct.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pct.text = "0.0%"
+	col.add_child(_pct)
+
+	_floater_layer = Control.new()
+	_floater_layer.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_floater_layer.anchor_left = 0.5
+	_floater_layer.anchor_right = 0.5
+	_floater_layer.offset_left = -130.0
+	_floater_layer.offset_right = 130.0
+	_floater_layer.offset_top = 36.0
+	_floater_layer.offset_bottom = 150.0
+	_floater_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_floater_layer)
+
+
+func _draw_vinyl() -> void:
+	var c := Vector2(48, 48)
+	# Outer rim
+	_vinyl.draw_circle(c, 47.0, Color(0.14, 0.14, 0.16))
+	# Grooves
+	for i in 14:
+		var r := 44.0 - float(i) * 2.2
+		var a := 0.22 if i % 2 == 0 else 0.1
+		_vinyl.draw_arc(c, r, 0.0, TAU, 48, Color(0.4, 0.4, 0.42, a), 1.0, true)
+	# Spinning highlight wedge
+	var a0 := _spin
+	_vinyl.draw_colored_polygon(
+		PackedVector2Array([
+			c,
+			c + Vector2(cos(a0), sin(a0)) * 44.0,
+			c + Vector2(cos(a0 + 0.35), sin(a0 + 0.35)) * 44.0,
+		]),
+		Color(1, 1, 1, 0.07)
+	)
+	# Label
+	_vinyl.draw_circle(c, 16.0, _accent)
+	_vinyl.draw_circle(c, 14.0, _accent.darkened(0.25))
+	_vinyl.draw_circle(c, 3.0, Color(0.02, 0.02, 0.03))
+	# Hit ring
+	if _hit_t > 0.0:
+		var ring := Color(1, 0.95, 0.4) if _plasma_hit else Color(1, 1, 1)
+		ring.a = _hit_t / 0.12
+		_vinyl.draw_arc(c, 46.0, 0.0, TAU, 48, ring, 3.0, true)

@@ -57,6 +57,7 @@ var _overload_banner: OverloadBanner
 var _shake: ScreenShake
 var _waiting_for_start := false
 var _combat_hud: CombatHud
+var _boss_widget: BossWidget
 
 
 func _ready() -> void:
@@ -105,6 +106,9 @@ func _ready() -> void:
 	($HUD/Root/HeatValue as CanvasItem).visible = false
 	($HUD/Root/MultValue as CanvasItem).visible = false
 	($HUD/Root/Skills as CanvasItem).visible = false
+	($HUD/Root/BossLabel as CanvasItem).visible = false
+	($HUD/Root/BossBar as CanvasItem).visible = false
+	($HUD/Root/BossValue as CanvasItem).visible = false
 	pause_layer.visible = false
 	game_over_layer.visible = false
 	bullet_pool.set_invulnerable(true)
@@ -135,6 +139,7 @@ func _ready() -> void:
 	_setup_overload_banner()
 	_setup_screen_shake()
 	_setup_combat_hud()
+	_setup_boss_widget()
 
 
 func _process(delta: float) -> void:
@@ -359,6 +364,9 @@ func _on_clear() -> void:
 	if _level_clearing or _game_over:
 		return
 	_level_clearing = true
+	if _boss_widget:
+		_boss_widget.set_clear_progress(heat.score)
+		_boss_widget.play_shatter()
 	player.is_disabled = true
 	bullet_pool.freeze_all(true, 0.0)
 	laser_pool.clear_all()
@@ -561,6 +569,23 @@ func _sync_combat_hud() -> void:
 	_combat_hud.set_skill(&"flash", StatsHelper.is_flash_unlocked(), _flash_cd, StatsHelper.get_flash_cooldown(), "K")
 
 
+func _setup_boss_widget() -> void:
+	_boss_widget = BossWidget.new()
+	add_child(_boss_widget)
+	_boss_widget.set_clear_progress(0.0)
+	_boss_widget.set_accent(Color(0.25, 0.9, 1.0))
+
+
+func _award_score(points: float, kind: StringName, is_plasma: bool = false) -> float:
+	var gained := heat.add_score(points, kind)
+	if _boss_widget and gained > 0.0:
+		_boss_widget.set_clear_progress(heat.score)
+		_boss_widget.flash_hit(gained, is_plasma)
+	elif _boss_widget:
+		_boss_widget.set_clear_progress(heat.score)
+	return gained
+
+
 func _update_overload_banner() -> void:
 	if _overload_banner == null or _game_over:
 		return
@@ -709,7 +734,7 @@ func _cast_plasma() -> void:
 		if dmg > 0.0:
 			boss.apply_damage(dmg, &"PLASMA")
 			_beam_to_boss(player.global_position)
-		heat.add_score(float(cleared.size()) * 2.0 + dmg * 0.1, &"PLASMA")
+		_award_score(float(cleared.size()) * 2.0 + dmg * 0.1, &"PLASMA", true)
 	for p in cleared:
 		_spark(p)
 
@@ -744,7 +769,7 @@ func _try_spawn_orb_at(pos: Vector2, gold_score: float, gem_chance: float) -> in
 
 
 func _on_orb_boss_hit(score: float, damage: float, is_gem: bool) -> void:
-	heat.add_score(score, &"PLASMA")
+	_award_score(score, &"PLASMA", true)
 	boss.apply_damage(damage, &"GEM" if is_gem else &"PLASMA")
 	_spark(boss.global_position)
 
@@ -753,7 +778,7 @@ func _on_graze_spark_hit(score: float, damage: float, mode: int = 0) -> void:
 	var kind: StringName = &"GRAZE"
 	if mode == GrazeSparkPool.Mode.ICE or mode == GrazeSparkPool.Mode.FIRE:
 		kind = &"FREEZE_GRAZE"
-	heat.add_score(score, kind)
+	_award_score(score, kind, kind == &"PLASMA")
 	if damage > 0.0:
 		boss.apply_damage(damage, &"GRAZE")
 	_spark(boss.global_position)
@@ -761,7 +786,7 @@ func _on_graze_spark_hit(score: float, damage: float, mode: int = 0) -> void:
 
 
 func _on_flash_meteor_hit(score: float, damage: float) -> void:
-	heat.add_score(score, &"FLASH_GRAZE")
+	_award_score(score, &"FLASH_GRAZE", false)
 	if damage > 0.0:
 		boss.apply_damage(damage, &"FLASH")
 	_spark(boss.global_position)
@@ -797,7 +822,7 @@ func _on_survival_tick(base_score: float) -> void:
 
 
 func _on_survival_bolt_hit(score: float, damage: float, kind: StringName) -> void:
-	heat.add_score(score, kind)
+	_award_score(score, kind, kind == &"PLASMA")
 	if damage > 0.0:
 		boss.apply_damage(damage, kind)
 	_spark(boss.global_position)
@@ -1008,7 +1033,7 @@ func _update_buster_heat() -> void:
 
 func _on_buster_tick(score: float, damage: float) -> void:
 	if score > 0.0:
-		heat.add_score(score, &"OVERLOAD_BUSTER")
+		_award_score(score, &"OVERLOAD_BUSTER", true)
 	if damage > 0.0:
 		boss.apply_damage(damage, &"OVERLOAD_BUSTER")
 
