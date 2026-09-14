@@ -103,5 +103,31 @@ func _run() -> void:
 		printerr("[smoke] overload buster did not damage boss")
 		quit(1)
 		return
+
+	# Sniper salvo: warning then cyan aim shots.
+	pool.call("clear_all")
+	var before_snip: int = int(pool.call("get_active_count"))
+	root.call("_fire_sniper_salvo", 3)
+	for _k in 120:
+		await process_frame
+	var after_snip: int = int(pool.call("get_active_count"))
+	print("[smoke] sniper bullets ", before_snip, " -> ", after_snip)
+	if after_snip <= before_snip:
+		printerr("[smoke] sniper salvo did not fire bullets")
+		quit(1)
+		return
+
+	# Silence punishment: weak red homing burst.
+	pool.call("clear_all")
+	var before_sil: int = int(pool.call("get_active_count"))
+	root.call("_fire_silence_burst")
+	await process_frame
+	var after_sil: int = int(pool.call("get_active_count"))
+	print("[smoke] silence bullets ", before_sil, " -> ", after_sil)
+	if after_sil < before_sil + 5:
+		printerr("[smoke] silence punishment did not fire 5 bullets")
+		quit(1)
+		return
+
 	print("[smoke] OK")
 	quit(0)

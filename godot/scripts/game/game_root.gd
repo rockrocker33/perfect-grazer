@@ -31,6 +31,10 @@ var _flash_combo := 0
 var _combo_window_left := 0.0
 var _buster: OverloadBuster
 var _buster_heat0 := 0.0
+var _next_sniper_at := 2.0
+var _last_audio_at := 0.0
+var _last_punish_at := -999.0
+var _sniper_firing := false
 
 
 func _ready() -> void:
@@ -131,12 +135,15 @@ func _process(delta: float) -> void:
 			bullet_pool.set_invulnerable(false)
 			laser_pool.set_invulnerable(false)
 
+	_process_sniper()
+	_process_silence_punishment()
 	_update_skill_hud()
 
 
 func _on_audio(kind: StringName, intensity: float) -> void:
 	if _game_over or GameState.is_paused:
 		return
+	_last_audio_at = _survival
 	var vp := get_viewport().get_visible_rect().size
 	director.handle_event(kind, maxf(intensity, _intensity), _survival, bullet_pool, vp, get_tree(), laser_pool, player)
 	($HUD/Root/EventLabel as Label).text = "%s  %.2f" % [String(kind), intensity]
@@ -399,6 +406,116 @@ func _cast_flash() -> void:
 		# Beat Flash also clears a small burst on cast.
 		_convert_flash_bullets()
 
+
+
+func _process_sniper() -> void:
+	if _game_over or player.is_dead or _safety > 0.0 or _sniper_firing:
+		return
+	if _survival < _next_sniper_at:
+		return
+	if not director.is_sniper_ready(_survival):
+		return
+	var params := DifficultyDirector.sniper_params(MusicController.bpm)
+	_next_sniper_at = _survival + float(params["interval"])
+	_fire_sniper_salvo(int(params["count"]))
+
+
+func _fire_sniper_salvo(count: int) -> void:
+	if player == null or player.is_dead:
+		return
+	count = clampi(count, 1, 12)
+	var vp := get_viewport().get_visible_rect().size
+	var edge := randi() % 4
+	var sx := 0.0
+	var sy := 0.0
+	match edge:
+		0:
+			sx = randf_range(50.0, vp.x - 50.0)
+			sy = 40.0
+		1:
+			sx = randf_range(50.0, vp.x - 50.0)
+			sy = vp.y - 40.0
+		2:
+			sx = 40.0
+			sy = randf_range(50.0, vp.y - 50.0)
+		_:
+			sx = vp.x - 40.0
+			sy = randf_range(50.0, vp.y - 50.0)
+
+	_sniper_firing = true
+	var warn := _make_sniper_warning(Vector2(sx, sy))
+	add_child(warn)
+	var tw := create_tween()
+	for _k in 4:
+		tw.tween_property(warn, "modulate:a", 0.15, 0.125)
+		tw.tween_property(warn, "modulate:a", 1.0, 0.125)
+	tw.tween_callback(func():
+		if is_instance_valid(warn):
+			warn.queue_free()
+		_spawn_sniper_shots(sx, sy, count)
+	)
+
+
+func _make_sniper_warning(at: Vector2) -> Node2D:
+	var root := Node2D.new()
+	root.global_position = at
+	root.z_index = 50
+	var tri := Polygon2D.new()
+	tri.color = Color(1.0, 0.8, 0.0, 1.0)
+	tri.polygon = PackedVector2Array([
+		Vector2(0, -28), Vector2(24, 18), Vector2(-24, 18)
+	])
+	root.add_child(tri)
+	var mark := Label.new()
+	mark.text = "!"
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.add_theme_color_override("font_color", Color(1, 0, 0))
+	mark.add_theme_font_size_override("font_size", 28)
+	mark.position = Vector2(-10, -18)
+	mark.size = Vector2(20, 28)
+	root.add_child(mark)
+	return root
+
+
+func _spawn_sniper_shots(sx: float, sy: float, count: int) -> void:
+	for i in count:
+		if _game_over or player == null or player.is_dead:
+			break
+		var ang := rad_to_deg(atan2(player.global_position.y - sy, player.global_position.x - sx))
+		bullet_pool.fire(sx, sy, ang, 675.0, Color(0.0, 1.0, 1.0), BulletPool.Behavior.NORMAL, {"radius": 7.0})
+		if i < count - 1:
+			await get_tree().create_timer(0.1).timeout
+	_sniper_firing = false
+
+
+func _process_silence_punishment() -> void:
+	if _game_over or player.is_dead or _safety > 0.0:
+		return
+	if _survival <= 2.0:
+		return
+	if _survival - _last_audio_at <= 12.0:
+		return
+	if _survival - _last_punish_at <= 0.1:
+		return
+	_last_punish_at = _survival
+	_fire_silence_burst()
+
+
+func _fire_silence_burst() -> void:
+	if player == null or player.is_dead:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	for _i in 5:
+		var x := randf_range(0.0, vp.x)
+		var y := randf_range(0.0, vp.y * 0.5)
+		var ang := atan2(player.global_position.y - y, player.global_position.x - x)
+		ang += randf_range(-1.0, 1.0)
+		var speed := randf_range(300.0, 600.0)
+		bullet_pool.fire(
+			x, y, rad_to_deg(ang), speed, Color(1.0, 0.1, 0.1), BulletPool.Behavior.HOMING,
+			{"turn_rate": 0.02, "homing_duration": 4.0, "radius": 8.0}
+		)
 
 
 func _cast_buster() -> void:

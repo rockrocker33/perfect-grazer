@@ -20,11 +20,31 @@ var schedule := {
 	"CHAOTIC_RAIN": 38.0,
 	"LOCK_ON_LASER": 25.0,
 	"MULTI_LASER": 55.0,
+	"SNIPER": 45.0,
 }
 
 
 func _enabled(pid: String, sec: float) -> bool:
 	return sec >= float(schedule.get(pid, 9999.0))
+
+
+func is_sniper_ready(sec: float) -> bool:
+	var start := float(schedule.get("SNIPER", -1.0))
+	if start < 0.0:
+		return false
+	return sec >= start
+
+
+## BPM → sniper interval (sec) and bullet count. Matches Phaser processSniperLogic.
+static func sniper_params(bpm: float) -> Dictionary:
+	var t := clampf((bpm - 80.0) / 100.0, 0.0, 1.0)
+	var min_int := lerpf(3.0, 5.0, t)
+	var max_int := lerpf(5.0, 10.0, t)
+	var count := int(round(lerpf(16.0, 2.0, t)))
+	return {
+		"interval": randf_range(min_int, max_int),
+		"count": maxi(1, mini(count, 12)),
+	}
 
 
 func handle_event(

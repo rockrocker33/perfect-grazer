@@ -34,6 +34,8 @@ godot --path godot
 - Ice & Fire graze sparks (ice eject / fire bezier) with freeze heat/score bonuses
 - Survival bolts to boss (cyan orb / Time Thunder / Thunderstorm)
 - Overload Buster (I): at 1000+ heat, absorb bullets and fire mega laser
+- Sniper salvos (edge warning → cyan aim shots; BPM-scaled count/interval)
+- Silence punishment: after 12s without audio events, spam weak red homing
 - Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls
