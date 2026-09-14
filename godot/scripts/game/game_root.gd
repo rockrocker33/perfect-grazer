@@ -6,6 +6,7 @@ extends Node2D
 @onready var laser_pool: LaserPool = $LaserPool
 @onready var orb_pool: OrbPool = $OrbPool
 @onready var graze_sparks: GrazeSparkPool = $GrazeSparkPool
+@onready var flash_meteors: FlashMeteorPool = $FlashMeteorPool
 @onready var boss: BossTarget = $BossTarget
 @onready var pause_layer: CanvasLayer = $PauseLayer
 @onready var game_over_layer: CanvasLayer = $GameOverLayer
@@ -25,6 +26,8 @@ var _flash_left := 0.0
 var _freeze_left := 0.0
 var _currency_granted := false
 var _last_graze_spark_ms := 0
+var _flash_combo := 0
+var _combo_window_left := 0.0
 
 
 func _ready() -> void:
@@ -51,6 +54,8 @@ func _ready() -> void:
 	orb_pool.boss_hit.connect(_on_orb_boss_hit)
 	graze_sparks.bind_boss(boss)
 	graze_sparks.boss_hit.connect(_on_graze_spark_hit)
+	flash_meteors.bind_boss(boss)
+	flash_meteors.boss_hit.connect(_on_flash_meteor_hit)
 	heat.level_clear_reached.connect(_on_clear)
 	boss.reset_hp(10000.0)
 	boss.damaged.connect(_on_boss_damaged)
@@ -89,11 +94,21 @@ func _process(delta: float) -> void:
 	_flash_cd = maxf(0.0, _flash_cd - delta)
 	_freeze_cd = maxf(0.0, _freeze_cd - delta)
 
+	if _combo_window_left > 0.0:
+		_combo_window_left = maxf(0.0, _combo_window_left - delta)
+		if _combo_window_left <= 0.0 and _flash_combo > 0:
+			_flash_combo = 0
+
 	if _flash_left > 0.0:
 		_flash_left -= delta
-		if _flash_left <= 0.0 and _safety <= 0.0:
-			bullet_pool.set_invulnerable(false)
-			laser_pool.set_invulnerable(false)
+		if StatsHelper.is_beat_flash_unlocked():
+			_convert_flash_bullets()
+		if _flash_left <= 0.0:
+			if StatsHelper.is_beat_flash_unlocked():
+				_combo_window_left = StatsHelper.get_beat_flash_window()
+			if _safety <= 0.0:
+				bullet_pool.set_invulnerable(false)
+				laser_pool.set_invulnerable(false)
 	if _freeze_left > 0.0:
 		_freeze_left -= delta
 		if _freeze_left <= 0.0:
@@ -164,6 +179,9 @@ func _on_hit() -> void:
 	laser_pool.clear_all()
 	orb_pool.clear_all()
 	graze_sparks.clear_all()
+	flash_meteors.clear_all()
+	_flash_combo = 0
+	_combo_window_left = 0.0
 	MusicController.pause_music(true)
 	game_over_layer.visible = true
 	($GameOverLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.over")
@@ -284,16 +302,67 @@ func _on_graze_spark_hit(score: float, damage: float) -> void:
 	_spark(boss.global_position)
 
 
+
+func _on_flash_meteor_hit(score: float, damage: float) -> void:
+	heat.add_score(score, &"FLASH_GRAZE")
+	if damage > 0.0:
+		boss.apply_damage(damage, &"FLASH")
+	_spark(boss.global_position)
+
+
+func _convert_flash_bullets() -> void:
+	if not StatsHelper.is_flash_meteor_unlocked():
+		return
+	var radius := maxf(player.hit_radius * 8.0, StatsHelper.get_graze_radius())
+	var cleared := bullet_pool.clear_in_radius(player.global_position, radius)
+	if cleared.is_empty():
+		return
+	var reverse := player.global_position.angle_to_point(boss.global_position) + PI
+	_spawn_flash_meteors(cleared, reverse)
+
+
+func _spawn_flash_meteors(cleared: Array[Vector2], base_angle: float) -> void:
+	var score := StatsHelper.get_graze_score() * StatsHelper.get_flash_meteor_multiplier()
+	var per_bullet := mini(10, StatsHelper.get_flash_meteor_count(_flash_combo))
+	for pos in cleared:
+		for j in per_bullet:
+			var ang := base_angle if j == 0 else base_angle + randf_range(-0.5, 0.5)
+			flash_meteors.spawn(pos.x, pos.y, score, ang)
+
+
 func _cast_flash() -> void:
 	if not StatsHelper.is_flash_unlocked():
 		return
+	# Beat Flash combo: chain within the post-flash window to cut cost.
+	if StatsHelper.is_beat_flash_unlocked() and _combo_window_left > 0.0:
+		_flash_combo += 1
+	else:
+		_flash_combo = 0
+	_combo_window_left = 0.0
+
 	var cost := StatsHelper.get_flash_heat_cost()
+	if _flash_combo > 0:
+		var reduction := float(_flash_combo) * StatsHelper.get_beat_flash_cost_reduction_per_stack()
+		var ratio := maxf(StatsHelper.get_beat_flash_min_cost_ratio(), 1.0 - reduction)
+		cost *= ratio
 	if not heat.spend_heat(cost):
+		# Failed spend should not keep a phantom combo bump.
+		if _flash_combo > 0:
+			_flash_combo = maxi(0, _flash_combo - 1)
 		return
 	_flash_cd = StatsHelper.get_flash_cooldown()
 	_flash_left = StatsHelper.get_flash_duration()
 	bullet_pool.set_invulnerable(true)
 	laser_pool.set_invulnerable(true)
+
+	# Basic Counter Meteor: blast nearby bullets into boss-bound meteors.
+	if StatsHelper.is_flash_meteor_unlocked() and not StatsHelper.is_beat_flash_unlocked():
+		var radius := StatsHelper.get_graze_radius() * 3.0
+		var cleared := bullet_pool.clear_in_radius(player.global_position, radius)
+		_spawn_flash_meteors(cleared, player.global_position.angle_to_point(boss.global_position))
+	elif StatsHelper.is_beat_flash_unlocked() and StatsHelper.is_flash_meteor_unlocked():
+		# Beat Flash also clears a small burst on cast.
+		_convert_flash_bullets()
 
 
 func _cast_freeze() -> void:
@@ -311,9 +380,10 @@ func _update_skill_hud() -> void:
 	var p := "J Plasma %.1f" % _plasma_cd if StatsHelper.is_plasma_unlocked() else "J locked"
 	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
 	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
-	($HUD/Root/Skills as Label).text = "%s | %s | %s | B %d L %d O %d S %d" % [
-		p, f, z, bullet_pool.get_active_count(), laser_pool.get_active_count(),
-		orb_pool.get_active_count(), graze_sparks.get_active_count()
+	var combo := (" x%d" % _flash_combo) if _flash_combo > 0 else ""
+	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | B %d L %d O %d S %d M %d" % [
+		p, f, combo, z, bullet_pool.get_active_count(), laser_pool.get_active_count(),
+		orb_pool.get_active_count(), graze_sparks.get_active_count(), flash_meteors.get_active_count()
 	]
 
 

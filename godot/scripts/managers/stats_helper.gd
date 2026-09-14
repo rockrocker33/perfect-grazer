@@ -209,3 +209,53 @@ static func get_freeze_slow() -> float:
 	## Bullet time_scale while frozen (lower = slower). Phaser base 0.8 with -0.1/level.
 	var factor := 0.8 - float(lvl("freeze_slow")) * 0.1
 	return clampf(factor, 0.1, 1.0)
+
+
+static func is_flash_meteor_unlocked() -> bool:
+	return unlocked("flash_meteor")
+
+
+static func get_flash_meteor_multiplier() -> float:
+	var multi := 1.5
+	multi += float(lvl("flash_meteor_multiplier")) * 0.5
+	return multi
+
+
+static func is_beat_flash_unlocked() -> bool:
+	return unlocked("unlock_beat_flash")
+
+
+static func get_beat_flash_window() -> float:
+	## Seconds.
+	var window_ms := 500.0
+	window_ms += float(lvl("flash_window")) * 100.0
+	window_ms += float(lvl("flash_window_2")) * 200.0
+	return window_ms / 1000.0
+
+
+static func get_beat_flash_cost_reduction_per_stack() -> float:
+	var reduction := 0.05
+	reduction += float(lvl("flash_discount_1")) * 0.005
+	reduction += float(lvl("flash_discount_2")) * 0.005
+	return reduction
+
+
+static func get_beat_flash_min_cost_ratio() -> float:
+	return 0.10
+
+
+static func get_flash_meteor_count(combo: int) -> int:
+	var count := 1
+	var chance2 := minf(1.0, 0.05 + float(combo) * 0.01)
+	if randf() <= chance2:
+		count = 2
+		if unlocked("meteor_shower_1"):
+			var chance3 := minf(1.0, 0.10 + float(lvl("meteor_shower_1")) * 0.10)
+			if randf() <= chance3:
+				count = 3
+				if unlocked("meteor_shower_2"):
+					var chance4 := minf(1.0, 0.10 + float(lvl("meteor_shower_2")) * 0.10)
+					if randf() <= chance4:
+						count = 4
+	return mini(10, count)
+

@@ -30,6 +30,7 @@ godot --path godot
 - Boss target + HP bar; plasma orbs / graze sparks strike the boss
 - Plasma energy convert (Gold/Gem orbs) gated by star-map transfer nodes
 - Graze counter-attack sparks (score on boss hit; freeze tints + 2× score)
+- Flash counter meteors + Beat Flash combo (cost window, bullet convert)
 - Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls
