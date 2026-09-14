@@ -1,0 +1,69 @@
+extends Node
+## Persistent save (settings + starmap + currency).
+
+const SAVE_PATH := "user://perfect_grazer_save.json"
+
+var settings := {
+	"master_volume": 80,
+	"bgm_volume": 70,
+	"sfx_volume": 80,
+	"language": "zh",
+}
+
+var starmap_unlocked: Dictionary = {"data_extractor": 1, "graze_1": 0, "heat_1": 0}
+var currency := {"blue": 0, "yellow": 0, "red": 0, "score": 0}
+
+
+func _ready() -> void:
+	load_save()
+	_apply_audio()
+
+
+func load_save() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return
+	var data = JSON.parse_string(file.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	if data.has("settings"):
+		settings.merge(data.settings, true)
+	if data.has("starmap_unlocked"):
+		starmap_unlocked = data.starmap_unlocked
+	if data.has("currency"):
+		currency.merge(data.currency, true)
+
+
+func save() -> void:
+	var payload := {
+		"settings": settings,
+		"starmap_unlocked": starmap_unlocked,
+		"currency": currency,
+	}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(payload, "\t"))
+
+
+func is_node_unlocked(id: String) -> bool:
+	return int(starmap_unlocked.get(id, 0)) > 0
+
+
+func get_node_level(id: String) -> int:
+	return int(starmap_unlocked.get(id, 0))
+
+
+func unlock_node(id: String, level: int = 1) -> void:
+	starmap_unlocked[id] = level
+	save()
+
+
+func _apply_audio() -> void:
+	var master := float(settings.master_volume) / 100.0
+	var bgm := float(settings.bgm_volume) / 100.0
+	var sfx := float(settings.sfx_volume) / 100.0
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(maxf(0.0001, master)))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, bgm)))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(0.0001, sfx)))

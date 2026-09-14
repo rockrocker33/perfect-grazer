@@ -71,3 +71,9 @@ export default defineConfig([
   },
 ])
 ```
+
+---
+
+## Godot rewrite
+
+A high-performance Godot 4.6 port lives in [`godot/`](./godot/). Open `godot/project.godot` in Godot 4.6+ (or `godot --path godot`). See [`godot/README.md`](./godot/README.md) for architecture and controls.

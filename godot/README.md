@@ -1,0 +1,33 @@
+# Perfect Grazer — Godot 4 Rewrite
+
+High-performance Godot **4.6** port of the Phaser + React *Perfect Grazer*.
+
+## Run
+
+Open `godot/project.godot` in Godot 4.6+, or:
+
+```bash
+godot --path godot
+```
+
+## What's new vs Phaser
+
+| Phaser | Godot |
+|---|---|
+| ~2000 Arcade bodies | **4000** bullets, **zero** Node/Area2D per bullet |
+| Per-bullet update | SoA arrays + one tight loop |
+| Many draw calls | Single `MultiMeshInstance2D` |
+| Tone.js analyser | `AudioEffectSpectrumAnalyzer` on Music bus |
+
+## Features in this build
+
+- Multimesh bullet pool (NORMAL / HOMING / WAVE / CURVE / BOUNCE)
+- Spectrum-driven events: KICK / HAT / PAD / VOCAL / FALLBACK / BEAT
+- 14 patterns (spread, rain, spiral, ring, homing, bounce, wave, lotus, sweep, crossfire, galaxy, dna, prism, mandala)
+- Heat / graze / overload scoring
+- Skills: Plasma (J), Flash (K), Freeze (L)
+- Music select, star-map upgrades, zh/en/ja
+
+## Controls
+
+WASD/Arrows move · Esc pause · J/K/L skills · Graze bullets for heat

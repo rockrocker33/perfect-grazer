@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://bjydy2pyw1d5t"
+path="res://.godot/imported/01.Neon Space.mp3-3902b492499a0b7b538ffec0a5623ba0.mp3str"
+
+[deps]
+
+source_file="res://assets/music/01.Neon Space.mp3"
+dest_files=["res://.godot/imported/01.Neon Space.mp3-3902b492499a0b7b538ffec0a5623ba0.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
