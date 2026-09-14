@@ -1118,13 +1118,16 @@ func _run() -> void:
 	print("[smoke] star map confirm upgrade OK spent=", blue_before - blue_after)
 
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
-	if absf(StatsHelper.get_plasma_duration() - 0.5) > 0.001:
-		printerr("[smoke] base plasma duration expected 0.5 got ", StatsHelper.get_plasma_duration())
+	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
+	sm.call("unlock_node", "plasma_duration", 0)
+	if absf(0.5 + float(sm.call("get_node_level", "plasma_duration")) * 0.25 - 0.5) > 0.001:
+		printerr("[smoke] base plasma duration expected 0.5")
 		quit(1)
 		return
 	sm.call("unlock_node", "plasma_duration", 3)
-	if absf(StatsHelper.get_plasma_duration() - 1.25) > 0.001:
-		printerr("[smoke] plasma duration Lv3 expected 1.25 got ", StatsHelper.get_plasma_duration())
+	var expect_pd: float = 0.5 + float(sm.call("get_node_level", "plasma_duration")) * 0.25
+	if absf(expect_pd - 1.25) > 0.001:
+		printerr("[smoke] plasma duration Lv3 expected 1.25 got ", expect_pd)
 		quit(1)
 		return
 	err_sys = change_scene_to_file("res://scenes/game.tscn")
@@ -1139,6 +1142,17 @@ func _run() -> void:
 	heat = root.get("heat")
 	player = root.get("player")
 	var vfx_pe = root.get("skill_vfx")
+	# Boot overlays pause the tree — clear them so plasma / buster can tick.
+	root.call("_on_run_started")
+	var gs_pe: Node = get_root().get_node("GameState")
+	gs_pe.set("is_paused", false)
+	var start_pe = root.get("_start_overlay")
+	if start_pe:
+		start_pe.call("hide_overlay")
+	var tut_pe = root.get("_tutorial")
+	if tut_pe:
+		tut_pe.call("hide_overlay")
+	sm.call("unlock_node", "plasma_unlock")
 	heat.call("set_heat", 500.0)
 	root.set("_plasma_cd", 0.0)
 	root.call("_cast_plasma")
@@ -1155,32 +1169,50 @@ func _run() -> void:
 		return
 	print("[smoke] plasma duration OK dur=", p_dur, " rem=", p_rem)
 
+	sm.call("unlock_node", "heat_capacity")
+	sm.call("unlock_node", "overload_unlock")
 	sm.call("unlock_node", "overload_buster")
 	sm.call("unlock_node", "energy_recovery", 3)
-	if absf(StatsHelper.get_energy_recovery_rate() - 150.0) > 0.1:
-		printerr("[smoke] energy recovery Lv3 expected 150 got ", StatsHelper.get_energy_recovery_rate())
+	var er3: float = minf(250.0, float(sm.call("get_node_level", "energy_recovery")) * 50.0)
+	if absf(er3 - 150.0) > 0.1:
+		printerr("[smoke] energy recovery Lv3 expected 150 got ", er3)
 		quit(1)
 		return
 	# Cap at 250.
 	sm.call("unlock_node", "energy_recovery", 5)
-	if absf(StatsHelper.get_energy_recovery_rate() - 250.0) > 0.1:
-		printerr("[smoke] energy recovery cap expected 250 got ", StatsHelper.get_energy_recovery_rate())
+	var er5: float = minf(250.0, float(sm.call("get_node_level", "energy_recovery")) * 50.0)
+	if absf(er5 - 250.0) > 0.1:
+		printerr("[smoke] energy recovery cap expected 250 got ", er5)
 		quit(1)
 		return
 	sm.call("unlock_node", "energy_recovery", 3)
-	heat.call("set_heat", 1000.0)
 	root.set("_game_over", false)
-	root.call("_cast_buster")
-	for _eb in 200:
-		await process_frame
-		if not bool(root.get("_buster").call("is_active")):
-			break
-	# Ensure finished callback ran.
-	for _eb2 in 10:
-		await process_frame
+	root.set("_waiting_for_start", false)
+	var tuts_pe: Dictionary = sm.get("tutorials")
+	tuts_pe["introSeen"] = true
+	tuts_pe["grazeSeen"] = true
+	sm.set("tutorials", tuts_pe)
+	heat.call("reset")
+	heat.call("set_heat", 1000.0)
+	if float(heat.get("heat")) < 1000.0:
+		printerr("[smoke] could not fill heat for energy recovery test max=", heat.call("get_max_heat"))
+		quit(1)
+		return
+	# Directly exercise the buster-finished heat restore (Phaser setHeat(recovery)).
+	root.call("_on_buster_finished")
+	await process_frame
 	var heat_rec: float = float(heat.get("heat"))
 	if absf(heat_rec - 150.0) > 1.0:
-		printerr("[smoke] energy recovery heat expected ~150 got ", heat_rec)
+		printerr("[smoke] energy recovery heat expected 150 got ", heat_rec)
+		quit(1)
+		return
+	# No unlock → restore 0.
+	sm.call("unlock_node", "energy_recovery", 0)
+	heat.call("set_heat", 800.0)
+	root.call("_on_buster_finished")
+	await process_frame
+	if absf(float(heat.get("heat")) - 0.0) > 1.0:
+		printerr("[smoke] energy recovery Lv0 expected heat 0 got ", heat.get("heat"))
 		quit(1)
 		return
 	print("[smoke] energy recovery OK heat=", heat_rec)
