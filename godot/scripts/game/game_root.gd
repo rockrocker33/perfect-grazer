@@ -4,6 +4,7 @@ extends Node2D
 @onready var player: Player = $Player
 @onready var bullet_pool: BulletPool = $BulletPool
 @onready var laser_pool: LaserPool = $LaserPool
+@onready var orb_pool: OrbPool = $OrbPool
 @onready var boss: BossTarget = $BossTarget
 @onready var pause_layer: CanvasLayer = $PauseLayer
 @onready var game_over_layer: CanvasLayer = $GameOverLayer
@@ -44,6 +45,8 @@ func _ready() -> void:
 	bullet_pool.bullet_grazed.connect(_on_graze)
 	laser_pool.bind_player(player, player.hit_radius)
 	laser_pool.player_hit.connect(_on_hit)
+	orb_pool.bind_boss(boss)
+	orb_pool.boss_hit.connect(_on_orb_boss_hit)
 	heat.level_clear_reached.connect(_on_clear)
 	boss.reset_hp(10000.0)
 	boss.damaged.connect(_on_boss_damaged)
@@ -147,6 +150,7 @@ func _on_hit() -> void:
 	player.kill()
 	bullet_pool.clear_all()
 	laser_pool.clear_all()
+	orb_pool.clear_all()
 	MusicController.pause_music(true)
 	game_over_layer.visible = true
 	($GameOverLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.over")
@@ -213,13 +217,51 @@ func _cast_plasma() -> void:
 	_plasma_cd = StatsHelper.get_plasma_cooldown()
 	var radius := StatsHelper.get_plasma_radius()
 	var cleared := bullet_pool.clear_in_radius(player.global_position, radius)
-	var dmg := float(cleared.size()) * StatsHelper.get_plasma_boss_damage_per_clear()
-	if dmg > 0.0:
-		boss.apply_damage(dmg, &"PLASMA")
-		_beam_to_boss(player.global_position)
-	heat.add_score(float(cleared.size()) * 2.0 + dmg * 0.1, &"PLASMA")
+	if StatsHelper.is_plasma_transfer_unlocked():
+		_spawn_plasma_orbs(cleared)
+	else:
+		var dmg := float(cleared.size()) * StatsHelper.get_plasma_boss_damage_per_clear()
+		if dmg > 0.0:
+			boss.apply_damage(dmg, &"PLASMA")
+			_beam_to_boss(player.global_position)
+		heat.add_score(float(cleared.size()) * 2.0 + dmg * 0.1, &"PLASMA")
 	for p in cleared:
 		_spark(p)
+
+
+func _spawn_plasma_orbs(cleared: Array[Vector2]) -> void:
+	const MAX_ORBS := 50
+	var spawned := 0
+	var orb_score := StatsHelper.get_plasma_orb_score()
+	var dup1 := StatsHelper.get_plasma_duplicate_chance()
+	var dup2 := StatsHelper.get_plasma_duplicate2_chance()
+	var gem_chance := StatsHelper.get_plasma_gem_chance()
+	for pos in cleared:
+		if spawned >= MAX_ORBS:
+			break
+		spawned += _try_spawn_orb_at(pos, orb_score, gem_chance)
+		if spawned >= MAX_ORBS:
+			break
+		if randf() < dup1:
+			var a1 := randf() * TAU
+			spawned += _try_spawn_orb_at(pos + Vector2(cos(a1), sin(a1)) * 20.0, orb_score, gem_chance)
+			if spawned >= MAX_ORBS:
+				break
+			if randf() < dup2:
+				var a2 := a1 + PI + randf_range(-0.25, 0.25)
+				spawned += _try_spawn_orb_at(pos + Vector2(cos(a2), sin(a2)) * 20.0, orb_score, gem_chance)
+
+
+func _try_spawn_orb_at(pos: Vector2, gold_score: float, gem_chance: float) -> int:
+	if randf() < gem_chance:
+		return 1 if orb_pool.spawn_gem(pos.x, pos.y, 50000.0) >= 0 else 0
+	return 1 if orb_pool.spawn_gold(pos.x, pos.y, gold_score) >= 0 else 0
+
+
+func _on_orb_boss_hit(score: float, damage: float, is_gem: bool) -> void:
+	heat.add_score(score, &"PLASMA")
+	boss.apply_damage(damage, &"GEM" if is_gem else &"PLASMA")
+	_spark(boss.global_position)
 
 
 func _cast_flash() -> void:
@@ -249,8 +291,8 @@ func _update_skill_hud() -> void:
 	var p := "J Plasma %.1f" % _plasma_cd if StatsHelper.is_plasma_unlocked() else "J locked"
 	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
 	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
-	($HUD/Root/Skills as Label).text = "%s | %s | %s | B %d L %d" % [
-		p, f, z, bullet_pool.get_active_count(), laser_pool.get_active_count()
+	($HUD/Root/Skills as Label).text = "%s | %s | %s | B %d L %d O %d" % [
+		p, f, z, bullet_pool.get_active_count(), laser_pool.get_active_count(), orb_pool.get_active_count()
 	]
 
 

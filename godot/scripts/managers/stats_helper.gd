@@ -152,6 +152,30 @@ static func get_plasma_boss_damage_per_clear() -> float:
 	return 25.0 + float(lvl("plasma_radius")) * 10.0
 
 
+static func is_plasma_transfer_unlocked() -> bool:
+	return unlocked("plasma_transfer")
+
+
+static func get_plasma_orb_score() -> float:
+	var score := 500.0
+	score += float(lvl("plasma_score")) * 500.0
+	score += float(lvl("plasma_score_2")) * 2500.0
+	score += float(lvl("plasma_score_3")) * 5000.0
+	return score
+
+
+static func get_plasma_duplicate_chance() -> float:
+	return minf(1.0, float(lvl("plasma_duplicate")) * 0.2)
+
+
+static func get_plasma_duplicate2_chance() -> float:
+	return minf(1.0, float(lvl("plasma_duplicate_2")) * 0.2)
+
+
+static func get_plasma_gem_chance() -> float:
+	return minf(1.0, float(lvl("plasma_gem")) * 0.05)
+
+
 static func get_flash_heat_cost() -> float:
 	return maxf(5.0, 30.0 - float(lvl("flash_cost")) * 5.0)
 

@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless smoke for game systems.
+## Headless smoke: bullets, lasers, plasma orbs -> boss.
 
 
 func _init() -> void:
@@ -22,20 +22,30 @@ func _run() -> void:
 		return
 	var pool := root.get_node_or_null("BulletPool")
 	var lasers := root.get_node_or_null("LaserPool")
+	var orbs := root.get_node_or_null("OrbPool")
 	var player := root.get_node_or_null("Player")
 	var boss := root.get_node_or_null("BossTarget")
-	if pool == null or lasers == null or player == null or boss == null:
-		printerr("[smoke] missing nodes pool=", pool, " lasers=", lasers, " player=", player, " boss=", boss)
+	if pool == null or lasers == null or orbs == null or player == null or boss == null:
+		printerr("[smoke] missing nodes")
 		quit(1)
 		return
 	pool.call("fire", 100.0, 100.0, 45.0, 200.0, Color.CYAN)
 	pool.call("fire", 200.0, 50.0, 90.0, 300.0, Color.MAGENTA, 4, {"bounce_count": 2})
 	lasers.call("fire_lock_on", 40.0, 40.0, deg_to_rad(45.0), 800.0)
 	lasers.call("fire_fan", 1200.0, 40.0, 200.0, 5, 40.0, 900.0)
-	boss.call("apply_damage", 250.0, &"TEST")
-	print("[smoke] bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"), " boss_hp=", boss.get("hp"), " player=", player.global_position)
-	for _i in 60:
+	# Spawn orbs near player that home to boss.
+	orbs.call("bind_boss", boss)
+	orbs.call("spawn_gold", 640.0, 400.0, 500.0)
+	orbs.call("spawn_gem", 700.0, 420.0, 50000.0)
+	var hp0: float = float(boss.get("hp"))
+	print("[smoke] bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"), " orbs=", orbs.call("get_active_count"), " boss_hp=", hp0)
+	for _i in 120:
 		await process_frame
-	print("[smoke] after ticks bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"))
+	var hp1: float = float(boss.get("hp"))
+	print("[smoke] after ticks bullets=", pool.call("get_active_count"), " lasers=", lasers.call("get_active_count"), " orbs=", orbs.call("get_active_count"), " boss_hp=", hp1)
+	if hp1 >= hp0:
+		printerr("[smoke] boss did not take orb damage")
+		quit(1)
+		return
 	print("[smoke] OK")
 	quit(0)

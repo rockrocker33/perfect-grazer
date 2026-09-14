@@ -29,6 +29,13 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "plasma_radius", "label": "Plasma Radius", "cost": 90, "currency": "yellow", "x": 0.42, "y": 0.18, "max": 3, "req": ["plasma_unlock"], "desc": "+25 radius / level"},
 		{"id": "plasma_cooldown", "label": "Plasma CD", "cost": 90, "currency": "yellow", "x": 0.58, "y": 0.18, "max": 2, "req": ["plasma_unlock"], "desc": "-1s cooldown / level"},
 		{"id": "plasma_cost", "label": "Plasma Cost", "cost": 100, "currency": "yellow", "x": 0.50, "y": 0.20, "max": 3, "req": ["plasma_unlock"], "desc": "-10 heat cost / level"},
+		{"id": "plasma_transfer", "label": "Energy Convert", "cost": 160, "currency": "yellow", "x": 0.50, "y": 0.24, "max": 1, "req": ["plasma_unlock"], "desc": "Plasma clears spawn orbs that strike the boss"},
+		{"id": "plasma_score", "label": "Orb Score I", "cost": 100, "currency": "yellow", "x": 0.38, "y": 0.12, "max": 5, "req": ["plasma_transfer"], "desc": "+500 orb score / level"},
+		{"id": "plasma_score_2", "label": "Orb Score II", "cost": 140, "currency": "red", "x": 0.50, "y": 0.12, "max": 5, "req": ["plasma_score"], "desc": "+2500 orb score / level"},
+		{"id": "plasma_score_3", "label": "Orb Score III", "cost": 180, "currency": "red", "x": 0.62, "y": 0.12, "max": 5, "req": ["plasma_score_2"], "desc": "+5000 orb score / level"},
+		{"id": "plasma_duplicate", "label": "Orb Duplicate", "cost": 120, "currency": "yellow", "x": 0.34, "y": 0.22, "max": 5, "req": ["plasma_transfer"], "desc": "+20% chance for a 2nd orb / level"},
+		{"id": "plasma_duplicate_2", "label": "Orb Triple", "cost": 150, "currency": "red", "x": 0.66, "y": 0.22, "max": 5, "req": ["plasma_duplicate"], "desc": "+20% chance for a 3rd orb / level"},
+		{"id": "plasma_gem", "label": "Gem Convert", "cost": 160, "currency": "red", "x": 0.50, "y": 0.16, "max": 5, "req": ["plasma_transfer"], "desc": "+5% chance orbs become gems / level"},
 
 		{"id": "flash_unlock", "label": "Flash Unlock", "cost": 180, "currency": "yellow", "x": 0.36, "y": 0.78, "max": 1, "req": ["plasma_unlock"], "desc": "Enable K Flash"},
 		{"id": "flash_duration", "label": "Flash Duration", "cost": 100, "currency": "yellow", "x": 0.26, "y": 0.88, "max": 3, "req": ["flash_unlock"], "desc": "+0.1s invuln / level"},
