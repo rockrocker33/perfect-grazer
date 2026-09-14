@@ -8,14 +8,29 @@ extends Control
 @onready var map_area: Control = $MapArea
 @onready var info: Label = $Info
 
+var _tutorial: TutorialOverlay
+var _node_btns: Dictionary = {} # id -> Button
+var _pulse_btn: Button
+var _pulse_t := 0.0
+
 
 func _ready() -> void:
 	title.text = LanguageManager.t("starmap.title")
 	back_btn.text = LanguageManager.t("menu.back")
-	if not SaveManager.is_node_unlocked("data_extractor"):
-		SaveManager.unlock_node("data_extractor", 1)
+	_tutorial = TutorialOverlay.new()
+	add_child(_tutorial)
+	_tutorial.dismissed.connect(_on_tutorial_dismissed)
 	_refresh_currency()
-	_build_nodes()
+	await _build_nodes()
+	_maybe_show_tutorials()
+
+
+func _process(delta: float) -> void:
+	if _pulse_btn == null or not is_instance_valid(_pulse_btn):
+		return
+	_pulse_t += delta
+	var a := 0.55 + 0.45 * sin(_pulse_t * 6.0)
+	_pulse_btn.modulate = Color(1.0, 0.95, 0.35, 1.0) * Color(1, 1, 1, a)
 
 
 func _refresh_currency() -> void:
@@ -37,6 +52,8 @@ func _reqs_met(n: Dictionary) -> bool:
 func _build_nodes() -> void:
 	for c in map_area.get_children():
 		c.queue_free()
+	_node_btns.clear()
+	_pulse_btn = null
 	await get_tree().process_frame
 	var size: Vector2 = map_area.size
 	if size.x < 10.0:
@@ -64,6 +81,39 @@ func _build_nodes() -> void:
 		btn.pressed.connect(_on_node.bind(captured))
 		btn.mouse_entered.connect(_on_hover.bind(captured))
 		map_area.add_child(btn)
+		_node_btns[id] = btn
+
+
+func _maybe_show_tutorials() -> void:
+	# Phaser StarMap: dataIntro if extractor unlocked; else first-visit starMapGuide.
+	var extractor_on := SaveManager.is_node_unlocked("data_extractor")
+	if extractor_on and not SaveManager.is_tutorial_seen("dataIntroSeen"):
+		_tutorial.show_data_intro()
+		return
+	if not extractor_on and not SaveManager.is_tutorial_seen("starMapGuideSeen"):
+		_tutorial.show_star_map_intro()
+		_set_extractor_pulse(true)
+
+
+func _set_extractor_pulse(on: bool) -> void:
+	_pulse_btn = null
+	set_process(on)
+	if not on:
+		return
+	var btn: Button = _node_btns.get("data_extractor") as Button
+	if btn:
+		_pulse_btn = btn
+		_pulse_t = 0.0
+
+
+func _on_tutorial_dismissed(kind: StringName) -> void:
+	if kind == &"star_map":
+		SaveManager.mark_tutorial_seen("starMapGuideSeen")
+		# Keep pulsing until unlocked.
+		_set_extractor_pulse(not SaveManager.is_node_unlocked("data_extractor"))
+	elif kind == &"data_intro":
+		SaveManager.mark_tutorial_seen("dataIntroSeen")
+		_set_extractor_pulse(false)
 
 
 func _on_hover(n: Dictionary) -> void:
@@ -90,6 +140,8 @@ func _next_cost(n: Dictionary, current_level: int) -> int:
 
 
 func _on_node(n: Dictionary) -> void:
+	if _tutorial != null and _tutorial.is_active():
+		return
 	var id := str(n.get("id", ""))
 	var cur := str(n.get("currency", "blue"))
 	var max_lv := int(n.get("max", 1))
@@ -101,10 +153,13 @@ func _on_node(n: Dictionary) -> void:
 		info.text = "%s already maxed" % str(n.get("label", ""))
 		return
 	var cost := _next_cost(n, lvl)
+	var was_extractor := id == "data_extractor" and lvl <= 0
 	if cost <= 0:
-		SaveManager.unlock_node(id, maxi(1, lvl))
+		SaveManager.unlock_node(id, maxi(1, lvl + 1))
+		info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), maxi(1, lvl + 1)]
 		_refresh_currency()
-		_build_nodes()
+		await _build_nodes()
+		_after_unlock(was_extractor)
 		return
 	var have := int(SaveManager.currency.get(cur, 0))
 	if have < cost:
@@ -115,7 +170,15 @@ func _on_node(n: Dictionary) -> void:
 	SaveManager.unlock_node(id, new_lvl)
 	info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), new_lvl]
 	_refresh_currency()
-	_build_nodes()
+	await _build_nodes()
+	_after_unlock(was_extractor)
+
+
+func _after_unlock(was_extractor: bool) -> void:
+	if was_extractor:
+		_set_extractor_pulse(false)
+		if not SaveManager.is_tutorial_seen("dataIntroSeen"):
+			_tutorial.show_data_intro()
 
 
 func _on_back() -> void:

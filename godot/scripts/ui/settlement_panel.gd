@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal retry_pressed
 signal menu_pressed
+signal upgrade_pressed
 
 var _root: Control
 var _title: Label
@@ -13,8 +14,10 @@ var _total: Label
 var _record: Label
 var _splits: Label
 var _gains: Label
+var _upgrade: Button
 var _retry: Button
 var _menu: Button
+var _tutorial: TutorialOverlay
 
 
 func _ready() -> void:
@@ -34,8 +37,8 @@ func _ready() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -210
 	panel.offset_right = 210
-	panel.offset_top = -200
-	panel.offset_bottom = 200
+	panel.offset_top = -220
+	panel.offset_bottom = 220
 	_root.add_child(panel)
 
 	var v := VBoxContainer.new()
@@ -84,15 +87,36 @@ func _ready() -> void:
 	_gains.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
 	v.add_child(_gains)
 
+	_upgrade = Button.new()
+	_upgrade.text = LanguageManager.t("settlement.upgrade")
+	_upgrade.pressed.connect(func():
+		if _tutorial != null and _tutorial.is_active():
+			return
+		upgrade_pressed.emit()
+	)
+	v.add_child(_upgrade)
+
 	_retry = Button.new()
 	_retry.text = LanguageManager.t("game.retry")
-	_retry.pressed.connect(func(): retry_pressed.emit())
+	_retry.pressed.connect(func():
+		if _tutorial != null and _tutorial.is_active():
+			return
+		retry_pressed.emit()
+	)
 	v.add_child(_retry)
 
 	_menu = Button.new()
 	_menu.text = LanguageManager.t("game.menu")
-	_menu.pressed.connect(func(): menu_pressed.emit())
+	_menu.pressed.connect(func():
+		if _tutorial != null and _tutorial.is_active():
+			return
+		menu_pressed.emit()
+	)
 	v.add_child(_menu)
+
+	_tutorial = TutorialOverlay.new()
+	add_child(_tutorial)
+	_tutorial.dismissed.connect(_on_tutorial_dismissed)
 
 	visible = false
 
@@ -140,13 +164,40 @@ func show_result(data: Dictionary) -> void:
 	var red := int(data.get("red", 0))
 	_gains.text = "%s  B+%d  Y+%d  R+%d" % [LanguageManager.t("settlement.gains"), blue, yellow, red]
 
+	_upgrade.text = LanguageManager.t("settlement.upgrade")
 	_retry.text = LanguageManager.t("game.retry")
 	_menu.text = LanguageManager.t("game.menu")
 	visible = true
+	call_deferred("_maybe_show_guide")
 
 
 func hide_result() -> void:
+	if _tutorial:
+		_tutorial.hide_overlay()
 	visible = false
+
+
+func _maybe_show_guide() -> void:
+	# Phaser SettlementScreen: first DONE focuses Upgrade + marks settlementGuideSeen on show.
+	if not visible:
+		return
+	if SaveManager.is_tutorial_seen("settlementGuideSeen"):
+		return
+	if _tutorial == null:
+		return
+	await get_tree().create_timer(0.2).timeout
+	if not visible or SaveManager.is_tutorial_seen("settlementGuideSeen"):
+		return
+	SaveManager.mark_tutorial_seen("settlementGuideSeen")
+	_tutorial.show_settlement_guide()
+	if _upgrade:
+		_upgrade.grab_focus()
+
+
+func _on_tutorial_dismissed(kind: StringName) -> void:
+	if kind == &"settlement":
+		if _upgrade:
+			_upgrade.grab_focus()
 
 
 func _append_split(lines: PackedStringArray, key: String, value: int) -> void:

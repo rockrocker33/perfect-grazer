@@ -80,6 +80,18 @@ func show_graze() -> void:
 	_show(&"graze", LanguageManager.t("tutorial.graze.title"), LanguageManager.t("tutorial.graze.body"), LanguageManager.t("tutorial.acknowledge"))
 
 
+func show_star_map_intro() -> void:
+	_show(&"star_map", LanguageManager.t("tutorial.starmap.title"), LanguageManager.t("tutorial.starmap.body"), LanguageManager.t("tutorial.acknowledge"))
+
+
+func show_data_intro() -> void:
+	_show(&"data_intro", LanguageManager.t("tutorial.data_intro.title"), LanguageManager.t("tutorial.data_intro.body"), LanguageManager.t("tutorial.acknowledge"))
+
+
+func show_settlement_guide() -> void:
+	_show(&"settlement", LanguageManager.t("tutorial.settlement.title"), LanguageManager.t("tutorial.settlement.body"), LanguageManager.t("tutorial.acknowledge"))
+
+
 func _show(kind: StringName, title: String, body: String, hint: String) -> void:
 	_kind = kind
 	_title.text = title

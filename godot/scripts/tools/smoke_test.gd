@@ -809,6 +809,153 @@ func _run() -> void:
 	root.set_process(true)
 	print("[smoke] graze burst VFX OK")
 
+	# Star-map / settlement tutorials (dataIntro / starMapGuide / settlementGuide).
+	sm.set("tutorials", {
+		"introSeen": true,
+		"grazeSeen": true,
+		"dataIntroSeen": false,
+		"settlementGuideSeen": false,
+		"starMapGuideSeen": false,
+	})
+	# dataIntro path: extractor already unlocked by defaults.
+	var err_sm := change_scene_to_file("res://scenes/star_map.tscn")
+	if err_sm != OK:
+		printerr("[smoke] failed to load star map")
+		quit(1)
+		return
+	for _i in 8:
+		await process_frame
+	var smap := current_scene
+	if smap == null:
+		printerr("[smoke] star map scene missing")
+		quit(1)
+		return
+	var sm_tut = smap.get("_tutorial")
+	if sm_tut == null or not bool(sm_tut.call("is_active")):
+		printerr("[smoke] dataIntro tutorial not shown on star map")
+		quit(1)
+		return
+	if str(sm_tut.get("_kind")) != "data_intro":
+		printerr("[smoke] expected data_intro kind got ", sm_tut.get("_kind"))
+		quit(1)
+		return
+	sm_tut.call("hide_overlay")
+	sm_tut.emit_signal("dismissed", &"data_intro")
+	await process_frame
+	if not bool(sm.call("is_tutorial_seen", "dataIntroSeen")):
+		printerr("[smoke] dataIntroSeen not marked")
+		quit(1)
+		return
+	print("[smoke] star map dataIntro OK")
+
+	# starMapGuide path: lock extractor.
+	sm.set("tutorials", {
+		"introSeen": true,
+		"grazeSeen": true,
+		"dataIntroSeen": true,
+		"settlementGuideSeen": false,
+		"starMapGuideSeen": false,
+	})
+	var unlocked: Dictionary = sm.get("starmap_unlocked")
+	unlocked["data_extractor"] = 0
+	sm.set("starmap_unlocked", unlocked)
+	err_sm = change_scene_to_file("res://scenes/star_map.tscn")
+	if err_sm != OK:
+		printerr("[smoke] failed to reload star map")
+		quit(1)
+		return
+	for _j in 8:
+		await process_frame
+	smap = current_scene
+	sm_tut = smap.get("_tutorial")
+	if sm_tut == null or not bool(sm_tut.call("is_active")):
+		printerr("[smoke] starMapGuide tutorial not shown")
+		quit(1)
+		return
+	if str(sm_tut.get("_kind")) != "star_map":
+		printerr("[smoke] expected star_map kind got ", sm_tut.get("_kind"))
+		quit(1)
+		return
+	sm_tut.call("hide_overlay")
+	sm_tut.emit_signal("dismissed", &"star_map")
+	await process_frame
+	if not bool(sm.call("is_tutorial_seen", "starMapGuideSeen")):
+		printerr("[smoke] starMapGuideSeen not marked")
+		quit(1)
+		return
+	# Restore extractor for remaining tests.
+	unlocked = sm.get("starmap_unlocked")
+	unlocked["data_extractor"] = 1
+	sm.set("starmap_unlocked", unlocked)
+	print("[smoke] star map guide OK")
+
+	# Settlement guide on first result panel.
+	# Earlier death/clear settlements may have already marked settlementGuideSeen — reset.
+	err_sm = change_scene_to_file("res://scenes/game.tscn")
+	if err_sm != OK:
+		printerr("[smoke] failed to reload game for settlement guide")
+		quit(1)
+		return
+	for _k in 8:
+		await process_frame
+	root = current_scene
+	var sm2: Node = get_root().get_node("SaveManager")
+	sm2.call("mark_tutorial_seen", "introSeen")
+	sm2.call("mark_tutorial_seen", "grazeSeen")
+	var tuts: Dictionary = sm2.get("tutorials")
+	tuts["settlementGuideSeen"] = false
+	sm2.set("tutorials", tuts)
+	root.call("_on_run_started")
+	var gs_sg: Node = get_root().get_node("GameState")
+	gs_sg.set("is_paused", false)
+	var start_sg = root.get("_start_overlay")
+	if start_sg:
+		start_sg.call("hide_overlay")
+	var tut_sg = root.get("_tutorial")
+	if tut_sg:
+		tut_sg.call("hide_overlay")
+	var sett_g = root.get("_settlement")
+	if sett_g == null:
+		printerr("[smoke] settlement missing after reload")
+		quit(1)
+		return
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 1,
+		"survival": 30.0,
+		"score": 1000,
+		"splits": {},
+		"blue": 10,
+		"yellow": 0,
+		"red": 0,
+	})
+	var sett_tut = null
+	for _w in 60:
+		await process_frame
+		sett_tut = sett_g.get("_tutorial")
+		if sett_tut != null and bool(sett_tut.call("is_active")):
+			break
+	if sett_tut == null or not bool(sett_tut.call("is_active")):
+		printerr("[smoke] settlement guide not shown seen=", sm2.call("is_tutorial_seen", "settlementGuideSeen"), " visible=", sett_g.visible)
+		quit(1)
+		return
+	if str(sett_tut.get("_kind")) != "settlement":
+		printerr("[smoke] expected settlement kind got ", sett_tut.get("_kind"))
+		quit(1)
+		return
+	if not bool(sm2.call("is_tutorial_seen", "settlementGuideSeen")):
+		printerr("[smoke] settlementGuideSeen not marked on show")
+		quit(1)
+		return
+	if sett_g.get("_upgrade") == null:
+		printerr("[smoke] settlement upgrade button missing")
+		quit(1)
+		return
+	print("[smoke] settlement guide + upgrade OK")
+
+	# Re-bind sm for reset section.
+	sm = sm2
+
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

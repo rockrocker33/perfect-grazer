@@ -443,6 +443,7 @@ func _setup_settlement() -> void:
 	add_child(_settlement)
 	_settlement.retry_pressed.connect(_on_retry)
 	_settlement.menu_pressed.connect(_on_menu)
+	_settlement.upgrade_pressed.connect(_on_settlement_upgrade)
 	_ach_toast = AchievementToast.new()
 	add_child(_ach_toast)
 
@@ -1275,3 +1276,9 @@ func _show_pause_confirm(title: String, message: String, confirm_label: String, 
 func _on_retry() -> void:
 	MusicController.pause_music(false)
 	get_tree().reload_current_scene()
+
+
+func _on_settlement_upgrade() -> void:
+	GameState.is_paused = false
+	MusicController.stop()
+	get_tree().change_scene_to_file("res://scenes/star_map.tscn")
