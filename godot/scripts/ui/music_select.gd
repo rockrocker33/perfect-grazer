@@ -27,6 +27,7 @@ func _ready() -> void:
 		btn.custom_minimum_size = Vector2(420, 64)
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.pressed.connect(func():
+			SfxManager.play_ui_click()
 			MusicController.play_track(id)
 			get_tree().change_scene_to_file("res://scenes/game.tscn")
 		)
@@ -34,4 +35,5 @@ func _ready() -> void:
 
 
 func _on_back() -> void:
+	SfxManager.play_ui_click()
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")

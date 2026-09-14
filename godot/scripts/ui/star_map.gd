@@ -131,6 +131,7 @@ func _show_confirm(n: Dictionary, cost: int) -> void:
 			_confirm_cost.add_theme_color_override("font_color", Color(0.4, 0.75, 1.0))
 	_confirm_open = true
 	_confirm_layer.visible = true
+	SfxManager.play_ui_click()
 
 
 func _hide_confirm() -> void:
@@ -138,6 +139,7 @@ func _hide_confirm() -> void:
 	_confirm_pending = {}
 	if _confirm_layer:
 		_confirm_layer.visible = false
+	SfxManager.play_ui_click()
 
 
 func _on_confirm_upgrade() -> void:
@@ -305,6 +307,7 @@ func _apply_unlock(n: Dictionary) -> void:
 	var new_lvl := maxi(1, lvl + 1)
 	SaveManager.unlock_node(id, new_lvl)
 	info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), new_lvl]
+	SfxManager.play_unlock()
 	_refresh_currency()
 	await _build_nodes()
 	_after_unlock(id, first_unlock)
@@ -337,4 +340,5 @@ func _after_unlock(node_id: String, first_unlock: bool) -> void:
 
 
 func _on_back() -> void:
+	SfxManager.play_ui_click()
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")

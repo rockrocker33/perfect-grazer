@@ -98,6 +98,7 @@ func _build_volume_controls() -> void:
 
 
 func _on_reset_pressed() -> void:
+	SfxManager.play_ui_click()
 	var dlg := ConfirmationDialog.new()
 	dlg.title = LanguageManager.t("settings.reset")
 	dlg.dialog_text = LanguageManager.t("settings.reset_confirm")
@@ -199,38 +200,47 @@ func _on_achievements() -> void:
 
 
 func _on_start() -> void:
+	SfxManager.play_ui_click()
 	if MusicController.current_track_id == "":
 		MusicController.play_track("neon_space")
 	get_tree().change_scene_to_file("res://scenes/game.tscn")
 
 
 func _on_music() -> void:
+	SfxManager.play_ui_click()
 	get_tree().change_scene_to_file("res://scenes/music_select.tscn")
 
 
 func _on_starmap() -> void:
+	SfxManager.play_ui_click()
 	get_tree().change_scene_to_file("res://scenes/star_map.tscn")
 
 
 func _on_settings() -> void:
+	SfxManager.play_ui_click()
 	settings_panel.visible = true
 
 
 func _on_settings_back() -> void:
+	SfxManager.play_ui_click()
 	settings_panel.visible = false
 
 
 func _on_lang_en() -> void:
+	SfxManager.play_ui_click()
 	LanguageManager.set_language("en")
 
 
 func _on_lang_zh() -> void:
+	SfxManager.play_ui_click()
 	LanguageManager.set_language("zh")
 
 
 func _on_lang_ja() -> void:
+	SfxManager.play_ui_click()
 	LanguageManager.set_language("ja")
 
 
 func _on_quit() -> void:
+	SfxManager.play_ui_click()
 	get_tree().quit()

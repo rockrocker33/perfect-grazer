@@ -92,6 +92,7 @@ func _ready() -> void:
 	_upgrade.pressed.connect(func():
 		if _tutorial != null and _tutorial.is_active():
 			return
+		SfxManager.play_ui_click()
 		upgrade_pressed.emit()
 	)
 	v.add_child(_upgrade)
@@ -101,6 +102,7 @@ func _ready() -> void:
 	_retry.pressed.connect(func():
 		if _tutorial != null and _tutorial.is_active():
 			return
+		SfxManager.play_ui_click()
 		retry_pressed.emit()
 	)
 	v.add_child(_retry)
@@ -110,6 +112,7 @@ func _ready() -> void:
 	_menu.pressed.connect(func():
 		if _tutorial != null and _tutorial.is_active():
 			return
+		SfxManager.play_ui_click()
 		menu_pressed.emit()
 	)
 	v.add_child(_menu)

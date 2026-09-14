@@ -59,6 +59,7 @@ godot --path godot
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
 - Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save
+- Procedural combat/UI SFX on SFX bus (graze, skills, gear, death, menus)
 - Pattern unlock schedule aligned with Phaser LevelConfig defaults
 - Freeze stacking (L): multiplicative bullet slow + cyan overlay; free cast at 1000 heat with Overload
 - Per-track high score / best survival / stars on music select (persisted)

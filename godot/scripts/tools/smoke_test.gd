@@ -1217,6 +1217,47 @@ func _run() -> void:
 		return
 	print("[smoke] energy recovery OK heat=", heat_rec)
 
+	# Procedural SFX manager (Phaser MusicManager Tone stand-in).
+	var sfx: Node = get_root().get_node_or_null("SfxManager")
+	if sfx == null:
+		printerr("[smoke] SfxManager autoload missing")
+		quit(1)
+		return
+	sfx.call("reset_counts")
+	sfx.call("play_graze")
+	sfx.call("play_plasma")
+	sfx.call("play_flash")
+	sfx.call("play_freeze_start")
+	sfx.call("play_ui_click")
+	sfx.call("play_coin")
+	sfx.call("play_buster")
+	if int(sfx.call("get_play_count", &"graze")) < 1:
+		printerr("[smoke] graze sfx not counted")
+		quit(1)
+		return
+	if int(sfx.call("get_play_count", &"plasma")) < 1:
+		printerr("[smoke] plasma sfx not counted")
+		quit(1)
+		return
+	if int(sfx.call("get_play_count", &"ui_click")) < 1:
+		printerr("[smoke] ui_click sfx not counted")
+		quit(1)
+		return
+	# Casting skills should also bump counts via game_root hooks.
+	var plasma_before: int = int(sfx.call("get_play_count", &"plasma"))
+	sm.call("unlock_node", "plasma_unlock")
+	heat.call("set_heat", 500.0)
+	root.set("_plasma_cd", 0.0)
+	root.set("_waiting_for_start", false)
+	gs_pe.set("is_paused", false)
+	root.call("_cast_plasma")
+	await process_frame
+	if int(sfx.call("get_play_count", &"plasma")) <= plasma_before:
+		printerr("[smoke] _cast_plasma did not play sfx")
+		quit(1)
+		return
+	print("[smoke] sfx OK counts=", sfx.get("play_counts"))
+
 	# Reload game for reset section.
 	err_sys = change_scene_to_file("res://scenes/game.tscn")
 	if err_sys != OK:

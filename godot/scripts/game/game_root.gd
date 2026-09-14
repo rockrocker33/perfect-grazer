@@ -268,6 +268,7 @@ func _on_graze(pos: Vector2) -> void:
 			vfx_intensity = 36
 	heat.add_heat(heat_gain)
 	_spark(pos, vfx_intensity)
+	SfxManager.play_graze()
 	var now := Time.get_ticks_msec()
 	if now - _last_graze_spark_ms < 30:
 		_maybe_show_graze_tutorial()
@@ -307,6 +308,7 @@ func _on_hit() -> void:
 	var death_pos := player.global_position
 	player.kill()
 	_spawn_death_burst(death_pos)
+	SfxManager.play_death()
 	if _shake:
 		_shake.shake(0.45, 14.0)
 	if _overload_banner:
@@ -754,7 +756,12 @@ func _init_gear() -> void:
 func _change_gear(delta: int) -> void:
 	if not StatsHelper.is_gear_unlocked():
 		return
+	var prev := _gear
 	_set_gear(_gear + delta, true)
+	if _gear > prev:
+		SfxManager.play_gear_up()
+	elif _gear < prev:
+		SfxManager.play_gear_down()
 
 
 func _set_gear(target: int, persist: bool = true) -> void:
@@ -778,6 +785,7 @@ func _cast_plasma() -> void:
 	_plasma_cd = StatsHelper.get_plasma_cooldown()
 	var radius := StatsHelper.get_plasma_radius()
 	var cleared := bullet_pool.clear_in_radius(player.global_position, radius)
+	SfxManager.play_plasma()
 	if skill_vfx:
 		skill_vfx.play_plasma(player.global_position, radius, StatsHelper.get_plasma_duration())
 	if StatsHelper.is_plasma_transfer_unlocked():
@@ -824,6 +832,10 @@ func _try_spawn_orb_at(pos: Vector2, gold_score: float, gem_chance: float) -> in
 func _on_orb_boss_hit(score: float, damage: float, is_gem: bool) -> void:
 	_award_score(score, &"PLASMA", true)
 	boss.apply_damage(damage, &"GEM" if is_gem else &"PLASMA")
+	if is_gem:
+		SfxManager.play_gem()
+	else:
+		SfxManager.play_coin()
 	_spark(boss.global_position)
 
 
@@ -906,12 +918,14 @@ func _cast_flash() -> void:
 	_flash_left = StatsHelper.get_flash_duration()
 	bullet_pool.set_invulnerable(true)
 	laser_pool.set_invulnerable(true)
+	SfxManager.play_flash()
 
 	var chain := _flash_combo > 0
 	_do_flash_dash(chain)
 	if skill_vfx:
 		if chain:
 			skill_vfx.show_flash_combo(_flash_combo)
+			SfxManager.play_coin() # Phaser reuses satisfying feedback on combo
 		else:
 			skill_vfx.hide_flash_combo()
 
@@ -1073,6 +1087,7 @@ func _cast_buster() -> void:
 	player.set_overload_visuals(true)
 	player.set_heat_visuals(heat.heat)
 	_buster.start(player, boss, absorbed, StatsHelper.get_graze_score())
+	SfxManager.play_buster()
 	if _overload_banner:
 		_overload_banner.show_fire(2.0)
 	if _shake:
@@ -1118,6 +1133,7 @@ func _tick_freeze(delta: float) -> void:
 		_freeze_left = 0.0
 		bullet_pool.freeze_all(false)
 		_update_freeze_overlay()
+		SfxManager.play_freeze_shatter()
 	else:
 		_freeze_left = float(_freeze_remainings[0])
 		for r in _freeze_remainings:
@@ -1172,6 +1188,7 @@ func _cast_freeze() -> void:
 	_freeze_left = dur
 	_apply_freeze_slow()
 	_update_freeze_overlay()
+	SfxManager.play_freeze_start()
 
 
 func _update_skill_hud() -> void:
@@ -1229,12 +1246,14 @@ func _refresh_labels() -> void:
 
 
 func _on_resume() -> void:
+	SfxManager.play_ui_click()
 	GameState.is_paused = false
 	pause_layer.visible = false
 	MusicController.pause_music(false)
 
 
 func _on_restart_pressed() -> void:
+	SfxManager.play_ui_click()
 	_show_pause_confirm(
 		LanguageManager.t("pause.restart_confirm"),
 		LanguageManager.t("pause.restart_message"),
@@ -1246,6 +1265,7 @@ func _on_restart_pressed() -> void:
 func _on_menu() -> void:
 	# Pause exit asks for confirmation (Phaser PauseMenu); game-over exits immediately.
 	if pause_layer.visible and GameState.is_paused:
+		SfxManager.play_ui_click()
 		_show_pause_confirm(
 			LanguageManager.t("pause.exit_confirm"),
 			LanguageManager.t("pause.exit_message"),
@@ -1253,6 +1273,7 @@ func _on_menu() -> void:
 			_do_exit_to_menu
 		)
 		return
+	SfxManager.play_ui_click()
 	_do_exit_to_menu()
 
 
