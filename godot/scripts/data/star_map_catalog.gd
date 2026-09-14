@@ -56,6 +56,11 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "freeze_cooldown", "label": "Freeze CD", "cost": 110, "currency": "red", "x": 0.60, "y": 0.90, "max": 3, "req": ["freeze_unlock"], "desc": "-1s cooldown / level"},
 		{"id": "freeze_slow", "label": "Deep Freeze", "cost": 130, "currency": "red", "x": 0.70, "y": 0.72, "max": 3, "req": ["freeze_unlock"], "desc": "Stronger bullet slow"},
 		{"id": "freeze_heat", "label": "Freeze Cost", "cost": 120, "currency": "red", "x": 0.66, "y": 0.84, "max": 3, "req": ["freeze_unlock"], "desc": "-10 heat cost / level"},
+		{"id": "unlock_ice_fire", "label": "Ice & Fire", "cost": 220, "currency": "red", "x": 0.78, "y": 0.78, "max": 1, "req": ["freeze_unlock"], "desc": "Frozen graze becomes fire arcs; +50% graze heat"},
+		{"id": "ice_fire_heat_1", "label": "Heater I", "cost": 110, "currency": "red", "x": 0.86, "y": 0.72, "max": 5, "req": ["unlock_ice_fire"], "desc": "+10% ice-fire graze heat / level"},
+		{"id": "ice_fire_heat_2", "label": "Heater II", "cost": 150, "currency": "red", "x": 0.90, "y": 0.66, "max": 5, "req": ["ice_fire_heat_1"], "desc": "+10% ice-fire graze heat / level"},
+		{"id": "ice_fire_score_1", "label": "Frost Bytes I", "cost": 120, "currency": "red", "x": 0.86, "y": 0.84, "max": 5, "req": ["unlock_ice_fire"], "desc": "+0.2x ice-fire graze score / level"},
+		{"id": "ice_fire_score_2", "label": "Frost Bytes II", "cost": 160, "currency": "red", "x": 0.90, "y": 0.90, "max": 5, "req": ["ice_fire_score_1"], "desc": "+0.4x ice-fire graze score / level"},
 
 		{"id": "overload_unlock", "label": "Overload", "cost": 250, "currency": "red", "x": 0.50, "y": 0.08, "max": 1, "req": ["heat_capacity"], "desc": "+100 max heat, overload bonus"},
 		{"id": "overload_multiplier", "label": "Overload Mult", "cost": 150, "currency": "red", "x": 0.50, "y": 0.0, "max": 5, "req": ["overload_unlock"], "desc": "+0.5 overload score / level"},

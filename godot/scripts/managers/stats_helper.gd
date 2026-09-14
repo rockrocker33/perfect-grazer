@@ -259,3 +259,22 @@ static func get_flash_meteor_count(combo: int) -> int:
 						count = 4
 	return mini(10, count)
 
+
+static func is_ice_and_fire_unlocked() -> bool:
+	return unlocked("unlock_ice_fire")
+
+
+static func get_ice_and_fire_heat_bonus() -> float:
+	## Multiplier applied to graze heat while frozen.
+	var bonus := 1.5
+	bonus += float(lvl("ice_fire_heat_1")) * 0.1
+	bonus += float(lvl("ice_fire_heat_2")) * 0.1
+	return bonus
+
+
+static func get_ice_and_fire_score_multiplier() -> float:
+	var multi := 1.0
+	multi += float(lvl("ice_fire_score_1")) * 0.2
+	multi += float(lvl("ice_fire_score_2")) * 0.4
+	return multi
+

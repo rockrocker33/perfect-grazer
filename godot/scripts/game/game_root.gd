@@ -133,16 +133,23 @@ func _on_audio(kind: StringName, intensity: float) -> void:
 
 func _on_graze(pos: Vector2) -> void:
 	# Phaser: heat on graze; score arrives when the counter-attack spark hits the boss.
-	heat.add_heat(StatsHelper.get_graze_heat())
+	var heat_gain := StatsHelper.get_graze_heat()
+	var score := StatsHelper.get_graze_score()
+	var spark_mode := GrazeSparkPool.Mode.NORMAL
+	if _freeze_left > 0.0:
+		score *= 2.0
+		spark_mode = GrazeSparkPool.Mode.ICE
+		if StatsHelper.is_ice_and_fire_unlocked():
+			heat_gain *= StatsHelper.get_ice_and_fire_heat_bonus()
+			score *= StatsHelper.get_ice_and_fire_score_multiplier()
+			spark_mode = GrazeSparkPool.Mode.FIRE
+	heat.add_heat(heat_gain)
 	_spark(pos)
 	var now := Time.get_ticks_msec()
 	if now - _last_graze_spark_ms < 30:
 		return
 	_last_graze_spark_ms = now
-	var score := StatsHelper.get_graze_score()
-	if _freeze_left > 0.0:
-		score *= 2.0
-	graze_sparks.spawn(pos.x, pos.y, score, _freeze_left > 0.0)
+	graze_sparks.spawn(pos.x, pos.y, score, spark_mode)
 
 
 func _spark(pos: Vector2) -> void:
