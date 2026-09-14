@@ -22,6 +22,13 @@ var currency := {"blue": 200, "yellow": 0, "red": 0, "score": 0}
 ## track_id -> {high_score, max_survival, cleared, stars}
 var scores: Dictionary = {}
 var achievements: Array = []
+var tutorials := {
+	"introSeen": false,
+	"grazeSeen": false,
+	"dataIntroSeen": false,
+	"settlementGuideSeen": false,
+	"starMapGuideSeen": false,
+}
 
 
 func _ready() -> void:
@@ -48,6 +55,8 @@ func load_save() -> void:
 		scores = data.scores
 	if data.has("achievements") and typeof(data.achievements) == TYPE_ARRAY:
 		achievements = data.achievements
+	if data.has("tutorials") and typeof(data.tutorials) == TYPE_DICTIONARY:
+		tutorials.merge(data.tutorials, true)
 	# Ensure MVP defaults always present.
 	if int(starmap_unlocked.get("data_extractor", 0)) <= 0:
 		starmap_unlocked["data_extractor"] = 1
@@ -64,6 +73,7 @@ func save() -> void:
 		"currency": currency,
 		"scores": scores,
 		"achievements": achievements,
+		"tutorials": tutorials,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -137,4 +147,26 @@ func unlock_achievement(id: String) -> bool:
 	achievements.append(id)
 	save()
 	return true
+
+
+func is_tutorial_seen(key: String) -> bool:
+	return bool(tutorials.get(key, false))
+
+
+func mark_tutorial_seen(key: String) -> void:
+	if bool(tutorials.get(key, false)):
+		return
+	tutorials[key] = true
+	save()
+
+
+func list_achievements() -> Array:
+	## Catalog of known achievements (expand as Phaser adds more).
+	return [
+		{
+			"id": "ACH_FIRST_DEATH",
+			"title_key": "achievement.ACH_FIRST_DEATH.title",
+			"desc_key": "achievement.ACH_FIRST_DEATH.desc",
+		},
+	]
 

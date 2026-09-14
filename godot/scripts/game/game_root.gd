@@ -51,6 +51,7 @@ var hit_sparks: HitSparkPool
 var skill_vfx: SkillVfx
 var _settlement: SettlementPanel
 var _ach_toast: AchievementToast
+var _tutorial: TutorialOverlay
 
 
 func _ready() -> void:
@@ -116,6 +117,7 @@ func _ready() -> void:
 	_setup_eq_and_sparks()
 	_setup_skill_vfx()
 	_setup_settlement()
+	_setup_tutorial()
 
 
 func _process(delta: float) -> void:
@@ -206,9 +208,11 @@ func _on_graze(pos: Vector2) -> void:
 	_spark(pos)
 	var now := Time.get_ticks_msec()
 	if now - _last_graze_spark_ms < 30:
+		_maybe_show_graze_tutorial()
 		return
 	_last_graze_spark_ms = now
 	graze_sparks.spawn(pos.x, pos.y, score, spark_mode)
+	_maybe_show_graze_tutorial()
 
 
 func _spark(pos: Vector2) -> void:
@@ -240,7 +244,9 @@ func _on_hit() -> void:
 	if _game_over or _level_clearing or _safety > 0.0 or _flash_left > 0.0 or (_buster != null and _buster.is_active()):
 		return
 	_game_over = true
+	var death_pos := player.global_position
 	player.kill()
+	_spawn_death_burst(death_pos)
 	bullet_pool.clear_all()
 	laser_pool.clear_all()
 	orb_pool.clear_all()
@@ -390,6 +396,53 @@ func _setup_settlement() -> void:
 	add_child(_ach_toast)
 
 
+func _setup_tutorial() -> void:
+	_tutorial = TutorialOverlay.new()
+	add_child(_tutorial)
+	_tutorial.dismissed.connect(_on_tutorial_dismissed)
+	# Defer so HUD / pools finish _ready before we pause.
+	call_deferred("_maybe_show_intro_tutorial")
+
+
+func _maybe_show_intro_tutorial() -> void:
+	if _game_over or SaveManager.is_tutorial_seen("introSeen"):
+		return
+	if _tutorial == null or _tutorial.is_active():
+		return
+	GameState.is_paused = true
+	MusicController.pause_music(true)
+	_tutorial.show_intro()
+
+
+func _maybe_show_graze_tutorial() -> void:
+	if _game_over or _level_clearing:
+		return
+	if SaveManager.is_tutorial_seen("grazeSeen"):
+		return
+	if _tutorial == null or _tutorial.is_active():
+		return
+	GameState.is_paused = true
+	MusicController.pause_music(true)
+	_tutorial.show_graze()
+
+
+func _on_tutorial_dismissed(kind: StringName) -> void:
+	if kind == &"intro":
+		SaveManager.mark_tutorial_seen("introSeen")
+	elif kind == &"graze":
+		SaveManager.mark_tutorial_seen("grazeSeen")
+	GameState.is_paused = false
+	pause_layer.visible = false
+	if not _game_over:
+		MusicController.pause_music(false)
+
+
+func _spawn_death_burst(at: Vector2) -> void:
+	var burst := DeathBurst.new()
+	add_child(burst)
+	burst.play_at(at)
+
+
 func _setup_border() -> void:
 	_border = Line2D.new()
 	_border.width = 4.0
@@ -450,6 +503,8 @@ func _update_boss_hud() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause") and not _game_over:
+		if _tutorial != null and _tutorial.is_active():
+			return
 		GameState.is_paused = not GameState.is_paused
 		pause_layer.visible = GameState.is_paused
 		MusicController.pause_music(GameState.is_paused)

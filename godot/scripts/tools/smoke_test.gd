@@ -32,6 +32,16 @@ func _run() -> void:
 		printerr("[smoke] missing nodes")
 		quit(1)
 		return
+	# Suppress tutorials so combat smoke is not paused.
+	var sm0: Node = get_root().get_node("SaveManager")
+	sm0.call("mark_tutorial_seen", "introSeen")
+	sm0.call("mark_tutorial_seen", "grazeSeen")
+	root.set("_game_over", false)
+	var gs0: Node = get_root().get_node("GameState")
+	gs0.set("is_paused", false)
+	var tut = root.get("_tutorial")
+	if tut:
+		tut.call("hide_overlay")
 	pool.call("fire", 100.0, 100.0, 45.0, 200.0, Color.CYAN)
 	pool.call("fire", 200.0, 50.0, 90.0, 300.0, Color.MAGENTA, 4, {"bounce_count": 2})
 	lasers.call("fire_lock_on", 40.0, 40.0, deg_to_rad(45.0), 800.0)
@@ -386,6 +396,83 @@ func _run() -> void:
 	print("[smoke] settlement stars=", track_sc.get("stars", 0), " ach=", sm.get("achievements"))
 	if int(track_sc.get("stars", 0)) < 2:
 		printerr("[smoke] expected >=2 stars for 65s survival")
+		quit(1)
+		return
+
+	# Pattern schedule aligns with Phaser LevelConfig defaults.
+	var dir = root.get("director")
+	var sched: Dictionary = dir.get("schedule")
+	print("[smoke] schedule HOMING=", sched.get("HOMING"), " SPIRAL=", sched.get("SPIRAL"), " GALAXY=", sched.get("GALAXY"))
+	if float(sched.get("HOMING", -1)) != 30.0 or float(sched.get("SPIRAL", -1)) != 60.0 or float(sched.get("GALAXY", -1)) != 70.0:
+		printerr("[smoke] pattern schedule not Phaser-aligned")
+		quit(1)
+		return
+	if not bool(dir.call("_enabled", "RAIN", 0.0)):
+		printerr("[smoke] RAIN should be enabled at t=0")
+		quit(1)
+		return
+	if bool(dir.call("_enabled", "HOMING", 10.0)):
+		printerr("[smoke] HOMING should be locked at t=10")
+		quit(1)
+		return
+
+	# Tutorial overlay: intro show/dismiss persistence.
+	sm.call("mark_tutorial_seen", "introSeen") # ensure clean then unset
+	sm.set("tutorials", {
+		"introSeen": false,
+		"grazeSeen": false,
+		"dataIntroSeen": false,
+		"settlementGuideSeen": false,
+		"starMapGuideSeen": false,
+	})
+	root.set("_game_over", false)
+	root.set("_currency_granted", true) # avoid settlement on accidental hit
+	gs0.set("is_paused", false)
+	if sett2:
+		sett2.call("hide_result")
+	root.get_node("GameOverLayer").visible = false
+	player.call("revive", Vector2(640, 500))
+	var tut2 = root.get("_tutorial")
+	if tut2 == null:
+		printerr("[smoke] missing tutorial overlay")
+		quit(1)
+		return
+	tut2.call("show_intro")
+	await process_frame
+	if not bool(tut2.call("is_active")):
+		printerr("[smoke] intro tutorial did not activate")
+		quit(1)
+		return
+	tut2.emit_signal("dismissed", &"intro")
+	# Simulate dismiss path used by overlay.
+	root.call("_on_tutorial_dismissed", &"intro")
+	if not bool(sm.call("is_tutorial_seen", "introSeen")):
+		printerr("[smoke] introSeen not marked")
+		quit(1)
+		return
+	print("[smoke] tutorial intro OK")
+
+	# Death burst VFX
+	root.set("_game_over", false)
+	root.set("_safety", 0.0)
+	root.set("_flash_left", 0.0)
+	root.set("_currency_granted", false)
+	sm.set("achievements", ["ACH_FIRST_DEATH"]) # already unlocked; still test burst
+	player.call("revive", Vector2(640, 500))
+	var before_kids := root.get_child_count()
+	root.call("_spawn_death_burst", Vector2(640, 500))
+	await process_frame
+	var after_kids := root.get_child_count()
+	print("[smoke] death burst children ", before_kids, " -> ", after_kids)
+	if after_kids <= before_kids:
+		printerr("[smoke] death burst not spawned")
+		quit(1)
+		return
+
+	# Achievements catalog present.
+	var catalog: Array = sm.call("list_achievements")
+	if catalog.is_empty() or str(catalog[0].get("id", "")) != "ACH_FIRST_DEATH":
+		printerr("[smoke] achievements catalog missing")
 		quit(1)
 		return
 
