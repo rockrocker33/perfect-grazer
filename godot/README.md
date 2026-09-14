@@ -47,6 +47,7 @@ godot --path godot
 - Combat HUD: survival timer, segmented heat gauge, gear bars, skill CD icons
 - Boss widget: vinyl core, clear-score progress bar, floating +score, shatter on clear
 - Player heat arc: screen-aligned 135°–225° gauge (cyan→yellow→orange→magenta)
+- Flash combo window cue: pale-yellow shrink ring (last 0.25s invuln) → pulsing yellow orb
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
 - Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save

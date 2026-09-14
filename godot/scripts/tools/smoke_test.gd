@@ -661,6 +661,52 @@ func _run() -> void:
 	root.set_process(true)
 	print("[smoke] heat arc OK ratio=", pl.get("_heat_ratio"), " color=", c3)
 
+	# Flash combo window cue: late-INVULN shrink ring + COMBO yellow orb.
+	root.set_process(false)
+	var cue_vfx = root.get("skill_vfx")
+	if cue_vfx == null or not cue_vfx.has_method("set_flash_phase"):
+		printerr("[smoke] skill_vfx missing set_flash_phase")
+		quit(1)
+		return
+	cue_vfx.call("set_flash_phase", 0.2, 0.0, pl.global_position)
+	await process_frame
+	if not bool(cue_vfx.call("is_shrink_ring_visible")):
+		printerr("[smoke] flash shrink ring not visible in late invuln")
+		quit(1)
+		return
+	if bool(cue_vfx.call("is_combo_orb_visible")):
+		printerr("[smoke] flash combo orb should be off during invuln")
+		quit(1)
+		return
+	var ring_r: float = float(cue_vfx.call("get_shrink_ring_radius"))
+	if ring_r < 1.0 or ring_r > 55.0:
+		printerr("[smoke] flash shrink ring radius bad ", ring_r)
+		quit(1)
+		return
+	cue_vfx.call("set_flash_phase", 0.5, 0.0, pl.global_position)
+	await process_frame
+	if bool(cue_vfx.call("is_flash_cue_active")):
+		printerr("[smoke] flash cue should be idle in early invuln")
+		quit(1)
+		return
+	cue_vfx.call("set_flash_phase", 0.0, 0.4, pl.global_position)
+	await process_frame
+	if not bool(cue_vfx.call("is_combo_orb_visible")):
+		printerr("[smoke] flash combo yellow orb not visible")
+		quit(1)
+		return
+	if bool(cue_vfx.call("is_shrink_ring_visible")):
+		printerr("[smoke] flash shrink ring should be off in combo window")
+		quit(1)
+		return
+	cue_vfx.call("clear_flash_phase")
+	await process_frame
+	if bool(cue_vfx.call("is_flash_cue_active")):
+		printerr("[smoke] flash cue did not clear")
+		quit(1)
+		return
+	root.set_process(true)
+	print("[smoke] flash combo cue OK ring_r=", ring_r)
 
 	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")

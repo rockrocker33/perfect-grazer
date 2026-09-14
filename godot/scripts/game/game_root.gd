@@ -170,6 +170,9 @@ func _process(delta: float) -> void:
 		_combo_window_left = maxf(0.0, _combo_window_left - delta)
 		if _combo_window_left <= 0.0 and _flash_combo > 0:
 			_flash_combo = 0
+			if skill_vfx:
+				skill_vfx.hide_flash_combo()
+				skill_vfx.clear_flash_phase()
 
 	if _flash_left > 0.0:
 		_flash_left -= delta
@@ -189,6 +192,10 @@ func _process(delta: float) -> void:
 			bullet_pool.set_invulnerable(false)
 			laser_pool.set_invulnerable(false)
 
+	if skill_vfx and player and not player.is_dead:
+		skill_vfx.set_flash_phase(_flash_left, _combo_window_left, player.global_position)
+	elif skill_vfx:
+		skill_vfx.clear_flash_phase()
 	_process_sniper()
 	_process_silence_punishment()
 	_update_skill_hud()

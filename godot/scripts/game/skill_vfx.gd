@@ -16,6 +16,12 @@ var _star_pos := Vector2.ZERO
 var _bolts: Array[PackedVector2Array] = []
 var _combo_label: Label
 
+# Phaser flash-phase telegraph at the player (shrink ring → yellow combo orb).
+var _cue_invuln_left := 0.0
+var _cue_combo_left := 0.0
+var _cue_pos := Vector2.ZERO
+var _cue_pulse := 0.0
+
 
 func _ready() -> void:
 	z_index = 45
@@ -90,6 +96,20 @@ func hide_flash_combo() -> void:
 	_combo_label.modulate.a = 0.0
 
 
+func set_flash_phase(invuln_left: float, combo_left: float, player_pos: Vector2) -> void:
+	## INVULNERABLE shrink ring (last 0.25s) + COMBO_WINDOW yellow orb (Phaser MainScene).
+	_cue_invuln_left = maxf(0.0, invuln_left)
+	_cue_combo_left = maxf(0.0, combo_left)
+	_cue_pos = player_pos
+	queue_redraw()
+
+
+func clear_flash_phase() -> void:
+	_cue_invuln_left = 0.0
+	_cue_combo_left = 0.0
+	queue_redraw()
+
+
 func is_plasma_playing() -> bool:
 	return _plasma_t > 0.0
 
@@ -100,6 +120,24 @@ func is_flash_playing() -> bool:
 
 func is_combo_visible() -> bool:
 	return _combo_label != null and _combo_label.visible and _combo_label.modulate.a > 0.05
+
+
+func is_flash_cue_active() -> bool:
+	return is_shrink_ring_visible() or is_combo_orb_visible()
+
+
+func is_shrink_ring_visible() -> bool:
+	return _cue_invuln_left > 0.0 and _cue_invuln_left <= 0.25 and _cue_combo_left <= 0.0
+
+
+func is_combo_orb_visible() -> bool:
+	return _cue_combo_left > 0.0
+
+
+func get_shrink_ring_radius() -> float:
+	if not is_shrink_ring_visible():
+		return 0.0
+	return 55.0 * clampf(_cue_invuln_left / 0.25, 0.0, 1.0)
 
 
 func _rebuild_bolts() -> void:
@@ -125,6 +163,9 @@ func _process(delta: float) -> void:
 		dirty = true
 	if _star_t > 0.0:
 		_star_t = maxf(0.0, _star_t - delta)
+		dirty = true
+	if is_shrink_ring_visible() or is_combo_orb_visible():
+		_cue_pulse += delta
 		dirty = true
 	if dirty:
 		queue_redraw()
@@ -182,3 +223,18 @@ func _draw() -> void:
 			_flash_to - dir * 25.0,
 			_flash_to - perp * 5.0,
 		]), Color(1, 1, 1, a2))
+	_draw_flash_phase_cue()
+
+
+func _draw_flash_phase_cue() -> void:
+	# Last 250ms of invulnerability: pale-yellow ring shrinks into the player.
+	if _cue_invuln_left > 0.0 and _cue_invuln_left <= 0.25 and _cue_combo_left <= 0.0:
+		var ratio := clampf(_cue_invuln_left / 0.25, 0.0, 1.0)
+		var radius := 55.0 * ratio
+		draw_arc(_cue_pos, radius, 0.0, TAU, 40, Color(1.0, 1.0, 0.8, 0.8), 2.0, true)
+	# Combo window: pulsing yellow orb — press K again to chain.
+	if _cue_combo_left > 0.0:
+		var pulse := 1.0 + sin(_cue_pulse * 12.0) * 0.2
+		var r := 6.0 * pulse
+		draw_circle(_cue_pos, r, Color(1.0, 1.0, 0.0, 1.0))
+		draw_arc(_cue_pos, r + 2.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.5), 2.0, true)
