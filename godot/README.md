@@ -22,11 +22,13 @@ godot --path godot
 ## Features in this build
 
 - Multimesh bullet pool (NORMAL / HOMING / WAVE / CURVE / BOUNCE)
+- Warning → beam **laser pool** (lock-on + fan), spectrum-gated like Phaser
 - Spectrum-driven events: KICK / HAT / PAD / VOCAL / FALLBACK / BEAT
 - 14 patterns (spread, rain, spiral, ring, homing, bounce, wave, lotus, sweep, crossfire, galaxy, dna, prism, mandala)
-- Heat / graze / overload scoring
-- Skills: Plasma (J), Flash (K), Freeze (L)
-- Music select, star-map upgrades, zh/en/ja
+- Heat / graze / overload scoring with star-map stats (`StatsHelper`)
+- Skills: Plasma (J), Flash (K), Freeze (L) — unlocked/tuned via star map
+- Boss target + HP bar; plasma clears deal boss damage
+- Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls
 
