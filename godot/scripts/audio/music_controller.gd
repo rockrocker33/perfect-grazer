@@ -40,6 +40,33 @@ func get_tracks() -> Array:
 	return TRACKS
 
 
+func get_track(track_id: String) -> Dictionary:
+	for t in TRACKS:
+		if str(t.get("id", "")) == track_id:
+			return t
+	return {}
+
+
+func find_next_track(track_id: String = "") -> Dictionary:
+	## Phaser GameCanvas: title prefix "01." → "02." …
+	var cur_id := track_id if track_id != "" else current_track_id
+	var cur := get_track(cur_id)
+	if cur.is_empty():
+		return {}
+	var title := str(cur.get("title", ""))
+	var dot := title.find(".")
+	if dot <= 0:
+		return {}
+	var num_str := title.substr(0, dot)
+	if not num_str.is_valid_int():
+		return {}
+	var next_prefix := "%02d." % (int(num_str) + 1)
+	for t in TRACKS:
+		if str(t.get("title", "")).begins_with(next_prefix):
+			return t
+	return {}
+
+
 func play_track(track_id: String) -> void:
 	var track: Dictionary = {}
 	for t in TRACKS:

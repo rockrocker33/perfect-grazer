@@ -340,17 +340,23 @@ func _grant_currency(force_cleared: bool = false) -> Dictionary:
 	var red := 0
 	SaveManager.currency["score"] = int(SaveManager.currency.get("score", 0)) + sc
 	if StatsHelper.is_data_collection_unlocked():
-		var blue_rate := maxf(1.0, StatsHelper.get_blue_conversion_rate())
-		blue = int(floor(float(sc) / blue_rate))
-		SaveManager.currency["blue"] = int(SaveManager.currency.get("blue", 0)) + blue
-		if StatsHelper.is_yellow_data_unlocked():
-			var y_rate := maxf(1.0, StatsHelper.get_yellow_conversion_rate())
-			yellow = int(floor(float(sc) / y_rate))
-			SaveManager.currency["yellow"] = int(SaveManager.currency.get("yellow", 0)) + yellow
+		# Phaser SettlementScreen cascade: Red → Yellow → Blue on remainder + pity blue.
+		var remaining := float(sc)
 		if StatsHelper.is_red_data_unlocked():
 			var r_rate := maxf(1.0, StatsHelper.get_red_conversion_rate())
-			red = int(floor(float(sc) / r_rate))
+			red = int(floor(remaining / r_rate))
+			remaining = fmod(remaining, r_rate)
 			SaveManager.currency["red"] = int(SaveManager.currency.get("red", 0)) + red
+		if StatsHelper.is_yellow_data_unlocked():
+			var y_rate := maxf(1.0, StatsHelper.get_yellow_conversion_rate())
+			yellow = int(floor(remaining / y_rate))
+			remaining = fmod(remaining, y_rate)
+			SaveManager.currency["yellow"] = int(SaveManager.currency.get("yellow", 0)) + yellow
+		var blue_rate := maxf(1.0, StatsHelper.get_blue_conversion_rate())
+		blue = int(floor(remaining / blue_rate))
+		if red == 0 and yellow == 0 and blue == 0:
+			blue = 1 # Pity consolation
+		SaveManager.currency["blue"] = int(SaveManager.currency.get("blue", 0)) + blue
 	SaveManager.save()
 	var cleared := force_cleared or heat.is_cleared
 	var track := MusicController.current_track_id
@@ -362,6 +368,10 @@ func _grant_currency(force_cleared: bool = false) -> Dictionary:
 	meta["survival"] = _survival
 	meta["splits"] = heat.get_split_scores()
 	meta["cleared"] = cleared
+	var next_track: Dictionary = MusicController.find_next_track(track) if cleared else {}
+	if not next_track.is_empty():
+		meta["next_track_id"] = str(next_track.get("id", ""))
+		meta["next_track_title"] = str(next_track.get("title", ""))
 	return meta
 
 
@@ -463,6 +473,7 @@ func _setup_settlement() -> void:
 	_settlement.retry_pressed.connect(_on_retry)
 	_settlement.menu_pressed.connect(_on_menu)
 	_settlement.upgrade_pressed.connect(_on_settlement_upgrade)
+	_settlement.next_pressed.connect(_on_next_track)
 	_ach_toast = AchievementToast.new()
 	add_child(_ach_toast)
 
@@ -1315,6 +1326,14 @@ func _show_pause_confirm(title: String, message: String, confirm_label: String, 
 
 func _on_retry() -> void:
 	MusicController.pause_music(false)
+	get_tree().reload_current_scene()
+
+
+func _on_next_track(track_id: String) -> void:
+	if track_id == "":
+		_on_retry()
+		return
+	MusicController.play_track(track_id)
 	get_tree().reload_current_scene()
 
 

@@ -929,6 +929,9 @@ func _run() -> void:
 		"yellow": 0,
 		"red": 0,
 	})
+	# Phased reveal must finish (or skip) before settlement guide.
+	sett_g.call("skip_animation")
+	await process_frame
 	var sett_tut = null
 	for _w in 60:
 		await process_frame
@@ -952,6 +955,93 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement guide + upgrade OK")
+
+	# Cascade currency: Red→Yellow→Blue on remainder + pity (Phaser SettlementScreen).
+	sm2.call("unlock_node", "data_extractor")
+	sm2.call("unlock_node", "data_extractor_yellow")
+	sm2.call("unlock_node", "data_extractor_red")
+	# Rates default: red 1e6, yellow 1e4, blue 100.
+	# Score 1_010_100 → R1 rem 10100 → Y1 rem 100 → B1.
+	root.set("_currency_granted", false)
+	root.set("_game_over", false)
+	heat = root.get("heat")
+	heat.call("reset")
+	heat.set("score", 1010100.0)
+	var blue0: int = int(sm2.get("currency").get("blue", 0))
+	var yel0: int = int(sm2.get("currency").get("yellow", 0))
+	var red0: int = int(sm2.get("currency").get("red", 0))
+	var grant: Dictionary = root.call("_grant_currency", true)
+	if int(grant.get("red", -1)) != 1 or int(grant.get("yellow", -1)) != 1 or int(grant.get("blue", -1)) != 1:
+		printerr("[smoke] cascade grant expected R1 Y1 B1 got ", grant)
+		quit(1)
+		return
+	if int(sm2.get("currency").get("blue", 0)) != blue0 + 1:
+		printerr("[smoke] cascade blue currency not applied")
+		quit(1)
+		return
+	if int(sm2.get("currency").get("yellow", 0)) != yel0 + 1:
+		printerr("[smoke] cascade yellow currency not applied")
+		quit(1)
+		return
+	if int(sm2.get("currency").get("red", 0)) != red0 + 1:
+		printerr("[smoke] cascade red currency not applied")
+		quit(1)
+		return
+	# Pity: tiny score → 1 blue.
+	root.set("_currency_granted", false)
+	heat.set("score", 10.0)
+	var pity: Dictionary = root.call("_grant_currency", false)
+	if int(pity.get("blue", 0)) != 1 or int(pity.get("yellow", 0)) != 0 or int(pity.get("red", 0)) != 0:
+		printerr("[smoke] pity blue expected B1 got ", pity)
+		quit(1)
+		return
+	print("[smoke] cascade currency OK")
+
+	# Settlement phases + Next Track button.
+	var mc_nt = get_root().get_node("MusicController")
+	mc_nt.call("play_track", "neon_space")
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 2,
+		"survival": 45.0,
+		"score": 5000,
+		"splits": {"graze": 100},
+		"blue": 5,
+		"yellow": 1,
+		"red": 0,
+		"next_track_id": "across_city",
+		"next_track_title": "02. ACROSS THE CITY",
+	})
+	await process_frame
+	if str(sett_g.call("get_phase")) != "TIME":
+		printerr("[smoke] settlement should start in TIME phase got ", sett_g.call("get_phase"))
+		quit(1)
+		return
+	if not bool(sett_g.call("is_animating")):
+		printerr("[smoke] settlement should be animating")
+		quit(1)
+		return
+	if bool(sett_g.get("_upgrade").disabled) != true:
+		printerr("[smoke] actions should be disabled during animation")
+		quit(1)
+		return
+	sett_g.call("skip_animation")
+	await process_frame
+	if str(sett_g.call("get_phase")) != "DONE":
+		printerr("[smoke] skip should reach DONE")
+		quit(1)
+		return
+	var next_btn = sett_g.get("_next_btn")
+	if next_btn == null or not bool(next_btn.visible):
+		printerr("[smoke] next track button not visible on clear")
+		quit(1)
+		return
+	var next_found: Dictionary = mc_nt.call("find_next_track", "neon_space")
+	if str(next_found.get("id", "")) != "across_city":
+		printerr("[smoke] find_next_track expected across_city got ", next_found)
+		quit(1)
+		return
+	print("[smoke] settlement phases + next track OK")
 
 	# Flash Safety: early INVULN→COMBO handoff with invuln overlap (Phaser getFlashSafetyOffset).
 	sm2.call("unlock_node", "flash_unlock")

@@ -19,10 +19,10 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings: language, volume buses, achievements, reset save
 - [x] Plasma duration (Lingering Field) + Energy Recovery after buster
 - [x] Procedural combat/UI SFX (graze, plasma/flash/freeze, gear, death, menus)
+- [x] Settlement cascade economy + phased reveal (TIME/SCORE/RESOURCE) + Next Track
 
 ## Todo — high impact
 
-- [ ] Settlement cascading data extraction + phased reveal + Next Track
 - [ ] CROSS_SWEEP / PAD routing fidelity
 - [ ] Grazer unlock gate for graze system
 - [ ] Per-track LevelConfig (clear score / schedule / stages)
@@ -36,7 +36,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [ ] Ship visual scale tied to hitbox upgrades
 - [ ] Focus-loss pause, main-menu quit confirm
 - [ ] Matrix-rain starfield
-- [ ] Richer Tone.js-parity SFX timbres / settlement tick SFX
+- [ ] Richer Tone.js-parity SFX timbres / settlement tick polish
 
 ## Todo — low / tools
 

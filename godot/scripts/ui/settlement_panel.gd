@@ -1,10 +1,16 @@
 class_name SettlementPanel
 extends CanvasLayer
-## Compact end-of-run summary (Phaser SettlementScreen core fields).
+## End-of-run summary with Phaser SettlementScreen cascade phases + Next Track.
 
 signal retry_pressed
 signal menu_pressed
 signal upgrade_pressed
+signal next_pressed(track_id: String)
+
+const TIME_DUR := 2.0
+const SCORE_DUR := 1.5
+const RES_DUR := 1.0
+const TICK_INTERVAL := 0.08
 
 var _root: Control
 var _title: Label
@@ -14,17 +20,37 @@ var _total: Label
 var _record: Label
 var _splits: Label
 var _gains: Label
+var _phase_label: Label
+var _next_btn: Button
 var _upgrade: Button
 var _retry: Button
 var _menu: Button
 var _tutorial: TutorialOverlay
 
+var _data: Dictionary = {}
+var _phase: StringName = &"DONE"
+var _elapsed := 0.0
+var _animating := false
+var _tick_accum := 0.0
+var _chime_time := false
+var _chime_score := false
+var _chime_res := false
+var _final_survival := 0.0
+var _final_score := 0
+var _final_blue := 0
+var _final_yellow := 0
+var _final_red := 0
+var _final_splits: Dictionary = {}
+var _next_track_id := ""
+
 
 func _ready() -> void:
 	layer = 20
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.gui_input.connect(_on_root_input)
 	add_child(_root)
 
 	var dim := ColorRect.new()
@@ -35,10 +61,10 @@ func _ready() -> void:
 
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -210
-	panel.offset_right = 210
-	panel.offset_top = -220
-	panel.offset_bottom = 220
+	panel.offset_left = -230
+	panel.offset_right = 230
+	panel.offset_top = -260
+	panel.offset_bottom = 260
 	_root.add_child(panel)
 
 	var v := VBoxContainer.new()
@@ -50,6 +76,12 @@ func _ready() -> void:
 	_title.add_theme_font_size_override("font_size", 28)
 	_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
 	v.add_child(_title)
+
+	_phase_label = Label.new()
+	_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_phase_label.add_theme_font_size_override("font_size", 12)
+	_phase_label.add_theme_color_override("font_color", Color(0.55, 0.65, 0.75))
+	v.add_child(_phase_label)
 
 	_stars = Label.new()
 	_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -87,9 +119,17 @@ func _ready() -> void:
 	_gains.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
 	v.add_child(_gains)
 
+	_next_btn = Button.new()
+	_next_btn.visible = false
+	_next_btn.text = LanguageManager.t("settlement.next_track")
+	_next_btn.pressed.connect(_on_next_pressed)
+	v.add_child(_next_btn)
+
 	_upgrade = Button.new()
 	_upgrade.text = LanguageManager.t("settlement.upgrade")
 	_upgrade.pressed.connect(func():
+		if not _actions_enabled():
+			return
 		if _tutorial != null and _tutorial.is_active():
 			return
 		SfxManager.play_ui_click()
@@ -100,6 +140,8 @@ func _ready() -> void:
 	_retry = Button.new()
 	_retry.text = LanguageManager.t("game.retry")
 	_retry.pressed.connect(func():
+		if not _actions_enabled():
+			return
 		if _tutorial != null and _tutorial.is_active():
 			return
 		SfxManager.play_ui_click()
@@ -110,6 +152,8 @@ func _ready() -> void:
 	_menu = Button.new()
 	_menu.text = LanguageManager.t("game.menu")
 	_menu.pressed.connect(func():
+		if not _actions_enabled():
+			return
 		if _tutorial != null and _tutorial.is_active():
 			return
 		SfxManager.play_ui_click()
@@ -122,9 +166,19 @@ func _ready() -> void:
 	_tutorial.dismissed.connect(_on_tutorial_dismissed)
 
 	visible = false
+	set_process(false)
+
+
+func is_animating() -> bool:
+	return _animating
+
+
+func get_phase() -> StringName:
+	return _phase
 
 
 func show_result(data: Dictionary) -> void:
+	_data = data.duplicate(true)
 	var cleared := bool(data.get("cleared", false))
 	if cleared:
 		_title.text = LanguageManager.t("settlement.clear")
@@ -136,11 +190,13 @@ func show_result(data: Dictionary) -> void:
 	var stars := clampi(int(data.get("stars", 0)), 0, 3)
 	_stars.text = _star_glyphs(stars)
 
-	var surv := float(data.get("survival", 0.0))
-	_time.text = "%s  %s" % [LanguageManager.t("settlement.survival"), _fmt_time(surv)]
-
-	var score := int(data.get("score", 0))
-	_total.text = "%s  %d" % [LanguageManager.t("settlement.total"), score]
+	_final_survival = float(data.get("survival", 0.0))
+	_final_score = int(data.get("score", 0))
+	_final_blue = int(data.get("blue", 0))
+	_final_yellow = int(data.get("yellow", 0))
+	_final_red = int(data.get("red", 0))
+	_final_splits = data.get("splits", {})
+	_next_track_id = str(data.get("next_track_id", ""))
 
 	var bits: PackedStringArray = []
 	if bool(data.get("new_record", false)):
@@ -150,46 +206,172 @@ func show_result(data: Dictionary) -> void:
 	_record.text = " · ".join(bits)
 	_record.visible = not bits.is_empty()
 
-	var split: Dictionary = data.get("splits", {})
-	var lines: PackedStringArray = []
-	_append_split(lines, "settlement.survival_score", int(split.get("survival", 0)))
-	_append_split(lines, "settlement.graze_score", int(split.get("graze", 0)))
-	_append_split(lines, "settlement.flash_score", int(split.get("flash_graze", 0)))
-	_append_split(lines, "settlement.freeze_graze", int(split.get("freeze_graze", 0)))
-	_append_split(lines, "settlement.plasma_score", int(split.get("plasma", 0)))
-	_append_split(lines, "settlement.thunder", int(split.get("time_thunder", 0)))
-	_append_split(lines, "settlement.storm", int(split.get("thunderstorm", 0)))
-	_append_split(lines, "settlement.buster", int(split.get("overload_buster", 0)))
-	_splits.text = "\n".join(lines)
-
-	var blue := int(data.get("blue", 0))
-	var yellow := int(data.get("yellow", 0))
-	var red := int(data.get("red", 0))
-	_gains.text = "%s  B+%d  Y+%d  R+%d" % [LanguageManager.t("settlement.gains"), blue, yellow, red]
-
 	_upgrade.text = LanguageManager.t("settlement.upgrade")
 	_retry.text = LanguageManager.t("game.retry")
 	_menu.text = LanguageManager.t("game.menu")
+	_next_btn.text = LanguageManager.t("settlement.next_track")
+	if _next_track_id != "":
+		var next_title := str(data.get("next_track_title", ""))
+		if next_title != "":
+			_next_btn.text = "%s  ·  %s" % [LanguageManager.t("settlement.next_track"), next_title]
+	_next_btn.visible = cleared and _next_track_id != ""
+
+	_elapsed = 0.0
+	_tick_accum = 0.0
+	_chime_time = false
+	_chime_score = false
+	_chime_res = false
+	_animating = true
+	_phase = &"TIME"
+	_apply_progress(0.0, 0.0, 0.0)
+	_set_actions_enabled(false)
 	visible = true
-	call_deferred("_maybe_show_guide")
+	set_process(true)
+
+
+func skip_animation() -> void:
+	if not _animating:
+		return
+	_finish_animation()
 
 
 func hide_result() -> void:
+	_animating = false
+	set_process(false)
 	if _tutorial:
 		_tutorial.hide_overlay()
 	visible = false
 
 
+func _process(delta: float) -> void:
+	if not _animating:
+		return
+	_elapsed += delta
+	_tick_accum += delta
+	var time_end := TIME_DUR
+	var score_end := TIME_DUR + SCORE_DUR
+	var res_end := score_end + RES_DUR
+
+	if _elapsed < time_end:
+		_phase = &"TIME"
+		_phase_label.text = LanguageManager.t("settlement.phase_time")
+		var tp := clampf(_elapsed / TIME_DUR, 0.0, 1.0)
+		_apply_progress(tp, 0.0, 0.0)
+		_maybe_tick()
+	elif _elapsed < score_end:
+		if not _chime_time:
+			_chime_time = true
+			SfxManager.play_phase_chime()
+		_phase = &"SCORE"
+		_phase_label.text = LanguageManager.t("settlement.phase_score")
+		var sp := clampf((_elapsed - time_end) / SCORE_DUR, 0.0, 1.0)
+		_apply_progress(1.0, sp, 0.0)
+		_maybe_tick()
+	elif _elapsed < res_end:
+		if not _chime_score:
+			_chime_score = true
+			SfxManager.play_phase_chime()
+		_phase = &"RESOURCE"
+		_phase_label.text = LanguageManager.t("settlement.phase_resource")
+		var rp := clampf((_elapsed - score_end) / RES_DUR, 0.0, 1.0)
+		_apply_progress(1.0, 1.0, rp)
+		_maybe_tick()
+	else:
+		if not _chime_res:
+			_chime_res = true
+			SfxManager.play_phase_chime()
+		_finish_animation()
+
+
+func _maybe_tick() -> void:
+	if _tick_accum < TICK_INTERVAL:
+		return
+	_tick_accum = 0.0
+	SfxManager.play_ui_tick()
+
+
+func _finish_animation() -> void:
+	_animating = false
+	set_process(false)
+	_phase = &"DONE"
+	_phase_label.text = ""
+	_apply_progress(1.0, 1.0, 1.0)
+	_set_actions_enabled(true)
+	call_deferred("_maybe_show_guide")
+
+
+func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
+	_time.text = "%s  %s" % [LanguageManager.t("settlement.survival"), _fmt_time(_final_survival * time_p)]
+	_total.text = "%s  %d" % [LanguageManager.t("settlement.total"), int(floor(float(_final_score) * score_p))]
+	var lines: PackedStringArray = []
+	_append_split(lines, "settlement.survival_score", int(floor(float(_final_splits.get("survival", 0)) * score_p)))
+	_append_split(lines, "settlement.graze_score", int(floor(float(_final_splits.get("graze", 0)) * score_p)))
+	_append_split(lines, "settlement.flash_score", int(floor(float(_final_splits.get("flash_graze", 0)) * score_p)))
+	_append_split(lines, "settlement.freeze_graze", int(floor(float(_final_splits.get("freeze_graze", 0)) * score_p)))
+	_append_split(lines, "settlement.plasma_score", int(floor(float(_final_splits.get("plasma", 0)) * score_p)))
+	_append_split(lines, "settlement.thunder", int(floor(float(_final_splits.get("time_thunder", 0)) * score_p)))
+	_append_split(lines, "settlement.storm", int(floor(float(_final_splits.get("thunderstorm", 0)) * score_p)))
+	_append_split(lines, "settlement.buster", int(floor(float(_final_splits.get("overload_buster", 0)) * score_p)))
+	_splits.text = "\n".join(lines)
+	_gains.text = "%s  B+%d  Y+%d  R+%d" % [
+		LanguageManager.t("settlement.gains"),
+		int(floor(float(_final_blue) * res_p)),
+		int(floor(float(_final_yellow) * res_p)),
+		int(floor(float(_final_red) * res_p)),
+	]
+
+
+func _set_actions_enabled(on: bool) -> void:
+	_upgrade.disabled = not on
+	_retry.disabled = not on
+	_menu.disabled = not on
+	_next_btn.disabled = not on
+	_upgrade.modulate.a = 1.0 if on else 0.45
+	_retry.modulate.a = 1.0 if on else 0.45
+	_menu.modulate.a = 1.0 if on else 0.45
+	_next_btn.modulate.a = 1.0 if on else 0.45
+
+
+func _actions_enabled() -> bool:
+	return not _animating and _phase == &"DONE"
+
+
+func _on_next_pressed() -> void:
+	if not _actions_enabled():
+		return
+	SfxManager.play_ui_click()
+	next_pressed.emit(_next_track_id)
+
+
+func _on_root_input(event: InputEvent) -> void:
+	if not _animating:
+		return
+	if event is InputEventMouseButton and event.pressed:
+		skip_animation()
+		_root.accept_event()
+	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+		skip_animation()
+		_root.accept_event()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not _animating:
+		return
+	if event.is_pressed() and (event is InputEventKey or event is InputEventMouseButton):
+		skip_animation()
+		get_viewport().set_input_as_handled()
+
+
 func _maybe_show_guide() -> void:
 	# Phaser SettlementScreen: first DONE focuses Upgrade + marks settlementGuideSeen on show.
-	if not visible:
+	if not visible or _animating:
 		return
 	if SaveManager.is_tutorial_seen("settlementGuideSeen"):
 		return
 	if _tutorial == null:
 		return
 	await get_tree().create_timer(0.2).timeout
-	if not visible or SaveManager.is_tutorial_seen("settlementGuideSeen"):
+	if not visible or _animating or SaveManager.is_tutorial_seen("settlementGuideSeen"):
 		return
 	SaveManager.mark_tutorial_seen("settlementGuideSeen")
 	_tutorial.show_settlement_guide()

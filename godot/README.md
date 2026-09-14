@@ -41,7 +41,7 @@ godot --path godot
 - Spawn rate cap by survival time (8→20→40→80 + endless ramp) matching Phaser difficulty stages
 - Spectrum EQ bars (bottom-right) + boss hit spark shower on damage
 - Flash Combo banner + Plasma/Flash cast VFX (ring/bolts, dash beam, chain star)
-- Settlement panel: survival stars (30/60/90s), score splits, data gains, new-record flags
+- Settlement panel: survival stars, score splits, cascading data gains, phased reveal, Next Track
 - Achievement toast: `ACH_FIRST_DEATH` (Bon voyage!) + settings achievements list
 - Intro / first-graze tutorial overlays (pause until J / Space / Enter)
 - SYSTEM READY start overlay (target score + press any key)

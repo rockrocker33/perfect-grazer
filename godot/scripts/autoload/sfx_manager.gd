@@ -110,6 +110,14 @@ func play_unlock() -> void:
 	play(&"unlock", 1.0, -5.0)
 
 
+func play_ui_tick() -> void:
+	play(&"ui_tick", 1.0, -14.0)
+
+
+func play_phase_chime() -> void:
+	play(&"phase_chime", 1.0, -8.0)
+
+
 func _build_library() -> void:
 	_streams[&"graze"] = _noise_burst(0.09, 0.55, 2800.0, true)
 	_streams[&"plasma"] = _mix([
@@ -165,6 +173,11 @@ func _build_library() -> void:
 		_tone(659.0, 0.08, 0.35, 0.001, 0.06, &"triangle"),
 		_tone(880.0, 0.1, 0.3, 0.001, 0.08, &"triangle"),
 		_tone(1174.0, 0.12, 0.28, 0.001, 0.1, &"triangle"),
+	])
+	_streams[&"ui_tick"] = _tone(1400.0, 0.018, 0.18, 0.001, 0.015, &"square")
+	_streams[&"phase_chime"] = _mix([
+		_tone(880.0, 0.06, 0.3, 0.001, 0.05, &"sine"),
+		_tone(1320.0, 0.08, 0.22, 0.001, 0.06, &"sine"),
 	])
 
 
