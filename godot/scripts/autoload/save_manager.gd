@@ -102,6 +102,25 @@ func _apply_audio() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(0.0001, sfx)))
 
 
+func apply_audio() -> void:
+	_apply_audio()
+
+
+func set_volume(kind: String, value: float) -> void:
+	value = clampf(value, 0.0, 100.0)
+	match kind:
+		"master":
+			settings["master_volume"] = value
+		"bgm":
+			settings["bgm_volume"] = value
+		"sfx":
+			settings["sfx_volume"] = value
+		_:
+			return
+	_apply_audio()
+	save()
+
+
 func get_track_score(track_id: String) -> Dictionary:
 	var cur = scores.get(track_id, {})
 	if typeof(cur) != TYPE_DICTIONARY:

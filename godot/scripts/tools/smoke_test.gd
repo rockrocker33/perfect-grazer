@@ -476,5 +476,59 @@ func _run() -> void:
 		quit(1)
 		return
 
+	# Overload READY / FIRE banner + screen shake.
+	sm.unlock_node("heat_capacity")
+	sm.unlock_node("overload_unlock")
+	sm.unlock_node("overload_buster")
+	root.set("_game_over", false)
+	root.set("_currency_granted", true)
+	if sett2:
+		sett2.call("hide_result")
+	root.get_node("GameOverLayer").visible = false
+	player.call("revive", Vector2(640, 500))
+	heat.call("reset")
+	heat.call("set_heat", 1000.0)
+	root.call("_update_overload_banner")
+	await process_frame
+	var banner = root.get("_overload_banner")
+	if banner == null:
+		printerr("[smoke] missing overload banner")
+		quit(1)
+		return
+	var ready_state: int = int(banner.call("get_state"))
+	print("[smoke] overload banner state=", ready_state)
+	if ready_state != 1: # READY
+		printerr("[smoke] overload READY banner not shown at 1000 heat")
+		quit(1)
+		return
+	root.call("_cast_buster")
+	await process_frame
+	var fire_state: int = int(banner.call("get_state"))
+	if fire_state != 2: # FIRE
+		printerr("[smoke] overload FIRE banner not shown")
+		quit(1)
+		return
+	var shake = root.get("_shake")
+	if shake == null or float(shake.get("_time_left")) <= 0.0:
+		printerr("[smoke] screen shake did not start on buster")
+		quit(1)
+		return
+	print("[smoke] overload FIRE + shake OK time_left=", shake.get("_time_left"))
+
+	# Volume settings apply to audio buses.
+	sm.call("set_volume", "master", 42.0)
+	sm.call("set_volume", "bgm", 33.0)
+	sm.call("set_volume", "sfx", 55.0)
+	if absf(float(sm.get("settings")["master_volume"]) - 42.0) > 0.1:
+		printerr("[smoke] master volume not saved")
+		quit(1)
+		return
+	var master_db: float = AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master"))
+	print("[smoke] volumes master_db=", master_db, " settings=", sm.get("settings"))
+	if master_db > linear_to_db(0.5):
+		printerr("[smoke] master bus not attenuated")
+		quit(1)
+		return
+
 	print("[smoke] OK")
 	quit(0)

@@ -52,6 +52,8 @@ var skill_vfx: SkillVfx
 var _settlement: SettlementPanel
 var _ach_toast: AchievementToast
 var _tutorial: TutorialOverlay
+var _overload_banner: OverloadBanner
+var _shake: ScreenShake
 
 
 func _ready() -> void:
@@ -118,6 +120,8 @@ func _ready() -> void:
 	_setup_skill_vfx()
 	_setup_settlement()
 	_setup_tutorial()
+	_setup_overload_banner()
+	_setup_screen_shake()
 
 
 func _process(delta: float) -> void:
@@ -169,6 +173,7 @@ func _process(delta: float) -> void:
 	_process_sniper()
 	_process_silence_punishment()
 	_update_skill_hud()
+	_update_overload_banner()
 
 
 func _on_audio(kind: StringName, intensity: float) -> void:
@@ -247,6 +252,10 @@ func _on_hit() -> void:
 	var death_pos := player.global_position
 	player.kill()
 	_spawn_death_burst(death_pos)
+	if _shake:
+		_shake.shake(0.45, 14.0)
+	if _overload_banner:
+		_overload_banner.hide_banner()
 	bullet_pool.clear_all()
 	laser_pool.clear_all()
 	orb_pool.clear_all()
@@ -435,6 +444,28 @@ func _on_tutorial_dismissed(kind: StringName) -> void:
 	pause_layer.visible = false
 	if not _game_over:
 		MusicController.pause_music(false)
+
+
+func _setup_overload_banner() -> void:
+	_overload_banner = OverloadBanner.new()
+	add_child(_overload_banner)
+
+
+func _setup_screen_shake() -> void:
+	_shake = ScreenShake.new()
+	add_child(_shake)
+	_shake.setup(self)
+
+
+func _update_overload_banner() -> void:
+	if _overload_banner == null or _game_over:
+		return
+	if _buster != null and _buster.is_active():
+		return
+	if StatsHelper.is_overload_buster_unlocked() and heat.heat >= StatsHelper.get_overload_buster_min_heat():
+		_overload_banner.show_ready()
+	elif _overload_banner.get_state() == OverloadBanner.State.READY:
+		_overload_banner.hide_banner()
 
 
 func _spawn_death_burst(at: Vector2) -> void:
@@ -854,6 +885,10 @@ func _cast_buster() -> void:
 	_safety = maxf(_safety, 3.0)
 	player.set_overload_visuals(true)
 	_buster.start(player, boss, absorbed, StatsHelper.get_graze_score())
+	if _overload_banner:
+		_overload_banner.show_fire(2.0)
+	if _shake:
+		_shake.shake(0.55, 16.0)
 
 
 func _update_buster_heat() -> void:

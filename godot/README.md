@@ -44,6 +44,8 @@ godot --path godot
 - Achievement toast: `ACH_FIRST_DEATH` (Bon voyage!) + settings achievements list
 - Intro / first-graze tutorial overlays (pause until J / Space / Enter)
 - Player death particle burst
+- Overload Buster READY / FIRE banner + screen shake on death/buster
+- Settings: language, volume sliders (master/BGM/SFX), achievements list
 - Pattern unlock schedule aligned with Phaser LevelConfig defaults
 - Freeze stacking (L): multiplicative bullet slow + cyan overlay; free cast at 1000 heat with Overload
 - Per-track high score / best survival / stars on music select (persisted)

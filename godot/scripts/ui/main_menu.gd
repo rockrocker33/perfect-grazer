@@ -11,12 +11,15 @@ extends Control
 var _ach_panel: PanelContainer
 var _ach_list: VBoxContainer
 var _ach_title: Label
+var _vol_sliders: Dictionary = {}
+var _lang_label: Label
 
 
 func _ready() -> void:
 	_refresh()
 	LanguageManager.language_changed.connect(func(_l): _refresh())
 	settings_panel.visible = false
+	_build_volume_controls()
 	_build_achievements_panel()
 	var tw := create_tween().set_loops()
 	tw.tween_property(title, "modulate", Color(0.55, 1, 1), 1.1)
@@ -30,10 +33,67 @@ func _refresh() -> void:
 	settings_btn.text = LanguageManager.t("menu.settings")
 	quit_btn.text = LanguageManager.t("menu.quit")
 	($SettingsPanel/VBox/BackBtn as Button).text = LanguageManager.t("menu.back")
+	if _lang_label:
+		_lang_label.text = LanguageManager.t("settings.language")
+	else:
+		($SettingsPanel/VBox/Label as Label).text = LanguageManager.t("settings.language")
 	var ach_btn := get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
 	if ach_btn:
 		ach_btn.text = LanguageManager.t("achievements.menu")
+	_refresh_volume_labels()
 	_refresh_achievements_list()
+
+
+func _build_volume_controls() -> void:
+	var vbox := $SettingsPanel/VBox as VBoxContainer
+	var lang_row := $SettingsPanel/VBox/LangRow as HBoxContainer
+	_lang_label = $SettingsPanel/VBox/Label as Label
+	_lang_label.text = LanguageManager.t("settings.language")
+
+	for kind in ["master", "bgm", "sfx"]:
+		var row := HBoxContainer.new()
+		row.name = "VolRow_%s" % kind
+		row.add_theme_constant_override("separation", 8)
+		var lab := Label.new()
+		lab.name = "Label"
+		lab.custom_minimum_size = Vector2(72, 0)
+		lab.text = LanguageManager.t("settings.%s" % kind)
+		row.add_child(lab)
+		var slider := HSlider.new()
+		slider.name = "Slider"
+		slider.min_value = 0.0
+		slider.max_value = 100.0
+		slider.step = 1.0
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.custom_minimum_size = Vector2(160, 0)
+		var key := "%s_volume" % kind
+		slider.value = float(SaveManager.settings.get(key, 80))
+		slider.value_changed.connect(func(v: float):
+			SaveManager.set_volume(kind, v)
+			_refresh_volume_labels()
+		)
+		row.add_child(slider)
+		var val := Label.new()
+		val.name = "Value"
+		val.custom_minimum_size = Vector2(36, 0)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val.text = str(int(slider.value))
+		row.add_child(val)
+		vbox.add_child(row)
+		vbox.move_child(row, lang_row.get_index() + 1)
+		_vol_sliders[kind] = {"slider": slider, "label": lab, "value": val}
+	settings_panel.offset_top = -200.0
+	settings_panel.offset_bottom = 200.0
+
+
+func _refresh_volume_labels() -> void:
+	for kind in _vol_sliders.keys():
+		var entry: Dictionary = _vol_sliders[kind]
+		(entry["label"] as Label).text = LanguageManager.t("settings.%s" % kind)
+		var slider := entry["slider"] as HSlider
+		var key := "%s_volume" % kind
+		slider.value = float(SaveManager.settings.get(key, 80))
+		(entry["value"] as Label).text = str(int(slider.value))
 
 
 func _build_achievements_panel() -> void:
