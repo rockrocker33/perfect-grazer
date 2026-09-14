@@ -46,6 +46,8 @@ var _clear_bg_mult := 1.0
 var _border: Line2D
 var _border_pulse := 0.0
 var _clear_banner: Label
+var _eq_hud: EqHud
+var hit_sparks: HitSparkPool
 
 
 func _ready() -> void:
@@ -108,6 +110,7 @@ func _ready() -> void:
 	_setup_border()
 	_setup_clear_banner()
 	_setup_freeze_overlay()
+	_setup_eq_and_sparks()
 
 
 func _process(delta: float) -> void:
@@ -126,6 +129,8 @@ func _process(delta: float) -> void:
 	starfield.set_speed_boost(bg)
 	_intensity = clampf(0.25 + _survival / 90.0 + heat.heat / 2000.0, 0.25, 1.6)
 	_update_border(delta)
+	if _eq_hud:
+		_eq_hud.set_bands(MusicController.get_bands())
 
 	_plasma_cd = maxf(0.0, _plasma_cd - delta)
 	_flash_cd = maxf(0.0, _flash_cd - delta)
@@ -164,6 +169,8 @@ func _on_audio(kind: StringName, intensity: float) -> void:
 		return
 	_last_audio_at = _survival
 	_border_pulse = maxf(_border_pulse, clampf(intensity, 0.2, 1.0))
+	if _eq_hud:
+		_eq_hud.pulse(intensity)
 	var bucket := int(floor(_survival))
 	if bucket != _spawn_sec_bucket:
 		_spawn_sec_bucket = bucket
@@ -235,6 +242,8 @@ func _on_hit() -> void:
 	graze_sparks.clear_all()
 	flash_meteors.clear_all()
 	survival_bolts.clear_all()
+	if hit_sparks:
+		hit_sparks.clear_all()
 	_flash_combo = 0
 	_combo_window_left = 0.0
 	MusicController.pause_music(true)
@@ -287,6 +296,8 @@ func _on_clear() -> void:
 		graze_sparks.clear_all()
 		flash_meteors.clear_all()
 		survival_bolts.clear_all()
+		if hit_sparks:
+			hit_sparks.clear_all()
 	)
 	tw.tween_property(self, "_clear_bg_mult", 0.2, 0.35).set_ease(Tween.EASE_OUT)
 	if _clear_banner:
@@ -305,6 +316,14 @@ func _finish_level_clear() -> void:
 	if _safety <= 0.0 and _flash_left <= 0.0:
 		bullet_pool.set_invulnerable(false)
 		laser_pool.set_invulnerable(false)
+
+
+
+func _setup_eq_and_sparks() -> void:
+	_eq_hud = EqHud.new()
+	($HUD/Root as Control).add_child(_eq_hud)
+	hit_sparks = HitSparkPool.new()
+	add_child(hit_sparks)
 
 
 func _setup_border() -> void:
@@ -352,8 +371,12 @@ func _setup_clear_banner() -> void:
 	layer.add_child(_clear_banner)
 
 
-func _on_boss_damaged(_amount: float, _source: StringName) -> void:
+func _on_boss_damaged(amount: float, source: StringName) -> void:
 	_update_boss_hud()
+	if hit_sparks:
+		var big := source in [&"OVERLOAD_BUSTER", &"GEM", &"FLASH"]
+		var n := 28 if big else clampi(int(8.0 + amount * 0.04), 8, 40)
+		hit_sparks.burst(boss.global_position, n, big)
 
 
 func _update_boss_hud() -> void:

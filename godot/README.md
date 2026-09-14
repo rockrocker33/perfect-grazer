@@ -38,6 +38,7 @@ godot --path godot
 - Silence punishment: after 12s without audio events, spam weak red homing
 - Manual Gear ([ ] / mouse wheel): star-map unlocks gears 1–5; scales move + starfield speed
 - Spawn rate cap by survival time (8→20→40→80 + endless ramp) matching Phaser difficulty stages
+- Spectrum EQ bars (bottom-right) + boss hit spark shower on damage
 - Freeze stacking (L): multiplicative bullet slow + cyan overlay; free cast at 1000 heat with Overload
 - Per-track high score / best survival on music select (persisted)
 - Level clear cinematic (freeze, warp starfield, full clear) + spectrum border pulse

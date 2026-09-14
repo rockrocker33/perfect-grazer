@@ -231,5 +231,25 @@ func _run() -> void:
 		quit(1)
 		return
 
+	# EQ + hit sparks
+	var eq = root.get("_eq_hud")
+	var hit_fx = root.get("hit_sparks")
+	if eq == null or hit_fx == null:
+		printerr("[smoke] missing eq/hit sparks")
+		quit(1)
+		return
+	eq.call("pulse", 1.0)
+	root.call("_on_boss_damaged", 50.0, &"GRAZE")
+	await process_frame
+	var sc: int = int(hit_fx.call("get_active_count"))
+	print("[smoke] eq pulsed; hit sparks=", sc)
+	if sc <= 0:
+		printerr("[smoke] hit sparks did not spawn")
+		quit(1)
+		return
+	var mc = get_root().get_node_or_null("MusicController")
+	if mc:
+		print("[smoke] bands=", mc.call("get_bands"))
+
 	print("[smoke] OK")
 	quit(0)

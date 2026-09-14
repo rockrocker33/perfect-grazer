@@ -125,3 +125,15 @@ func _emit(kind: StringName, intensity: float) -> void:
 
 func get_energy() -> float:
 	return _energy_smooth
+
+
+func get_bands() -> PackedFloat32Array:
+	## Kick / Pad / Vocal / Hat magnitudes for EQ HUD.
+	if _spectrum == null:
+		return PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	return PackedFloat32Array([
+		_band(20.0, 120.0),
+		_band(200.0, 500.0),
+		_band(700.0, 2000.0),
+		_band(4000.0, 10000.0),
+	])
