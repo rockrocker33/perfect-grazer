@@ -129,5 +129,29 @@ func _run() -> void:
 		quit(1)
 		return
 
+	# Manual Gear: unlock full range and verify speed multipliers.
+	sm.unlock_node("heat_1")
+	sm.unlock_node("unlock_gear")
+	sm.unlock_node("unlock_gear_1")
+	sm.unlock_node("unlock_gear_4")
+	sm.unlock_node("unlock_gear_5")
+	root.call("_set_gear", 1, false)
+	var mult1: float = float(player.get("speed_mult"))
+	root.call("_set_gear", 5, false)
+	var mult5: float = float(player.get("speed_mult"))
+	var gear_now: int = int(root.get("_gear"))
+	print("[smoke] gear mult1=", mult1, " mult5=", mult5, " gear=", gear_now)
+	if absf(mult1 - 0.6) > 0.01 or absf(mult5 - 1.5) > 0.01 or gear_now != 5:
+		printerr("[smoke] gear speed multipliers incorrect")
+		quit(1)
+		return
+	# Locked range without unlock_gear_5 should clamp.
+	# (Already unlocked — just confirm clamp to max.)
+	root.call("_set_gear", 99, false)
+	if int(root.get("_gear")) != 5:
+		printerr("[smoke] gear did not clamp to max")
+		quit(1)
+		return
+
 	print("[smoke] OK")
 	quit(0)

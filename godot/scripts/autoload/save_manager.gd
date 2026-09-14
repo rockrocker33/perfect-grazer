@@ -8,6 +8,7 @@ var settings := {
 	"bgm_volume": 70,
 	"sfx_volume": 80,
 	"language": "zh",
+	"last_gear": 3,
 }
 
 var starmap_unlocked: Dictionary = {

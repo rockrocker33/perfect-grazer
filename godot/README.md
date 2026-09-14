@@ -36,8 +36,9 @@ godot --path godot
 - Overload Buster (I): at 1000+ heat, absorb bullets and fire mega laser
 - Sniper salvos (edge warning → cyan aim shots; BPM-scaled count/interval)
 - Silence punishment: after 12s without audio events, spam weak red homing
+- Manual Gear ([ ] / mouse wheel): star-map unlocks gears 1–5; scales move + starfield speed
 - Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls
 
-WASD/Arrows move · Esc pause · J/K/L/I skills · Graze bullets for heat
+WASD/Arrows move · Esc pause · J/K/L/I skills · [ ] or mouse wheel gear · Graze bullets for heat

@@ -35,6 +35,7 @@ var _next_sniper_at := 2.0
 var _last_audio_at := 0.0
 var _last_punish_at := -999.0
 var _sniper_firing := false
+var _gear := 3
 
 
 func _ready() -> void:
@@ -93,6 +94,7 @@ func _ready() -> void:
 	GameState.score_changed.connect(_on_score_ui)
 	GameState.heat_changed.connect(_on_heat_ui)
 	GameState.multipliers_changed.connect(_on_mult_ui)
+	_init_gear()
 
 
 func _process(delta: float) -> void:
@@ -102,7 +104,7 @@ func _process(delta: float) -> void:
 	heat.update(delta)
 	_update_buster_heat()
 	player.set_overload_visuals(heat.is_overload())
-	starfield.set_speed_boost(1.0 + heat.heat / 500.0)
+	starfield.set_speed_boost((1.0 + heat.heat / 500.0) * StatsHelper.get_gear_bg_mult(_gear))
 	_intensity = clampf(0.25 + _survival / 90.0 + heat.heat / 2000.0, 0.25, 1.6)
 
 	_plasma_cd = maxf(0.0, _plasma_cd - delta)
@@ -265,6 +267,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cast_freeze()
 	elif event.is_action_pressed("skill_buster"):
 		_cast_buster()
+	elif event.is_action_pressed("gear_up"):
+		_change_gear(1)
+	elif event.is_action_pressed("gear_down"):
+		_change_gear(-1)
+	elif event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_change_gear(1)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_change_gear(-1)
+
+
+func _init_gear() -> void:
+	var saved := int(SaveManager.settings.get("last_gear", 3))
+	_set_gear(saved, false)
+
+
+func _change_gear(delta: int) -> void:
+	if not StatsHelper.is_gear_unlocked():
+		return
+	_set_gear(_gear + delta, true)
+
+
+func _set_gear(target: int, persist: bool = true) -> void:
+	var lo := StatsHelper.get_min_gear()
+	var hi := StatsHelper.get_max_gear()
+	var next := clampi(target, lo, hi)
+	_gear = next
+	player.speed_mult = StatsHelper.get_gear_speed_mult(_gear)
+	if persist:
+		SaveManager.settings["last_gear"] = _gear
+		SaveManager.save()
+	_update_skill_hud()
 
 
 func _cast_plasma() -> void:
@@ -577,9 +612,10 @@ func _update_skill_hud() -> void:
 	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
 	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
 	var b := "I Buster" if StatsHelper.is_overload_buster_unlocked() else "I locked"
+	var g := ("G%d" % _gear) if StatsHelper.is_gear_unlocked() else "G-"
 	var combo := (" x%d" % _flash_combo) if _flash_combo > 0 else ""
-	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | %s | B %d L %d O %d S %d M %d V %d" % [
-		p, f, combo, z, b, bullet_pool.get_active_count(), laser_pool.get_active_count(),
+	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | %s | %s | B %d L %d O %d S %d M %d V %d" % [
+		p, f, combo, z, b, g, bullet_pool.get_active_count(), laser_pool.get_active_count(),
 		orb_pool.get_active_count(), graze_sparks.get_active_count(), flash_meteors.get_active_count(), survival_bolts.get_active_count()
 	]
 

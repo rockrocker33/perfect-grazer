@@ -72,6 +72,11 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "overload_multiplier", "label": "Overload Mult", "cost": 150, "currency": "red", "x": 0.50, "y": 0.0, "max": 5, "req": ["overload_unlock"], "desc": "+0.5 overload score / level"},
 		{"id": "overload_dampener", "label": "Overload Dampener", "cost": 140, "currency": "red", "x": 0.58, "y": 0.06, "max": 3, "req": ["overload_unlock"], "desc": "-10% overload heat gain / level"},
 		{"id": "overload_buster", "label": "Overload Buster", "cost": 300, "currency": "red", "x": 0.42, "y": 0.04, "max": 1, "req": ["overload_unlock"], "desc": "Press I at 1000+ heat to fire the mega laser"},
+
+		{"id": "unlock_gear", "label": "Manual Gear", "cost": 300, "currency": "blue", "x": 0.72, "y": 0.62, "max": 1, "req": ["heat_1"], "desc": "Unlock gear shifting (2-3) with [ ] / mouse wheel"},
+		{"id": "unlock_gear_1", "label": "Low Gear", "cost": 300, "currency": "blue", "x": 0.80, "y": 0.62, "max": 1, "req": ["unlock_gear"], "desc": "Unlock gear 1 (precision)"},
+		{"id": "unlock_gear_4", "label": "High Gear I", "cost": 300, "currency": "yellow", "x": 0.72, "y": 0.72, "max": 1, "req": ["unlock_gear"], "desc": "Unlock gear 4 (speed)"},
+		{"id": "unlock_gear_5", "label": "High Gear II", "cost": 300, "currency": "red", "x": 0.80, "y": 0.72, "max": 1, "req": ["unlock_gear_4"], "desc": "Unlock gear 5 (overdrive)"},
 	]
 
 

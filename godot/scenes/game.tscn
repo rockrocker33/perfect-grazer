@@ -181,7 +181,7 @@ offset_top = -40.0
 offset_right = 360.0
 offset_bottom = -12.0
 theme_override_colors/font_color = Color(0.4, 0.5, 0.55, 1)
-text = "WASD MOVE  ·  J/K/L SKILLS (STAR MAP)  ·  ESC PAUSE  ·  GRAZE FOR HEAT"
+text = "WASD MOVE  ·  J/K/L/I SKILLS  ·  [ ] / WHEEL GEAR  ·  ESC PAUSE  ·  GRAZE FOR HEAT"
 horizontal_alignment = 1
 
 [node name="PauseLayer" type="CanvasLayer" parent="."]

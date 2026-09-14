@@ -310,3 +310,53 @@ static func is_overload_buster_unlocked() -> bool:
 static func get_overload_buster_min_heat() -> float:
 	return 1000.0
 
+
+static func is_gear_unlocked() -> bool:
+	return unlocked("unlock_gear")
+
+
+static func get_min_gear() -> int:
+	if not is_gear_unlocked():
+		return 3
+	return 1 if unlocked("unlock_gear_1") else 2
+
+
+static func get_max_gear() -> int:
+	if not is_gear_unlocked():
+		return 3
+	if unlocked("unlock_gear_5"):
+		return 5
+	if unlocked("unlock_gear_4"):
+		return 4
+	return 3
+
+
+## Player move speed multipliers for gears 1..5 (Phaser GEAR_SPEED_MULTIPLIERS).
+static func get_gear_speed_mult(gear: int) -> float:
+	match clampi(gear, 1, 5):
+		1:
+			return 0.6
+		2:
+			return 0.8
+		3:
+			return 1.0
+		4:
+			return 1.25
+		_:
+			return 1.5
+
+
+## Starfield visual speed for gears 1..5.
+static func get_gear_bg_mult(gear: int) -> float:
+	match clampi(gear, 1, 5):
+		1:
+			return 0.4
+		2:
+			return 0.7
+		3:
+			return 1.0
+		4:
+			return 1.8
+		_:
+			return 2.5
+
