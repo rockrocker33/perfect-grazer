@@ -25,6 +25,9 @@ var _flash_cd := 0.0
 var _freeze_cd := 0.0
 var _flash_left := 0.0
 var _freeze_left := 0.0
+var _freeze_stack := 0
+var _freeze_remainings: Array[float] = []
+var _freeze_overlay: ColorRect
 var _currency_granted := false
 var _last_graze_spark_ms := 0
 var _flash_combo := 0
@@ -104,6 +107,7 @@ func _ready() -> void:
 	_init_gear()
 	_setup_border()
 	_setup_clear_banner()
+	_setup_freeze_overlay()
 
 
 func _process(delta: float) -> void:
@@ -116,7 +120,10 @@ func _process(delta: float) -> void:
 	heat.update(delta)
 	_update_buster_heat()
 	player.set_overload_visuals(heat.is_overload())
-	starfield.set_speed_boost((1.0 + heat.heat / 500.0) * StatsHelper.get_gear_bg_mult(_gear) * _clear_bg_mult)
+	var bg := (1.0 + heat.heat / 500.0) * StatsHelper.get_gear_bg_mult(_gear) * _clear_bg_mult
+	if _freeze_stack > 0:
+		bg *= pow(StatsHelper.get_freeze_slow(), float(_freeze_stack))
+	starfield.set_speed_boost(bg)
 	_intensity = clampf(0.25 + _survival / 90.0 + heat.heat / 2000.0, 0.25, 1.6)
 	_update_border(delta)
 
@@ -139,10 +146,7 @@ func _process(delta: float) -> void:
 			if _safety <= 0.0:
 				bullet_pool.set_invulnerable(false)
 				laser_pool.set_invulnerable(false)
-	if _freeze_left > 0.0:
-		_freeze_left -= delta
-		if _freeze_left <= 0.0:
-			bullet_pool.freeze_all(false)
+	_tick_freeze(delta)
 
 	if _safety > 0.0:
 		_safety -= delta
@@ -179,7 +183,7 @@ func _on_graze(pos: Vector2) -> void:
 	var heat_gain := StatsHelper.get_graze_heat()
 	var score := StatsHelper.get_graze_score()
 	var spark_mode := GrazeSparkPool.Mode.NORMAL
-	if _freeze_left > 0.0:
+	if _freeze_stack > 0:
 		score *= 2.0
 		spark_mode = GrazeSparkPool.Mode.ICE
 		if StatsHelper.is_ice_and_fire_unlocked():
@@ -255,6 +259,8 @@ func _grant_currency() -> void:
 			var r_rate := maxf(1.0, StatsHelper.get_red_conversion_rate())
 			SaveManager.currency["red"] = int(SaveManager.currency.get("red", 0)) + int(floor(float(sc) / r_rate))
 	SaveManager.save()
+	var track := MusicController.current_track_id
+	SaveManager.save_run_score(track, sc, _survival, heat.is_cleared)
 
 
 func _on_clear() -> void:
@@ -289,6 +295,7 @@ func _on_clear() -> void:
 
 
 func _finish_level_clear() -> void:
+	SaveManager.save_run_score(MusicController.current_track_id, int(heat.score), _survival, true)
 	_clear_bg_mult = 1.0
 	_level_clearing = false
 	player.is_disabled = false
@@ -699,21 +706,80 @@ func _on_buster_finished() -> void:
 	player.set_overload_visuals(heat.is_overload())
 
 
+
+func _tick_freeze(delta: float) -> void:
+	if _freeze_remainings.is_empty():
+		return
+	for i in range(_freeze_remainings.size() - 1, -1, -1):
+		_freeze_remainings[i] = float(_freeze_remainings[i]) - delta
+		if float(_freeze_remainings[i]) <= 0.0:
+			_freeze_remainings.remove_at(i)
+			_freeze_stack = maxi(0, _freeze_stack - 1)
+	if _freeze_remainings.is_empty():
+		_freeze_stack = 0
+		_freeze_left = 0.0
+		bullet_pool.freeze_all(false)
+		_update_freeze_overlay()
+	else:
+		_freeze_left = float(_freeze_remainings[0])
+		for r in _freeze_remainings:
+			_freeze_left = maxf(_freeze_left, float(r))
+		_apply_freeze_slow()
+		_update_freeze_overlay()
+
+
+func _apply_freeze_slow() -> void:
+	if _freeze_stack <= 0:
+		bullet_pool.freeze_all(false)
+		return
+	var base := StatsHelper.get_freeze_slow()
+	var factor := pow(base, float(_freeze_stack))
+	bullet_pool.freeze_all(true, factor)
+
+
+func _setup_freeze_overlay() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 7
+	add_child(layer)
+	_freeze_overlay = ColorRect.new()
+	_freeze_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_freeze_overlay.color = Color(0.2, 0.8, 1.0, 0.0)
+	_freeze_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_freeze_overlay)
+
+
+func _update_freeze_overlay() -> void:
+	if _freeze_overlay == null:
+		return
+	if _freeze_stack <= 0:
+		_freeze_overlay.color.a = 0.0
+		return
+	var a := minf(0.6, 0.15 + float(_freeze_stack - 1) * 0.15)
+	_freeze_overlay.color = Color(0.2, 0.8, 1.0, a)
+
+
 func _cast_freeze() -> void:
 	if not StatsHelper.is_freeze_unlocked():
 		return
 	var cost := StatsHelper.get_freeze_heat_cost()
-	if not heat.spend_heat(cost):
+	# Free freeze chaining at 1000 heat when overload is unlocked (Phaser Discharge combo).
+	if StatsHelper.is_overload_unlocked() and heat.heat >= 1000.0:
+		cost = 0.0
+	if cost > 0.0 and not heat.spend_heat(cost):
 		return
 	_freeze_cd = StatsHelper.get_freeze_cooldown()
-	_freeze_left = StatsHelper.get_freeze_duration()
-	bullet_pool.freeze_all(true, StatsHelper.get_freeze_slow())
+	var dur := StatsHelper.get_freeze_duration()
+	_freeze_stack += 1
+	_freeze_remainings.append(dur)
+	_freeze_left = dur
+	_apply_freeze_slow()
+	_update_freeze_overlay()
 
 
 func _update_skill_hud() -> void:
 	var p := "J Plasma %.1f" % _plasma_cd if StatsHelper.is_plasma_unlocked() else "J locked"
 	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
-	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
+	var z := ("L Freeze x%d %.1f" % [_freeze_stack, _freeze_cd] if _freeze_stack > 0 else "L Freeze %.1f" % _freeze_cd) if StatsHelper.is_freeze_unlocked() else "L locked"
 	var b := "I Buster" if StatsHelper.is_overload_buster_unlocked() else "I locked"
 	var g := ("G%d" % _gear) if StatsHelper.is_gear_unlocked() else "G-"
 	var combo := (" x%d" % _flash_combo) if _flash_combo > 0 else ""

@@ -199,5 +199,37 @@ func _run() -> void:
 		return
 	print("[smoke] level clear OK")
 
+	# Freeze stacking: two casts deepen slow (time_scale = base^stack).
+	sm.unlock_node("freeze_unlock")
+	var heat2: Object = root.get("heat")
+	if heat2:
+		heat2.set_heat(200.0)
+	root.set("_freeze_cd", 0.0)
+	root.call("_cast_freeze")
+	var stack1: int = int(root.get("_freeze_stack"))
+	var scale1: float = float(pool.get("time_scale"))
+	root.set("_freeze_cd", 0.0)
+	root.call("_cast_freeze")
+	var stack2: int = int(root.get("_freeze_stack"))
+	var scale2: float = float(pool.get("time_scale"))
+	print("[smoke] freeze stack ", stack1, "->", stack2, " scale ", scale1, "->", scale2)
+	if stack1 != 1 or stack2 != 2:
+		printerr("[smoke] freeze stack incorrect")
+		quit(1)
+		return
+	if scale2 >= scale1 - 0.001:
+		printerr("[smoke] freeze stack did not deepen slow")
+		quit(1)
+		return
+
+	# Per-track high score persistence.
+	sm.call("save_run_score", "neon_space", 12345, 42.5, true)
+	var saved: Dictionary = sm.call("get_track_score", "neon_space")
+	print("[smoke] track score ", saved)
+	if int(saved.get("high_score", 0)) < 12345 or float(saved.get("max_survival", 0.0)) < 42.0 or not bool(saved.get("cleared", false)):
+		printerr("[smoke] track score save failed")
+		quit(1)
+		return
+
 	print("[smoke] OK")
 	quit(0)

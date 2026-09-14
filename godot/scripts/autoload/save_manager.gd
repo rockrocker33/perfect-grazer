@@ -19,6 +19,8 @@ var starmap_unlocked: Dictionary = {
 	"heat_1": 0,
 }
 var currency := {"blue": 200, "yellow": 0, "red": 0, "score": 0}
+## track_id -> {high_score, max_survival, cleared}
+var scores: Dictionary = {}
 
 
 func _ready() -> void:
@@ -41,6 +43,8 @@ func load_save() -> void:
 		starmap_unlocked = data.starmap_unlocked
 	if data.has("currency"):
 		currency.merge(data.currency, true)
+	if data.has("scores") and typeof(data.scores) == TYPE_DICTIONARY:
+		scores = data.scores
 	# Ensure MVP defaults always present.
 	if int(starmap_unlocked.get("data_extractor", 0)) <= 0:
 		starmap_unlocked["data_extractor"] = 1
@@ -55,6 +59,7 @@ func save() -> void:
 		"settings": settings,
 		"starmap_unlocked": starmap_unlocked,
 		"currency": currency,
+		"scores": scores,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -81,3 +86,27 @@ func _apply_audio() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(maxf(0.0001, master)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(0.0001, bgm)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(0.0001, sfx)))
+
+
+func get_track_score(track_id: String) -> Dictionary:
+	var cur = scores.get(track_id, {})
+	if typeof(cur) != TYPE_DICTIONARY:
+		cur = {}
+	return {
+		"high_score": int(cur.get("high_score", 0)),
+		"max_survival": float(cur.get("max_survival", 0.0)),
+		"cleared": bool(cur.get("cleared", false)),
+	}
+
+
+func save_run_score(track_id: String, score: int, survival_sec: float, cleared: bool = false) -> void:
+	if track_id == "":
+		track_id = "unknown"
+	var cur := get_track_score(track_id)
+	scores[track_id] = {
+		"high_score": maxi(int(cur["high_score"]), score),
+		"max_survival": maxf(float(cur["max_survival"]), survival_sec),
+		"cleared": bool(cur["cleared"]) or cleared,
+	}
+	save()
+
