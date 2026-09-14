@@ -12,6 +12,13 @@ var _tutorial: TutorialOverlay
 var _node_btns: Dictionary = {} # id -> Button
 var _pulse_btn: Button
 var _pulse_t := 0.0
+var _confirm_layer: CanvasLayer
+var _confirm_title: Label
+var _confirm_body: Label
+var _confirm_desc: Label
+var _confirm_cost: Label
+var _confirm_pending: Dictionary = {}
+var _confirm_open := false
 
 
 func _ready() -> void:
@@ -20,9 +27,116 @@ func _ready() -> void:
 	_tutorial = TutorialOverlay.new()
 	add_child(_tutorial)
 	_tutorial.dismissed.connect(_on_tutorial_dismissed)
+	_build_confirm_modal()
 	_refresh_currency()
 	await _build_nodes()
 	_maybe_show_tutorials()
+
+
+func _build_confirm_modal() -> void:
+	_confirm_layer = CanvasLayer.new()
+	_confirm_layer.layer = 30
+	_confirm_layer.visible = false
+	add_child(_confirm_layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirm_layer.add_child(root)
+	var dim := ColorRect.new()
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0, 0, 0, 0.78)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -200.0
+	panel.offset_right = 200.0
+	panel.offset_top = -140.0
+	panel.offset_bottom = 140.0
+	root.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	_confirm_title = Label.new()
+	_confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_title.add_theme_font_size_override("font_size", 22)
+	_confirm_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
+	v.add_child(_confirm_title)
+	_confirm_body = Label.new()
+	_confirm_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_body.add_theme_font_size_override("font_size", 16)
+	_confirm_body.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
+	v.add_child(_confirm_body)
+	_confirm_desc = Label.new()
+	_confirm_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_desc.add_theme_font_size_override("font_size", 13)
+	_confirm_desc.add_theme_color_override("font_color", Color(0.65, 0.7, 0.78))
+	_confirm_desc.custom_minimum_size = Vector2(360, 0)
+	v.add_child(_confirm_desc)
+	_confirm_cost = Label.new()
+	_confirm_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_cost.add_theme_font_size_override("font_size", 18)
+	v.add_child(_confirm_cost)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	v.add_child(row)
+	var cancel := Button.new()
+	cancel.text = LanguageManager.t("menu.cancel")
+	cancel.custom_minimum_size = Vector2(120, 36)
+	cancel.pressed.connect(_hide_confirm)
+	row.add_child(cancel)
+	var ok := Button.new()
+	ok.name = "ConfirmBtn"
+	ok.text = LanguageManager.t("starmap.confirm")
+	ok.custom_minimum_size = Vector2(120, 36)
+	ok.pressed.connect(_on_confirm_upgrade)
+	row.add_child(ok)
+
+
+func is_confirm_open() -> bool:
+	return _confirm_open
+
+
+func get_confirm_pending_id() -> String:
+	return str(_confirm_pending.get("id", ""))
+
+
+func _show_confirm(n: Dictionary, cost: int) -> void:
+	_confirm_pending = n.duplicate(true)
+	_confirm_pending["_cost"] = cost
+	var label := str(n.get("label", ""))
+	var cur := str(n.get("currency", "blue")).to_upper()
+	_confirm_title.text = LanguageManager.t("starmap.confirm_title")
+	_confirm_body.text = LanguageManager.t("starmap.confirm_body") % label
+	_confirm_desc.text = str(n.get("desc", ""))
+	_confirm_cost.text = "%s  %d  %s" % [LanguageManager.t("starmap.cost"), cost, cur]
+	match str(n.get("currency", "blue")):
+		"yellow":
+			_confirm_cost.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+		"red":
+			_confirm_cost.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))
+		_:
+			_confirm_cost.add_theme_color_override("font_color", Color(0.4, 0.75, 1.0))
+	_confirm_open = true
+	_confirm_layer.visible = true
+
+
+func _hide_confirm() -> void:
+	_confirm_open = false
+	_confirm_pending = {}
+	if _confirm_layer:
+		_confirm_layer.visible = false
+
+
+func _on_confirm_upgrade() -> void:
+	if _confirm_pending.is_empty():
+		_hide_confirm()
+		return
+	var n: Dictionary = _confirm_pending.duplicate(true)
+	_hide_confirm()
+	await _apply_unlock(n)
 
 
 func _process(delta: float) -> void:
@@ -142,6 +256,8 @@ func _next_cost(n: Dictionary, current_level: int) -> int:
 func _on_node(n: Dictionary) -> void:
 	if _tutorial != null and _tutorial.is_active():
 		return
+	if _confirm_open:
+		return
 	var id := str(n.get("id", ""))
 	var cur := str(n.get("currency", "blue"))
 	var max_lv := int(n.get("max", 1))
@@ -153,20 +269,30 @@ func _on_node(n: Dictionary) -> void:
 		info.text = "%s already maxed" % str(n.get("label", ""))
 		return
 	var cost := _next_cost(n, lvl)
-	var first_unlock := lvl <= 0
+	# Free nodes unlock immediately; paid nodes ask for confirmation (Phaser confirmNode).
 	if cost <= 0:
-		SaveManager.unlock_node(id, maxi(1, lvl + 1))
-		info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), maxi(1, lvl + 1)]
-		_refresh_currency()
-		await _build_nodes()
-		_after_unlock(id, first_unlock)
+		await _apply_unlock(n)
 		return
 	var have := int(SaveManager.currency.get(cur, 0))
 	if have < cost:
 		info.text = "Not enough %s (%d / %d)" % [cur, have, cost]
 		return
-	SaveManager.currency[cur] = have - cost
-	var new_lvl := lvl + 1
+	_show_confirm(n, cost)
+
+
+func _apply_unlock(n: Dictionary) -> void:
+	var id := str(n.get("id", ""))
+	var cur := str(n.get("currency", "blue"))
+	var lvl := SaveManager.get_node_level(id)
+	var cost := _next_cost(n, lvl)
+	var first_unlock := lvl <= 0
+	if cost > 0:
+		var have := int(SaveManager.currency.get(cur, 0))
+		if have < cost:
+			info.text = "Not enough %s (%d / %d)" % [cur, have, cost]
+			return
+		SaveManager.currency[cur] = have - cost
+	var new_lvl := maxi(1, lvl + 1)
 	SaveManager.unlock_node(id, new_lvl)
 	info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), new_lvl]
 	_refresh_currency()

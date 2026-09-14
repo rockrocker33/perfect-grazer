@@ -54,6 +54,7 @@ godot --path godot
 - Star-map tutorials: research intro + data extractor init; settlement guide + Upgrade CTA
 - Flash Safety: early INVULN→COMBO handoff (+0.1s/level) with overlapping invulnerability
 - Star-map system unlock tutorials: Heat / Plasma / Transfer / Flash / Freeze / Gear / Overload
+- Star-map upgrade confirm dialog for paid nodes (cancel / confirm + cost)
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
 - Settings: language, volume sliders (master/BGM/SFX), achievements list, reset save

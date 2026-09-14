@@ -1040,6 +1040,83 @@ func _run() -> void:
 		return
 	print("[smoke] system unlock tutorials OK kinds=flash/freeze/overload")
 
+	# Star-map paid unlock confirm dialog (Phaser StarMap confirmNode).
+	sys_tut.call("hide_overlay")
+	var cur_map: Dictionary = sm.get("currency")
+	var blue_before: int = int(cur_map.get("blue", 0))
+	if blue_before < 80:
+		cur_map["blue"] = 200
+		sm.set("currency", cur_map)
+		blue_before = 200
+	var unlocked_heat: Dictionary = sm.get("starmap_unlocked")
+	unlocked_heat["heat_1"] = 0
+	sm.set("starmap_unlocked", unlocked_heat)
+	# Ensure extractor req is met and tutorials won't block.
+	unlocked_heat = sm.get("starmap_unlocked")
+	unlocked_heat["data_extractor"] = 1
+	sm.set("starmap_unlocked", unlocked_heat)
+	var tuts_c: Dictionary = sm.get("tutorials")
+	tuts_c["dataIntroSeen"] = true
+	tuts_c["starMapGuideSeen"] = true
+	sm.set("tutorials", tuts_c)
+	smap2.call("_refresh_currency")
+	var heat_node := {
+		"id": "heat_1",
+		"label": "Heat Decay I",
+		"cost": 40,
+		"currency": "blue",
+		"max": 1,
+		"req": ["data_extractor"],
+		"desc": "-1 heat decay",
+	}
+	smap2.call("_on_node", heat_node)
+	await process_frame
+	if not bool(smap2.call("is_confirm_open")):
+		printerr("[smoke] confirm dialog not opened for paid unlock")
+		quit(1)
+		return
+	if str(smap2.call("get_confirm_pending_id")) != "heat_1":
+		printerr("[smoke] confirm pending id wrong")
+		quit(1)
+		return
+	if bool(sm.call("is_node_unlocked", "heat_1")):
+		printerr("[smoke] unlocked before confirm")
+		quit(1)
+		return
+	if int(sm.get("currency").get("blue", 0)) != blue_before:
+		printerr("[smoke] currency spent before confirm")
+		quit(1)
+		return
+	smap2.call("_hide_confirm")
+	await process_frame
+	if bool(smap2.call("is_confirm_open")):
+		printerr("[smoke] confirm did not hide on cancel")
+		quit(1)
+		return
+	if bool(sm.call("is_node_unlocked", "heat_1")):
+		printerr("[smoke] unlock after cancel")
+		quit(1)
+		return
+	smap2.call("_on_node", heat_node)
+	await process_frame
+	smap2.call("_on_confirm_upgrade")
+	for _cu in 6:
+		await process_frame
+	if not bool(sm.call("is_node_unlocked", "heat_1")):
+		printerr("[smoke] heat_1 not unlocked after confirm")
+		quit(1)
+		return
+	var blue_after: int = int(sm.get("currency").get("blue", 0))
+	if blue_after >= blue_before:
+		printerr("[smoke] currency not spent on confirm before=", blue_before, " after=", blue_after)
+		quit(1)
+		return
+	if bool(smap2.call("is_confirm_open")):
+		printerr("[smoke] confirm still open after unlock")
+		quit(1)
+		return
+	print("[smoke] star map confirm upgrade OK spent=", blue_before - blue_after)
+
 	# Reload game for reset section.
 	err_sys = change_scene_to_file("res://scenes/game.tscn")
 	if err_sys != OK:
