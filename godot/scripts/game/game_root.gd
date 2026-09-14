@@ -29,12 +29,18 @@ var _currency_granted := false
 var _last_graze_spark_ms := 0
 var _flash_combo := 0
 var _combo_window_left := 0.0
+var _buster: OverloadBuster
+var _buster_heat0 := 0.0
 
 
 func _ready() -> void:
 	GameState.reset_run()
 	heat = HeatManager.new()
 	heat.reset()
+	_buster = OverloadBuster.new()
+	add_child(_buster)
+	_buster.tick.connect(_on_buster_tick)
+	_buster.finished.connect(_on_buster_finished)
 	director = DifficultyDirector.new()
 	starfield = Starfield.new()
 	add_child(starfield)
@@ -90,6 +96,7 @@ func _process(delta: float) -> void:
 		return
 	_survival += delta
 	heat.update(delta)
+	_update_buster_heat()
 	player.set_overload_visuals(heat.is_overload())
 	starfield.set_speed_boost(1.0 + heat.heat / 500.0)
 	_intensity = clampf(0.25 + _survival / 90.0 + heat.heat / 2000.0, 0.25, 1.6)
@@ -182,7 +189,7 @@ func _beam_to_boss(from: Vector2) -> void:
 
 
 func _on_hit() -> void:
-	if _game_over or _safety > 0.0 or _flash_left > 0.0:
+	if _game_over or _safety > 0.0 or _flash_left > 0.0 or (_buster != null and _buster.is_active()):
 		return
 	_game_over = true
 	player.kill()
@@ -249,6 +256,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cast_flash()
 	elif event.is_action_pressed("skill_freeze") and _freeze_cd <= 0.0:
 		_cast_freeze()
+	elif event.is_action_pressed("skill_buster"):
+		_cast_buster()
 
 
 func _cast_plasma() -> void:
@@ -391,6 +400,50 @@ func _cast_flash() -> void:
 		_convert_flash_bullets()
 
 
+
+func _cast_buster() -> void:
+	if _buster == null or _buster.is_active():
+		return
+	if not StatsHelper.is_overload_buster_unlocked():
+		return
+	if heat.heat < StatsHelper.get_overload_buster_min_heat():
+		return
+	_buster_heat0 = heat.heat
+	# Freeze world bullets, grant safety, absorb all.
+	bullet_pool.set_invulnerable(true)
+	laser_pool.set_invulnerable(true)
+	bullet_pool.freeze_all(true, 0.0)
+	laser_pool.clear_all()
+	var absorbed := bullet_pool.get_active_count()
+	bullet_pool.clear_all()
+	_safety = maxf(_safety, 3.0)
+	player.set_overload_visuals(true)
+	_buster.start(player, boss, absorbed, StatsHelper.get_graze_score())
+
+
+func _update_buster_heat() -> void:
+	if _buster == null or not _buster.is_active():
+		return
+	# Drain heat from start value down to 0 across the laser duration.
+	heat.set_heat(_buster_heat0 * (1.0 - _buster.get_progress()))
+
+
+func _on_buster_tick(score: float, damage: float) -> void:
+	if score > 0.0:
+		heat.add_score(score, &"OVERLOAD_BUSTER")
+	if damage > 0.0:
+		boss.apply_damage(damage, &"OVERLOAD_BUSTER")
+
+
+func _on_buster_finished() -> void:
+	heat.set_heat(0.0)
+	bullet_pool.freeze_all(false)
+	if _safety <= 0.0 and _flash_left <= 0.0:
+		bullet_pool.set_invulnerable(false)
+		laser_pool.set_invulnerable(false)
+	player.set_overload_visuals(heat.is_overload())
+
+
 func _cast_freeze() -> void:
 	if not StatsHelper.is_freeze_unlocked():
 		return
@@ -406,9 +459,10 @@ func _update_skill_hud() -> void:
 	var p := "J Plasma %.1f" % _plasma_cd if StatsHelper.is_plasma_unlocked() else "J locked"
 	var f := "K Flash %.1f" % _flash_cd if StatsHelper.is_flash_unlocked() else "K locked"
 	var z := "L Freeze %.1f" % _freeze_cd if StatsHelper.is_freeze_unlocked() else "L locked"
+	var b := "I Buster" if StatsHelper.is_overload_buster_unlocked() else "I locked"
 	var combo := (" x%d" % _flash_combo) if _flash_combo > 0 else ""
-	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | B %d L %d O %d S %d M %d V %d" % [
-		p, f, combo, z, bullet_pool.get_active_count(), laser_pool.get_active_count(),
+	($HUD/Root/Skills as Label).text = "%s | %s%s | %s | %s | B %d L %d O %d S %d M %d V %d" % [
+		p, f, combo, z, b, bullet_pool.get_active_count(), laser_pool.get_active_count(),
 		orb_pool.get_active_count(), graze_sparks.get_active_count(), flash_meteors.get_active_count(), survival_bolts.get_active_count()
 	]
 

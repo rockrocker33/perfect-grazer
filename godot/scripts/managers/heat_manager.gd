@@ -52,6 +52,12 @@ func spend_heat(amount: float) -> bool:
 	return true
 
 
+func set_heat(value: float) -> void:
+	heat = clampf(value, 0.0, _max_heat)
+	_last_heat_ms = Time.get_ticks_msec()
+	_push()
+
+
 func add_score(points: float, kind: StringName = &"OTHER") -> void:
 	var final_p := points * get_total_multiplier()
 	score += final_p

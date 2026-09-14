@@ -71,6 +71,7 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "overload_unlock", "label": "Overload", "cost": 250, "currency": "red", "x": 0.50, "y": 0.08, "max": 1, "req": ["heat_capacity"], "desc": "+100 max heat, overload bonus"},
 		{"id": "overload_multiplier", "label": "Overload Mult", "cost": 150, "currency": "red", "x": 0.50, "y": 0.0, "max": 5, "req": ["overload_unlock"], "desc": "+0.5 overload score / level"},
 		{"id": "overload_dampener", "label": "Overload Dampener", "cost": 140, "currency": "red", "x": 0.58, "y": 0.06, "max": 3, "req": ["overload_unlock"], "desc": "-10% overload heat gain / level"},
+		{"id": "overload_buster", "label": "Overload Buster", "cost": 300, "currency": "red", "x": 0.42, "y": 0.04, "max": 1, "req": ["overload_unlock"], "desc": "Press I at 1000+ heat to fire the mega laser"},
 	]
 
 

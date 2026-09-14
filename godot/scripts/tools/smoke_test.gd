@@ -74,5 +74,34 @@ func _run() -> void:
 		printerr("[smoke] survival bolts still active")
 		quit(1)
 		return
+
+	# Overload Buster: unlock via autoload node ( -s scripts cannot use autoload globals).
+	var sm: Node = get_root().get_node("SaveManager")
+	sm.unlock_node("heat_capacity")
+	sm.unlock_node("overload_unlock")
+	sm.unlock_node("overload_buster")
+	var heat: Object = root.get("heat")
+	if heat == null:
+		printerr("[smoke] missing heat manager")
+		quit(1)
+		return
+	heat.reset()
+	heat.set_heat(1000.0)
+	if float(heat.get("heat")) < 1000.0:
+		printerr("[smoke] could not fill heat to 1000 (max=", heat.call("get_max_heat"), ")")
+		quit(1)
+		return
+	for i in 8:
+		pool.call("fire", 300.0 + i * 40.0, 200.0 + i * 20.0, 90.0, 50.0, Color.RED)
+	var hp_b0: float = float(boss.get("hp"))
+	root.call("_cast_buster")
+	for _j in 180:
+		await process_frame
+	var hp_b1: float = float(boss.get("hp"))
+	print("[smoke] buster boss_hp ", hp_b0, " -> ", hp_b1, " heat=", heat.get("heat"))
+	if hp_b1 >= hp_b0:
+		printerr("[smoke] overload buster did not damage boss")
+		quit(1)
+		return
 	print("[smoke] OK")
 	quit(0)

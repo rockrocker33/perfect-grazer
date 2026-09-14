@@ -302,3 +302,11 @@ static func get_thunderstorm_chance() -> float:
 static func get_thunderstorm_count() -> int:
 	return 3 + int(lvl("thunder_count_1"))
 
+
+static func is_overload_buster_unlocked() -> bool:
+	return unlocked("overload_buster")
+
+
+static func get_overload_buster_min_heat() -> float:
+	return 1000.0
+

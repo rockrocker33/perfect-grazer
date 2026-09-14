@@ -33,8 +33,9 @@ godot --path godot
 - Flash counter meteors + Beat Flash combo (cost window, bullet convert)
 - Ice & Fire graze sparks (ice eject / fire bezier) with freeze heat/score bonuses
 - Survival bolts to boss (cyan orb / Time Thunder / Thunderstorm)
+- Overload Buster (I): at 1000+ heat, absorb bullets and fire mega laser
 - Music select, star-map upgrades (blue/yellow/red data), zh/en/ja
 
 ## Controls
 
-WASD/Arrows move · Esc pause · J/K/L skills · Graze bullets for heat
+WASD/Arrows move · Esc pause · J/K/L/I skills · Graze bullets for heat
