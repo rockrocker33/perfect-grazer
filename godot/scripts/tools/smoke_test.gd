@@ -2105,8 +2105,8 @@ func _run() -> void:
 	# Opening star-map from main menu must NOT resume settlement.
 	GameState.stash_settlement(sett_payload)
 	GameState.begin_settlement_upgrade()
-	var err_mm := change_scene_to_file("res://scenes/main_menu.tscn")
-	if err_mm != OK:
+	var err_menu_clear := change_scene_to_file("res://scenes/main_menu.tscn")
+	if err_menu_clear != OK:
 		printerr("[smoke] main menu for clear-return failed")
 		quit(1)
 		return
