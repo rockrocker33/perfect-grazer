@@ -1875,6 +1875,57 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music delete confirm OK")
+	# Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL.
+	lang_ms.call("set_language", "en")
+	# Re-open music select after delete so chrome helpers bind to a live scene.
+	var err_chrome := change_scene_to_file("res://scenes/music_select.tscn")
+	if err_chrome != OK:
+		printerr("[smoke] music select reload for chrome failed")
+		quit(1)
+		return
+	for _ch in 8:
+		await process_frame
+	var mchrome := current_scene
+	if mchrome == null:
+		printerr("[smoke] music chrome scene missing")
+		quit(1)
+		return
+	var play_want: String = str(lang_ms.call("t", "music.play"))
+	var sys_want: String = str(lang_ms.call("t", "music.system"))
+	var hint_want: String = str(lang_ms.call("t", "music.hint"))
+	var tip_want: String = str(lang_ms.call("t", "music.tip"))
+	var max_want: String = str(lang_ms.call("t", "music.max_survival"))
+	if str(mchrome.call("get_play_text")) != play_want:
+		printerr("[smoke] play chrome expected '", play_want, "' got '", mchrome.call("get_play_text"), "'")
+		quit(1)
+		return
+	if str(mchrome.call("get_system_text")) != sys_want:
+		printerr("[smoke] system chrome expected '", sys_want, "' got '", mchrome.call("get_system_text"), "'")
+		quit(1)
+		return
+	if int(mchrome.call("get_track_count")) > 1:
+		if str(mchrome.call("get_hint_text")) != hint_want:
+			printerr("[smoke] hint chrome expected '", hint_want, "' got '", mchrome.call("get_hint_text"), "'")
+			quit(1)
+			return
+	else:
+		if str(mchrome.call("get_hint_text")) != tip_want:
+			printerr("[smoke] tip chrome expected '", tip_want, "' got '", mchrome.call("get_hint_text"), "'")
+			quit(1)
+			return
+	# Seed survival score and confirm MAX SURVIVAL label appears.
+	var tracks_ch: Array = music_imp.call("get_tracks")
+	var chrome_id := str(tracks_ch[0].get("id", "neon_space"))
+	sm.call("save_run_score", chrome_id, 777, 33.0, false, 1)
+	mchrome.call("select_index", 0)
+	await process_frame
+	var score_txt: String = str(mchrome.call("get_score_text"))
+	if score_txt.find(max_want) < 0:
+		printerr("[smoke] max survival chrome missing in '", score_txt, "'")
+		quit(1)
+		return
+	print("[smoke] music chrome OK play=", play_want, " sys=", sys_want)
+
 	# Re-import so existing delete-via-controller path still validates restore.
 	imported = music_imp.call("import_file", "/tmp/smoke_audio/120bpm_click.wav", "Smoke Click")
 	if imported.is_empty():

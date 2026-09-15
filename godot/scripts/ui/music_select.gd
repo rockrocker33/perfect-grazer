@@ -3,6 +3,7 @@ extends Control
 
 
 @onready var title: Label = $Top/Title
+@onready var system_lbl: Label = $System
 @onready var back_btn: Button = $Top/BackBtn
 @onready var import_btn: Button = $Top/ImportBtn
 @onready var vinyl_host: Control = $Center/VinylHost
@@ -36,13 +37,15 @@ const _FAILED_COLOR := Color(0.55, 0.55, 0.6, 1.0)
 
 func _ready() -> void:
 	title.text = LanguageManager.t("music.select")
+	if system_lbl:
+		system_lbl.text = LanguageManager.t("music.system")
 	back_btn.text = LanguageManager.t("menu.back")
 	import_btn.text = LanguageManager.t("music.import")
 	play_btn.text = LanguageManager.t("music.play")
 	delete_btn.text = LanguageManager.t("music.delete")
 	prev_btn.text = "<"
 	next_btn.text = ">"
-	hint.text = LanguageManager.t("music.hint")
+	_refresh_hint()
 	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	file_dialog.filters = PackedStringArray(["*.wav ; WAV", "*.mp3 ; MP3", "*.ogg ; OGG"])
@@ -55,12 +58,39 @@ func _ready() -> void:
 	_reload()
 
 
+
+func _refresh_hint() -> void:
+	# Phaser shows import tip when only one track is available.
+	if hint == null:
+		return
+	if _tracks.size() <= 1:
+		hint.text = LanguageManager.t("music.tip")
+	else:
+		hint.text = LanguageManager.t("music.hint")
+
+
 func has_vinyl() -> bool:
 	return _vinyl != null and is_instance_valid(_vinyl)
 
 
 func is_vinyl_spinning() -> bool:
 	return has_vinyl() and bool(_vinyl.spinning) and _vinyl.visible
+
+
+func get_play_text() -> String:
+	return play_btn.text if play_btn else ""
+
+
+func get_system_text() -> String:
+	return system_lbl.text if system_lbl else ""
+
+
+func get_hint_text() -> String:
+	return hint.text if hint else ""
+
+
+func get_score_text() -> String:
+	return card_score.text if card_score else ""
 
 
 func get_status_text() -> String:
@@ -123,6 +153,7 @@ func _refresh_card() -> void:
 		card_score.text = ""
 		play_btn.disabled = true
 		delete_btn.visible = false
+		_refresh_hint()
 		if _vinyl:
 			_vinyl.set_spinning(false)
 			_vinyl.visible = false
@@ -158,10 +189,11 @@ func _refresh_card() -> void:
 		stars = LevelStars.count_for_survival(surv, cfg.get("star_thresholds", {}))
 	var star_txt := LevelStars.glyphs(stars) if stars > 0 or hs > 0 else ""
 	if hs > 0 or surv > 0.0:
-		card_score.text = "%s  %s %d · Best %.0fs" % [star_txt, LanguageManager.t("music.high_score"), hs, surv]
+		card_score.text = "%s  %s %d · %s %.0fs" % [star_txt, LanguageManager.t("music.high_score"), hs, LanguageManager.t("music.max_survival"), surv]
 	else:
 		card_score.text = LanguageManager.t("music.no_score")
 	delete_btn.visible = (kind == "import")
+	_refresh_hint()
 
 
 func _on_prev() -> void:

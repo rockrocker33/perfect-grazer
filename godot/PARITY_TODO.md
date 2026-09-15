@@ -37,6 +37,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map idle hint i18n + music-select vinyl disc (Phaser grooves)
 - [x] Music-select CLEAR!/FAILED status + localized high-score chrome
 - [x] Music-select delete confirm modal (Phaser ConfirmationModal)
+- [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
 
 ## Todo — high impact
 
@@ -55,6 +56,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map hint i18n + music-select vinyl visual
 - [x] Music-select CLEAR!/FAILED + high-score chrome
 - [x] Music-select delete confirm modal
+- [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
 
 ## Todo — low / tools
 
@@ -65,6 +67,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select vinyl disc visual (Phaser MusicSelectMenu)
 - [x] Music-select CLEAR!/FAILED status badge
 - [x] Music-select delete confirm modal
+- [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
 
 ## Verify
 
