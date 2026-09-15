@@ -43,6 +43,8 @@ func _ready() -> void:
 	map_area.clip_contents = true
 	map_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_area.gui_input.connect(_on_map_gui_input)
+	if not LanguageManager.language_changed.is_connected(_on_language_changed):
+		LanguageManager.language_changed.connect(_on_language_changed)
 	_tutorial = TutorialOverlay.new()
 	add_child(_tutorial)
 	_tutorial.dismissed.connect(_on_tutorial_dismissed)
@@ -50,6 +52,34 @@ func _ready() -> void:
 	_refresh_currency()
 	await _build_nodes()
 	_maybe_show_tutorials()
+
+
+func _on_language_changed(_lang: String) -> void:
+	title.text = LanguageManager.t("starmap.title")
+	back_btn.text = LanguageManager.t("menu.back")
+	_refresh_currency()
+	_refresh_confirm_chrome()
+	await _build_nodes()
+
+
+func _node_title(n: Dictionary) -> String:
+	return LanguageManager.starmap_node_title(str(n.get("id", "")), str(n.get("label", "")))
+
+
+func _node_desc(n: Dictionary) -> String:
+	return LanguageManager.starmap_node_desc(str(n.get("id", "")), str(n.get("desc", "")))
+
+
+func _refresh_confirm_chrome() -> void:
+	if _confirm_layer == null:
+		return
+	# Labels rebuilt when modal opens; update static button captions if present.
+	var cancel := _confirm_layer.find_child("CancelBtn", true, false) as Button
+	var ok := _confirm_layer.find_child("ConfirmBtn", true, false) as Button
+	if cancel:
+		cancel.text = LanguageManager.t("menu.cancel")
+	if ok:
+		ok.text = LanguageManager.t("starmap.confirm")
 
 
 func get_zoom() -> float:
@@ -237,11 +267,11 @@ func get_confirm_pending_id() -> String:
 func _show_confirm(n: Dictionary, cost: int) -> void:
 	_confirm_pending = n.duplicate(true)
 	_confirm_pending["_cost"] = cost
-	var label := str(n.get("label", ""))
+	var label := _node_title(n)
 	var cur := str(n.get("currency", "blue")).to_upper()
 	_confirm_title.text = LanguageManager.t("starmap.confirm_title")
 	_confirm_body.text = LanguageManager.t("starmap.confirm_body") % label
-	_confirm_desc.text = str(n.get("desc", ""))
+	_confirm_desc.text = _node_desc(n)
 	_confirm_cost.text = "%s  %d  %s" % [LanguageManager.t("starmap.cost"), cost, cur]
 	match str(n.get("currency", "blue")):
 		"yellow":
@@ -281,7 +311,7 @@ func _process(delta: float) -> void:
 
 
 func _refresh_currency() -> void:
-	currency_label.text = "BLUE %d  YELLOW %d  RED %d  SCORE %d" % [
+	currency_label.text = LanguageManager.t("starmap.currency") % [
 		int(SaveManager.currency.get("blue", 0)),
 		int(SaveManager.currency.get("yellow", 0)),
 		int(SaveManager.currency.get("red", 0)),
@@ -369,7 +399,7 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.custom_minimum_size = NODE_SIZE
 	btn.size = NODE_SIZE
-	btn.text = "%s  %s\nLv %d/%d" % [StarMapCatalog.icon_glyph(id), str(n.get("label", "")), lvl, max_lv]
+	btn.text = "%s  %s\nLv %d/%d" % [StarMapCatalog.icon_glyph(id), _node_title(n), lvl, max_lv]
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
@@ -450,9 +480,9 @@ func _on_hover(n: Dictionary) -> void:
 	var lvl := SaveManager.get_node_level(id)
 	var max_lv := int(n.get("max", 1))
 	var cost := _next_cost(n, lvl) if lvl < max_lv else 0
-	info.text = "%s — %s | Lv %d/%d | next %d %s" % [
-		str(n.get("label", "")),
-		str(n.get("desc", "")),
+	info.text = LanguageManager.t("starmap.hover") % [
+		_node_title(n),
+		_node_desc(n),
 		lvl,
 		max_lv,
 		cost,
@@ -478,10 +508,10 @@ func _on_node(n: Dictionary) -> void:
 	var max_lv := int(n.get("max", 1))
 	var lvl := SaveManager.get_node_level(id)
 	if not _reqs_met(n):
-		info.text = "Requirements not met"
+		info.text = LanguageManager.t("starmap.req_not_met")
 		return
 	if lvl >= max_lv:
-		info.text = "%s already maxed" % str(n.get("label", ""))
+		info.text = LanguageManager.t("starmap.already_maxed") % _node_title(n)
 		return
 	var cost := _next_cost(n, lvl)
 	# Free nodes unlock immediately; paid nodes ask for confirmation (Phaser confirmNode).
@@ -490,7 +520,7 @@ func _on_node(n: Dictionary) -> void:
 		return
 	var have := int(SaveManager.currency.get(cur, 0))
 	if have < cost:
-		info.text = "Not enough %s (%d / %d)" % [cur, have, cost]
+		info.text = LanguageManager.t("starmap.not_enough") % [cur, have, cost]
 		return
 	_show_confirm(n, cost)
 
@@ -504,12 +534,12 @@ func _apply_unlock(n: Dictionary) -> void:
 	if cost > 0:
 		var have := int(SaveManager.currency.get(cur, 0))
 		if have < cost:
-			info.text = "Not enough %s (%d / %d)" % [cur, have, cost]
+			info.text = LanguageManager.t("starmap.not_enough") % [cur, have, cost]
 			return
 		SaveManager.currency[cur] = have - cost
 	var new_lvl := maxi(1, lvl + 1)
 	SaveManager.unlock_node(id, new_lvl)
-	info.text = "Unlocked %s Lv %d" % [str(n.get("label", "")), new_lvl]
+	info.text = LanguageManager.t("starmap.unlocked") % [_node_title(n), new_lvl]
 	SfxManager.play_unlock()
 	_refresh_currency()
 	await _build_nodes()

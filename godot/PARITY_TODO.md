@@ -32,6 +32,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor + procedural audio forge (tools)
 - [x] Menu hover SFX polish
 - [x] Settlement ↔ star-map return (Upgrade → Back restores settlement)
+- [x] Star-map node title/desc localization (en/zh/ja) for all catalog nodes
 
 ## Todo — high impact
 
@@ -45,6 +46,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Focus-loss pause, main-menu quit confirm
 - [x] Matrix-rain starfield
 - [x] Richer Tone.js-parity SFX timbres / settlement tick polish
+- [x] Star-map node title/desc localization (en/zh/ja)
+- [ ] Heat unlock / capacity progression vs Phaser (`heat_unlock`, capacity nodes)
 
 ## Todo — low / tools
 

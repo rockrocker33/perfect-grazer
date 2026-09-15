@@ -2047,6 +2047,45 @@ func _run() -> void:
 		return
 	print("[smoke] tools menu wiring OK")
 
+	# Star-map node localization (titles/descs for catalog IDs).
+	var lang: Node = get_root().get_node("LanguageManager")
+	lang.call("set_language", "en")
+	var en_node_title: String = str(lang.call("t", "starmap.node.data_extractor.title"))
+	lang.call("set_language", "zh")
+	var zh_node_title: String = str(lang.call("t", "starmap.node.data_extractor.title"))
+	lang.call("set_language", "ja")
+	var ja_node_title: String = str(lang.call("t", "starmap.node.data_extractor.title"))
+	lang.call("set_language", "en")
+	if en_node_title != "Data Extractor":
+		printerr("[smoke] starmap node EN title got ", en_node_title)
+		quit(1)
+		return
+	if zh_node_title != "數據收集器":
+		printerr("[smoke] starmap node ZH title got ", zh_node_title)
+		quit(1)
+		return
+	if ja_node_title != "データ抽出機":
+		printerr("[smoke] starmap node JA title got ", ja_node_title)
+		quit(1)
+		return
+	if en_node_title == zh_node_title or zh_node_title == ja_node_title:
+		printerr("[smoke] starmap node titles should differ by lang")
+		quit(1)
+		return
+	if str(lang.call("starmap_node_title", "data_extractor", "fallback")) != "Data Extractor":
+		printerr("[smoke] starmap_node_title helper failed")
+		quit(1)
+		return
+	if str(lang.call("starmap_node_desc", "data_extractor", "fallback")).find("Extract") < 0:
+		printerr("[smoke] starmap_node_desc helper failed")
+		quit(1)
+		return
+	if str(lang.call("t", "starmap.currency")).find("Credits") < 0 and str(lang.call("t", "starmap.currency")).find("BLUE") < 0:
+		printerr("[smoke] starmap.currency EN missing")
+		quit(1)
+		return
+	print("[smoke] star-map node i18n OK")
+
 	# Settlement → Star Map → Back restores settlement (Phaser returnToSettlement).
 	var gs_ret: Node = get_root().get_node("GameState")
 	gs_ret.call("clear_settlement_return")
