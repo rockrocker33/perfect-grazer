@@ -77,6 +77,11 @@ func play_freeze_shatter() -> void:
 	play(&"freeze_shatter", 1.0, -3.5)
 
 
+func play_massive_shatter() -> void:
+	## Phaser playMassiveShatterSound — boss clear explosion.
+	play(&"massive_shatter", 1.0, -1.0)
+
+
 func play_ui_click() -> void:
 	play(&"ui_click", 1.0, -8.0)
 
@@ -181,6 +186,20 @@ func _build_library() -> void:
 		{"stream": _tone(1760.0, 0.04, 0.22, 0.001, 0.035, &"triangle"), "delay": 0.10},
 		{"stream": _tone(2637.0, 0.03, 0.20, 0.001, 0.025, &"sine"), "delay": 0.15},
 		{"stream": _noise_burst(0.07, 0.25, 6000.0, true), "delay": 0.0},
+	])
+	# Massive shatter: Phaser MetalSynth C6/E6/G6 cluster + boom (boss clear).
+	_streams[&"massive_shatter"] = _mix_at([
+		{"stream": _noise_burst(0.35, 0.85, 900.0, false), "delay": 0.0},
+		{"stream": _tone(55.0, 0.45, 0.90, 0.001, 0.40, &"sine"), "delay": 0.0},
+		{"stream": _tone(1046.5, 0.06, 0.55, 0.001, 0.05, &"triangle"), "delay": 0.0},
+		{"stream": _tone(1318.5, 0.06, 0.48, 0.001, 0.05, &"triangle"), "delay": 0.0},
+		{"stream": _tone(1568.0, 0.05, 0.42, 0.001, 0.045, &"triangle"), "delay": 0.0},
+		{"stream": _tone(1975.5, 0.04, 0.36, 0.001, 0.035, &"triangle"), "delay": 0.03},
+		{"stream": _tone(2349.0, 0.04, 0.30, 0.001, 0.035, &"triangle"), "delay": 0.06},
+		{"stream": _tone(1760.0, 0.05, 0.28, 0.001, 0.04, &"triangle"), "delay": 0.10},
+		{"stream": _tone(2637.0, 0.04, 0.26, 0.001, 0.03, &"sine"), "delay": 0.15},
+		{"stream": _noise_burst(0.12, 0.45, 5500.0, true), "delay": 0.02},
+		{"stream": _sweep(900.0, 120.0, 0.35, 0.40, &"saw"), "delay": 0.04},
 	])
 	# UI confirm: soft Sus4 (C5+F5).
 	_streams[&"ui_click"] = _mix([

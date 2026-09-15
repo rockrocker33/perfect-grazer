@@ -42,6 +42,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Combat HUD SPEED GEAR label + clickable gear bars (Phaser speedGear)
 - [x] Settlement PRESS ANY KEY TO SKIP hint (Phaser settlement.skip)
 - [x] Settlement SCORE CONVERSION chrome + RETRY/ABORT / SPEND RESOURCES labels
+- [x] Boss clear condense → delayed shatter + massive shatter SFX (Phaser boss:condense/shattered)
 
 ## Todo — high impact
 

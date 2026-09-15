@@ -18,6 +18,8 @@ var _hit_t := 0.0
 var _shake := Vector2.ZERO
 var _plasma_hit := false
 var _shattered := false
+var _condensing := false
+var _condense_t := 0.0
 var _intro_t := 0.0
 var _accent := Color(0.25, 0.9, 1.0)
 
@@ -53,7 +55,28 @@ func flash_hit(score_amount: float, is_plasma: bool = false) -> void:
 		_vinyl.queue_redraw()
 
 
+func play_condense() -> void:
+	## Phaser boss:condense — vibrating core overlay before shatter.
+	# Allow re-entry after a prior shatter (retry / smoke re-arm).
+	_shattered = false
+	_condensing = true
+	_condense_t = 0.0
+	if _root:
+		_root.modulate = Color.WHITE
+		_root.scale = Vector2.ONE
+	if _vinyl:
+		_vinyl.modulate = Color.WHITE
+		_vinyl.position = Vector2.ZERO
+		_vinyl.scale = Vector2.ONE
+		_vinyl.queue_redraw()
+
+
+func is_condensing() -> bool:
+	return _condensing
+
+
 func play_shatter() -> void:
+	_condensing = false
 	_shattered = true
 	var tw := create_tween()
 	tw.set_parallel(true)
@@ -64,30 +87,44 @@ func play_shatter() -> void:
 
 func reset_visual() -> void:
 	_shattered = false
+	_condensing = false
+	_condense_t = 0.0
 	_progress = 0.0
 	_root.modulate = Color.WHITE
 	_root.scale = Vector2.ONE
 	_vinyl.modulate = Color.WHITE
 	_vinyl.position = Vector2.ZERO
+	_vinyl.scale = Vector2.ONE
 	_apply_bar()
 	_play_intro()
 
 
 func _process(delta: float) -> void:
 	_spin += delta * 1.55
+	if _condensing:
+		_condense_t += delta
+		_spin += delta * 8.0
 	if _vinyl:
 		_vinyl.queue_redraw()
-	if _hit_t > 0.0:
+	if _shattered:
+		return
+	if _hit_t > 0.0 and not _condensing:
 		_hit_t = maxf(0.0, _hit_t - delta)
 		var k := _hit_t / 0.12
 		_vinyl.position = _shake * k
 		_vinyl.modulate = Color(1.45, 1.35, 0.85) if _plasma_hit else Color(1.3, 1.3, 1.3)
 		_vinyl.scale = Vector2.ONE * (1.0 + 0.07 * k)
+	elif _condensing:
+		# Rapid vibrate / pulse while condensing (Phaser animate-ping core).
+		var pulse := 1.0 + 0.06 * sin(_condense_t * TAU * 14.0)
+		_vinyl.position = Vector2(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5))
+		_vinyl.modulate = Color(1.35, 1.55, 1.9)
+		_vinyl.scale = Vector2.ONE * pulse
 	elif _intro_t >= 1.0:
 		_vinyl.position = Vector2.ZERO
 		_vinyl.modulate = Color.WHITE
 		_vinyl.scale = Vector2.ONE
-	if _intro_t < 1.0:
+	if _intro_t < 1.0 and not _condensing:
 		_intro_t = minf(1.0, _intro_t + delta * 1.35)
 		var s := lerpf(2.6, 1.0, ease(_intro_t, 0.4))
 		_vinyl.scale = Vector2.ONE * s
@@ -239,7 +276,17 @@ func _draw_vinyl() -> void:
 	_vinyl.draw_circle(c, 14.0, _accent.darkened(0.25))
 	_vinyl.draw_circle(c, 3.0, Color(0.02, 0.02, 0.03))
 	# Hit ring
-	if _hit_t > 0.0:
+	if _hit_t > 0.0 and not _condensing:
 		var ring := Color(1, 0.95, 0.4) if _plasma_hit else Color(1, 1, 1)
 		ring.a = _hit_t / 0.12
 		_vinyl.draw_arc(c, 46.0, 0.0, TAU, 48, ring, 3.0, true)
+	# Condensing sphere overlay (Phaser BossWidget isCondensing)
+	if _condensing:
+		var ping := 0.5 + 0.5 * sin(_condense_t * TAU * 12.0)
+		var ping2 := 0.5 + 0.5 * sin(_condense_t * TAU * 18.0 + 1.2)
+		_vinyl.draw_circle(c, 40.0, Color(0.15, 0.35, 1.0, 0.22 + 0.18 * ping2))
+		_vinyl.draw_circle(c, 24.0, Color(0.2, 0.95, 1.0, 0.35 + 0.25 * ping))
+		_vinyl.draw_circle(c, 10.0, Color(1, 1, 1, 0.92))
+		var spin_a := _spin * 6.0
+		_vinyl.draw_arc(c, 14.0, spin_a, spin_a + PI * 0.55, 16, Color(0.55, 1.0, 1.0, 0.95), 3.0, true)
+		_vinyl.draw_arc(c, 14.0, spin_a + PI, spin_a + PI + PI * 0.55, 16, Color(0.55, 1.0, 1.0, 0.95), 3.0, true)

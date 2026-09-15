@@ -457,9 +457,13 @@ func _on_clear() -> void:
 	if _level_clearing or _game_over:
 		return
 	_level_clearing = true
+	# Phaser: boss:condense first, then delayed boss:shattered (0.4s discharge / 1.0s normal).
+	var shatter_delay := 1.0
+	if _buster != null and _buster.is_active():
+		shatter_delay = 0.4
 	if _boss_widget:
 		_boss_widget.set_clear_progress(heat.score, heat.clear_score)
-		_boss_widget.play_shatter()
+		_boss_widget.play_condense()
 	player.is_disabled = true
 	bullet_pool.freeze_all(true, 0.0)
 	laser_pool.clear_all()
@@ -473,6 +477,8 @@ func _on_clear() -> void:
 		_clear_banner.text = "LEVEL CLEAR"
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(shatter_delay)
+	tw.tween_callback(_play_boss_shatter)
 	tw.tween_property(self, "_clear_bg_mult", 6.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func():
 		bullet_pool.clear_all()
@@ -487,6 +493,12 @@ func _on_clear() -> void:
 	if _clear_banner:
 		tw.parallel().tween_property(_clear_banner, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(_finish_level_clear)
+
+
+func _play_boss_shatter() -> void:
+	if _boss_widget:
+		_boss_widget.play_shatter()
+	SfxManager.play_massive_shatter()
 
 
 func _finish_level_clear() -> void:

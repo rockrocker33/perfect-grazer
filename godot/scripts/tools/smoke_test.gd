@@ -279,17 +279,41 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# Level clear cinematic: freeze/clear then settlement (run ends like Phaser).
+	# Level clear cinematic: condense → shatter → settlement (Phaser boss:condense/shattered).
 	pool.call("fire", 100.0, 100.0, 90.0, 200.0, Color.WHITE)
+	var bw_clear = root.get("_boss_widget")
+	if bw_clear:
+		bw_clear.call("reset_visual")
+		bw_clear.set("_intro_t", 1.0)
+		bw_clear.set("_bar_width", 380.0)
+		bw_clear.call("set_clear_progress", 3000.0, 3000.0)
+	root.set("_game_over", false)
+	root.set("_level_clearing", false)
 	root.call("_on_clear")
 	if not bool(root.get("_level_clearing")):
 		printerr("[smoke] level clear did not start")
 		quit(1)
 		return
-	for _c in 240:
+	await process_frame
+	await process_frame
+	if bw_clear == null or not bool(bw_clear.call("is_condensing")):
+		printerr("[smoke] level clear should condense boss first got shattered=", bw_clear.get("_shattered") if bw_clear else null)
+		quit(1)
+		return
+	if bool(bw_clear.get("_shattered")):
+		printerr("[smoke] boss shattered before condense delay")
+		quit(1)
+		return
+	# Wall-clock wait: condense delay (1.0s) + bg tweens (~0.8s).
+	var clear_deadline: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < clear_deadline and bool(root.get("_level_clearing")):
 		await process_frame
 	if bool(root.get("_level_clearing")):
 		printerr("[smoke] level clear did not finish")
+		quit(1)
+		return
+	if not bool(bw_clear.get("_shattered")):
+		printerr("[smoke] boss did not shatter after clear")
 		quit(1)
 		return
 	if int(pool.call("get_active_count")) != 0:
@@ -297,9 +321,10 @@ func _run() -> void:
 		quit(1)
 		return
 	if not bool(root.get("_game_over")):
-		printerr("[smoke] level clear did not end run for settlement")
+		printerr("[smoke] level clear should end the run")
 		quit(1)
 		return
+	print("[smoke] level clear OK condense→shatter")
 	var sett = root.get("_settlement")
 	if sett == null or not bool(sett.visible):
 		printerr("[smoke] settlement panel not shown after clear")
@@ -716,7 +741,7 @@ func _run() -> void:
 	print("[smoke] SPEED GEAR HUD OK label=", gear_lbl, " gear=", root.get("_gear"))
 	root.set_process(true)
 
-	# Boss widget: clear progress + floater + shatter.
+	# Boss widget: clear progress + floater + condense → shatter.
 	var bw = root.get("_boss_widget")
 	if bw == null:
 		printerr("[smoke] boss widget missing")
@@ -734,13 +759,27 @@ func _run() -> void:
 		printerr("[smoke] boss widget progress bad: ", prog)
 		quit(1)
 		return
+	bw.call("play_condense")
+	await process_frame
+	if not bool(bw.call("is_condensing")):
+		printerr("[smoke] boss widget did not condense")
+		quit(1)
+		return
+	if bool(bw.get("_shattered")):
+		printerr("[smoke] boss widget shattered during condense")
+		quit(1)
+		return
 	bw.call("play_shatter")
 	await process_frame
 	if not bool(bw.get("_shattered")):
 		printerr("[smoke] boss widget did not shatter")
 		quit(1)
 		return
-	print("[smoke] boss widget OK progress=", prog)
+	if bool(bw.call("is_condensing")):
+		printerr("[smoke] boss widget still condensing after shatter")
+		quit(1)
+		return
+	print("[smoke] boss widget OK progress=", prog, " condense→shatter")
 
 
 	# Player heat arc phases (cyan / yellow / magenta).
@@ -1664,7 +1703,7 @@ func _run() -> void:
 		printerr("[smoke] power_up sfx not counted")
 		quit(1)
 		return
-	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter"]:
+	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter"]:
 		if not bool(sfx.call("has_stream", sid)):
 			printerr("[smoke] missing layered stream ", sid)
 			quit(1)
