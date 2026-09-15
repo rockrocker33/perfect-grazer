@@ -71,6 +71,18 @@ static func sniper_params(bpm: float) -> Dictionary:
 	}
 
 
+func is_pattern_unlocked(pid: String, sec: float) -> bool:
+	return _enabled(pid, sec)
+
+
+func spawn_sweep(pool: BulletPool, intensity: float, vp: Vector2, tree: SceneTree) -> int:
+	return PatternLibrary.sweep(pool, intensity, vp, tree)
+
+
+func spawn_cross_sweep(pool: BulletPool, intensity: float, vp: Vector2, tree: SceneTree) -> int:
+	return PatternLibrary.cross_sweep(pool, intensity, vp, tree)
+
+
 func handle_event(
 	kind: StringName,
 	intensity: float,

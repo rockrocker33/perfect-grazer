@@ -190,22 +190,23 @@ func _run() -> void:
 		quit(1)
 		return
 	# CROSS_SWEEP / PAD routing (Phaser DifficultyManager + SweepPattern).
+	# Call via director — -s smoke cannot reference PatternLibrary (autoload compile break).
 	var director = root.get("director")
-	if not bool(director.call("_enabled", "CROSS_SWEEP", 60.0)):
+	if not bool(director.call("is_pattern_unlocked", "CROSS_SWEEP", 60.0)):
 		printerr("[smoke] CROSS_SWEEP should unlock at 60s")
 		quit(1)
 		return
-	if bool(director.call("_enabled", "CROSS_SWEEP", 59.0)):
+	if bool(director.call("is_pattern_unlocked", "CROSS_SWEEP", 59.0)):
 		printerr("[smoke] CROSS_SWEEP should be locked before 60s")
 		quit(1)
 		return
-	if not bool(director.call("_enabled", "SWEEP", 30.0)):
+	if not bool(director.call("is_pattern_unlocked", "SWEEP", 30.0)):
 		printerr("[smoke] SWEEP should unlock at 30s")
 		quit(1)
 		return
 	pool.call("clear_all")
 	var before_sw: int = int(pool.call("get_active_count"))
-	var sw_n: int = int(PatternLibrary.cross_sweep(pool, 1.0, Vector2(1280, 720), self))
+	var sw_n: int = int(director.call("spawn_cross_sweep", pool, 1.0, Vector2(1280, 720), self))
 	if sw_n < 150:
 		printerr("[smoke] CROSS_SWEEP scheduled count too low ", sw_n)
 		quit(1)
@@ -218,7 +219,7 @@ func _run() -> void:
 		quit(1)
 		return
 	pool.call("clear_all")
-	var sw1: int = int(PatternLibrary.sweep(pool, 1.0, Vector2(1280, 720), self))
+	var sw1: int = int(director.call("spawn_sweep", pool, 1.0, Vector2(1280, 720), self))
 	if sw1 < 80:
 		printerr("[smoke] SWEEP scheduled count too low ", sw1)
 		quit(1)
