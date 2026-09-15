@@ -113,6 +113,17 @@ func play_power_up() -> void:
 	play(&"power_up", 1.0, -6.0)
 
 
+func play_heat_level_up() -> void:
+	## Phaser playHeatLevelUp — FM C4 sting when heat crosses a 100-pt segment.
+	play(&"heat_level_up", 1.0, -5.0)
+
+
+func play_electric_spark() -> void:
+	## Phaser playElectricSpark — short white-noise click for neon Z flicker.
+	var pitch := 1.0 if randf() > 0.5 else 1.35
+	play(&"electric_spark", pitch, -12.0)
+
+
 func play_coin() -> void:
 	play(&"coin", 1.0, -6.0)
 
@@ -282,6 +293,8 @@ func _build_library() -> void:
 		{"stream": _tone(523.25, 0.40, 0.32, 0.08, 0.32, &"sine"), "delay": 0.0},
 		{"stream": _tone(784.0, 0.22, 0.14, 0.05, 0.18, &"sine"), "delay": 0.04},
 	])
+	# Electric spark: Phaser uiSparks NoiseSynth (white, short decay, HP ~3k).
+	_streams[&"electric_spark"] = _noise_burst(0.045, 0.55, 3000.0, true)
 
 
 func _metal_clink(freq: float, dur: float, amp: float) -> AudioStreamWAV:

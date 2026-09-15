@@ -8,7 +8,11 @@ extends Control
 @onready var forge_btn: Button = $Center/VBox/ForgeBtn
 @onready var quit_btn: Button = $Center/VBox/QuitBtn
 @onready var settings_panel: PanelContainer = $SettingsPanel
-@onready var title: Label = $Center/VBox/Title
+@onready var title: VBoxContainer = $Center/VBox/Title
+@onready var title_line1: Label = $Center/VBox/Title/Line1
+@onready var title_gra: Label = $Center/VBox/Title/Line2/Gra
+@onready var neon_z: Label = $Center/VBox/Title/Line2/NeonZ
+@onready var title_er: Label = $Center/VBox/Title/Line2/Er
 @onready var subtitle: Label = $Center/VBox/Subtitle
 
 var _ach_panel: PanelContainer
@@ -20,6 +24,11 @@ var _fullscreen_btn: Button
 var _controls_btn: Button
 var _controls_panel: PanelContainer
 var _subtitle_pulse: Tween
+var _title_pulse: Tween
+var _neon_t := 0.0
+var _neon_forced := -1 # -1 auto, 0 off, 1 on
+var _spark_armed_08 := true
+var _spark_armed_22 := true
 
 
 func _ready() -> void:
@@ -36,10 +45,98 @@ func _ready() -> void:
 		$SettingsPanel/VBox/LangRow/Ja,
 		$SettingsPanel/VBox/BackBtn,
 	])
-	var tw := create_tween().set_loops()
-	tw.tween_property(title, "modulate", Color(0.55, 1, 1), 1.1)
-	tw.tween_property(title, "modulate", Color(1, 1, 1), 1.1)
+	_start_title_pulse()
 	_start_subtitle_pulse()
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	_tick_neon_z(delta)
+
+
+func _start_title_pulse() -> void:
+	## Pulse non-Z title glyphs (Phaser text-pulse on PERFECT GRAZER shell).
+	if _title_pulse != null and is_instance_valid(_title_pulse):
+		_title_pulse.kill()
+	_title_pulse = create_tween().set_loops()
+	_title_pulse.tween_method(_set_title_shell_modulate, Color(0.55, 1, 1, 1), Color(1, 1, 1, 1), 1.1)
+	_title_pulse.tween_method(_set_title_shell_modulate, Color(1, 1, 1, 1), Color(0.55, 1, 1, 1), 1.1)
+
+
+func _set_title_shell_modulate(c: Color) -> void:
+	if title_line1:
+		title_line1.modulate = c
+	if title_gra:
+		title_gra.modulate = c
+	if title_er:
+		title_er.modulate = c
+
+
+func _tick_neon_z(delta: float) -> void:
+	## Phaser .broken-neon / flicker-Z 4s loop + electric sparks at 0.8s / 2.2s.
+	if neon_z == null:
+		return
+	if _neon_forced >= 0:
+		_apply_neon_z_visual(1.0 if _neon_forced > 0 else 0.1, _neon_forced == 0)
+		return
+	_neon_t = fmod(_neon_t + delta, 4.0)
+	if _neon_t < 0.75:
+		_spark_armed_08 = true
+		_spark_armed_22 = true
+	if _spark_armed_08 and _neon_t >= 0.8:
+		_spark_armed_08 = false
+		_maybe_electric_spark()
+	if _spark_armed_22 and _neon_t >= 2.2:
+		_spark_armed_22 = false
+		_maybe_electric_spark()
+	var a := _neon_opacity_at(_neon_t)
+	_apply_neon_z_visual(a, a <= 0.15)
+
+
+func _neon_opacity_at(t: float) -> float:
+	# Keyframe ports of src/index.css flicker-Z (4s).
+	if _in_neon_band(t, 0.80, 0.84) or _in_neon_band(t, 0.96, 1.00) or _in_neon_band(t, 2.20, 2.24):
+		return 0.1
+	if _in_neon_band(t, 0.84, 0.88) or _in_neon_band(t, 0.92, 0.96) or _in_neon_band(t, 2.24, 2.28):
+		return 0.4
+	return 1.0
+
+
+func _in_neon_band(t: float, a: float, b: float) -> bool:
+	return t >= a and t < b
+
+
+func _apply_neon_z_visual(alpha: float, dim: bool) -> void:
+	if neon_z == null:
+		return
+	neon_z.modulate = Color(1, 1, 1, alpha)
+	if dim:
+		neon_z.add_theme_color_override("font_color", Color(0.2, 0.2, 0.2))
+	else:
+		neon_z.add_theme_color_override("font_color", Color(1.0, 0.35, 1.0))
+
+
+func _maybe_electric_spark() -> void:
+	## Phaser handleGlitchCycle: ~70% chance spark on flicker beats.
+	if randf() > 0.3:
+		SfxManager.play_electric_spark()
+
+
+func force_neon_z(on: bool) -> void:
+	_neon_forced = 1 if on else 0
+	_apply_neon_z_visual(1.0 if on else 0.1, not on)
+
+
+func clear_neon_z_force() -> void:
+	_neon_forced = -1
+
+
+func get_neon_z_alpha() -> float:
+	return neon_z.modulate.a if neon_z else 0.0
+
+
+func has_neon_z() -> bool:
+	return neon_z != null and is_instance_valid(neon_z)
 
 
 func _start_subtitle_pulse() -> void:

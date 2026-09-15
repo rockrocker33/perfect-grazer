@@ -2114,7 +2114,7 @@ func _run() -> void:
 		printerr("[smoke] power_up sfx not counted")
 		quit(1)
 		return
-	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter", &"time_glitch", &"heat_level_up"]:
+	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter", &"time_glitch", &"heat_level_up", &"electric_spark"]:
 		if not bool(sfx.call("has_stream", sid)):
 			printerr("[smoke] missing layered stream ", sid)
 			quit(1)
@@ -2776,6 +2776,26 @@ func _run() -> void:
 	lang_mm.call("set_language", "en")
 	await process_frame
 	print("[smoke] main menu chrome OK start=", menu_q.get("start_btn").text, " sub=", menu_q.call("get_subtitle_text"))
+	# Phaser broken-neon Z: isolated glyph + flicker off/on force API.
+	if not bool(menu_q.call("has_neon_z")):
+		printerr("[smoke] main menu neon Z missing")
+		quit(1)
+		return
+	menu_q.call("force_neon_z", false)
+	await process_frame
+	await process_frame
+	if float(menu_q.call("get_neon_z_alpha")) > 0.2:
+		printerr("[smoke] neon Z force-off alpha too high ", menu_q.call("get_neon_z_alpha"))
+		quit(1)
+		return
+	menu_q.call("force_neon_z", true)
+	await process_frame
+	if float(menu_q.call("get_neon_z_alpha")) < 0.9:
+		printerr("[smoke] neon Z force-on alpha too low ", menu_q.call("get_neon_z_alpha"))
+		quit(1)
+		return
+	menu_q.call("clear_neon_z_force")
+	print("[smoke] main menu neon Z OK")
 
 	# Procedural Audio Forge + Level Editor (Phaser tools parity).
 	var ProcMusic = load("res://scripts/audio/procedural_music.gd")

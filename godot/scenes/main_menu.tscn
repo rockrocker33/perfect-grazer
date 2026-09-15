@@ -42,12 +42,40 @@ grow_vertical = 2
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Title" type="Label" parent="Center/VBox"]
+[node name="Title" type="VBoxContainer" parent="Center/VBox"]
+layout_mode = 2
+theme_override_constants/separation = -4
+alignment = 1
+
+[node name="Line1" type="Label" parent="Center/VBox/Title"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 1, 1, 1)
 theme_override_font_sizes/font_size = 52
-text = "PERFECT GRAZER"
+text = "PERFECT"
 horizontal_alignment = 1
+
+[node name="Line2" type="HBoxContainer" parent="Center/VBox/Title"]
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Gra" type="Label" parent="Center/VBox/Title/Line2"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 1, 1)
+theme_override_font_sizes/font_size = 52
+text = "GRA"
+
+[node name="NeonZ" type="Label" parent="Center/VBox/Title/Line2"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 1, 1)
+theme_override_font_sizes/font_size = 52
+text = "Z"
+
+[node name="Er" type="Label" parent="Center/VBox/Title/Line2"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 1, 1)
+theme_override_font_sizes/font_size = 52
+text = "ER"
 
 [node name="Subtitle" type="Label" parent="Center/VBox"]
 layout_mode = 2
