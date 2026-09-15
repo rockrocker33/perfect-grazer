@@ -1628,6 +1628,75 @@ func _run() -> void:
 	sm.call("clear_level_config", "neon_space")
 	print("[smoke] LevelConfig per-track OK clear=5000 HOMING@5 ramp=", cap_ramp)
 
+	# Music import + BPM detect + carousel (Phaser MusicSelectMenu).
+	var bpm_script = load("res://scripts/audio/bpm_detector.gd")
+	var bpm_click: float = float(bpm_script.from_wav_file("/tmp/smoke_audio/120bpm_click.wav"))
+	if absf(bpm_click - 120.0) > 8.0:
+		printerr("[smoke] BPM detect expected ~120 got ", bpm_click)
+		quit(1)
+		return
+	var music_imp: Node = get_root().get_node("MusicController")
+	# Wipe prior imports from earlier runs.
+	for old_t in music_imp.call("get_imported_tracks"):
+		music_imp.call("remove_imported", str(old_t.get("id", "")))
+	var before_n: int = int(music_imp.call("get_tracks").size())
+	var imported: Dictionary = music_imp.call("import_file", "/tmp/smoke_audio/120bpm_click.wav", "Smoke Click")
+	if imported.is_empty():
+		printerr("[smoke] music import returned empty")
+		quit(1)
+		return
+	if str(imported.get("type", "")) != "import":
+		printerr("[smoke] imported type wrong")
+		quit(1)
+		return
+	if absf(float(imported.get("bpm", 0)) - 120.0) > 8.0:
+		printerr("[smoke] imported BPM wrong ", imported.get("bpm"))
+		quit(1)
+		return
+	if int(music_imp.call("get_tracks").size()) != before_n + 1:
+		printerr("[smoke] track list did not grow after import")
+		quit(1)
+		return
+	var err_ms := change_scene_to_file("res://scenes/music_select.tscn")
+	if err_ms != OK:
+		printerr("[smoke] music select load failed")
+		quit(1)
+		return
+	for _ms in 10:
+		await process_frame
+	var msel := current_scene
+	if msel == null:
+		printerr("[smoke] music select scene missing")
+		quit(1)
+		return
+	var count_ms: int = int(msel.call("get_track_count"))
+	if count_ms < 4:
+		printerr("[smoke] carousel expected >=4 tracks got ", count_ms)
+		quit(1)
+		return
+	msel.call("select_index", 0)
+	var idx0: int = int(msel.call("get_carousel_index"))
+	msel.call("next_track")
+	if int(msel.call("get_carousel_index")) == idx0 and count_ms > 1:
+		printerr("[smoke] carousel next did not advance")
+		quit(1)
+		return
+	msel.call("prev_track")
+	if int(msel.call("get_carousel_index")) != idx0:
+		printerr("[smoke] carousel prev did not return")
+		quit(1)
+		return
+	# Delete imported track via MusicController (UI delete needs focus).
+	if not bool(music_imp.call("remove_imported", str(imported.get("id", "")))):
+		printerr("[smoke] remove_imported failed")
+		quit(1)
+		return
+	if int(music_imp.call("get_tracks").size()) != before_n:
+		printerr("[smoke] track list not restored after delete")
+		quit(1)
+		return
+	print("[smoke] music import/carousel/BPM OK bpm=", bpm_click, " tracks=", before_n)
+
 	# Reset progress wipes achievements / scores / tutorials / level configs, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

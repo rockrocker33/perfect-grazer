@@ -16,34 +16,141 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.02, 0.03, 0.06, 1)
+color = Color(0.015, 0.03, 0.06, 1)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Top" type="HBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = 10
 anchor_right = 1.0
-anchor_bottom = 1.0
-
-[node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(520, 420)
-layout_mode = 2
-
-[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
-layout_mode = 2
+offset_left = 24.0
+offset_top = 16.0
+offset_right = -24.0
+offset_bottom = 64.0
+grow_horizontal = 2
 theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="Center/Panel/VBox"]
+[node name="Title" type="Label" parent="Top"]
 layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.7, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 28
 text = "SELECT TRACK"
-horizontal_alignment = 1
 
-[node name="List" type="VBoxContainer" parent="Center/Panel/VBox"]
+[node name="ImportBtn" type="Button" parent="Top"]
 layout_mode = 2
-theme_override_constants/separation = 8
+custom_minimum_size = Vector2(120, 36)
+text = "IMPORT"
 
-[node name="BackBtn" type="Button" parent="Center/Panel/VBox"]
+[node name="BackBtn" type="Button" parent="Top"]
 layout_mode = 2
+custom_minimum_size = Vector2(100, 36)
 text = "BACK"
 
-[connection signal="pressed" from="Center/Panel/VBox/BackBtn" to="." method="_on_back"]
+[node name="Center" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -160.0
+offset_right = 280.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Card" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(520, 180)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TrackTitle" type="Label" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(0.85, 0.95, 1, 1)
+text = "Track"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Meta" type="Label" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.75, 0.9, 1)
+text = "BPM"
+horizontal_alignment = 1
+
+[node name="Score" type="Label" parent="Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
+text = "Score"
+horizontal_alignment = 1
+
+[node name="Row" type="HBoxContainer" parent="Center"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 24
+
+[node name="PrevBtn" type="Button" parent="Center/Row"]
+custom_minimum_size = Vector2(72, 48)
+layout_mode = 2
+text = "<"
+
+[node name="NextBtn" type="Button" parent="Center/Row"]
+custom_minimum_size = Vector2(72, 48)
+layout_mode = 2
+text = ">"
+
+[node name="Bottom" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -140.0
+offset_right = -24.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="PlayBtn" type="Button" parent="Bottom"]
+custom_minimum_size = Vector2(220, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "PLAY"
+
+[node name="DeleteBtn" type="Button" parent="Bottom"]
+custom_minimum_size = Vector2(160, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+visible = false
+text = "DELETE"
+
+[node name="Hint" type="Label" parent="Bottom"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.75, 0.85, 1)
+text = "← → browse · Enter play"
+horizontal_alignment = 1
+
+[node name="FileDialog" type="FileDialog" parent="."]
+title = "Import Track"
+size = Vector2i(720, 480)
+ok_button_text = "Import"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.wav ; WAV", "*.mp3 ; MP3", "*.ogg ; OGG")
+
+[connection signal="pressed" from="Top/BackBtn" to="." method="_on_back"]
+[connection signal="pressed" from="Top/ImportBtn" to="." method="_on_import"]
+[connection signal="pressed" from="Center/Row/PrevBtn" to="." method="_on_prev"]
+[connection signal="pressed" from="Center/Row/NextBtn" to="." method="_on_next"]
+[connection signal="pressed" from="Bottom/PlayBtn" to="." method="_on_play"]
+[connection signal="pressed" from="Bottom/DeleteBtn" to="." method="_on_delete"]
+[connection signal="file_selected" from="FileDialog" to="." method="_on_file_selected"]

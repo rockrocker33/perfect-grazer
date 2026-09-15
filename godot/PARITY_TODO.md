@@ -24,6 +24,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Grazer unlock gate for graze system (star-map node + combat gate + unlock tutorial)
 - [x] Per-track LevelConfig (clear score / pattern schedule / rate stages / star thresholds)
 - [x] Star-map visual graph (edges, branch icons, pan/zoom) + flash_score catalog nodes
+- [x] Music import, carousel UI, auto BPM (WAV peak detect)
 
 ## Todo — high impact
 
@@ -31,7 +32,6 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 
 ## Todo — medium
 
-- [ ] Music import, carousel UI, auto BPM
 - [ ] Controls UI, fullscreen toggle, gamepad binds
 - [ ] Overload suck-in particles, richer buster juice
 - [ ] Ship visual scale tied to hitbox upgrades

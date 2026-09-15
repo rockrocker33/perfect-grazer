@@ -1,40 +1,164 @@
 extends Control
+## Carousel music select with import + delete (Phaser MusicSelectMenu).
 
-@onready var list: VBoxContainer = $Center/Panel/VBox/List
-@onready var title: Label = $Center/Panel/VBox/Title
-@onready var back_btn: Button = $Center/Panel/VBox/BackBtn
+
+@onready var title: Label = $Top/Title
+@onready var back_btn: Button = $Top/BackBtn
+@onready var import_btn: Button = $Top/ImportBtn
+@onready var card_title: Label = $Center/Card/VBox/TrackTitle
+@onready var card_meta: Label = $Center/Card/VBox/Meta
+@onready var card_score: Label = $Center/Card/VBox/Score
+@onready var prev_btn: Button = $Center/Row/PrevBtn
+@onready var next_btn: Button = $Center/Row/NextBtn
+@onready var play_btn: Button = $Bottom/PlayBtn
+@onready var delete_btn: Button = $Bottom/DeleteBtn
+@onready var hint: Label = $Bottom/Hint
+@onready var file_dialog: FileDialog = $FileDialog
+
+var _tracks: Array = []
+var _index := 0
 
 
 func _ready() -> void:
 	title.text = LanguageManager.t("music.select")
 	back_btn.text = LanguageManager.t("menu.back")
-	for t in MusicController.get_tracks():
-		var id := str(t.id)
-		var sc: Dictionary = SaveManager.get_track_score(id)
-		var hs := int(sc.get("high_score", 0))
-		var surv := float(sc.get("max_survival", 0.0))
-		var cleared := bool(sc.get("cleared", false))
-		var btn := Button.new()
-		var mark := " ★" if cleared else ""
-		var stars := int(sc.get("stars", 0))
-		if stars <= 0 and surv > 0.0:
-			var cfg := SaveManager.get_merged_level_config(id)
-			stars = LevelStars.count_for_survival(surv, cfg.get("star_thresholds", {}))
-		var star_txt := LevelStars.glyphs(stars) if stars > 0 or hs > 0 else ""
-		if hs > 0 or surv > 0.0:
-			btn.text = "%s%s\n%s  Hi %d · Best %.0fs" % [str(t.title), mark, star_txt, hs, surv]
-		else:
-			btn.text = str(t.title)
-		btn.custom_minimum_size = Vector2(420, 64)
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.pressed.connect(func():
-			SfxManager.play_ui_click()
-			MusicController.play_track(id)
-			get_tree().change_scene_to_file("res://scenes/game.tscn")
-		)
-		list.add_child(btn)
+	import_btn.text = LanguageManager.t("music.import")
+	play_btn.text = LanguageManager.t("music.play")
+	delete_btn.text = LanguageManager.t("music.delete")
+	prev_btn.text = "<"
+	next_btn.text = ">"
+	hint.text = LanguageManager.t("music.hint")
+	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	file_dialog.filters = PackedStringArray(["*.wav ; WAV", "*.mp3 ; MP3", "*.ogg ; OGG"])
+	file_dialog.title = LanguageManager.t("music.import")
+	_reload()
+
+
+func get_carousel_index() -> int:
+	return _index
+
+
+func get_track_count() -> int:
+	return _tracks.size()
+
+
+func select_index(i: int) -> void:
+	if _tracks.is_empty():
+		_index = 0
+		_refresh_card()
+		return
+	_index = posmod(i, _tracks.size())
+	_refresh_card()
+
+
+func next_track() -> void:
+	select_index(_index + 1)
+
+
+func prev_track() -> void:
+	select_index(_index - 1)
+
+
+func _reload() -> void:
+	_tracks = MusicController.get_tracks()
+	if _index >= _tracks.size():
+		_index = maxi(0, _tracks.size() - 1)
+	_refresh_card()
+
+
+func _refresh_card() -> void:
+	if _tracks.is_empty():
+		card_title.text = "—"
+		card_meta.text = ""
+		card_score.text = ""
+		play_btn.disabled = true
+		delete_btn.visible = false
+		return
+	play_btn.disabled = false
+	var t: Dictionary = _tracks[_index]
+	var id := str(t.get("id", ""))
+	card_title.text = str(t.get("title", id))
+	var kind := str(t.get("type", "builtin"))
+	var kind_label := LanguageManager.t("music.imported") if kind == "import" else LanguageManager.t("music.builtin")
+	card_meta.text = "%s  ·  BPM %d  ·  %d / %d" % [kind_label, int(t.get("bpm", 120)), _index + 1, _tracks.size()]
+	var sc: Dictionary = SaveManager.get_track_score(id)
+	var hs := int(sc.get("high_score", 0))
+	var surv := float(sc.get("max_survival", 0.0))
+	var stars := int(sc.get("stars", 0))
+	if stars <= 0 and surv > 0.0:
+		var cfg := SaveManager.get_merged_level_config(id)
+		stars = LevelStars.count_for_survival(surv, cfg.get("star_thresholds", {}))
+	var star_txt := LevelStars.glyphs(stars) if stars > 0 or hs > 0 else ""
+	if hs > 0 or surv > 0.0:
+		card_score.text = "%s  Hi %d · Best %.0fs" % [star_txt, hs, surv]
+	else:
+		card_score.text = LanguageManager.t("music.no_score")
+	delete_btn.visible = (kind == "import")
+
+
+func _on_prev() -> void:
+	SfxManager.play_ui_click()
+	prev_track()
+
+
+func _on_next() -> void:
+	SfxManager.play_ui_click()
+	next_track()
+
+
+func _on_play() -> void:
+	if _tracks.is_empty():
+		return
+	SfxManager.play_ui_click()
+	var id := str(_tracks[_index].get("id", ""))
+	MusicController.play_track(id)
+	get_tree().change_scene_to_file("res://scenes/game.tscn")
+
+
+func _on_import() -> void:
+	SfxManager.play_ui_click()
+	file_dialog.popup_centered_ratio(0.7)
+
+
+func _on_file_selected(path: String) -> void:
+	var entry := MusicController.import_file(path)
+	if entry.is_empty():
+		hint.text = LanguageManager.t("music.import_failed")
+		return
+	_reload()
+	# Jump to newly imported track.
+	for i in _tracks.size():
+		if str(_tracks[i].get("id", "")) == str(entry.get("id", "")):
+			select_index(i)
+			break
+	hint.text = LanguageManager.t("music.import_ok") % [str(entry.get("title", "")), int(entry.get("bpm", 120))]
+
+
+func _on_delete() -> void:
+	if _tracks.is_empty():
+		return
+	var t: Dictionary = _tracks[_index]
+	if str(t.get("type", "")) != "import":
+		return
+	SfxManager.play_ui_click()
+	MusicController.remove_imported(str(t.get("id", "")))
+	_reload()
+	hint.text = LanguageManager.t("music.deleted")
 
 
 func _on_back() -> void:
 	SfxManager.play_ui_click()
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_left"):
+		_on_prev()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_right"):
+		_on_next()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_accept"):
+		_on_play()
+		get_viewport().set_input_as_handled()
