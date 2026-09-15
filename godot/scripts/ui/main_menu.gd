@@ -4,6 +4,8 @@ extends Control
 @onready var music_btn: Button = $Center/VBox/MusicBtn
 @onready var starmap_btn: Button = $Center/VBox/StarMapBtn
 @onready var settings_btn: Button = $Center/VBox/SettingsBtn
+@onready var editor_btn: Button = $Center/VBox/EditorBtn
+@onready var forge_btn: Button = $Center/VBox/ForgeBtn
 @onready var quit_btn: Button = $Center/VBox/QuitBtn
 @onready var settings_panel: PanelContainer = $SettingsPanel
 @onready var title: Label = $Center/VBox/Title
@@ -25,7 +27,13 @@ func _ready() -> void:
 	_build_volume_controls()
 	_build_display_and_controls()
 	_build_achievements_panel()
-	_wire_hover_sfx([start_btn, music_btn, starmap_btn, settings_btn, quit_btn])
+	_wire_hover_sfx([start_btn, music_btn, starmap_btn, settings_btn, editor_btn, forge_btn, quit_btn])
+	_wire_hover_sfx([
+		$SettingsPanel/VBox/LangRow/En,
+		$SettingsPanel/VBox/LangRow/Zh,
+		$SettingsPanel/VBox/LangRow/Ja,
+		$SettingsPanel/VBox/BackBtn,
+	])
 	var tw := create_tween().set_loops()
 	tw.tween_property(title, "modulate", Color(0.55, 1, 1), 1.1)
 	tw.tween_property(title, "modulate", Color(1, 1, 1), 1.1)
@@ -43,6 +51,8 @@ func _refresh() -> void:
 	music_btn.text = LanguageManager.t("menu.music")
 	starmap_btn.text = LanguageManager.t("menu.starmap")
 	settings_btn.text = LanguageManager.t("menu.settings")
+	editor_btn.text = LanguageManager.t("menu.editor")
+	forge_btn.text = LanguageManager.t("menu.forge")
 	quit_btn.text = LanguageManager.t("menu.quit")
 	($SettingsPanel/VBox/BackBtn as Button).text = LanguageManager.t("menu.back")
 	if _lang_label:
@@ -381,6 +391,16 @@ func _on_starmap() -> void:
 func _on_settings() -> void:
 	SfxManager.play_ui_click()
 	settings_panel.visible = true
+
+
+func _on_editor() -> void:
+	SfxManager.play_ui_click()
+	get_tree().change_scene_to_file("res://scenes/level_editor.tscn")
+
+
+func _on_forge() -> void:
+	SfxManager.play_ui_click()
+	get_tree().change_scene_to_file("res://scenes/generate_music_menu.tscn")
 
 
 func _on_settings_back() -> void:

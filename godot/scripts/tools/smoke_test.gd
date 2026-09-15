@@ -1979,6 +1979,75 @@ func _run() -> void:
 		return
 	print("[smoke] quit confirm OK")
 
+	# Procedural Audio Forge + Level Editor (Phaser tools parity).
+	var ProcMusic = load("res://scripts/audio/procedural_music.gd")
+	var wav_bytes: PackedByteArray = ProcMusic.call("generate_wav_bytes", 4.0, 128.0, 8000)
+	if wav_bytes.size() < 44:
+		printerr("[smoke] procedural WAV too small ", wav_bytes.size())
+		quit(1)
+		return
+	if wav_bytes[0] != 82 or wav_bytes[8] != 87: # 'R' 'W'
+		printerr("[smoke] procedural WAV header invalid")
+		quit(1)
+		return
+	var music_forge: Node = get_root().get_node("MusicController")
+	var forge_entry: Dictionary = music_forge.call("import_wav_bytes", wav_bytes, "FORGE_SMOKE", 128.0)
+	if forge_entry.is_empty() or not str(forge_entry.get("id", "")).begins_with("forge_"):
+		printerr("[smoke] forge import failed ", forge_entry)
+		quit(1)
+		return
+	var forge_path := str(forge_entry.get("path", ""))
+	if not FileAccess.file_exists(forge_path):
+		printerr("[smoke] forge WAV missing on disk ", forge_path)
+		quit(1)
+		return
+	print("[smoke] audio forge OK id=", forge_entry.get("id"), " bytes=", wav_bytes.size())
+
+	sm.call("clear_level_config", "neon_space")
+	var err_ed := change_scene_to_file("res://scenes/level_editor.tscn")
+	if err_ed != OK:
+		printerr("[smoke] level editor scene failed")
+		quit(1)
+		return
+	for _ed in 8:
+		await process_frame
+	var editor := current_scene
+	if editor == null or not editor.has_method("apply_clear_score_for_test"):
+		printerr("[smoke] level editor missing helpers")
+		quit(1)
+		return
+	# Prefer neon_space if listed; otherwise use whatever track is selected.
+	var tid := str(editor.call("current_track_id"))
+	if tid == "":
+		printerr("[smoke] level editor has no track")
+		quit(1)
+		return
+	editor.call("apply_clear_score_for_test", 7777)
+	editor.call("save_for_test")
+	await process_frame
+	var ed_merged: Dictionary = sm.call("get_merged_level_config", tid)
+	if int(ed_merged.get("clear_score", 0)) != 7777:
+		printerr("[smoke] editor save clear_score failed ", ed_merged.get("clear_score"), " track=", tid)
+		quit(1)
+		return
+	sm.call("clear_level_config", tid)
+	print("[smoke] level editor OK track=", tid)
+
+	var err_menu_tools := change_scene_to_file("res://scenes/main_menu.tscn")
+	if err_menu_tools != OK:
+		printerr("[smoke] main menu after tools failed")
+		quit(1)
+		return
+	for _mt in 6:
+		await process_frame
+	var menu_tools := current_scene
+	if menu_tools.get_node_or_null("Center/VBox/EditorBtn") == null \
+			or menu_tools.get_node_or_null("Center/VBox/ForgeBtn") == null:
+		printerr("[smoke] main menu missing editor/forge buttons")
+		quit(1)
+		return
+	print("[smoke] tools menu wiring OK")
+
 	# Reset progress wipes achievements / scores / tutorials / level configs, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

@@ -133,6 +133,35 @@ func import_file(abs_path: String, title_override: String = "") -> Dictionary:
 	return entry
 
 
+func import_wav_bytes(wav_bytes: PackedByteArray, title: String, bpm: float = 120.0) -> Dictionary:
+	## Register a generated / in-memory WAV into user://music (Phaser forge → Vinyl).
+	if wav_bytes.is_empty():
+		return {}
+	DirAccess.make_dir_recursive_absolute(IMPORT_DIR)
+	var slug := _slug(title if title != "" else "forge")
+	var id := "forge_%s_%d" % [slug, Time.get_unix_time_from_system()]
+	var dest := "%s/%s.wav" % [IMPORT_DIR, id]
+	var out := FileAccess.open(dest, FileAccess.WRITE)
+	if out == null:
+		return {}
+	out.store_buffer(wav_bytes)
+	out.close()
+	var bpm_est := float(bpm)
+	if bpm_est <= 1.0:
+		bpm_est = _BpmDetector.from_wav_file(dest)
+	var entry := {
+		"id": id,
+		"title": title if title != "" else "FORGE_%d" % Time.get_unix_time_from_system(),
+		"path": dest,
+		"bpm": bpm_est,
+		"type": "import",
+	}
+	_imports.append(entry)
+	_save_library()
+	library_changed.emit()
+	return entry
+
+
 func remove_imported(track_id: String) -> bool:
 	for i in _imports.size():
 		var t: Dictionary = _imports[i]

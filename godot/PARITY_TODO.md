@@ -29,6 +29,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Overload suck-in particles + richer buster juice + ship visual scale
 - [x] Focus-loss pause, main-menu quit confirm, matrix-rain starfield
 - [x] Richer Tone.js-parity SFX timbres / settlement tick polish
+- [x] Level editor + procedural audio forge (tools)
+- [x] Menu hover SFX polish
 
 ## Todo — high impact
 
@@ -45,9 +47,9 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 
 ## Todo — low / tools
 
-- [ ] Level editor (Phaser-only today)
-- [ ] Procedural generate-music menu
-- [ ] Menu hover SFX polish everywhere
+- [x] Level editor (clear score / schedule / stages / endless ramp)
+- [x] Procedural generate-music menu (WAV forge → Vinyl import)
+- [x] Menu hover SFX polish everywhere
 
 ## Verify
 

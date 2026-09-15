@@ -32,6 +32,8 @@ func _ready() -> void:
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	file_dialog.filters = PackedStringArray(["*.wav ; WAV", "*.mp3 ; MP3", "*.ogg ; OGG"])
 	file_dialog.title = LanguageManager.t("music.import")
+	for b in [back_btn, import_btn, prev_btn, next_btn, play_btn, delete_btn]:
+		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_reload()
 
 

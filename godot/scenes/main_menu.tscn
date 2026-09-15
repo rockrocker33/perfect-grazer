@@ -80,6 +80,16 @@ custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
 text = "SETTINGS"
 
+[node name="EditorBtn" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+text = "LEVEL EDITOR"
+
+[node name="ForgeBtn" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+text = "AUDIO FORGE"
+
 [node name="QuitBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
@@ -131,6 +141,8 @@ text = "BACK"
 [connection signal="pressed" from="Center/VBox/MusicBtn" to="." method="_on_music"]
 [connection signal="pressed" from="Center/VBox/StarMapBtn" to="." method="_on_starmap"]
 [connection signal="pressed" from="Center/VBox/SettingsBtn" to="." method="_on_settings"]
+[connection signal="pressed" from="Center/VBox/EditorBtn" to="." method="_on_editor"]
+[connection signal="pressed" from="Center/VBox/ForgeBtn" to="." method="_on_forge"]
 [connection signal="pressed" from="Center/VBox/QuitBtn" to="." method="_on_quit"]
 [connection signal="pressed" from="SettingsPanel/VBox/LangRow/En" to="." method="_on_lang_en"]
 [connection signal="pressed" from="SettingsPanel/VBox/LangRow/Zh" to="." method="_on_lang_zh"]

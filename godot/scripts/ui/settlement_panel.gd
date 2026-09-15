@@ -160,6 +160,8 @@ func _ready() -> void:
 		menu_pressed.emit()
 	)
 	v.add_child(_menu)
+	for b in [_next_btn, _upgrade, _retry, _menu]:
+		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 
 	_tutorial = TutorialOverlay.new()
 	add_child(_tutorial)

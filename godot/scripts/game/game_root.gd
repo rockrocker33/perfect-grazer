@@ -116,6 +116,14 @@ func _ready() -> void:
 	($HUD/Root/BossValue as CanvasItem).visible = false
 	pause_layer.visible = false
 	game_over_layer.visible = false
+	for b in [
+		$PauseLayer/Panel/VBox/ResumeBtn,
+		$PauseLayer/Panel/VBox/RestartBtn,
+		$PauseLayer/Panel/VBox/MenuBtn,
+		$GameOverLayer/Panel/VBox/RetryBtn,
+		$GameOverLayer/Panel/VBox/MenuBtn,
+	]:
+		(b as BaseButton).mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	bullet_pool.set_invulnerable(true)
 	laser_pool.set_invulnerable(true)
 
