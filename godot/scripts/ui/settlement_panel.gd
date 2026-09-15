@@ -20,6 +20,15 @@ var _total: Label
 var _record: Label
 var _splits: Label
 var _gains: Label
+var _conv_title: Label
+var _conv_status: Label
+var _upgrade_sub: Label
+var _blue_rate := 100.0
+var _yellow_rate := 10000.0
+var _red_rate := 1000000.0
+var _yellow_unlocked := false
+var _red_unlocked := false
+var _data_unlocked := false
 var _phase_label: Label
 var _skip_hint: Label
 var _skip_pulse := 0.0
@@ -81,8 +90,8 @@ func _ready() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -230
 	panel.offset_right = 230
-	panel.offset_top = -260
-	panel.offset_bottom = 260
+	panel.offset_top = -300
+	panel.offset_bottom = 300
 	_root.add_child(panel)
 
 	var v := VBoxContainer.new()
@@ -131,6 +140,18 @@ func _ready() -> void:
 	_splits.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	v.add_child(_splits)
 
+	_conv_title = Label.new()
+	_conv_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_conv_title.add_theme_font_size_override("font_size", 12)
+	_conv_title.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0))
+	v.add_child(_conv_title)
+
+	_conv_status = Label.new()
+	_conv_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_conv_status.add_theme_font_size_override("font_size", 11)
+	_conv_status.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
+	v.add_child(_conv_status)
+
 	_gains = Label.new()
 	_gains.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gains.add_theme_font_size_override("font_size", 14)
@@ -154,6 +175,13 @@ func _ready() -> void:
 		upgrade_pressed.emit()
 	)
 	v.add_child(_upgrade)
+
+	_upgrade_sub = Label.new()
+	_upgrade_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_sub.add_theme_font_size_override("font_size", 10)
+	_upgrade_sub.add_theme_color_override("font_color", Color(0.7, 0.65, 0.95))
+	_upgrade_sub.visible = false
+	v.add_child(_upgrade_sub)
 
 	_retry = Button.new()
 	_retry.text = LanguageManager.t("game.retry")
@@ -235,9 +263,19 @@ func show_result(data: Dictionary) -> void:
 	_record.visible = not bits.is_empty()
 
 	_upgrade.text = LanguageManager.t("settlement.upgrade")
-	_retry.text = LanguageManager.t("game.retry")
-	_menu.text = LanguageManager.t("game.menu")
+	if _upgrade_sub:
+		_upgrade_sub.text = LanguageManager.t("settlement.spend_resources")
+	_retry.text = LanguageManager.t("settlement.retry")
+	_menu.text = LanguageManager.t("settlement.abort")
 	_next_btn.text = LanguageManager.t("settlement.next_track")
+	_blue_rate = float(data.get("blue_rate", 100.0))
+	_yellow_rate = float(data.get("yellow_rate", 10000.0))
+	_red_rate = float(data.get("red_rate", 1000000.0))
+	_yellow_unlocked = bool(data.get("yellow_unlocked", false))
+	_red_unlocked = bool(data.get("red_unlocked", false))
+	_data_unlocked = bool(data.get("data_unlocked", true))
+	if _conv_title:
+		_conv_title.text = LanguageManager.t("settlement.score_conversion")
 	if _next_track_id != "":
 		var next_title := str(data.get("next_track_title", ""))
 		if next_title != "":
@@ -363,12 +401,64 @@ func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
 	_append_split(lines, "settlement.storm", int(floor(float(_final_splits.get("thunderstorm", 0)) * score_p)))
 	_append_split(lines, "settlement.buster", int(floor(float(_final_splits.get("overload_buster", 0)) * score_p)))
 	_splits.text = "\n".join(lines)
-	_gains.text = "%s  B+%d  Y+%d  R+%d" % [
-		LanguageManager.t("settlement.gains"),
-		int(floor(float(_final_blue) * res_p)),
-		int(floor(float(_final_yellow) * res_p)),
-		int(floor(float(_final_red) * res_p)),
-	]
+	_refresh_conversion(res_p)
+
+
+
+func _refresh_conversion(res_p: float) -> void:
+	## Phaser SettlementScreen SCORE CONVERSION panel.
+	if _conv_title:
+		_conv_title.text = LanguageManager.t("settlement.score_conversion")
+		_conv_title.visible = _data_unlocked
+	if _conv_status:
+		if not _data_unlocked:
+			_conv_status.visible = false
+		elif _phase == &"RESOURCE":
+			_conv_status.visible = true
+			_conv_status.text = LanguageManager.t("settlement.extracting")
+			_conv_status.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
+		elif _phase == &"DONE":
+			_conv_status.visible = true
+			_conv_status.text = LanguageManager.t("settlement.complete")
+			_conv_status.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55))
+		else:
+			# TIME / SCORE: keep title, soft status
+			_conv_status.visible = true
+			_conv_status.text = LanguageManager.t("settlement.phase_resource")
+			_conv_status.add_theme_color_override("font_color", Color(0.55, 0.65, 0.75))
+	if not _data_unlocked:
+		_gains.text = LanguageManager.t("settlement.gains") + "  —"
+		return
+	var b := int(floor(float(_final_blue) * res_p))
+	var y := int(floor(float(_final_yellow) * res_p))
+	var r := int(floor(float(_final_red) * res_p))
+	var lines: PackedStringArray = []
+	if _red_unlocked:
+		lines.append("%s (%d:1)  +%d" % [LanguageManager.t("settlement.red_data"), int(_red_rate), r])
+	if _yellow_unlocked:
+		lines.append("%s (%d:1)  +%d" % [LanguageManager.t("settlement.yellow_data"), int(_yellow_rate), y])
+	lines.append("%s (%d:1)  +%d" % [LanguageManager.t("settlement.blue_data"), int(_blue_rate), b])
+	_gains.text = "\n".join(lines)
+
+
+func get_conversion_title_text() -> String:
+	return _conv_title.text if _conv_title else ""
+
+
+func get_conversion_status_text() -> String:
+	return _conv_status.text if _conv_status else ""
+
+
+func get_gains_text() -> String:
+	return _gains.text if _gains else ""
+
+
+func get_upgrade_sub_text() -> String:
+	return _upgrade_sub.text if _upgrade_sub else ""
+
+
+func is_upgrade_sub_visible() -> bool:
+	return _upgrade_sub != null and _upgrade_sub.visible
 
 
 func _set_actions_enabled(on: bool) -> void:
@@ -380,6 +470,8 @@ func _set_actions_enabled(on: bool) -> void:
 	_retry.modulate.a = 1.0 if on else 0.45
 	_menu.modulate.a = 1.0 if on else 0.45
 	_next_btn.modulate.a = 1.0 if on else 0.45
+	if _upgrade_sub:
+		_upgrade_sub.visible = on
 
 
 func _actions_enabled() -> bool:

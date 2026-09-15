@@ -403,6 +403,12 @@ func _grant_currency(force_cleared: bool = false) -> Dictionary:
 	meta["stars"] = stars
 	meta["splits"] = heat.get_split_scores()
 	meta["cleared"] = cleared
+	meta["blue_rate"] = StatsHelper.get_blue_conversion_rate()
+	meta["yellow_rate"] = StatsHelper.get_yellow_conversion_rate()
+	meta["red_rate"] = StatsHelper.get_red_conversion_rate()
+	meta["yellow_unlocked"] = StatsHelper.is_yellow_data_unlocked()
+	meta["red_unlocked"] = StatsHelper.is_red_data_unlocked()
+	meta["data_unlocked"] = StatsHelper.is_data_collection_unlocked()
 	var next_track: Dictionary = MusicController.find_next_track(track) if cleared else {}
 	if not next_track.is_empty():
 		meta["next_track_id"] = str(next_track.get("id", ""))
@@ -426,9 +432,22 @@ func _show_settlement(cleared: bool) -> void:
 			"red": 0,
 			"new_record": false,
 			"new_time": false,
+			"blue_rate": StatsHelper.get_blue_conversion_rate(),
+			"yellow_rate": StatsHelper.get_yellow_conversion_rate(),
+			"red_rate": StatsHelper.get_red_conversion_rate(),
+			"yellow_unlocked": StatsHelper.is_yellow_data_unlocked(),
+			"red_unlocked": StatsHelper.is_red_data_unlocked(),
+			"data_unlocked": StatsHelper.is_data_collection_unlocked(),
 		}
 	else:
 		data["cleared"] = cleared or bool(data.get("cleared", false))
+		if not data.has("blue_rate"):
+			data["blue_rate"] = StatsHelper.get_blue_conversion_rate()
+			data["yellow_rate"] = StatsHelper.get_yellow_conversion_rate()
+			data["red_rate"] = StatsHelper.get_red_conversion_rate()
+			data["yellow_unlocked"] = StatsHelper.is_yellow_data_unlocked()
+			data["red_unlocked"] = StatsHelper.is_red_data_unlocked()
+			data["data_unlocked"] = StatsHelper.is_data_collection_unlocked()
 	GameState.stash_settlement(data)
 	if _settlement:
 		_settlement.show_result(data)

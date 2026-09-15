@@ -1186,6 +1186,8 @@ func _run() -> void:
 	# Settlement phases + Next Track button.
 	var mc_nt = get_root().get_node("MusicController")
 	mc_nt.call("play_track", "neon_space")
+	sm2.call("unlock_node", "data_extractor")
+	sm2.call("unlock_node", "data_extractor_yellow")
 	sett_g.call("show_result", {
 		"cleared": true,
 		"stars": 2,
@@ -1195,6 +1197,12 @@ func _run() -> void:
 		"blue": 5,
 		"yellow": 1,
 		"red": 0,
+		"blue_rate": 100.0,
+		"yellow_rate": 10000.0,
+		"red_rate": 1000000.0,
+		"yellow_unlocked": true,
+		"red_unlocked": false,
+		"data_unlocked": true,
 		"next_track_id": "across_city",
 		"next_track_title": "02. ACROSS THE CITY",
 	})
@@ -1236,6 +1244,51 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement skip hint OK text=", skip_want)
+	var lang_conv: Node = get_root().get_node("LanguageManager")
+	lang_conv.call("set_language", "en")
+	# Refresh conversion labels after language change.
+	sett_g.call("_refresh_conversion", 1.0)
+	var conv_title: String = str(sett_g.call("get_conversion_title_text"))
+	var conv_want: String = str(lang_conv.call("t", "settlement.score_conversion"))
+	if conv_title != conv_want:
+		printerr("[smoke] conversion title expected '", conv_want, "' got '", conv_title, "'")
+		quit(1)
+		return
+	var conv_status: String = str(sett_g.call("get_conversion_status_text"))
+	var complete_want: String = str(lang_conv.call("t", "settlement.complete"))
+	if conv_status != complete_want:
+		printerr("[smoke] conversion status expected '", complete_want, "' got '", conv_status, "'")
+		quit(1)
+		return
+	var gains_txt: String = str(sett_g.call("get_gains_text"))
+	if gains_txt.find("BLUE DATA") < 0 or gains_txt.find("100:1") < 0:
+		printerr("[smoke] gains missing BLUE DATA rate got '", gains_txt, "'")
+		quit(1)
+		return
+	if gains_txt.find("YEL") < 0:
+		printerr("[smoke] yellow row missing in gains '", gains_txt, "'")
+		quit(1)
+		return
+	if not bool(sett_g.call("is_upgrade_sub_visible")):
+		printerr("[smoke] upgrade SPEND RESOURCES subtitle hidden")
+		quit(1)
+		return
+	var spend_want: String = str(lang_conv.call("t", "settlement.spend_resources"))
+	if str(sett_g.call("get_upgrade_sub_text")) != spend_want:
+		printerr("[smoke] upgrade sub expected '", spend_want, "' got '", sett_g.call("get_upgrade_sub_text"), "'")
+		quit(1)
+		return
+	var retry_lbl = sett_g.get("_retry")
+	var menu_lbl = sett_g.get("_menu")
+	if retry_lbl == null or str(retry_lbl.text) != str(lang_conv.call("t", "settlement.retry")):
+		printerr("[smoke] retry label bad ", retry_lbl.text if retry_lbl else "?")
+		quit(1)
+		return
+	if menu_lbl == null or str(menu_lbl.text) != str(lang_conv.call("t", "settlement.abort")):
+		printerr("[smoke] abort label bad ", menu_lbl.text if menu_lbl else "?")
+		quit(1)
+		return
+	print("[smoke] settlement SCORE CONVERSION OK title=", conv_title)
 	var next_btn = sett_g.get("_next_btn")
 	if next_btn == null or not bool(next_btn.visible):
 		printerr("[smoke] next track button not visible on clear")
