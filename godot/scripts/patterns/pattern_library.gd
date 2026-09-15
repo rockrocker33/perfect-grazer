@@ -117,18 +117,70 @@ static func lotus(pool: BulletPool, intensity: float, vp: Vector2, tree: SceneTr
 		)
 
 
-static func sweep(pool: BulletPool, intensity: float, vp: Vector2, tree: SceneTree) -> void:
-	var col := color(0xFF1493)
-	var speed := 280.0 + intensity * 60.0
-	for tick in 30:
-		var t := tick
-		tree.create_timer(0.04 * t).timeout.connect(func():
-			if not is_instance_valid(pool):
-				return
-			var a := 20.0 + t * 4.5
-			pool.fire(0.0, vp.y * 0.2, a, speed, col, BulletPool.Behavior.NORMAL, {"scale": 0.7})
-			pool.fire(vp.x, vp.y * 0.2, 180.0 - a, speed, col, BulletPool.Behavior.NORMAL, {"scale": 0.7})
-		)
+static func sweep(pool: BulletPool, intensity: float, vp: Vector2, tree: SceneTree) -> int:
+	## Phaser SweepPattern SINGLE: one random corner sweeps 90° along adjacent sides.
+	return _corner_sweep(pool, intensity, vp, tree, false)
+
+
+static func cross_sweep(pool: BulletPool, intensity: float, vp: Vector2, tree: SceneTree) -> int:
+	## Phaser SweepPattern CROSS: two adjacent corners sweep toward each other.
+	return _corner_sweep(pool, intensity, vp, tree, true)
+
+
+static func _corner_sweep(pool: BulletPool, intensity: float, vp: Vector2, tree: SceneTree, cross: bool) -> int:
+	const INTERVAL := 0.05
+	const ANGLE_STEP := 1.0
+	const TOTAL := 90.0
+	var count := int(TOTAL / ANGLE_STEP) # 90 shots per origin
+	var corners := [
+		Vector2(0.0, 0.0),
+		Vector2(vp.x, 0.0),
+		Vector2(vp.x, vp.y),
+		Vector2(0.0, vp.y),
+	]
+	var speed := 300.0 + intensity * 50.0
+	var col := color(0xFF00FF if cross else 0xFFA500)
+	var spawned := 0
+
+	var fire_one := func(origin_i: int, target_i: int, start_i: int) -> void:
+		var origin: Vector2 = corners[origin_i]
+		var start_ang := rad_to_deg((corners[start_i] - origin).angle())
+		var end_ang := rad_to_deg((corners[target_i] - origin).angle())
+		var diff := end_ang - start_ang
+		while diff > 180.0:
+			diff -= 360.0
+		while diff < -180.0:
+			diff += 360.0
+		var step_dir := (1.0 if diff > 0.0 else -1.0) * ANGLE_STEP
+		for i in (count + 1):
+			var tick := i
+			tree.create_timer(INTERVAL * tick).timeout.connect(func():
+				if not is_instance_valid(pool):
+					return
+				var ang := start_ang + float(tick) * step_dir
+				pool.fire(origin.x, origin.y, ang, speed, col, BulletPool.Behavior.NORMAL, {"scale": 1.2, "radius": 6.0})
+			)
+
+	if not cross:
+		var origin_i := randi() % 4
+		var n1 := (origin_i + 1) % 4
+		var n2 := (origin_i + 3) % 4
+		if randf() > 0.5:
+			fire_one.call(origin_i, n1, n2)
+		else:
+			fire_one.call(origin_i, n2, n1)
+		spawned = count + 1
+	else:
+		var idx1 := randi() % 4
+		var idx2 := (idx1 + 1) % 4
+		var idx1_sel := idx2
+		var idx1_unsel := (idx1 + 3) % 4
+		var idx2_sel := idx1
+		var idx2_unsel := (idx2 + 1) % 4
+		fire_one.call(idx1, idx1_sel, idx1_unsel)
+		fire_one.call(idx2, idx2_sel, idx2_unsel)
+		spawned = (count + 1) * 2
+	return spawned
 
 
 static func crossfire(pool: BulletPool, intensity: float, vp: Vector2) -> void:

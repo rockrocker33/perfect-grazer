@@ -19,6 +19,7 @@ var schedule := {
 	"RING": 50.0,
 	"CHAOTIC_RAIN": 50.0,
 	"SPIRAL": 60.0,
+	"CROSS_SWEEP": 60.0,
 	"CROSSFIRE": 60.0,
 	"MULTI_LASER": 60.0,
 	"GALAXY": 70.0,
@@ -103,19 +104,23 @@ func handle_event(
 			elif _enabled("RAIN", survival_sec):
 				PatternLibrary.rain(pool, intensity, vp, false); spawned = 4
 		"PAD":
+			# Phaser DifficultyManager PAD: lock-on → CROSS_SWEEP → SWEEP → chaos CROSSFIRE → basic LASER.
 			if lasers and player and _enabled("LOCK_ON_LASER", survival_sec) and randf() < 0.3:
 				_fire_laser(lasers, player, vp, false); spawned = 1
-			elif _enabled("SPIRAL", survival_sec) and randf() < 0.4:
-				PatternLibrary.spiral(pool, intensity, vp, tree); spawned = 60
+			elif _enabled("CROSS_SWEEP", survival_sec) and randf() < 0.25:
+				spawned = PatternLibrary.cross_sweep(pool, intensity, vp, tree)
 			elif _enabled("SWEEP", survival_sec) and randf() < 0.3:
-				PatternLibrary.sweep(pool, intensity, vp, tree); spawned = 60
-			elif _enabled("CROSSFIRE", survival_sec) and randf() < 0.35:
-				PatternLibrary.crossfire(pool, intensity, vp); spawned = 12
-			elif _enabled("WAVE", survival_sec):
-				PatternLibrary.wave(pool, intensity, vp); spawned = 15
+				spawned = PatternLibrary.sweep(pool, intensity, vp, tree)
+			elif _enabled("CROSSFIRE", survival_sec) and randf() < 0.3:
+				PatternLibrary.crossfire(pool, intensity, vp); spawned = 20
+			elif _enabled("LASER", survival_sec):
+				# Phaser "LASER" basic = light crossfire fan.
+				PatternLibrary.crossfire(pool, intensity * 0.55, vp); spawned = 5
 		"VOCAL":
 			if _enabled("LOTUS", survival_sec) and randf() < 0.4:
 				PatternLibrary.lotus(pool, intensity, vp, tree); spawned = 40
+			elif _enabled("SPIRAL", survival_sec) and randf() < 0.35:
+				PatternLibrary.spiral(pool, intensity, vp, tree); spawned = 60
 			elif _enabled("GALAXY", survival_sec) and randf() < 0.35:
 				PatternLibrary.galaxy(pool, intensity, vp); spawned = 40
 			elif _enabled("MANDALA", survival_sec):

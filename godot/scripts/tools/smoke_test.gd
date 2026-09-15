@@ -189,6 +189,48 @@ func _run() -> void:
 		printerr("[smoke] unexpected rate caps")
 		quit(1)
 		return
+	# CROSS_SWEEP / PAD routing (Phaser DifficultyManager + SweepPattern).
+	var director = root.get("director")
+	if not bool(director.call("_enabled", "CROSS_SWEEP", 60.0)):
+		printerr("[smoke] CROSS_SWEEP should unlock at 60s")
+		quit(1)
+		return
+	if bool(director.call("_enabled", "CROSS_SWEEP", 59.0)):
+		printerr("[smoke] CROSS_SWEEP should be locked before 60s")
+		quit(1)
+		return
+	if not bool(director.call("_enabled", "SWEEP", 30.0)):
+		printerr("[smoke] SWEEP should unlock at 30s")
+		quit(1)
+		return
+	pool.call("clear_all")
+	var before_sw: int = int(pool.call("get_active_count"))
+	var sw_n: int = int(PatternLibrary.cross_sweep(pool, 1.0, Vector2(1280, 720), self))
+	if sw_n < 150:
+		printerr("[smoke] CROSS_SWEEP scheduled count too low ", sw_n)
+		quit(1)
+		return
+	for _sw in 120:
+		await process_frame
+	var after_sw: int = int(pool.call("get_active_count"))
+	if after_sw <= before_sw:
+		printerr("[smoke] CROSS_SWEEP did not spawn bullets ", after_sw)
+		quit(1)
+		return
+	pool.call("clear_all")
+	var sw1: int = int(PatternLibrary.sweep(pool, 1.0, Vector2(1280, 720), self))
+	if sw1 < 80:
+		printerr("[smoke] SWEEP scheduled count too low ", sw1)
+		quit(1)
+		return
+	for _sw2 in 100:
+		await process_frame
+	if int(pool.call("get_active_count")) <= 0:
+		printerr("[smoke] SWEEP did not spawn bullets")
+		quit(1)
+		return
+	print("[smoke] CROSS_SWEEP/PAD patterns OK cross=", sw_n, " single=", sw1, " active=", pool.call("get_active_count"))
+	pool.call("clear_all")
 	root.call("_on_audio", &"BEAT", 1.0)
 	var after1: int = int(pool.call("get_active_count"))
 	root.call("_on_audio", &"BEAT", 1.0)

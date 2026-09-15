@@ -24,7 +24,7 @@ godot --path godot
 - Multimesh bullet pool (NORMAL / HOMING / WAVE / CURVE / BOUNCE)
 - Warning → beam **laser pool** (lock-on + fan), spectrum-gated like Phaser
 - Spectrum-driven events: KICK / HAT / PAD / VOCAL / FALLBACK / BEAT
-- 14 patterns (spread, rain, spiral, ring, homing, bounce, wave, lotus, sweep, crossfire, galaxy, dna, prism, mandala)
+- 14 patterns including corner SWEEP / CROSS_SWEEP (Phaser PAD routing)
 - Heat / graze / overload scoring with star-map stats (`StatsHelper`)
 - Skills: Plasma (J), Flash (K), Freeze (L) — unlocked/tuned via star map
 - Plasma duration (Lingering Field) + Energy Recovery after Overload Buster

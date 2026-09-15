@@ -20,10 +20,10 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Plasma duration (Lingering Field) + Energy Recovery after buster
 - [x] Procedural combat/UI SFX (graze, plasma/flash/freeze, gear, death, menus)
 - [x] Settlement cascade economy + phased reveal (TIME/SCORE/RESOURCE) + Next Track
+- [x] CROSS_SWEEP / PAD routing (corner sweeps; SPIRAL moved to VOCAL)
 
 ## Todo — high impact
 
-- [ ] CROSS_SWEEP / PAD routing fidelity
 - [ ] Grazer unlock gate for graze system
 - [ ] Per-track LevelConfig (clear score / schedule / stages)
 
