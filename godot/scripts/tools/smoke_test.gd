@@ -211,29 +211,27 @@ func _run() -> void:
 		printerr("[smoke] CROSS_SWEEP scheduled count too low ", sw_n)
 		quit(1)
 		return
-	for _sw in 120:
-		await process_frame
+	# Sample mid-burst then fully drain delayed timers (~4.5s wall).
+	await create_timer(0.6).timeout
 	var after_sw: int = int(pool.call("get_active_count"))
 	if after_sw <= before_sw:
 		printerr("[smoke] CROSS_SWEEP did not spawn bullets ", after_sw)
 		quit(1)
 		return
+	await create_timer(4.5).timeout
 	pool.call("clear_all")
 	var sw1: int = int(director.call("spawn_sweep", pool, 1.0, Vector2(1280, 720), self))
 	if sw1 < 80:
 		printerr("[smoke] SWEEP scheduled count too low ", sw1)
 		quit(1)
 		return
-	for _sw2 in 100:
-		await process_frame
+	await create_timer(0.6).timeout
 	if int(pool.call("get_active_count")) <= 0:
 		printerr("[smoke] SWEEP did not spawn bullets")
 		quit(1)
 		return
 	print("[smoke] CROSS_SWEEP/PAD patterns OK cross=", sw_n, " single=", sw1, " active=", pool.call("get_active_count"))
-	# Drain remaining delayed sweep timers (~4.5s) so they don't leak into later tests.
-	for _drain in 300:
-		await process_frame
+	await create_timer(4.5).timeout
 	pool.call("clear_all")
 	root.call("_on_audio", &"BEAT", 1.0)
 	var after1: int = int(pool.call("get_active_count"))
