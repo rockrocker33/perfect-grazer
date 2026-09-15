@@ -28,10 +28,11 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Controls UI, fullscreen toggle, gamepad binds
 - [x] Overload suck-in particles + richer buster juice + ship visual scale
 - [x] Focus-loss pause, main-menu quit confirm, matrix-rain starfield
+- [x] Richer Tone.js-parity SFX timbres / settlement tick polish
 
 ## Todo — high impact
 
-(none — pick next from medium)
+(none — pick next from medium / tools)
 
 ## Todo — medium
 
@@ -40,7 +41,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Ship visual scale tied to hitbox upgrades
 - [x] Focus-loss pause, main-menu quit confirm
 - [x] Matrix-rain starfield
-- [ ] Richer Tone.js-parity SFX timbres / settlement tick polish
+- [x] Richer Tone.js-parity SFX timbres / settlement tick polish
 
 ## Todo — low / tools
 

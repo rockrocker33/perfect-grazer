@@ -1498,6 +1498,11 @@ func _run() -> void:
 	sfx.call("play_ui_click")
 	sfx.call("play_coin")
 	sfx.call("play_buster")
+	sfx.call("play_ui_tick")
+	sfx.call("play_menu_select")
+	sfx.call("play_power_up")
+	sfx.call("play_ui_swipe")
+	sfx.call("play_phase_chime")
 	if int(sfx.call("get_play_count", &"graze")) < 1:
 		printerr("[smoke] graze sfx not counted")
 		quit(1)
@@ -1510,6 +1515,23 @@ func _run() -> void:
 		printerr("[smoke] ui_click sfx not counted")
 		quit(1)
 		return
+	if int(sfx.call("get_play_count", &"ui_tick")) < 1:
+		printerr("[smoke] ui_tick sfx not counted")
+		quit(1)
+		return
+	if int(sfx.call("get_play_count", &"menu_select")) < 1:
+		printerr("[smoke] menu_select sfx not counted")
+		quit(1)
+		return
+	if int(sfx.call("get_play_count", &"power_up")) < 1:
+		printerr("[smoke] power_up sfx not counted")
+		quit(1)
+		return
+	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter"]:
+		if not bool(sfx.call("has_stream", sid)):
+			printerr("[smoke] missing layered stream ", sid)
+			quit(1)
+			return
 	# Casting skills should also bump counts via game_root hooks.
 	var plasma_before: int = int(sfx.call("get_play_count", &"plasma"))
 	sm.call("unlock_node", "plasma_unlock")
@@ -1524,6 +1546,57 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] sfx OK counts=", sfx.get("play_counts"))
+
+	# Settlement cascade ticks at 50ms + phase menu_select / power_up (Phaser SettlementScreen).
+	sfx.call("reset_counts")
+	var sett_sfx = root.get("_settlement")
+	if sett_sfx == null:
+		printerr("[smoke] settlement missing for tick polish")
+		quit(1)
+		return
+	sett_sfx.call("show_result", {
+		"cleared": true,
+		"stars": 1,
+		"survival": 12.0,
+		"score": 1200,
+		"splits": {"graze": 40},
+		"blue": 2,
+		"yellow": 0,
+		"red": 0,
+	})
+	# Wall-clock wait into TIME phase (frame counts are unreliable at high headless FPS).
+	var tick_deadline_ms: int = Time.get_ticks_msec() + 450
+	while Time.get_ticks_msec() < tick_deadline_ms:
+		await process_frame
+	var tick_n: int = int(sfx.call("get_play_count", &"ui_tick"))
+	if tick_n < 2:
+		printerr("[smoke] settlement ui_tick expected >=2 got ", tick_n)
+		quit(1)
+		return
+	# Jump into SCORE phase boundary.
+	sett_sfx.set("_elapsed", 2.05)
+	sett_sfx.set("_tick_accum", 0.0)
+	await process_frame
+	await process_frame
+	if int(sfx.call("get_play_count", &"menu_select")) < 1:
+		printerr("[smoke] settlement phase menu_select missing")
+		quit(1)
+		return
+	# Jump to end of RESOURCE → power_up.
+	sett_sfx.set("_elapsed", 2.0 + 1.5 + 1.05)
+	sett_sfx.set("_chime_time", true)
+	sett_sfx.set("_chime_score", true)
+	sett_sfx.set("_chime_res", false)
+	await process_frame
+	await process_frame
+	if int(sfx.call("get_play_count", &"power_up")) < 1:
+		printerr("[smoke] settlement power_up missing")
+		quit(1)
+		return
+	print("[smoke] settlement tick polish OK ticks=", tick_n,
+		" select=", sfx.call("get_play_count", &"menu_select"),
+		" power=", sfx.call("get_play_count", &"power_up"))
+	sett_sfx.call("hide_result")
 
 	# Reload game for reset section.
 	err_sys = change_scene_to_file("res://scenes/game.tscn")

@@ -1,9 +1,9 @@
 extends Node
 ## Procedural combat/UI SFX (Phaser MusicManager Tone.js stand-in).
-## Generates short PCM clips at boot and plays them on the SFX bus.
+## Multi-layer PCM clips baked at boot; played on the SFX bus.
 
 const SAMPLE_RATE := 22050
-const POOL_SIZE := 12
+const POOL_SIZE := 14
 
 var play_counts: Dictionary = {}
 var _streams: Dictionary = {} # id -> AudioStreamWAV
@@ -11,6 +11,8 @@ var _pool: Array[AudioStreamPlayer] = []
 var _pool_i := 0
 var _last_graze_ms := 0
 var _last_ui_hover_ms := 0
+var _last_tick_ms := 0
+var _tick_step := 0
 
 
 func _ready() -> void:
@@ -28,6 +30,11 @@ func get_play_count(id: StringName) -> int:
 
 func reset_counts() -> void:
 	play_counts.clear()
+	_tick_step = 0
+
+
+func has_stream(id: StringName) -> bool:
+	return _streams.has(id)
 
 
 func play(id: StringName, pitch_scale: float = 1.0, volume_db: float = 0.0) -> void:
@@ -41,7 +48,7 @@ func play(id: StringName, pitch_scale: float = 1.0, volume_db: float = 0.0) -> v
 	_pool_i = (_pool_i + 1) % _pool.size()
 	p.stop()
 	p.stream = stream
-	p.pitch_scale = clampf(pitch_scale, 0.5, 2.0)
+	p.pitch_scale = clampf(pitch_scale, 0.45, 2.2)
 	p.volume_db = volume_db
 	p.play()
 
@@ -51,23 +58,23 @@ func play_graze() -> void:
 	if now - _last_graze_ms < 40:
 		return
 	_last_graze_ms = now
-	play(&"graze", randf_range(0.92, 1.08), -4.0)
+	play(&"graze", randf_range(0.94, 1.08), -3.0)
 
 
 func play_plasma() -> void:
-	play(&"plasma", 1.0, -2.0)
+	play(&"plasma", 1.0, -1.5)
 
 
 func play_flash() -> void:
-	play(&"flash", 1.0, -3.0)
+	play(&"flash", 1.0, -2.5)
 
 
 func play_freeze_start() -> void:
-	play(&"freeze_start", 1.0, -6.0)
+	play(&"freeze_start", 1.0, -5.0)
 
 
 func play_freeze_shatter() -> void:
-	play(&"freeze_shatter", 1.0, -4.0)
+	play(&"freeze_shatter", 1.0, -3.5)
 
 
 func play_ui_click() -> void:
@@ -79,7 +86,21 @@ func play_ui_hover() -> void:
 	if now - _last_ui_hover_ms < 50:
 		return
 	_last_ui_hover_ms = now
-	play(&"ui_hover", 1.0, -12.0)
+	play(&"ui_hover", 1.0, -11.0)
+
+
+func play_ui_swipe() -> void:
+	play(&"ui_swipe", 1.0, -10.0)
+
+
+func play_menu_select() -> void:
+	## Phaser playMenuSelect — brighter hover blip used on settlement phase edges.
+	play(&"menu_select", 1.0, -9.0)
+
+
+func play_power_up() -> void:
+	## Phaser playPowerUp — rising FM-ish sting when resource phase completes.
+	play(&"power_up", 1.0, -6.0)
 
 
 func play_coin() -> void:
@@ -91,19 +112,19 @@ func play_gem() -> void:
 
 
 func play_gear_up() -> void:
-	play(&"gear_up", 1.0, -8.0)
+	play(&"gear_up", 1.0, -7.0)
 
 
 func play_gear_down() -> void:
-	play(&"gear_down", 1.0, -8.0)
+	play(&"gear_down", 1.0, -7.0)
 
 
 func play_death() -> void:
-	play(&"death", 1.0, -2.0)
+	play(&"death", 1.0, -1.5)
 
 
 func play_buster() -> void:
-	play(&"buster", 0.9, 0.0)
+	play(&"buster", 0.92, 0.0)
 
 
 func play_unlock() -> void:
@@ -111,73 +132,126 @@ func play_unlock() -> void:
 
 
 func play_ui_tick() -> void:
-	play(&"ui_tick", 1.0, -14.0)
+	## Phaser playUiTick — short C7 blip; walk pitch slightly while cascading.
+	var now := Time.get_ticks_msec()
+	if now - _last_tick_ms < 35:
+		return
+	_last_tick_ms = now
+	var pitch := 1.0 + float(_tick_step % 5) * 0.035
+	_tick_step += 1
+	play(&"ui_tick", pitch, -13.0)
 
 
 func play_phase_chime() -> void:
-	play(&"phase_chime", 1.0, -8.0)
+	play(&"phase_chime", 1.0, -7.0)
 
 
 func _build_library() -> void:
-	_streams[&"graze"] = _noise_burst(0.09, 0.55, 2800.0, true)
-	_streams[&"plasma"] = _mix([
-		_tone(55.0, 0.28, 0.9, 0.002, 0.22, &"sine"),
-		_noise_burst(0.16, 0.45, 2500.0, true),
-		_tone(180.0, 0.12, 0.35, 0.001, 0.08, &"square"),
+	# Graze: pink hit → white crisp (+0.1s) → brown rumble (+0.2s), baked.
+	_streams[&"graze"] = _mix_at([
+		{"stream": _noise_burst(0.10, 0.70, 3200.0, true), "delay": 0.0},
+		{"stream": _noise_burst(0.18, 0.55, 5200.0, true), "delay": 0.10},
+		{"stream": _noise_burst(0.40, 0.45, 700.0, false), "delay": 0.20},
 	])
-	_streams[&"flash"] = _mix([
-		_sweep(900.0, 180.0, 0.18, 0.55, &"saw"),
-		_noise_burst(0.08, 0.25, 4000.0, true),
+	# Plasma: membrane kick + highpass zap + metallic crackle.
+	_streams[&"plasma"] = _mix_at([
+		{"stream": _tone(55.0, 0.32, 0.95, 0.001, 0.28, &"sine"), "delay": 0.0},
+		{"stream": _tone(90.0, 0.18, 0.35, 0.001, 0.14, &"sine"), "delay": 0.0},
+		{"stream": _noise_burst(0.14, 0.55, 3200.0, true), "delay": 0.01},
+		{"stream": _metal_clink(110.0, 0.12, 0.40), "delay": 0.02},
 	])
-	_streams[&"freeze_start"] = _mix([
-		_noise_burst(0.55, 0.35, 1800.0, false),
-		_sweep(1200.0, 220.0, 0.45, 0.25, &"sine"),
+	# Flash: upward zip + opening noise void.
+	_streams[&"flash"] = _mix_at([
+		{"stream": _sweep(80.0, 1400.0, 0.26, 0.65, &"saw"), "delay": 0.0},
+		{"stream": _sweep(200.0, 6000.0, 0.22, 0.30, &"sine"), "delay": 0.02},
+		{"stream": _noise_burst(0.12, 0.35, 4500.0, true), "delay": 0.04},
 	])
-	_streams[&"freeze_shatter"] = _mix([
-		_tone(1046.0, 0.05, 0.4, 0.001, 0.04, &"triangle"),
-		_tone(1318.0, 0.05, 0.35, 0.001, 0.04, &"triangle"),
-		_tone(1568.0, 0.06, 0.3, 0.001, 0.05, &"triangle"),
-		_noise_burst(0.08, 0.3, 5000.0, true),
+	# Freeze start: long filtered noise + falling sine.
+	_streams[&"freeze_start"] = _mix_at([
+		{"stream": _noise_burst(0.70, 0.40, 1600.0, false), "delay": 0.0},
+		{"stream": _sweep(1600.0, 180.0, 0.55, 0.30, &"sine"), "delay": 0.05},
 	])
+	# Freeze shatter: clustered glass hits.
+	_streams[&"freeze_shatter"] = _mix_at([
+		{"stream": _tone(1046.5, 0.04, 0.42, 0.001, 0.035, &"triangle"), "delay": 0.0},
+		{"stream": _tone(1318.5, 0.04, 0.36, 0.001, 0.035, &"triangle"), "delay": 0.0},
+		{"stream": _tone(1568.0, 0.04, 0.30, 0.001, 0.035, &"triangle"), "delay": 0.0},
+		{"stream": _tone(1975.5, 0.035, 0.28, 0.001, 0.03, &"triangle"), "delay": 0.03},
+		{"stream": _tone(2349.0, 0.035, 0.24, 0.001, 0.03, &"triangle"), "delay": 0.06},
+		{"stream": _tone(1760.0, 0.04, 0.22, 0.001, 0.035, &"triangle"), "delay": 0.10},
+		{"stream": _tone(2637.0, 0.03, 0.20, 0.001, 0.025, &"sine"), "delay": 0.15},
+		{"stream": _noise_burst(0.07, 0.25, 6000.0, true), "delay": 0.0},
+	])
+	# UI confirm: soft Sus4 (C5+F5).
 	_streams[&"ui_click"] = _mix([
-		_tone(523.0, 0.05, 0.35, 0.001, 0.04, &"triangle"),
-		_tone(698.0, 0.05, 0.28, 0.001, 0.04, &"triangle"),
+		_tone(523.25, 0.06, 0.32, 0.002, 0.05, &"triangle"),
+		_tone(698.46, 0.06, 0.28, 0.002, 0.05, &"triangle"),
 	])
-	_streams[&"ui_hover"] = _tone(1046.0, 0.03, 0.22, 0.001, 0.025, &"sine")
-	_streams[&"coin"] = _mix([
-		_tone(987.0, 0.04, 0.4, 0.001, 0.03, &"triangle"),
-		_tone(1318.0, 0.05, 0.35, 0.001, 0.04, &"triangle"),
+	# UI hover: bright FM-ish ping (approx via sine+square mix).
+	_streams[&"ui_hover"] = _mix([
+		_tone(1046.5, 0.035, 0.22, 0.001, 0.03, &"sine"),
+		_tone(2093.0, 0.02, 0.08, 0.001, 0.015, &"square"),
 	])
-	_streams[&"gem"] = _mix([
-		_tone(1318.0, 0.04, 0.4, 0.001, 0.03, &"sine"),
-		_tone(1760.0, 0.06, 0.32, 0.001, 0.05, &"sine"),
+	_streams[&"ui_swipe"] = _tone(1046.5, 0.05, 0.28, 0.002, 0.04, &"triangle")
+	_streams[&"menu_select"] = _mix([
+		_tone(1568.0, 0.03, 0.28, 0.001, 0.025, &"sine"),
+		_tone(3136.0, 0.02, 0.10, 0.001, 0.015, &"square"),
 	])
-	_streams[&"gear_up"] = _mix([
-		_noise_burst(0.05, 0.3, 4200.0, true),
-		_tone(880.0, 0.04, 0.25, 0.001, 0.03, &"square"),
+	# Coin: B5 → E6 arcade double ping.
+	_streams[&"coin"] = _mix_at([
+		{"stream": _tone(987.77, 0.05, 0.42, 0.002, 0.04, &"triangle"), "delay": 0.0},
+		{"stream": _tone(1318.5, 0.06, 0.36, 0.002, 0.05, &"triangle"), "delay": 0.05},
 	])
-	_streams[&"gear_down"] = _mix([
-		_noise_burst(0.06, 0.28, 1800.0, false),
-		_tone(220.0, 0.06, 0.35, 0.001, 0.05, &"sine"),
+	_streams[&"gem"] = _mix_at([
+		{"stream": _tone(2093.0, 0.04, 0.38, 0.001, 0.03, &"sine"), "delay": 0.0},
+		{"stream": _tone(2637.0, 0.05, 0.30, 0.001, 0.04, &"sine"), "delay": 0.04},
+		{"stream": _noise_burst(0.04, 0.18, 7000.0, true), "delay": 0.02},
+	])
+	_streams[&"gear_up"] = _mix_at([
+		{"stream": _noise_burst(0.06, 0.35, 4500.0, true), "delay": 0.0},
+		{"stream": _metal_clink(880.0, 0.05, 0.30), "delay": 0.02},
+	])
+	_streams[&"gear_down"] = _mix_at([
+		{"stream": _noise_burst(0.07, 0.30, 1600.0, false), "delay": 0.0},
+		{"stream": _tone(196.0, 0.07, 0.38, 0.001, 0.06, &"sine"), "delay": 0.01},
 	])
 	_streams[&"death"] = _mix([
-		_noise_burst(0.35, 0.7, 900.0, false),
-		_sweep(400.0, 60.0, 0.4, 0.55, &"saw"),
+		_noise_burst(0.40, 0.75, 850.0, false),
+		_sweep(420.0, 55.0, 0.45, 0.60, &"saw"),
 	])
-	_streams[&"buster"] = _mix([
-		_tone(40.0, 0.5, 0.95, 0.001, 0.4, &"sine"),
-		_noise_burst(0.35, 0.55, 1200.0, false),
-		_tone(90.0, 0.25, 0.4, 0.001, 0.2, &"square"),
+	_streams[&"buster"] = _mix_at([
+		{"stream": _tone(36.0, 0.55, 1.0, 0.001, 0.45, &"sine"), "delay": 0.0},
+		{"stream": _noise_burst(0.40, 0.60, 1100.0, false), "delay": 0.0},
+		{"stream": _tone(85.0, 0.28, 0.45, 0.001, 0.22, &"square"), "delay": 0.03},
+		{"stream": _sweep(200.0, 60.0, 0.35, 0.35, &"saw"), "delay": 0.05},
 	])
-	_streams[&"unlock"] = _mix([
-		_tone(659.0, 0.08, 0.35, 0.001, 0.06, &"triangle"),
-		_tone(880.0, 0.1, 0.3, 0.001, 0.08, &"triangle"),
-		_tone(1174.0, 0.12, 0.28, 0.001, 0.1, &"triangle"),
+	_streams[&"unlock"] = _mix_at([
+		{"stream": _tone(659.25, 0.08, 0.34, 0.001, 0.06, &"triangle"), "delay": 0.0},
+		{"stream": _tone(880.0, 0.10, 0.30, 0.001, 0.08, &"triangle"), "delay": 0.06},
+		{"stream": _tone(1174.7, 0.12, 0.26, 0.001, 0.10, &"triangle"), "delay": 0.12},
 	])
-	_streams[&"ui_tick"] = _tone(1400.0, 0.018, 0.18, 0.001, 0.015, &"square")
+	# Ui tick: very short bright blip (Phaser C7 / 64n).
+	_streams[&"ui_tick"] = _mix([
+		_tone(2093.0, 0.016, 0.22, 0.0005, 0.012, &"sine"),
+		_tone(4186.0, 0.010, 0.08, 0.0005, 0.008, &"square"),
+	])
 	_streams[&"phase_chime"] = _mix([
-		_tone(880.0, 0.06, 0.3, 0.001, 0.05, &"sine"),
-		_tone(1320.0, 0.08, 0.22, 0.001, 0.06, &"sine"),
+		_tone(880.0, 0.07, 0.30, 0.001, 0.055, &"sine"),
+		_tone(1320.0, 0.09, 0.22, 0.001, 0.07, &"sine"),
+	])
+	# Power-up: rising FM-ish sting + sparkle.
+	_streams[&"power_up"] = _mix_at([
+		{"stream": _sweep(260.0, 780.0, 0.28, 0.45, &"saw"), "delay": 0.0},
+		{"stream": _tone(1046.5, 0.08, 0.28, 0.001, 0.06, &"sine"), "delay": 0.12},
+		{"stream": _noise_burst(0.06, 0.22, 5500.0, true), "delay": 0.14},
+	])
+
+
+func _metal_clink(freq: float, dur: float, amp: float) -> AudioStreamWAV:
+	return _mix([
+		_tone(freq, dur, amp, 0.001, dur * 0.85, &"square"),
+		_tone(freq * 2.7, dur * 0.7, amp * 0.45, 0.001, dur * 0.6, &"triangle"),
+		_noise_burst(dur * 0.5, amp * 0.25, 5000.0, true),
 	])
 
 
@@ -241,22 +315,35 @@ func _noise_burst(dur: float, amp: float, cutoff_hint: float, bright: bool) -> A
 
 
 func _mix(parts: Array) -> AudioStreamWAV:
-	var max_n := 0
-	var pcm: Array[PackedByteArray] = []
+	var entries: Array = []
 	for p in parts:
-		var w := p as AudioStreamWAV
+		entries.append({"stream": p, "delay": 0.0})
+	return _mix_at(entries)
+
+
+func _mix_at(parts: Array) -> AudioStreamWAV:
+	## Mix AudioStreamWAV clips with optional start delays (seconds).
+	var max_n := 0
+	var layers: Array[Dictionary] = []
+	for p in parts:
+		var w: AudioStreamWAV = p.get("stream") as AudioStreamWAV
 		if w == null:
 			continue
-		pcm.append(w.data)
-		max_n = maxi(max_n, w.data.size() / 2)
+		var delay_n := int(float(p.get("delay", 0.0)) * SAMPLE_RATE)
+		layers.append({"data": w.data, "delay": delay_n})
+		max_n = maxi(max_n, delay_n + w.data.size() / 2)
 	var out := PackedByteArray()
-	out.resize(max_n * 2)
+	out.resize(maxi(1, max_n) * 2)
 	for i in max_n:
 		var acc := 0.0
-		for buf in pcm:
-			if i * 2 + 1 >= buf.size():
+		for layer in layers:
+			var di: int = i - int(layer.delay)
+			if di < 0:
 				continue
-			acc += float(buf.decode_s16(i * 2)) / 32767.0
+			var buf: PackedByteArray = layer.data
+			if di * 2 + 1 >= buf.size():
+				continue
+			acc += float(buf.decode_s16(di * 2)) / 32767.0
 		acc = clampf(acc, -1.0, 1.0)
 		_write_s16(out, i, acc)
 	return _wav_from(out)

@@ -10,7 +10,7 @@ signal next_pressed(track_id: String)
 const TIME_DUR := 2.0
 const SCORE_DUR := 1.5
 const RES_DUR := 1.0
-const TICK_INTERVAL := 0.08
+const TICK_INTERVAL := 0.05 # Phaser SettlementScreen TICK_INTERVAL = 50ms
 
 var _root: Control
 var _title: Label
@@ -261,6 +261,8 @@ func _process(delta: float) -> void:
 	elif _elapsed < score_end:
 		if not _chime_time:
 			_chime_time = true
+			# Phaser: playMenuSelect on TIME→SCORE.
+			SfxManager.play_menu_select()
 			SfxManager.play_phase_chime()
 		_phase = &"SCORE"
 		_phase_label.text = LanguageManager.t("settlement.phase_score")
@@ -270,6 +272,7 @@ func _process(delta: float) -> void:
 	elif _elapsed < res_end:
 		if not _chime_score:
 			_chime_score = true
+			SfxManager.play_menu_select()
 			SfxManager.play_phase_chime()
 		_phase = &"RESOURCE"
 		_phase_label.text = LanguageManager.t("settlement.phase_resource")
@@ -279,6 +282,8 @@ func _process(delta: float) -> void:
 	else:
 		if not _chime_res:
 			_chime_res = true
+			# Phaser: playPowerUp when resource cascade finishes.
+			SfxManager.play_power_up()
 			SfxManager.play_phase_chime()
 		_finish_animation()
 

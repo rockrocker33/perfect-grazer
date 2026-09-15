@@ -25,9 +25,17 @@ func _ready() -> void:
 	_build_volume_controls()
 	_build_display_and_controls()
 	_build_achievements_panel()
+	_wire_hover_sfx([start_btn, music_btn, starmap_btn, settings_btn, quit_btn])
 	var tw := create_tween().set_loops()
 	tw.tween_property(title, "modulate", Color(0.55, 1, 1), 1.1)
 	tw.tween_property(title, "modulate", Color(1, 1, 1), 1.1)
+
+
+func _wire_hover_sfx(buttons: Array) -> void:
+	for b in buttons:
+		if b == null:
+			continue
+		(b as BaseButton).mouse_entered.connect(func(): SfxManager.play_ui_hover())
 
 
 func _refresh() -> void:

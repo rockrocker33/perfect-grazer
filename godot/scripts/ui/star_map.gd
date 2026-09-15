@@ -445,6 +445,7 @@ func _on_tutorial_dismissed(kind: StringName) -> void:
 
 
 func _on_hover(n: Dictionary) -> void:
+	SfxManager.play_ui_hover()
 	var id := str(n.get("id", ""))
 	var lvl := SaveManager.get_node_level(id)
 	var max_lv := int(n.get("max", 1))
