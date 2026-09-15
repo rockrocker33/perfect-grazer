@@ -13,6 +13,9 @@ var _ach_list: VBoxContainer
 var _ach_title: Label
 var _vol_sliders: Dictionary = {}
 var _lang_label: Label
+var _fullscreen_btn: Button
+var _controls_btn: Button
+var _controls_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -20,6 +23,7 @@ func _ready() -> void:
 	LanguageManager.language_changed.connect(func(_l): _refresh())
 	settings_panel.visible = false
 	_build_volume_controls()
+	_build_display_and_controls()
 	_build_achievements_panel()
 	var tw := create_tween().set_loops()
 	tw.tween_property(title, "modulate", Color(0.55, 1, 1), 1.1)
@@ -44,7 +48,11 @@ func _refresh() -> void:
 	if reset_btn:
 		reset_btn.text = LanguageManager.t("settings.reset")
 	_refresh_volume_labels()
+	_refresh_fullscreen_label()
+	if _controls_btn:
+		_controls_btn.text = LanguageManager.t("settings.controls")
 	_refresh_achievements_list()
+	_refresh_controls_labels()
 
 
 func _build_volume_controls() -> void:
@@ -93,8 +101,154 @@ func _build_volume_controls() -> void:
 	vbox.add_child(reset_btn)
 	var back := $SettingsPanel/VBox/BackBtn as Button
 	vbox.move_child(reset_btn, back.get_index())
-	settings_panel.offset_top = -230.0
-	settings_panel.offset_bottom = 230.0
+	settings_panel.offset_top = -280.0
+	settings_panel.offset_bottom = 280.0
+
+
+func _build_display_and_controls() -> void:
+	var vbox := $SettingsPanel/VBox as VBoxContainer
+	var back := $SettingsPanel/VBox/BackBtn as Button
+
+	_fullscreen_btn = Button.new()
+	_fullscreen_btn.name = "FullscreenBtn"
+	_refresh_fullscreen_label()
+	_fullscreen_btn.pressed.connect(_on_fullscreen_pressed)
+	vbox.add_child(_fullscreen_btn)
+	vbox.move_child(_fullscreen_btn, back.get_index())
+
+	_controls_btn = Button.new()
+	_controls_btn.name = "ControlsBtn"
+	_controls_btn.text = LanguageManager.t("settings.controls")
+	_controls_btn.pressed.connect(_on_controls)
+	vbox.add_child(_controls_btn)
+	vbox.move_child(_controls_btn, back.get_index())
+
+	_controls_panel = PanelContainer.new()
+	_controls_panel.name = "ControlsPanel"
+	_controls_panel.visible = false
+	_controls_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_controls_panel.offset_left = -340.0
+	_controls_panel.offset_right = 340.0
+	_controls_panel.offset_top = -240.0
+	_controls_panel.offset_bottom = 240.0
+	add_child(_controls_panel)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 8)
+	_controls_panel.add_child(cv)
+	var title_l := Label.new()
+	title_l.name = "Title"
+	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_l.add_theme_font_size_override("font_size", 22)
+	title_l.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0))
+	title_l.text = LanguageManager.t("controls.title")
+	cv.add_child(title_l)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(640, 320)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cv.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.name = "List"
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	var close := Button.new()
+	close.name = "CloseBtn"
+	close.text = LanguageManager.t("menu.back")
+	close.pressed.connect(func():
+		SfxManager.play_ui_click()
+		_controls_panel.visible = false
+		settings_panel.visible = true
+	)
+	cv.add_child(close)
+	_refresh_controls_labels()
+	settings_panel.offset_top = -300.0
+	settings_panel.offset_bottom = 300.0
+
+
+func _refresh_fullscreen_label() -> void:
+	if _fullscreen_btn == null:
+		return
+	var on := SaveManager.is_fullscreen()
+	_fullscreen_btn.text = "%s: %s" % [
+		LanguageManager.t("settings.fullscreen"),
+		LanguageManager.t("settings.on" if on else "settings.off"),
+	]
+
+
+func _on_fullscreen_pressed() -> void:
+	SfxManager.play_ui_click()
+	SaveManager.toggle_fullscreen()
+	_refresh_fullscreen_label()
+
+
+func _on_controls() -> void:
+	SfxManager.play_ui_click()
+	_refresh_controls_labels()
+	_controls_panel.visible = true
+	settings_panel.visible = false
+
+
+func is_controls_open() -> bool:
+	return _controls_panel != null and _controls_panel.visible
+
+
+func is_fullscreen_button_present() -> bool:
+	return _fullscreen_btn != null
+
+
+func _refresh_controls_labels() -> void:
+	if _controls_panel == null:
+		return
+	var title_l := _controls_panel.get_node_or_null("VBox/Title") as Label
+	# Structure: Panel > VBox (first child)
+	var cv := _controls_panel.get_child(0) as VBoxContainer
+	if cv == null:
+		return
+	(cv.get_child(0) as Label).text = LanguageManager.t("controls.title")
+	(cv.get_child(2) as Button).text = LanguageManager.t("menu.back")
+	var scroll := cv.get_child(1) as ScrollContainer
+	var list := scroll.get_child(0) as VBoxContainer
+	for c in list.get_children():
+		c.queue_free()
+	var rows := [
+		["controls.move_up", "W / ↑", "LEFT STICK / DPAD"],
+		["controls.move_down", "S / ↓", "LEFT STICK / DPAD"],
+		["controls.move_left", "A / ←", "LEFT STICK / DPAD"],
+		["controls.move_right", "D / →", "LEFT STICK / DPAD"],
+		["controls.plasma", "J", "X"],
+		["controls.flash", "K", "Y"],
+		["controls.freeze", "L", "SELECT / BACK"],
+		["controls.buster", "I", "R3"],
+		["controls.gear", "[ ] / WHEEL", "L1 / R1"],
+		["controls.pause", "ESC", "START / B"],
+		["controls.confirm", "ENTER / SPACE", "A / CROSS"],
+	]
+	for row in rows:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		var action := Label.new()
+		action.text = LanguageManager.t(str(row[0]))
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
+		h.add_child(action)
+		var kb := Label.new()
+		kb.text = str(row[1])
+		kb.custom_minimum_size = Vector2(150, 0)
+		kb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		kb.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0))
+		h.add_child(kb)
+		var pad := Label.new()
+		pad.text = str(row[2])
+		pad.custom_minimum_size = Vector2(160, 0)
+		pad.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pad.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
+		h.add_child(pad)
+		list.add_child(h)
+	var note := Label.new()
+	note.text = LanguageManager.t("controls.note")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_color_override("font_color", Color(0.5, 0.55, 0.6))
+	note.add_theme_font_size_override("font_size", 12)
+	list.add_child(note)
 
 
 func _on_reset_pressed() -> void:

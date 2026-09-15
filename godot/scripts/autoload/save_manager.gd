@@ -9,6 +9,7 @@ var settings := {
 	"sfx_volume": 80,
 	"language": "zh",
 	"last_gear": 3,
+	"fullscreen": false,
 }
 
 var starmap_unlocked: Dictionary = {
@@ -37,6 +38,7 @@ var tutorials := {
 func _ready() -> void:
 	load_save()
 	_apply_audio()
+	apply_fullscreen()
 
 
 func load_save() -> void:
@@ -128,6 +130,29 @@ func set_volume(kind: String, value: float) -> void:
 			return
 	_apply_audio()
 	save()
+
+
+func is_fullscreen() -> bool:
+	return bool(settings.get("fullscreen", false))
+
+
+func set_fullscreen(enabled: bool) -> void:
+	settings["fullscreen"] = enabled
+	apply_fullscreen()
+	save()
+
+
+func apply_fullscreen() -> void:
+	## Headless / dummy display: still update preference; mode change is best-effort.
+	if bool(settings.get("fullscreen", false)):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func toggle_fullscreen() -> bool:
+	set_fullscreen(not is_fullscreen())
+	return is_fullscreen()
 
 
 func get_track_score(track_id: String) -> Dictionary:

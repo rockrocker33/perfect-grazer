@@ -16,6 +16,7 @@ SaveManager="*res://scripts/autoload/save_manager.gd"
 LanguageManager="*res://scripts/autoload/language_manager.gd"
 MusicController="*res://scripts/audio/music_controller.gd"
 SfxManager="*res://scripts/autoload/sfx_manager.gd"
+InputSetup="*res://scripts/autoload/input_setup.gd"
 
 [audio]
 

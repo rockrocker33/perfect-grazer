@@ -1697,6 +1697,61 @@ func _run() -> void:
 		return
 	print("[smoke] music import/carousel/BPM OK bpm=", bpm_click, " tracks=", before_n)
 
+	# Controls UI + fullscreen preference + gamepad InputMap bindings.
+	var input_setup: Node = get_root().get_node_or_null("InputSetup")
+	if input_setup == null:
+		printerr("[smoke] InputSetup autoload missing")
+		quit(1)
+		return
+	if not bool(input_setup.call("action_has_joypad", "move_up")):
+		printerr("[smoke] move_up missing gamepad binding")
+		quit(1)
+		return
+	if not bool(input_setup.call("action_has_joypad", "skill_plasma")):
+		printerr("[smoke] skill_plasma missing gamepad binding")
+		quit(1)
+		return
+	if not bool(input_setup.call("action_has_joypad", "gear_up")):
+		printerr("[smoke] gear_up missing gamepad binding")
+		quit(1)
+		return
+	var sm_fs: Node = get_root().get_node("SaveManager")
+	sm_fs.call("set_fullscreen", false)
+	if bool(sm_fs.call("is_fullscreen")):
+		printerr("[smoke] fullscreen should be false")
+		quit(1)
+		return
+	sm_fs.call("set_fullscreen", true)
+	if not bool(sm_fs.call("is_fullscreen")):
+		printerr("[smoke] fullscreen should be true after set")
+		quit(1)
+		return
+	# Persist across preference read.
+	if not bool(sm_fs.get("settings").get("fullscreen", false)):
+		printerr("[smoke] fullscreen not persisted in settings")
+		quit(1)
+		return
+	sm_fs.call("set_fullscreen", false)
+	var err_mm := change_scene_to_file("res://scenes/main_menu.tscn")
+	if err_mm != OK:
+		printerr("[smoke] main menu load failed for controls")
+		quit(1)
+		return
+	for _mm in 10:
+		await process_frame
+	var menu := current_scene
+	if menu == null or not bool(menu.call("is_fullscreen_button_present")):
+		printerr("[smoke] fullscreen button missing on main menu")
+		quit(1)
+		return
+	menu.call("_on_controls")
+	await process_frame
+	if not bool(menu.call("is_controls_open")):
+		printerr("[smoke] controls panel did not open")
+		quit(1)
+		return
+	print("[smoke] controls/fullscreen/gamepad OK")
+
 	# Reset progress wipes achievements / scores / tutorials / level configs, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

@@ -32,7 +32,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 
 ## Todo — medium
 
-- [ ] Controls UI, fullscreen toggle, gamepad binds
+- [x] Controls UI, fullscreen toggle, gamepad binds
 - [ ] Overload suck-in particles, richer buster juice
 - [ ] Ship visual scale tied to hitbox upgrades
 - [ ] Focus-loss pause, main-menu quit confirm
