@@ -30,7 +30,6 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 
 ## Todo — medium
 
-- [ ] Star-map visual graph (edges, icons, pan/zoom) + fuller catalog
 - [ ] Music import, carousel UI, auto BPM
 - [ ] Controls UI, fullscreen toggle, gamepad binds
 - [ ] Overload suck-in particles, richer buster juice

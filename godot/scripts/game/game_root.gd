@@ -903,6 +903,7 @@ func _convert_flash_bullets() -> void:
 
 func _spawn_flash_meteors(cleared: Array[Vector2], base_angle: float) -> void:
 	var score := StatsHelper.get_graze_score() * StatsHelper.get_flash_meteor_multiplier()
+	score *= StatsHelper.get_flash_combo_score_mult()
 	var per_bullet := mini(10, StatsHelper.get_flash_meteor_count(_flash_combo))
 	for pos in cleared:
 		for j in per_bullet:

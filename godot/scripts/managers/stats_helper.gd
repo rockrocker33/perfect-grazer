@@ -238,6 +238,13 @@ static func get_flash_meteor_multiplier() -> float:
 	return multi
 
 
+static func get_flash_combo_score_mult() -> float:
+	## Phaser flash_score_1/2: +2% combo meteor score per level.
+	var bonus := float(lvl("flash_score")) * 0.02
+	bonus += float(lvl("flash_score_2")) * 0.02
+	return 1.0 + bonus
+
+
 static func is_beat_flash_unlocked() -> bool:
 	return unlocked("unlock_beat_flash")
 

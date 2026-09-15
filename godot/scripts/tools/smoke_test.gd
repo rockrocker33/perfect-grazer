@@ -1321,6 +1321,42 @@ func _run() -> void:
 		return
 	print("[smoke] star map confirm upgrade OK spent=", blue_before - blue_after)
 
+	# Star-map visual graph: edges + pan/zoom + flash_score catalog nodes.
+	var edge_n: int = int(smap2.call("get_edge_count"))
+	if edge_n < 40:
+		printerr("[smoke] expected many star-map edges got ", edge_n)
+		quit(1)
+		return
+	var cat_edges: Array = StarMapCatalog.edges()
+	if cat_edges.size() != edge_n:
+		printerr("[smoke] edge draw count mismatch catalog=", cat_edges.size(), " drawn=", edge_n)
+		quit(1)
+		return
+	if StarMapCatalog.by_id("flash_score").is_empty() or StarMapCatalog.by_id("flash_score_2").is_empty():
+		printerr("[smoke] flash_score catalog nodes missing")
+		quit(1)
+		return
+	if StarMapCatalog.branch_of("plasma_unlock") != "offense":
+		printerr("[smoke] plasma branch expected offense")
+		quit(1)
+		return
+	var zoom0: float = float(smap2.call("get_zoom"))
+	var pos0: Vector2 = smap2.call("get_world_position")
+	smap2.call("pan_by", Vector2(80, -40))
+	var pos1: Vector2 = smap2.call("get_world_position")
+	if pos1.distance_to(pos0) < 10.0:
+		printerr("[smoke] star-map pan did not move world")
+		quit(1)
+		return
+	smap2.call("zoom_by", 1.25)
+	var zoom1: float = float(smap2.call("get_zoom"))
+	if zoom1 <= zoom0 + 0.05:
+		printerr("[smoke] star-map zoom did not increase ", zoom0, " -> ", zoom1)
+		quit(1)
+		return
+	smap2.call("zoom_by", 0.5)
+	print("[smoke] star map visual graph OK edges=", edge_n, " zoom=", zoom1)
+
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
 	sm.call("unlock_node", "plasma_duration", 0)

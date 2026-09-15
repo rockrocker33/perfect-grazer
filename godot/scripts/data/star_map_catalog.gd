@@ -1,6 +1,71 @@
 class_name StarMapCatalog
 extends RefCounted
 ## Compact star-map node catalog for the Godot port.
+## Multi-level Phaser chains are collapsed into max>1 nodes (StatsHelper IDs).
+
+
+static func branch_of(id: String) -> String:
+	if id == "Grazer" or id.begins_with("graze") or id.begins_with("size_") \
+			or id.begins_with("score_") or id.begins_with("time_") or id.begins_with("thunder"):
+		return "utility"
+	if id.begins_with("heat") or id.begins_with("freeze") or id.begins_with("ice_") \
+			or id == "unlock_ice_fire":
+		return "defense"
+	if id.begins_with("plasma") or id.begins_with("flash") or id.begins_with("meteor") \
+			or id == "unlock_beat_flash" or id.begins_with("burst"):
+		return "offense"
+	if id.begins_with("overload") or id.begins_with("energy") or id.begins_with("unlock_gear"):
+		return "special"
+	return "core"
+
+
+static func branch_color(branch: String) -> Color:
+	match branch:
+		"offense":
+			return Color(1.0, 0.30, 0.30)
+		"defense":
+			return Color(0.30, 0.95, 0.40)
+		"utility":
+			return Color(1.0, 0.92, 0.25)
+		"special":
+			return Color(1.0, 0.35, 0.95)
+		_:
+			return Color(0.25, 0.95, 1.0)
+
+
+static func icon_glyph(id: String) -> String:
+	## Geometric markers (no emoji) for branch/system identity.
+	if id == "data_extractor" or id.begins_with("data_") or id.begins_with("extraction"):
+		return "⬡"
+	if id == "Grazer" or id.begins_with("graze"):
+		return "◇"
+	if id.begins_with("heat"):
+		return "△"
+	if id.begins_with("plasma"):
+		return "◎"
+	if id.begins_with("flash") or id.begins_with("meteor") or id == "unlock_beat_flash":
+		return "»"
+	if id.begins_with("freeze") or id.begins_with("ice_") or id == "unlock_ice_fire":
+		return "+"
+	if id.begins_with("overload") or id.begins_with("energy"):
+		return "!"
+	if id.begins_with("unlock_gear"):
+		return "▣"
+	if id.begins_with("thunder") or id.begins_with("time_"):
+		return "^"
+	if id.begins_with("score_") or id.begins_with("size_"):
+		return "*"
+	return "●"
+
+
+static func edges() -> Array[Dictionary]:
+	## Derived from node `req` lists (from -> to).
+	var out: Array[Dictionary] = []
+	for n in nodes():
+		var to_id := str(n.get("id", ""))
+		for r in n.get("req", []):
+			out.append({"from": str(r), "to": to_id})
+	return out
 
 
 static func nodes() -> Array[Dictionary]:
@@ -57,6 +122,8 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "flash_discount_1", "label": "Combo Discount I", "cost": 110, "currency": "yellow", "x": 0.18, "y": 0.64, "max": 5, "req": ["unlock_beat_flash"], "desc": "+0.5% cost cut / combo / level"},
 		{"id": "flash_discount_2", "label": "Combo Discount II", "cost": 150, "currency": "red", "x": 0.12, "y": 0.58, "max": 5, "req": ["flash_discount_1"], "desc": "+0.5% cost cut / combo / level"},
 		{"id": "flash_safety", "label": "Flash Safety", "cost": 130, "currency": "red", "x": 0.16, "y": 0.54, "max": 5, "req": ["unlock_beat_flash"], "desc": "Open combo window +0.1s early / level"},
+		{"id": "flash_score", "label": "Flash Score I", "cost": 50, "currency": "blue", "x": 0.28, "y": 0.68, "max": 5, "req": ["unlock_beat_flash"], "desc": "+2% flash combo meteor score / level"},
+		{"id": "flash_score_2", "label": "Flash Score II", "cost": 250, "currency": "blue", "x": 0.24, "y": 0.62, "max": 4, "req": ["flash_score"], "desc": "+2% flash combo meteor score / level"},
 		{"id": "meteor_shower_1", "label": "Meteor Shower I", "cost": 130, "currency": "red", "x": 0.08, "y": 0.80, "max": 5, "req": ["flash_meteor"], "desc": "Chance for 3 meteors per clear"},
 		{"id": "meteor_shower_2", "label": "Meteor Shower II", "cost": 170, "currency": "red", "x": 0.04, "y": 0.86, "max": 5, "req": ["meteor_shower_1"], "desc": "Chance for 4 meteors per clear"},
 
