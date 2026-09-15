@@ -44,6 +44,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement SCORE CONVERSION chrome + RETRY/ABORT / SPEND RESOURCES labels
 - [x] Boss clear condense → delayed shatter + massive shatter SFX (Phaser boss:condense/shattered)
 - [x] Boss shatter radial streaks + shockwave + clear white flash (Phaser clear cinematic)
+- [x] Clear hyper-dash (face → wind-up → cyan dash) + time-glitch SFX before condense
 
 ## Todo — high impact
 

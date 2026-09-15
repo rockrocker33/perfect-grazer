@@ -279,7 +279,7 @@ func _run() -> void:
 		quit(1)
 		return
 
-	# Level clear cinematic: condense → shatter → settlement (Phaser boss:condense/shattered).
+	# Level clear cinematic: hyper-dash → condense → shatter (Phaser non-discharge path).
 	pool.call("fire", 100.0, 100.0, 90.0, 200.0, Color.WHITE)
 	var bw_clear = root.get("_boss_widget")
 	if bw_clear:
@@ -289,6 +289,9 @@ func _run() -> void:
 		bw_clear.call("set_clear_progress", 3000.0, 3000.0)
 	root.set("_game_over", false)
 	root.set("_level_clearing", false)
+	player.visible = true
+	player.global_position = Vector2(640, 500)
+	var clear_start_pos: Vector2 = player.global_position
 	root.call("_on_clear")
 	if not bool(root.get("_level_clearing")):
 		printerr("[smoke] level clear did not start")
@@ -296,16 +299,37 @@ func _run() -> void:
 		return
 	await process_frame
 	await process_frame
-	if bw_clear == null or not bool(bw_clear.call("is_condensing")):
-		printerr("[smoke] level clear should condense boss first got shattered=", bw_clear.get("_shattered") if bw_clear else null)
+	# Hyper-dash runs before condense — should not shatter/condense instantly.
+	if bool(bw_clear.call("is_condensing")):
+		printerr("[smoke] boss condensed before hyper-dash")
 		quit(1)
 		return
 	if bool(bw_clear.get("_shattered")):
-		printerr("[smoke] boss shattered before condense delay")
+		printerr("[smoke] boss shattered before hyper-dash")
 		quit(1)
 		return
-	# Wall-clock wait: condense delay (1.0s) + bg tweens (~0.8s) + flash (~0.35s).
-	var clear_deadline: int = Time.get_ticks_msec() + 5000
+	if not bool(root.get("_clear_hyper_dashing")) and not bool(player.visible):
+		# dash flag may flip after wind-up; player should still be visible early
+		pass
+	# Wait until condense starts (after dash).
+	var condense_deadline: int = Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < condense_deadline and not bool(bw_clear.call("is_condensing")):
+		await process_frame
+	if not bool(bw_clear.call("is_condensing")):
+		printerr("[smoke] level clear never reached condense after hyper-dash")
+		quit(1)
+		return
+	if bool(player.visible):
+		printerr("[smoke] player should hide after hyper-dash")
+		quit(1)
+		return
+	if clear_start_pos.distance_to(player.global_position) < 80.0:
+		printerr("[smoke] player did not dash toward boss ", player.global_position)
+		quit(1)
+		return
+	print("[smoke] clear hyper-dash OK pos=", player.global_position)
+	# Wall-clock wait through shatter + flash → settlement.
+	var clear_deadline: int = Time.get_ticks_msec() + 6000
 	while Time.get_ticks_msec() < clear_deadline and bool(root.get("_level_clearing")):
 		await process_frame
 	if bool(root.get("_level_clearing")):
@@ -341,7 +365,7 @@ func _run() -> void:
 		printerr("[smoke] level clear should end the run")
 		quit(1)
 		return
-	print("[smoke] level clear OK condense→shatter")
+	print("[smoke] level clear OK hyper-dash→condense→shatter")
 	var sett = root.get("_settlement")
 	if sett == null or not bool(sett.visible):
 		printerr("[smoke] settlement panel not shown after clear")
@@ -1720,7 +1744,7 @@ func _run() -> void:
 		printerr("[smoke] power_up sfx not counted")
 		quit(1)
 		return
-	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter"]:
+	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter", &"time_glitch"]:
 		if not bool(sfx.call("has_stream", sid)):
 			printerr("[smoke] missing layered stream ", sid)
 			quit(1)

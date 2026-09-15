@@ -63,6 +63,9 @@ var _waiting_for_start := false
 var _combat_hud: CombatHud
 var _boss_widget: BossWidget
 var _clear_flash: ColorRect
+var _clear_dash_beam: Line2D
+var _clear_dash_from := Vector2.ZERO
+var _clear_hyper_dashing := false
 
 
 func _ready() -> void:
@@ -459,13 +462,7 @@ func _on_clear() -> void:
 	if _level_clearing or _game_over:
 		return
 	_level_clearing = true
-	# Phaser: boss:condense first, then delayed boss:shattered (0.4s discharge / 1.0s normal).
-	var shatter_delay := 1.0
-	if _buster != null and _buster.is_active():
-		shatter_delay = 0.4
-	if _boss_widget:
-		_boss_widget.set_clear_progress(heat.score, heat.clear_score)
-		_boss_widget.play_condense()
+	_clear_hyper_dashing = false
 	player.is_disabled = true
 	bullet_pool.freeze_all(true, 0.0)
 	laser_pool.clear_all()
@@ -473,31 +470,133 @@ func _on_clear() -> void:
 	laser_pool.set_invulnerable(true)
 	_safety = maxf(_safety, 3.0)
 	_clear_bg_mult = 1.0
+	# Phaser STAGE 1: stop music + time glitch, snap gear toward max.
+	MusicController.pause_music(true)
+	SfxManager.play_time_glitch()
+	_set_gear(5, false)
 	if _clear_banner:
 		_clear_banner.visible = true
 		_clear_banner.modulate.a = 1.0
-		_clear_banner.text = "LEVEL CLEAR"
+		_clear_banner.text = LanguageManager.t("settlement.clear")
+	if _boss_widget:
+		_boss_widget.set_clear_progress(heat.score, heat.clear_score)
+	# Phaser: discharge (buster) skips hyper-dash; normal clear dashes first.
+	if _buster != null and _buster.is_active():
+		_start_clear_condense_shatter(0.4)
+	else:
+		_start_clear_hyper_dash()
+
+
+func _start_clear_condense_shatter(shatter_delay: float) -> void:
+	if _boss_widget:
+		_boss_widget.play_condense()
 	var tw := create_tween()
 	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw.tween_interval(shatter_delay)
 	tw.tween_callback(_play_boss_shatter)
 	tw.tween_property(self, "_clear_bg_mult", 6.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(func():
-		bullet_pool.clear_all()
-		orb_pool.clear_all()
-		graze_sparks.clear_all()
-		flash_meteors.clear_all()
-		survival_bolts.clear_all()
-		if hit_sparks:
-			hit_sparks.clear_all()
-	)
+	tw.tween_callback(_clear_combat_fx)
 	tw.tween_property(self, "_clear_bg_mult", 0.2, 0.35).set_ease(Tween.EASE_OUT)
 	if _clear_banner:
 		tw.parallel().tween_property(_clear_banner, "modulate:a", 0.0, 0.35)
-	# Phaser: delayed white flash so shatter is visible, then settlement.
 	tw.tween_callback(_play_clear_flash)
 	tw.tween_interval(0.35)
 	tw.tween_callback(_finish_level_clear)
+
+
+func _start_clear_hyper_dash() -> void:
+	## Phaser non-discharge clear: face boss → wind-up → cyan dash → condense → shatter.
+	_clear_hyper_dashing = true
+	var from := player.global_position
+	var to_boss := boss.global_position
+	var angle := from.angle_to_point(to_boss)
+	var target_rot := angle + PI * 0.5
+	var windup := from - Vector2(cos(angle), sin(angle)) * 60.0
+	_clear_dash_from = windup
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(0.45)
+	tw.tween_property(player, "rotation", target_rot, 0.2)
+	tw.tween_callback(func():
+		_ensure_clear_dash_beam()
+	)
+	tw.set_parallel(true)
+	tw.tween_property(player, "global_position", windup, 0.75).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "_clear_bg_mult", 5.0, 0.75).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	tw.set_parallel(false)
+	tw.tween_callback(func():
+		SfxManager.play_flash()
+		if skill_vfx:
+			skill_vfx.play_flash_dash(windup, to_boss, false)
+		_ensure_clear_dash_beam()
+		if _clear_dash_beam:
+			_clear_dash_beam.visible = true
+			_clear_dash_beam.modulate.a = 1.0
+			_clear_dash_beam.points = PackedVector2Array([windup, windup])
+	)
+	tw.tween_property(player, "global_position", to_boss, 0.15).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_method(func(t: float): _sync_clear_dash_beam(windup, t), 0.0, 1.0, 0.15)
+	tw.tween_callback(func():
+		player.visible = false
+		_fade_clear_dash_beam()
+		_clear_hyper_dashing = false
+	)
+	tw.tween_property(self, "_clear_bg_mult", 0.1, 0.55).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func():
+		if _boss_widget:
+			_boss_widget.play_condense()
+	)
+	tw.tween_interval(1.0)
+	tw.tween_callback(_play_boss_shatter)
+	tw.tween_callback(_clear_combat_fx)
+	if _clear_banner:
+		tw.parallel().tween_property(_clear_banner, "modulate:a", 0.0, 0.35)
+	tw.tween_interval(0.55)
+	tw.tween_callback(_play_clear_flash)
+	tw.tween_interval(0.35)
+	tw.tween_callback(_finish_level_clear)
+
+
+func _clear_combat_fx() -> void:
+	bullet_pool.clear_all()
+	orb_pool.clear_all()
+	graze_sparks.clear_all()
+	flash_meteors.clear_all()
+	survival_bolts.clear_all()
+	if hit_sparks:
+		hit_sparks.clear_all()
+
+
+func _ensure_clear_dash_beam() -> void:
+	if _clear_dash_beam != null and is_instance_valid(_clear_dash_beam):
+		return
+	_clear_dash_beam = Line2D.new()
+	_clear_dash_beam.width = 10.0
+	_clear_dash_beam.default_color = Color(0.0, 1.0, 1.0, 0.85)
+	_clear_dash_beam.z_index = 99
+	_clear_dash_beam.antialiased = true
+	add_child(_clear_dash_beam)
+
+
+func _sync_clear_dash_beam(from: Vector2, _t: float) -> void:
+	if _clear_dash_beam == null or not is_instance_valid(_clear_dash_beam):
+		return
+	_clear_dash_beam.points = PackedVector2Array([from, player.global_position])
+
+
+func _fade_clear_dash_beam() -> void:
+	if _clear_dash_beam == null or not is_instance_valid(_clear_dash_beam):
+		return
+	var beam := _clear_dash_beam
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(beam, "modulate:a", 0.0, 0.12)
+	tw.tween_callback(func():
+		if is_instance_valid(beam):
+			beam.queue_free()
+		if _clear_dash_beam == beam:
+			_clear_dash_beam = null
+	)
 
 
 func _play_boss_shatter() -> void:
@@ -527,6 +626,7 @@ func _play_clear_flash() -> void:
 func _finish_level_clear() -> void:
 	_clear_bg_mult = 1.0
 	_level_clearing = false
+	_clear_hyper_dashing = false
 	if _clear_banner:
 		_clear_banner.visible = false
 	# Phaser ends the run at settlement after the clear cinematic.

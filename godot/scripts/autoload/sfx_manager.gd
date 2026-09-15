@@ -69,6 +69,11 @@ func play_flash() -> void:
 	play(&"flash", 1.0, -2.5)
 
 
+func play_time_glitch() -> void:
+	## Phaser playTimeGlitchSound — clear cinematic time freeze.
+	play(&"time_glitch", 1.0, -2.0)
+
+
 func play_freeze_start() -> void:
 	play(&"freeze_start", 1.0, -5.0)
 
@@ -170,6 +175,13 @@ func _build_library() -> void:
 		{"stream": _sweep(80.0, 1400.0, 0.26, 0.65, &"saw"), "delay": 0.0},
 		{"stream": _sweep(200.0, 6000.0, 0.22, 0.30, &"sine"), "delay": 0.02},
 		{"stream": _noise_burst(0.12, 0.35, 4500.0, true), "delay": 0.04},
+	])
+	# Time glitch: pink-noise crush + zap (Phaser clear freeze).
+	_streams[&"time_glitch"] = _mix_at([
+		{"stream": _noise_burst(0.35, 0.55, 1800.0, false), "delay": 0.0},
+		{"stream": _tone(1046.5, 0.04, 0.35, 0.001, 0.03, &"square"), "delay": 0.10},
+		{"stream": _tone(523.25, 0.03, 0.28, 0.001, 0.025, &"square"), "delay": 0.15},
+		{"stream": _sweep(2400.0, 180.0, 0.22, 0.25, &"saw"), "delay": 0.05},
 	])
 	# Freeze start: long filtered noise + falling sine.
 	_streams[&"freeze_start"] = _mix_at([
