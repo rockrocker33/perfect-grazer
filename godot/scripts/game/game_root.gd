@@ -429,6 +429,7 @@ func _show_settlement(cleared: bool) -> void:
 		}
 	else:
 		data["cleared"] = cleared or bool(data.get("cleared", false))
+	GameState.stash_settlement(data)
 	if _settlement:
 		_settlement.show_result(data)
 
@@ -527,7 +528,41 @@ func _setup_start_overlay() -> void:
 	_start_overlay.started.connect(_on_run_started)
 
 
+func _try_resume_settlement() -> bool:
+	## Phaser: closing star-map after Upgrade restores SETTLEMENT mode with lastSettlementResult.
+	var data := GameState.consume_settlement_return()
+	if data.is_empty():
+		return false
+	_game_over = true
+	_currency_granted = true
+	_waiting_for_start = false
+	GameState.is_paused = false
+	if player:
+		player.is_disabled = true
+	if bullet_pool:
+		bullet_pool.set_invulnerable(true)
+		bullet_pool.clear_all()
+	if laser_pool:
+		laser_pool.set_invulnerable(true)
+		laser_pool.clear_all()
+	if _start_overlay and _start_overlay.has_method("hide_overlay"):
+		_start_overlay.hide_overlay()
+	elif _start_overlay:
+		_start_overlay.visible = false
+	if _tutorial and _tutorial.has_method("hide_overlay"):
+		_tutorial.hide_overlay()
+	MusicController.pause_music(true)
+	game_over_layer.visible = true
+	if _settlement:
+		_settlement.show_result(data)
+		if _settlement.has_method("skip_animation"):
+			_settlement.skip_animation()
+	return true
+
+
 func _boot_start_flow() -> void:
+	if _try_resume_settlement():
+		return
 	if _game_over:
 		return
 	if not SaveManager.is_tutorial_seen("introSeen"):
@@ -1399,6 +1434,7 @@ func _on_next_track(track_id: String) -> void:
 
 func _on_settlement_upgrade() -> void:
 	GameState.is_paused = false
+	GameState.begin_settlement_upgrade()
 	MusicController.stop()
 	get_tree().change_scene_to_file("res://scenes/star_map.tscn")
 

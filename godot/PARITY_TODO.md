@@ -31,6 +31,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Richer Tone.js-parity SFX timbres / settlement tick polish
 - [x] Level editor + procedural audio forge (tools)
 - [x] Menu hover SFX polish
+- [x] Settlement ↔ star-map return (Upgrade → Back restores settlement)
 
 ## Todo — high impact
 
@@ -50,6 +51,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor (clear score / schedule / stages / endless ramp)
 - [x] Procedural generate-music menu (WAV forge → Vinyl import)
 - [x] Menu hover SFX polish everywhere
+- [x] Settlement ↔ star-map return
 
 ## Verify
 

@@ -385,6 +385,7 @@ func _on_music() -> void:
 
 func _on_starmap() -> void:
 	SfxManager.play_ui_click()
+	GameState.clear_settlement_return()
 	get_tree().change_scene_to_file("res://scenes/star_map.tscn")
 
 

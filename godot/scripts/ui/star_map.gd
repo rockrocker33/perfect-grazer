@@ -546,4 +546,8 @@ func _after_unlock(node_id: String, first_unlock: bool) -> void:
 
 func _on_back() -> void:
 	SfxManager.play_ui_click()
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	if GameState.return_to_settlement and not GameState.last_settlement.is_empty():
+		get_tree().change_scene_to_file("res://scenes/game.tscn")
+	else:
+		GameState.clear_settlement_return()
+		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
