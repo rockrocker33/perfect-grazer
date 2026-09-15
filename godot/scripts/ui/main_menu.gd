@@ -35,6 +35,9 @@ func _ready() -> void:
 	_refresh()
 	LanguageManager.language_changed.connect(func(_l): _refresh())
 	settings_panel.visible = false
+	# Phaser MainMenu has no separate Music row — START MISSION opens vinyl select.
+	if music_btn:
+		music_btn.visible = false
 	_build_volume_controls()
 	_build_display_and_controls()
 	_build_achievements_panel()
@@ -491,13 +494,13 @@ func _on_achievements() -> void:
 
 
 func _on_start() -> void:
+	## Phaser App handleStartGame → MUSIC_SELECT (vinyl), then play enters combat.
 	SfxManager.play_ui_click()
-	if MusicController.current_track_id == "":
-		MusicController.play_track("neon_space")
-	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	get_tree().change_scene_to_file("res://scenes/music_select.tscn")
 
 
 func _on_music() -> void:
+	## Kept as alias for tools / tests; button is hidden on the main menu.
 	SfxManager.play_ui_click()
 	get_tree().change_scene_to_file("res://scenes/music_select.tscn")
 

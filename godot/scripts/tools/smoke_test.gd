@@ -2796,6 +2796,22 @@ func _run() -> void:
 		return
 	menu_q.call("clear_neon_z_force")
 	print("[smoke] main menu neon Z OK")
+	# Phaser: START MISSION opens Music Select (vinyl), not combat directly.
+	if bool(menu_q.get("music_btn").visible):
+		printerr("[smoke] MUSIC button should be hidden; START MISSION is vinyl entry")
+		quit(1)
+		return
+	menu_q.call("_on_start")
+	var start_dl: int = Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < start_dl:
+		await process_frame
+		if current_scene != null and str(current_scene.scene_file_path).ends_with("music_select.tscn"):
+			break
+	if current_scene == null or not str(current_scene.scene_file_path).ends_with("music_select.tscn"):
+		printerr("[smoke] START MISSION should open music select got=", current_scene.scene_file_path if current_scene else "?")
+		quit(1)
+		return
+	print("[smoke] START MISSION → music select OK")
 
 	# Procedural Audio Forge + Level Editor (Phaser tools parity).
 	var ProcMusic = load("res://scripts/audio/procedural_music.gd")
