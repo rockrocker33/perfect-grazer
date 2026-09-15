@@ -91,9 +91,10 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "thunder_count_1", "label": "Storm Bolts", "cost": 130, "currency": "red", "x": 0.16, "y": 0.16, "max": 5, "req": ["thunderstorm_unlock"], "desc": "+1 storm bolt / level"},
 		{"id": "size_reduction", "label": "Hitbox Cut", "cost": 120, "currency": "yellow", "x": 0.18, "y": 0.55, "max": 3, "req": ["graze_1"], "desc": "-1 hitbox / level"},
 
-		{"id": "heat_1", "label": "Heat Decay I", "cost": 40, "currency": "blue", "x": 0.68, "y": 0.38, "max": 1, "req": ["data_extractor"], "desc": "-1 heat decay"},
+		{"id": "heat_unlock", "label": "HEAT", "cost": 300, "currency": "blue", "x": 0.62, "y": 0.42, "max": 1, "req": ["Grazer"], "desc": "Unlock Heat System"},
+		{"id": "heat_1", "label": "Heat Decay I", "cost": 40, "currency": "blue", "x": 0.68, "y": 0.38, "max": 1, "req": ["heat_unlock"], "desc": "-1 heat decay"},
 		{"id": "heat_decay", "label": "Heat Decay II", "cost": 80, "currency": "blue", "x": 0.80, "y": 0.28, "max": 5, "req": ["heat_1"], "desc": "-1 decay / level"},
-		{"id": "heat_capacity", "label": "Heat Capacity", "cost": 100, "currency": "yellow", "x": 0.82, "y": 0.42, "max": 5, "req": ["heat_1"], "desc": "+100 max heat / level"},
+		{"id": "heat_capacity", "label": "Heat Capacity", "cost": 100, "currency": "yellow", "x": 0.82, "y": 0.42, "max": 8, "req": ["heat_1"], "desc": "+100 max heat / level"},
 		{"id": "heat_multiplier", "label": "Heat Mult", "cost": 120, "currency": "yellow", "x": 0.82, "y": 0.54, "max": 5, "req": ["heat_1"], "desc": "+0.1 mult gain / level"},
 		{"id": "heat_maintain", "label": "Heat Hold", "cost": 90, "currency": "yellow", "x": 0.74, "y": 0.48, "max": 5, "req": ["heat_1"], "desc": "+0.5s maintain / level"},
 
@@ -144,7 +145,7 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "overload_buster", "label": "Overload Buster", "cost": 300, "currency": "red", "x": 0.42, "y": 0.04, "max": 1, "req": ["overload_unlock"], "desc": "Press I at 1000+ heat to fire the mega laser"},
 		{"id": "energy_recovery", "label": "Energy Recovery", "cost": 300, "currency": "yellow", "x": 0.34, "y": 0.04, "max": 5, "req": ["overload_buster"], "desc": "+50 heat after buster / level (max 250)"},
 
-		{"id": "unlock_gear", "label": "Manual Gear", "cost": 300, "currency": "blue", "x": 0.72, "y": 0.62, "max": 1, "req": ["heat_1"], "desc": "Unlock gear shifting (2-3) with [ ] / mouse wheel"},
+		{"id": "unlock_gear", "label": "Manual Gear", "cost": 300, "currency": "blue", "x": 0.72, "y": 0.62, "max": 1, "req": ["heat_unlock"], "desc": "Unlock gear shifting (2-3) with [ ] / mouse wheel"},
 		{"id": "unlock_gear_1", "label": "Low Gear", "cost": 300, "currency": "blue", "x": 0.80, "y": 0.62, "max": 1, "req": ["unlock_gear"], "desc": "Unlock gear 1 (precision)"},
 		{"id": "unlock_gear_4", "label": "High Gear I", "cost": 300, "currency": "yellow", "x": 0.72, "y": 0.72, "max": 1, "req": ["unlock_gear"], "desc": "Unlock gear 4 (speed)"},
 		{"id": "unlock_gear_5", "label": "High Gear II", "cost": 300, "currency": "red", "x": 0.80, "y": 0.72, "max": 1, "req": ["unlock_gear_4"], "desc": "Unlock gear 5 (overdrive)"},

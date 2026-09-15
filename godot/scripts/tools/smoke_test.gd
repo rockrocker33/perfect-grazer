@@ -93,7 +93,8 @@ func _run() -> void:
 
 	# Overload Buster: unlock via autoload node ( -s scripts cannot use autoload globals).
 	var sm: Node = get_root().get_node("SaveManager")
-	sm.unlock_node("heat_capacity")
+	sm.unlock_node("heat_unlock")
+	sm.unlock_node("heat_capacity", 8)
 	sm.unlock_node("overload_unlock")
 	sm.unlock_node("overload_buster")
 	var heat: Object = root.get("heat")
@@ -558,7 +559,8 @@ func _run() -> void:
 		return
 
 	# Overload READY / FIRE banner + screen shake.
-	sm.unlock_node("heat_capacity")
+	sm.unlock_node("heat_unlock")
+	sm.unlock_node("heat_capacity", 8)
 	sm.unlock_node("overload_unlock")
 	sm.unlock_node("overload_buster")
 	root.set("_game_over", false)
@@ -917,17 +919,40 @@ func _run() -> void:
 		return
 	grazer_nodes = sm.get("starmap_unlocked")
 	grazer_nodes["Grazer"] = 1
+	# Buster smoke unlocked heat earlier — re-lock to assert Phaser maxHeat gate.
+	grazer_nodes["heat_unlock"] = 0
 	sm.set("starmap_unlocked", grazer_nodes)
 	player.set("graze_radius", 30.0)
 	pool.call("bind_player", player, player.get("hit_radius"), 30.0)
 	root.set("_last_graze_spark_ms", 0)
 	root.set("_last_graze_vfx_ms", 0)
+	# Graze sparks work without heat; heat gain needs heat_unlock (Phaser addHeat maxHeat gate).
+	heat.call("set_heat", 0.0)
+	var heat_before_graze: float = float(heat.get("heat"))
+	root.call("_on_graze", player.global_position)
+	await process_frame
+	if int(sparks.call("get_active_count")) <= sparks_locked:
+		printerr("[smoke] unlocked Grazer did not spawn sparks")
+		quit(1)
+		return
+	if absf(float(heat.get("heat")) - heat_before_graze) > 0.01:
+		printerr("[smoke] graze granted heat while heat_unlock locked got=", heat.get("heat"))
+		quit(1)
+		return
+	grazer_nodes = sm.get("starmap_unlocked")
+	grazer_nodes["heat_unlock"] = 1
+	sm.set("starmap_unlocked", grazer_nodes)
 	heat.call("set_heat", 100.0)
 	var heat_unlocked: float = float(heat.get("heat"))
+	if heat_unlocked < 99.0:
+		printerr("[smoke] heat_unlock should allow set_heat base max got=", heat_unlocked, " max=", heat.call("get_max_heat"))
+		quit(1)
+		return
+	root.set("_last_graze_spark_ms", 0)
 	root.call("_on_graze", player.global_position)
 	await process_frame
 	if float(heat.get("heat")) <= heat_unlocked:
-		printerr("[smoke] unlocked Grazer did not grant heat ", heat.get("heat"))
+		printerr("[smoke] unlocked Grazer+heat did not grant heat ", heat.get("heat"))
 		quit(1)
 		return
 	print("[smoke] Grazer unlock gate OK")
@@ -1285,6 +1310,8 @@ func _run() -> void:
 	# Ensure extractor req is met and tutorials won't block.
 	unlocked_heat = sm.get("starmap_unlocked")
 	unlocked_heat["data_extractor"] = 1
+	unlocked_heat["Grazer"] = 1
+	unlocked_heat["heat_unlock"] = 1
 	sm.set("starmap_unlocked", unlocked_heat)
 	var tuts_c: Dictionary = sm.get("tutorials")
 	tuts_c["dataIntroSeen"] = true
@@ -1436,7 +1463,8 @@ func _run() -> void:
 		return
 	print("[smoke] plasma duration OK dur=", p_dur, " rem=", p_rem)
 
-	sm.call("unlock_node", "heat_capacity")
+	sm.call("unlock_node", "heat_unlock")
+	sm.call("unlock_node", "heat_capacity", 8)
 	sm.call("unlock_node", "overload_unlock")
 	sm.call("unlock_node", "overload_buster")
 	sm.call("unlock_node", "energy_recovery", 3)
@@ -1824,7 +1852,8 @@ func _run() -> void:
 		printerr("[smoke] size_reduction hitbox expected 1.0")
 		quit(1)
 		return
-	sm_vfx.call("unlock_node", "heat_capacity")
+	sm_vfx.call("unlock_node", "heat_unlock")
+	sm_vfx.call("unlock_node", "heat_capacity", 8)
 	sm_vfx.call("unlock_node", "overload_unlock")
 	sm_vfx.call("unlock_node", "overload_buster")
 	var heat_vfx = root_vfx.get("heat")
@@ -2085,6 +2114,57 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] star-map node i18n OK")
+
+	# Heat unlock / capacity progression (Phaser isHeatUnlocked / getMaxHeat).
+	var sm_heat: Node = get_root().get_node("SaveManager")
+	var unlocked_hu: Dictionary = sm_heat.get("starmap_unlocked")
+	unlocked_hu["heat_unlock"] = 0
+	unlocked_hu["heat_capacity"] = 0
+	unlocked_hu["overload_unlock"] = 0
+	sm_heat.set("starmap_unlocked", unlocked_hu)
+	# Probe HeatManager via game scene (-s cannot reference StatsHelper class).
+	var err_heat := change_scene_to_file("res://scenes/game.tscn")
+	if err_heat != OK:
+		printerr("[smoke] game scene for heat unlock failed")
+		quit(1)
+		return
+	for _hh in 8:
+		await process_frame
+	var game_heat := current_scene
+	var heat_probe = game_heat.get("heat")
+	heat_probe.call("reset")
+	if float(heat_probe.call("get_max_heat")) > 0.01:
+		printerr("[smoke] heat should be locked max=", heat_probe.call("get_max_heat"))
+		quit(1)
+		return
+	heat_probe.call("add_heat", 50.0)
+	if float(heat_probe.get("heat")) > 0.01:
+		printerr("[smoke] add_heat while locked should no-op got=", heat_probe.get("heat"))
+		quit(1)
+		return
+	unlocked_hu = sm_heat.get("starmap_unlocked")
+	unlocked_hu["heat_unlock"] = 1
+	sm_heat.set("starmap_unlocked", unlocked_hu)
+	heat_probe.call("reset")
+	if absf(float(heat_probe.call("get_max_heat")) - 100.0) > 0.01:
+		printerr("[smoke] heat_unlock base max expect 100 got=", heat_probe.call("get_max_heat"))
+		quit(1)
+		return
+	unlocked_hu = sm_heat.get("starmap_unlocked")
+	unlocked_hu["heat_capacity"] = 8
+	unlocked_hu["overload_unlock"] = 1
+	sm_heat.set("starmap_unlocked", unlocked_hu)
+	heat_probe.call("reset")
+	if absf(float(heat_probe.call("get_max_heat")) - 1000.0) > 0.01:
+		printerr("[smoke] full capacity+overload max expect 1000 got=", heat_probe.call("get_max_heat"))
+		quit(1)
+		return
+	heat_probe.call("set_heat", 1000.0)
+	if float(heat_probe.get("heat")) < 999.0:
+		printerr("[smoke] could not fill to 1000 after unlocks")
+		quit(1)
+		return
+	print("[smoke] heat unlock / capacity OK max=", heat_probe.call("get_max_heat"))
 
 	# Settlement → Star Map → Back restores settlement (Phaser returnToSettlement).
 	var gs_ret: Node = get_root().get_node("GameState")

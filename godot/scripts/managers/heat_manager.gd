@@ -51,6 +51,11 @@ func set_clear_score(value: int) -> void:
 
 
 func add_heat(amount: float) -> void:
+	# Phaser HeatManager.addHeat: refresh max each call; no-op while locked (maxHeat <= 0).
+	_max_heat = StatsHelper.get_max_heat()
+	_overload_at = StatsHelper.get_overload_threshold()
+	if _max_heat <= 0.0:
+		return
 	_last_heat_ms = Time.get_ticks_msec()
 	var eff := amount
 	if heat >= _overload_at:
@@ -60,7 +65,8 @@ func add_heat(amount: float) -> void:
 
 
 func spend_heat(amount: float) -> bool:
-	if heat < amount:
+	_max_heat = StatsHelper.get_max_heat()
+	if _max_heat <= 0.0 or heat < amount:
 		return false
 	heat -= amount
 	_push()
@@ -68,7 +74,9 @@ func spend_heat(amount: float) -> bool:
 
 
 func set_heat(value: float) -> void:
-	heat = clampf(value, 0.0, _max_heat)
+	_max_heat = StatsHelper.get_max_heat()
+	_overload_at = StatsHelper.get_overload_threshold()
+	heat = clampf(value, 0.0, maxf(0.0, _max_heat))
 	_last_heat_ms = Time.get_ticks_msec()
 	_push()
 

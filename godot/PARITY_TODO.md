@@ -33,6 +33,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Menu hover SFX polish
 - [x] Settlement ↔ star-map return (Upgrade → Back restores settlement)
 - [x] Star-map node title/desc localization (en/zh/ja) for all catalog nodes
+- [x] Heat unlock / capacity progression (`heat_unlock`, capacity → max heat)
 
 ## Todo — high impact
 
@@ -47,7 +48,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Matrix-rain starfield
 - [x] Richer Tone.js-parity SFX timbres / settlement tick polish
 - [x] Star-map node title/desc localization (en/zh/ja)
-- [ ] Heat unlock / capacity progression vs Phaser (`heat_unlock`, capacity nodes)
+- [x] Heat unlock / capacity progression vs Phaser (`heat_unlock`, capacity nodes)
 
 ## Todo — low / tools
 

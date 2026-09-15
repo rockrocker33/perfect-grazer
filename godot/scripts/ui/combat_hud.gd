@@ -79,12 +79,16 @@ func flash_survival() -> void:
 
 
 func set_heat(heat: float, max_heat: float) -> void:
-	_max_heat = maxf(100.0, max_heat)
-	_target_heat = clampf(heat, 0.0, _max_heat)
-	if heat <= 0.01:
+	# Phaser: maxHeat 0 while heat system locked — keep HUD at 0 / no overload labels.
+	_max_heat = maxf(0.0, max_heat)
+	_target_heat = clampf(heat, 0.0, _max_heat) if _max_heat > 0.0 else 0.0
+	if _max_heat <= 0.0 or heat <= 0.01:
 		_displayed_heat = 0.0
 		_apply_segments()
-	_heat_value.text = "%d%%" % int(heat)
+	_heat_value.text = "%d%%" % int(heat if _max_heat > 0.0 else 0.0)
+	if _max_heat <= 0.0:
+		_heat_status.text = ""
+		return
 	var overload_at := maxf(100.0, _max_heat - 100.0)
 	if heat >= _max_heat - 0.5:
 		_heat_status.text = LanguageManager.t("hud.overload")

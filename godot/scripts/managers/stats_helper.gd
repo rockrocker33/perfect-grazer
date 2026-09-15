@@ -54,13 +54,18 @@ static func get_heat_maintain_sec() -> float:
 	return 1.0 + float(lvl("heat_maintain")) * 0.5
 
 
+static func is_heat_unlocked() -> bool:
+	## Phaser StatsHelper.isHeatUnlocked — star-map node id "heat_unlock".
+	return unlocked("heat_unlock")
+
+
 static func get_max_heat() -> float:
-	if not unlocked("heat_1") and not unlocked("heat_capacity") and not unlocked("overload_unlock"):
-		# Heat system available from the start in Godot MVP (matches playable Phaser defaults).
-		pass
-	var mx := 1000.0
+	## Phaser StatsHelper.getMaxHeat: locked→0; else base 100 + capacity×100 + overload +100.
+	if not is_heat_unlocked():
+		return 0.0
+	var mx := 100.0
 	mx += float(lvl("heat_capacity")) * 100.0
-	if unlocked("overload_unlock"):
+	if is_overload_unlocked():
 		mx += 100.0
 	return mx
 

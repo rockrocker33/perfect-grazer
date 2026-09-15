@@ -558,7 +558,7 @@ func _after_unlock(node_id: String, first_unlock: bool) -> void:
 	match node_id:
 		"Grazer":
 			_tutorial.show_system(&"grazer")
-		"heat_1":
+		"heat_unlock":
 			_tutorial.show_system(&"heat")
 		"plasma_unlock":
 			_tutorial.show_system(&"plasma")
