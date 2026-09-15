@@ -1723,6 +1723,22 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement SCORE BREAKDOWN OK")
+	# Restore clear fixture with next track for phases assert.
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 2,
+		"survival": 45.0,
+		"score": 5000,
+		"splits": {"graze": 100},
+		"blue": 5,
+		"yellow": 1,
+		"red": 0,
+		"data_unlocked": true,
+		"next_track_id": "across_city",
+		"next_track_title": "02. ACROSS THE CITY",
+	})
+	sett_g.call("skip_animation")
+	await process_frame
 	var next_btn = sett_g.get("_next_btn")
 	if next_btn == null or not bool(next_btn.visible):
 		printerr("[smoke] next track button not visible on clear")
@@ -2682,6 +2698,54 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] quit confirm OK")
+
+	# Main-menu Phaser chrome: START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY.
+	var lang_mm: Node = get_root().get_node("LanguageManager")
+	lang_mm.call("set_language", "en")
+	await process_frame
+	if str(menu_q.get("start_btn").text) != "START MISSION":
+		printerr("[smoke] menu.start expected START MISSION got=", menu_q.get("start_btn").text)
+		quit(1)
+		return
+	if str(menu_q.get("settings_btn").text) != "SYSTEM SETTINGS":
+		printerr("[smoke] menu.settings expected SYSTEM SETTINGS got=", menu_q.get("settings_btn").text)
+		quit(1)
+		return
+	if str(menu_q.get("quit_btn").text) != "TERMINATE":
+		printerr("[smoke] menu.quit expected TERMINATE got=", menu_q.get("quit_btn").text)
+		quit(1)
+		return
+	if str(menu_q.call("get_subtitle_text")) != "SYSTEM READY":
+		printerr("[smoke] menu subtitle expected SYSTEM READY got=", menu_q.call("get_subtitle_text"))
+		quit(1)
+		return
+	lang_mm.call("set_language", "zh")
+	await process_frame
+	if str(menu_q.get("start_btn").text) != "開始任務":
+		printerr("[smoke] zh menu.start expected 開始任務 got=", menu_q.get("start_btn").text)
+		quit(1)
+		return
+	if str(menu_q.call("get_subtitle_text")) != "系統就緒":
+		printerr("[smoke] zh subtitle expected 系統就緒 got=", menu_q.call("get_subtitle_text"))
+		quit(1)
+		return
+	lang_mm.call("set_language", "ja")
+	await process_frame
+	if str(menu_q.get("start_btn").text) != "ミッション開始":
+		printerr("[smoke] ja menu.start expected ミッション開始 got=", menu_q.get("start_btn").text)
+		quit(1)
+		return
+	if str(menu_q.get("settings_btn").text) != "システム設定":
+		printerr("[smoke] ja menu.settings bad got=", menu_q.get("settings_btn").text)
+		quit(1)
+		return
+	if str(menu_q.call("get_subtitle_text")) != "システム・スタンバイ":
+		printerr("[smoke] ja subtitle expected システム・スタンバイ got=", menu_q.call("get_subtitle_text"))
+		quit(1)
+		return
+	lang_mm.call("set_language", "en")
+	await process_frame
+	print("[smoke] main menu chrome OK start=", menu_q.get("start_btn").text, " sub=", menu_q.call("get_subtitle_text"))
 
 	# Procedural Audio Forge + Level Editor (Phaser tools parity).
 	var ProcMusic = load("res://scripts/audio/procedural_music.gd")

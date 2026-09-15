@@ -9,6 +9,7 @@ extends Control
 @onready var quit_btn: Button = $Center/VBox/QuitBtn
 @onready var settings_panel: PanelContainer = $SettingsPanel
 @onready var title: Label = $Center/VBox/Title
+@onready var subtitle: Label = $Center/VBox/Subtitle
 
 var _ach_panel: PanelContainer
 var _ach_list: VBoxContainer
@@ -18,6 +19,7 @@ var _lang_label: Label
 var _fullscreen_btn: Button
 var _controls_btn: Button
 var _controls_panel: PanelContainer
+var _subtitle_pulse: Tween
 
 
 func _ready() -> void:
@@ -37,6 +39,23 @@ func _ready() -> void:
 	var tw := create_tween().set_loops()
 	tw.tween_property(title, "modulate", Color(0.55, 1, 1), 1.1)
 	tw.tween_property(title, "modulate", Color(1, 1, 1), 1.1)
+	_start_subtitle_pulse()
+
+
+func _start_subtitle_pulse() -> void:
+	## Phaser MainMenu: systemReady with animate-pulse under the title.
+	if subtitle == null:
+		return
+	if _subtitle_pulse != null and is_instance_valid(_subtitle_pulse):
+		_subtitle_pulse.kill()
+	subtitle.modulate = Color(0.35, 0.75, 0.95, 1.0)
+	_subtitle_pulse = create_tween().set_loops()
+	_subtitle_pulse.tween_property(subtitle, "modulate:a", 0.35, 0.9)
+	_subtitle_pulse.tween_property(subtitle, "modulate:a", 1.0, 0.9)
+
+
+func get_subtitle_text() -> String:
+	return subtitle.text if subtitle else ""
 
 
 func _wire_hover_sfx(buttons: Array) -> void:
@@ -54,6 +73,9 @@ func _refresh() -> void:
 	editor_btn.text = LanguageManager.t("menu.editor")
 	forge_btn.text = LanguageManager.t("menu.forge")
 	quit_btn.text = LanguageManager.t("menu.quit")
+	if subtitle:
+		subtitle.text = LanguageManager.t("menu.system_ready")
+		subtitle.add_theme_color_override("font_color", Color(0.2, 0.55, 0.75))
 	($SettingsPanel/VBox/BackBtn as Button).text = LanguageManager.t("menu.back")
 	if _lang_label:
 		_lang_label.text = LanguageManager.t("settings.language")

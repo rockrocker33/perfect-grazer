@@ -51,6 +51,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
 - [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 - [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)
+- [x] Main-menu START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY subtitle
 
 ## Todo — high impact
 

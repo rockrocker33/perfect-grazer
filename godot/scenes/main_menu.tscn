@@ -51,9 +51,9 @@ horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5, 0.7, 0.85, 1)
+theme_override_colors/font_color = Color(0.2, 0.55, 0.75, 1)
 theme_override_font_sizes/font_size = 13
-text = "GODOT 4  ·  SPECTRUM BULLET HELL"
+text = "SYSTEM READY"
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="Center/VBox"]
@@ -63,7 +63,7 @@ layout_mode = 2
 [node name="StartBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
-text = "START"
+text = "START MISSION"
 
 [node name="MusicBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
@@ -78,7 +78,7 @@ text = "STAR MAP"
 [node name="SettingsBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
-text = "SETTINGS"
+text = "SYSTEM SETTINGS"
 
 [node name="EditorBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
@@ -93,7 +93,7 @@ text = "AUDIO FORGE"
 [node name="QuitBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
-text = "QUIT"
+text = "TERMINATE"
 
 [node name="SettingsPanel" type="PanelContainer" parent="."]
 visible = false
