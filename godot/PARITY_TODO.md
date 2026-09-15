@@ -25,6 +25,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Per-track LevelConfig (clear score / pattern schedule / rate stages / star thresholds)
 - [x] Star-map visual graph (edges, branch icons, pan/zoom) + flash_score catalog nodes
 - [x] Music import, carousel UI, auto BPM (WAV peak detect)
+- [x] Controls UI, fullscreen toggle, gamepad binds
+- [x] Overload suck-in particles + richer buster juice + ship visual scale
 
 ## Todo — high impact
 
