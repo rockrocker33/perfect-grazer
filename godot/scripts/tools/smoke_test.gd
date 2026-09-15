@@ -1400,6 +1400,68 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement NEW badges OK time=", sett_g.call("get_new_time_badge_text"), " score=", sett_g.call("get_new_record_badge_text"))
+	# CLEAR / FAILED / ABORTED status badge + RESULT title (Phaser SettlementScreen).
+	var lang_status: Node = get_root().get_node("LanguageManager")
+	lang_status.call("set_language", "en")
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 2,
+		"survival": 45.0,
+		"score": 5000,
+		"splits": {"graze": 100},
+		"blue": 5,
+		"yellow": 0,
+		"red": 0,
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	if str(sett_g.get("_title").text) != "RESULT":
+		printerr("[smoke] settlement title expect RESULT got=", sett_g.get("_title").text)
+		quit(1)
+		return
+	if str(sett_g.call("get_status_badge_text")) != "CLEAR":
+		printerr("[smoke] status badge expect CLEAR got=", sett_g.call("get_status_badge_text"))
+		quit(1)
+		return
+	if not bool(sett_g.call("is_status_badge_clear")):
+		printerr("[smoke] status badge should be clear style")
+		quit(1)
+		return
+	sett_g.call("show_result", {
+		"cleared": false,
+		"manual_exit": false,
+		"stars": 0,
+		"survival": 12.0,
+		"score": 100,
+		"splits": {},
+		"blue": 0,
+		"yellow": 0,
+		"red": 0,
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	if str(sett_g.call("get_status_badge_text")) != "FAILED":
+		printerr("[smoke] status badge expect FAILED got=", sett_g.call("get_status_badge_text"))
+		quit(1)
+		return
+	sett_g.call("show_result", {
+		"cleared": false,
+		"manual_exit": true,
+		"stars": 0,
+		"survival": 8.0,
+		"score": 50,
+		"splits": {},
+		"blue": 0,
+		"yellow": 0,
+		"red": 0,
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	if str(sett_g.call("get_status_badge_text")) != "ABORTED":
+		printerr("[smoke] status badge expect ABORTED got=", sett_g.call("get_status_badge_text"))
+		quit(1)
+		return
+	print("[smoke] settlement status badge OK clear/failed/aborted")
 	# Restore full settlement fixture for SCORE CONVERSION asserts.
 	sett_g.call("show_result", {
 		"cleared": true,

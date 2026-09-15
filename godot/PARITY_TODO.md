@@ -47,6 +47,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Clear hyper-dash (face → wind-up → cyan dash) + time-glitch SFX before condense
 - [x] Combat HUD SURVIVAL TIME + >>> SYSTEM OVERLOAD / MAXIMUM OVERDRIVE <<< (Phaser thresholds)
 - [x] Settlement yellow NEW badges (score/time, phase-gated) matching Phaser newRecord
+- [x] Settlement RESULT title + CLEAR/FAILED/ABORTED status badge (Phaser SettlementScreen)
 
 ## Todo — high impact
 

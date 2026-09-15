@@ -22,9 +22,14 @@ var _badge_time: PanelContainer
 var _badge_score: PanelContainer
 var _badge_time_label: Label
 var _badge_score_label: Label
+var _status_badge: PanelContainer
+var _status_badge_label: Label
 var _has_new_record := false
 var _has_new_time := false
 var _badge_bounce := 0.0
+var _status_pulse := 0.0
+var _manual_exit := false
+var _cleared_run := false
 var _splits: Label
 var _gains: Label
 var _conv_title: Label
@@ -154,6 +159,10 @@ func _ready() -> void:
 	_badge_score.rotation_degrees = 12.0
 	total_row.add_child(_badge_score)
 
+	_status_badge = _make_status_badge()
+	_status_badge_label = _status_badge.get_node("Label") as Label
+	total_row.add_child(_status_badge)
+
 	# Keep a hidden legacy label so older smoke can still query _record.
 	_record = Label.new()
 	_record.visible = false
@@ -279,15 +288,22 @@ func is_new_time_badge_visible() -> bool:
 	return _badge_time != null and _badge_time.visible
 
 
+func get_status_badge_text() -> String:
+	return _status_badge_label.text if _status_badge_label else ""
+
+
+func is_status_badge_clear() -> bool:
+	return _cleared_run and not _manual_exit
+
+
 func show_result(data: Dictionary) -> void:
 	_data = data.duplicate(true)
-	var cleared := bool(data.get("cleared", false))
-	if cleared:
-		_title.text = LanguageManager.t("settlement.clear")
-		_title.add_theme_color_override("font_color", Color(0.35, 1.0, 0.55))
-	else:
-		_title.text = LanguageManager.t("game.over")
-		_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	_cleared_run = bool(data.get("cleared", false))
+	_manual_exit = bool(data.get("manual_exit", false))
+	# Phaser hero header is always RESULT; CLEAR/FAILED/ABORTED live in the status badge.
+	_title.text = LanguageManager.t("settlement.result")
+	_title.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	_apply_status_badge()
 
 	var stars := clampi(int(data.get("stars", 0)), 0, 3)
 	_stars.text = _star_glyphs(stars)
@@ -334,7 +350,7 @@ func show_result(data: Dictionary) -> void:
 		var next_title := str(data.get("next_track_title", ""))
 		if next_title != "":
 			_next_btn.text = "%s  ·  %s" % [LanguageManager.t("settlement.next_track"), next_title]
-	_next_btn.visible = cleared and _next_track_id != ""
+	_next_btn.visible = _cleared_run and not _manual_exit and _next_track_id != ""
 
 	_elapsed = 0.0
 	_tick_accum = 0.0
@@ -342,6 +358,7 @@ func show_result(data: Dictionary) -> void:
 	_chime_score = false
 	_chime_res = false
 	_badge_bounce = 0.0
+	_status_pulse = 0.0
 	_animating = true
 	_phase = &"TIME"
 	_apply_progress(0.0, 0.0, 0.0)
@@ -385,6 +402,13 @@ func _process(delta: float) -> void:
 		if _badge_score and _badge_score.visible:
 			_badge_score.pivot_offset = _badge_score.size * 0.5
 			_badge_score.scale = Vector2(s, s)
+	# Pulse CLEAR status badge (Phaser animate-pulse).
+	if _status_badge != null and _cleared_run and not _manual_exit:
+		_status_pulse = fmod(_status_pulse + delta * 3.0, TAU)
+		var a := 0.72 + 0.28 * (0.5 + 0.5 * sin(_status_pulse))
+		_status_badge.modulate = Color(1, 1, 1, a)
+	elif _status_badge:
+		_status_badge.modulate = Color.WHITE
 	if not _animating:
 		return
 	_skip_pulse = fmod(_skip_pulse + delta * 2.5, TAU)
@@ -514,6 +538,59 @@ func _make_new_badge() -> PanelContainer:
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(lab)
 	return panel
+
+
+func _make_status_badge() -> PanelContainer:
+	## Phaser CLEAR / FAILED / ABORTED badge beside total score.
+	var panel := PanelContainer.new()
+	panel.visible = true
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	style.border_width_left = 2
+	style.border_width_right = 2
+	style.border_width_top = 2
+	style.border_width_bottom = 2
+	panel.set_meta("style", style)
+	panel.add_theme_stylebox_override("panel", style)
+	var lab := Label.new()
+	lab.name = "Label"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 20)
+	lab.add_theme_color_override("font_color", Color(0.2, 0.95, 1.0))
+	lab.text = "CLEAR"
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(lab)
+	return panel
+
+
+func _apply_status_badge() -> void:
+	if _status_badge == null or _status_badge_label == null:
+		return
+	var style: StyleBoxFlat = _status_badge.get_meta("style") as StyleBoxFlat
+	if style == null:
+		return
+	_status_badge.visible = true
+	if _cleared_run and not _manual_exit:
+		_status_badge_label.text = LanguageManager.t("settlement.status_clear")
+		_status_badge_label.add_theme_color_override("font_color", Color(0.2, 0.95, 1.0))
+		style.bg_color = Color(0.05, 0.25, 0.35, 0.55)
+		style.border_color = Color(0.25, 0.9, 1.0)
+		style.shadow_color = Color(0.2, 0.9, 1.0, 0.35)
+		style.shadow_size = 6
+	else:
+		_status_badge_label.text = LanguageManager.t("settlement.status_aborted" if _manual_exit else "settlement.status_failed")
+		_status_badge_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.28))
+		style.bg_color = Color(0.35, 0.05, 0.08, 0.65)
+		style.border_color = Color(0.55, 0.1, 0.12)
+		style.shadow_color = Color(0, 0, 0, 0.5)
+		style.shadow_size = 4
+	_status_badge.add_theme_stylebox_override("panel", style)
+	_status_badge.modulate = Color.WHITE
 
 
 
