@@ -1400,6 +1400,27 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement NEW badges OK time=", sett_g.call("get_new_time_badge_text"), " score=", sett_g.call("get_new_record_badge_text"))
+	# Restore full settlement fixture for SCORE CONVERSION asserts.
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 2,
+		"survival": 45.0,
+		"score": 5000,
+		"splits": {"graze": 100},
+		"blue": 5,
+		"yellow": 1,
+		"red": 0,
+		"blue_rate": 100.0,
+		"yellow_rate": 10000.0,
+		"red_rate": 1000000.0,
+		"yellow_unlocked": true,
+		"red_unlocked": false,
+		"data_unlocked": true,
+		"next_track_id": "across_city",
+		"next_track_title": "02. ACROSS THE CITY",
+	})
+	sett_g.call("skip_animation")
+	await process_frame
 	var lang_conv: Node = get_root().get_node("LanguageManager")
 	lang_conv.call("set_language", "en")
 	# Refresh conversion labels after language change.
