@@ -21,10 +21,10 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Procedural combat/UI SFX (graze, plasma/flash/freeze, gear, death, menus)
 - [x] Settlement cascade economy + phased reveal (TIME/SCORE/RESOURCE) + Next Track
 - [x] CROSS_SWEEP / PAD routing (corner sweeps; SPIRAL moved to VOCAL)
+- [x] Grazer unlock gate for graze system (star-map node + combat gate + unlock tutorial)
 
 ## Todo — high impact
 
-- [ ] Grazer unlock gate for graze system
 - [ ] Per-track LevelConfig (clear score / schedule / stages)
 
 ## Todo — medium

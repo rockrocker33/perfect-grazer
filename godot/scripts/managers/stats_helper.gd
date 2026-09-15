@@ -21,7 +21,14 @@ static func get_player_hitbox() -> float:
 	return maxf(1.0, size)
 
 
+static func is_graze_unlocked() -> bool:
+	## Phaser StatsHelper.isGrazeUnlocked — star-map node id "Grazer".
+	return unlocked("Grazer")
+
+
 static func get_graze_radius() -> float:
+	if not is_graze_unlocked():
+		return 0.0
 	var r := 30.0
 	if unlocked("graze_1"):
 		r += 5.0

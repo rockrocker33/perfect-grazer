@@ -12,7 +12,8 @@ static func nodes() -> Array[Dictionary]:
 		{"id": "extraction_efficiency_yellow", "label": "Yellow Efficiency", "cost": 90, "currency": "yellow", "x": 0.62, "y": 0.68, "max": 5, "req": ["data_extractor_yellow"], "desc": "-10% yellow rate / level"},
 		{"id": "extraction_efficiency_red", "label": "Red Efficiency", "cost": 110, "currency": "red", "x": 0.38, "y": 0.68, "max": 5, "req": ["data_extractor_red"], "desc": "-10% red rate / level"},
 
-		{"id": "graze_1", "label": "Sensors I", "cost": 40, "currency": "blue", "x": 0.32, "y": 0.38, "max": 1, "req": ["data_extractor"], "desc": "+5 graze radius"},
+		{"id": "Grazer", "label": "GRAZER", "cost": 0, "currency": "blue", "x": 0.38, "y": 0.44, "max": 1, "req": ["data_extractor"], "desc": "Unlock graze system"},
+		{"id": "graze_1", "label": "Sensors I", "cost": 40, "currency": "blue", "x": 0.32, "y": 0.38, "max": 1, "req": ["Grazer"], "desc": "+5 graze radius"},
 		{"id": "graze_range", "label": "Sensors II", "cost": 80, "currency": "blue", "x": 0.20, "y": 0.28, "max": 5, "req": ["graze_1"], "desc": "+5 radius / level"},
 		{"id": "graze_heat", "label": "Graze Heat", "cost": 70, "currency": "blue", "x": 0.28, "y": 0.48, "max": 5, "req": ["graze_1"], "desc": "+5 heat / graze / level"},
 		{"id": "graze_score", "label": "Graze Score", "cost": 70, "currency": "blue", "x": 0.28, "y": 0.60, "max": 5, "req": ["graze_1"], "desc": "+50 score / graze / level"},

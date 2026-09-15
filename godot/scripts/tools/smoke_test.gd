@@ -857,6 +857,55 @@ func _run() -> void:
 	root.set_process(true)
 	print("[smoke] graze burst VFX OK")
 
+	# Grazer unlock gate (Phaser StatsHelper.isGrazeUnlocked / handleGraze).
+	# Keep process off so an in-flight Overload Buster cannot rewrite heat mid-assert.
+	root.set_process(false)
+	var buster_node = root.get("_buster")
+	if buster_node != null:
+		buster_node.set_process(false)
+		if bool(buster_node.call("is_active")):
+			buster_node.call("stop")
+		await process_frame
+	var grazer_nodes: Dictionary = sm.get("starmap_unlocked")
+	grazer_nodes["Grazer"] = 0
+	sm.set("starmap_unlocked", grazer_nodes)
+	if bool(sm.call("is_node_unlocked", "Grazer")):
+		printerr("[smoke] Grazer should be locked")
+		quit(1)
+		return
+	player.set("graze_radius", 0.0)
+	pool.call("bind_player", player, player.get("hit_radius"), 0.0)
+	heat.call("set_heat", 100.0)
+	var heat_locked: float = float(heat.get("heat"))
+	var sparks_locked: int = int(sparks.call("get_active_count"))
+	root.call("_on_graze", player.global_position)
+	await process_frame
+	if absf(float(heat.get("heat")) - heat_locked) > 0.01:
+		printerr("[smoke] locked Grazer still granted heat got=", heat.get("heat"), " was=", heat_locked)
+		quit(1)
+		return
+	if int(sparks.call("get_active_count")) != sparks_locked:
+		printerr("[smoke] locked Grazer still spawned sparks")
+		quit(1)
+		return
+	grazer_nodes = sm.get("starmap_unlocked")
+	grazer_nodes["Grazer"] = 1
+	sm.set("starmap_unlocked", grazer_nodes)
+	player.set("graze_radius", 30.0)
+	pool.call("bind_player", player, player.get("hit_radius"), 30.0)
+	root.set("_last_graze_spark_ms", 0)
+	root.set("_last_graze_vfx_ms", 0)
+	heat.call("set_heat", 100.0)
+	var heat_unlocked: float = float(heat.get("heat"))
+	root.call("_on_graze", player.global_position)
+	await process_frame
+	if float(heat.get("heat")) <= heat_unlocked:
+		printerr("[smoke] unlocked Grazer did not grant heat ", heat.get("heat"))
+		quit(1)
+		return
+	print("[smoke] Grazer unlock gate OK")
+	root.set_process(true)
+
 	# Star-map / settlement tutorials (dataIntro / starMapGuide / settlementGuide).
 	sm.set("tutorials", {
 		"introSeen": true,
@@ -1146,6 +1195,23 @@ func _run() -> void:
 	var sys_tut = smap2.get("_tutorial")
 	if sys_tut != null and bool(sys_tut.call("is_active")):
 		sys_tut.call("hide_overlay")
+	smap2.call("_after_unlock", "Grazer", true)
+	await process_frame
+	sys_tut = smap2.get("_tutorial")
+	if sys_tut == null or not bool(sys_tut.call("is_active")):
+		printerr("[smoke] Grazer unlock tutorial not shown")
+		quit(1)
+		return
+	if str(sys_tut.get("_kind")) != "grazer":
+		printerr("[smoke] expected grazer system tutorial got ", sys_tut.get("_kind"))
+		quit(1)
+		return
+	var grazer_title: String = str(sys_tut.get("_title").text) if sys_tut.get("_title") else ""
+	if grazer_title.find("GRAZER") < 0 and grazer_title.find("グレイザー") < 0:
+		printerr("[smoke] Grazer tutorial title bad: ", grazer_title)
+		quit(1)
+		return
+	sys_tut.call("hide_overlay")
 	smap2.call("_after_unlock", "flash_unlock", true)
 	await process_frame
 	sys_tut = smap2.get("_tutorial")
@@ -1176,7 +1242,7 @@ func _run() -> void:
 		printerr("[smoke] overload unlock tutorial not shown")
 		quit(1)
 		return
-	print("[smoke] system unlock tutorials OK kinds=flash/freeze/overload")
+	print("[smoke] system unlock tutorials OK kinds=grazer/flash/freeze/overload")
 
 	# Star-map paid unlock confirm dialog (Phaser StarMap confirmNode).
 	sys_tut.call("hide_overlay")

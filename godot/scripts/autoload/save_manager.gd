@@ -13,6 +13,7 @@ var settings := {
 
 var starmap_unlocked: Dictionary = {
 	"data_extractor": 1,
+	"Grazer": 1,
 	"plasma_unlock": 1,
 	"plasma_transfer": 1,
 	"graze_1": 0,
@@ -60,6 +61,9 @@ func load_save() -> void:
 	# Ensure MVP defaults always present.
 	if int(starmap_unlocked.get("data_extractor", 0)) <= 0:
 		starmap_unlocked["data_extractor"] = 1
+	# Phaser star-map-config ships Grazer unlocked; keep gate but default on for playability.
+	if int(starmap_unlocked.get("Grazer", 0)) <= 0 and not starmap_unlocked.has("Grazer"):
+		starmap_unlocked["Grazer"] = 1
 	if int(starmap_unlocked.get("plasma_unlock", 0)) <= 0:
 		starmap_unlocked["plasma_unlock"] = 1
 	if int(starmap_unlocked.get("plasma_transfer", 0)) <= 0:
@@ -194,6 +198,7 @@ func reset_progress() -> void:
 	## Wipe starmap / currency / scores / achievements / tutorials; keep audio + language.
 	starmap_unlocked = {
 		"data_extractor": 1,
+		"Grazer": 1,
 		"plasma_unlock": 1,
 		"plasma_transfer": 1,
 		"graze_1": 0,

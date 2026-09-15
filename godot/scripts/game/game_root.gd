@@ -253,6 +253,11 @@ func _on_audio(kind: StringName, intensity: float) -> void:
 
 
 func _on_graze(pos: Vector2) -> void:
+	# Phaser handleGraze: gated by Grazer star-map node; skipped while Flash is active.
+	if not StatsHelper.is_graze_unlocked():
+		return
+	if _flash_left > 0.0 or _flash_invuln_overlap > 0.0:
+		return
 	# Phaser: heat on graze; score arrives when the counter-attack spark hits the boss.
 	var heat_gain := StatsHelper.get_graze_heat()
 	var score := StatsHelper.get_graze_score()

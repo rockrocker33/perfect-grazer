@@ -53,6 +53,20 @@ func is_active() -> bool:
 	return _active
 
 
+func stop() -> void:
+	## Hard-cancel without emitting finished (tests / scene teardown).
+	if not _active:
+		return
+	_active = false
+	_t = 0.0
+	_score_left = 0.0
+	_dmg_left = 0.0
+	_laser.visible = false
+	_glow.visible = false
+	_ring.visible = false
+	_core.visible = false
+
+
 func get_progress() -> float:
 	if not _active:
 		return 0.0

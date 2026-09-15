@@ -323,6 +323,8 @@ func _after_unlock(node_id: String, first_unlock: bool) -> void:
 		return
 	# Phaser StarMap unlock tutorials (one-shot popups on first unlock).
 	match node_id:
+		"Grazer":
+			_tutorial.show_system(&"grazer")
 		"heat_1":
 			_tutorial.show_system(&"heat")
 		"plasma_unlock":
