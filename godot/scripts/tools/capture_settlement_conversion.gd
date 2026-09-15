@@ -14,14 +14,18 @@ func _run() -> void:
 	sm.call("unlock_node", "data_extractor")
 	sm.call("unlock_node", "data_extractor_yellow")
 	var tuts: Dictionary = sm.get("tutorials")
-	tuts["settlementGuideSeen"] = true
+	for k in ["settlementGuideSeen", "dataIntroSeen", "starMapGuideSeen", "controlsSeen"]:
+		tuts[k] = true
+	# Mark common tutorial keys if present.
+	for k in tuts.keys():
+		tuts[k] = true
 	sm.set("tutorials", tuts)
 	var err := change_scene_to_file("res://scenes/game.tscn")
 	if err != OK:
 		printerr("[capture] game load failed")
 		quit(1)
 		return
-	for _i in 20:
+	for _i in 24:
 		await process_frame
 	var root := current_scene
 	if root == null:
@@ -34,12 +38,24 @@ func _run() -> void:
 			start.call("dismiss")
 		elif start.has_method("hide_overlay"):
 			start.call("hide_overlay")
+		start.visible = false
 	root.set("_waiting_for_start", false)
+	var tut = root.get("_tutorial")
+	if tut != null:
+		if tut.has_method("hide_overlay"):
+			tut.call("hide_overlay")
+		tut.visible = false
 	var sett = root.get("_settlement")
 	if sett == null:
 		printerr("[capture] settlement missing")
 		quit(1)
 		return
+	# Also suppress settlement's own tutorial overlay.
+	var sett_tut = sett.get("_tutorial")
+	if sett_tut != null:
+		if sett_tut.has_method("hide_overlay"):
+			sett_tut.call("hide_overlay")
+		sett_tut.visible = false
 	sett.call("show_result", {
 		"cleared": true,
 		"stars": 2,
@@ -59,6 +75,12 @@ func _run() -> void:
 		"next_track_title": "02. ACROSS THE CITY",
 	})
 	sett.call("skip_animation")
+	await process_frame
+	# Ensure settlement guide stays dismissed after DONE.
+	if sett_tut != null:
+		if sett_tut.has_method("hide_overlay"):
+			sett_tut.call("hide_overlay")
+		sett_tut.visible = false
 	for _j in 20:
 		await process_frame
 	var img: Image = get_root().get_viewport().get_texture().get_image()
@@ -76,6 +98,8 @@ func _run() -> void:
 		" status=",
 		sett.call("get_conversion_status_text"),
 		" gains=",
-		sett.call("get_gains_text")
+		sett.call("get_gains_text"),
+		" sub=",
+		sett.call("get_upgrade_sub_text")
 	)
 	quit(0)
