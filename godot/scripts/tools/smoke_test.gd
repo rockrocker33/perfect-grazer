@@ -681,6 +681,9 @@ func _run() -> void:
 	# SPEED GEAR label + clickable bars (Phaser GameHUD).
 	var lang_gear: Node = get_root().get_node("LanguageManager")
 	lang_gear.call("set_language", "en")
+	# Pause root so _sync_combat_hud does not overwrite the locked max=4 fixture.
+	root.set_process(false)
+	ch.call("set_gear", 4, 1, 4, true)
 	ch.call("refresh_labels")
 	var gear_lbl: String = str(ch.call("get_gear_label_text"))
 	var gear_want: String = str(lang_gear.call("t", "hud.speed_gear"))
@@ -698,7 +701,6 @@ func _run() -> void:
 		return
 	# HUD gear_clicked is connected in GameRoot._setup_combat_hud.
 	root.call("_set_gear", 4, false)
-	ch.call("set_gear", 4, 1, 4, true)
 	ch.call("click_gear_for_test", 1)
 	await process_frame
 	if int(root.get("_gear")) != 1:
@@ -712,6 +714,7 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] SPEED GEAR HUD OK label=", gear_lbl, " gear=", root.get("_gear"))
+	root.set_process(true)
 
 	# Boss widget: clear progress + floater + shatter.
 	var bw = root.get("_boss_widget")
