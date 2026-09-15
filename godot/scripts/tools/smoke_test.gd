@@ -966,6 +966,42 @@ func _run() -> void:
 	gs_pause.set("is_paused", false)
 	root.get("pause_layer").visible = false
 	print("[smoke] pause restart/exit confirm OK labels=", restart_btn.text)
+	# Pause Exit confirm → settlement ABORTED (Phaser isManualExit).
+	root.set("_game_over", false)
+	root.set("_currency_granted", false)
+	root.set("_survival", 18.5)
+	heat.set("score", 500.0)
+	gs_pause.set("is_paused", true)
+	root.get("pause_layer").visible = true
+	root.call("_do_pause_exit_to_settlement")
+	await process_frame
+	await process_frame
+	var sett_abort = root.get("_settlement")
+	if sett_abort == null or not bool(sett_abort.visible):
+		printerr("[smoke] pause exit should show settlement")
+		quit(1)
+		return
+	if str(sett_abort.call("get_status_badge_text")) != "ABORTED":
+		printerr("[smoke] pause exit badge expect ABORTED got=", sett_abort.call("get_status_badge_text"))
+		quit(1)
+		return
+	if str(sett_abort.call("get_phase")) != "DONE":
+		printerr("[smoke] abort settlement should skip cascade to DONE")
+		quit(1)
+		return
+	if not bool(root.get("_game_over")):
+		printerr("[smoke] pause exit should end the run")
+		quit(1)
+		return
+	print("[smoke] pause exit → ABORTED settlement OK")
+	# Reset so later systems tests can continue.
+	sett_abort.call("hide_result")
+	root.set("_game_over", false)
+	root.set("_currency_granted", false)
+	gs_pause.set("is_paused", false)
+	root.get("pause_layer").visible = false
+	player.call("revive", Vector2(640, 500))
+	player.set("is_disabled", false)
 
 	# Heat-stage border colors (Phaser MainScene cyan→green→yellow→orange→magenta).
 	var border_line = root.get("_border")

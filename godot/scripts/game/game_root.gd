@@ -421,7 +421,7 @@ func _grant_currency(force_cleared: bool = false) -> Dictionary:
 	return meta
 
 
-func _show_settlement(cleared: bool) -> void:
+func _show_settlement(cleared: bool, manual_exit: bool = false) -> void:
 	game_over_layer.visible = true
 	var data := _grant_currency(cleared)
 	if data.is_empty():
@@ -453,9 +453,13 @@ func _show_settlement(cleared: bool) -> void:
 			data["yellow_unlocked"] = StatsHelper.is_yellow_data_unlocked()
 			data["red_unlocked"] = StatsHelper.is_red_data_unlocked()
 			data["data_unlocked"] = StatsHelper.is_data_collection_unlocked()
+	data["manual_exit"] = manual_exit
 	GameState.stash_settlement(data)
 	if _settlement:
 		_settlement.show_result(data)
+		# Phaser initialSkipped when isManualExit — jump straight to DONE.
+		if manual_exit:
+			_settlement.skip_animation()
 
 
 func _on_clear() -> void:
@@ -1546,14 +1550,14 @@ func _on_restart_pressed() -> void:
 
 
 func _on_menu() -> void:
-	# Pause exit asks for confirmation (Phaser PauseMenu); game-over exits immediately.
+	# Pause exit asks for confirmation (Phaser PauseMenu); game-over / settlement exits immediately.
 	if pause_layer.visible and GameState.is_paused:
 		SfxManager.play_ui_click()
 		_show_pause_confirm(
 			LanguageManager.t("pause.exit_confirm"),
 			LanguageManager.t("pause.exit_message"),
 			LanguageManager.t("pause.exit"),
-			_do_exit_to_menu
+			_do_pause_exit_to_settlement
 		)
 		return
 	SfxManager.play_ui_click()
@@ -1565,6 +1569,24 @@ func _do_restart() -> void:
 	pause_layer.visible = false
 	MusicController.pause_music(false)
 	get_tree().reload_current_scene()
+
+
+func _do_pause_exit_to_settlement() -> void:
+	## Phaser pause Exit → settlement with isManualExit (ABORTED), cascade skipped.
+	GameState.is_paused = false
+	pause_layer.visible = false
+	var existing := pause_layer.get_node_or_null("PauseConfirm")
+	if existing:
+		existing.queue_free()
+	if _game_over:
+		_do_exit_to_menu()
+		return
+	_game_over = true
+	player.is_disabled = true
+	bullet_pool.freeze_all(false)
+	MusicController.pause_music(true)
+	var cleared := heat.is_cleared or heat.score >= heat.clear_score
+	_show_settlement(cleared, true)
 
 
 func _do_exit_to_menu() -> void:
