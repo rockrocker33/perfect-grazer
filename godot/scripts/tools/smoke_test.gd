@@ -2016,7 +2016,6 @@ func _run() -> void:
 		printerr("[smoke] level editor missing helpers")
 		quit(1)
 		return
-	# Prefer neon_space if listed; otherwise use whatever track is selected.
 	var tid := str(editor.call("current_track_id"))
 	if tid == "":
 		printerr("[smoke] level editor has no track")

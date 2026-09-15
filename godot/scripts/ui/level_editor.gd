@@ -67,7 +67,7 @@ func _reload_tracks() -> void:
 	if music == null:
 		_status.text = "MusicController missing"
 		return
-	var list: Array = music.call("list_tracks")
+	var list: Array = music.call("get_tracks")
 	for t in list:
 		if typeof(t) != TYPE_DICTIONARY:
 			continue
@@ -95,13 +95,13 @@ func _on_track_selected(idx: int) -> void:
 
 
 func _populate_fields() -> void:
-	_clear_spin.value = float(_cfg.get("clear_score", 10000))
+	_clear_spin.value = float(_cfg.get("clear_score", 3000))
 	var stars: Dictionary = _cfg.get("star_thresholds", {})
-	_bronze.value = float(stars.get("bronze", 3000))
-	_silver.value = float(stars.get("silver", 6000))
-	_gold.value = float(stars.get("gold", 10000))
-	_ramp_start.value = float(_cfg.get("endless_ramp_start", 180))
-	_ramp_rate.value = float(_cfg.get("endless_ramp_rate", 0.15))
+	_bronze.value = float(stars.get("bronze", 30.0))
+	_silver.value = float(stars.get("silver", 60.0))
+	_gold.value = float(stars.get("gold", 90.0))
+	_ramp_start.value = float(_cfg.get("endless_ramp_start", 40.0))
+	_ramp_rate.value = float(_cfg.get("endless_ramp_rate", 1.0))
 	_refresh_schedule_list()
 	_refresh_stages_list()
 
