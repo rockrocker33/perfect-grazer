@@ -2076,11 +2076,11 @@ func _run() -> void:
 		printerr("[smoke] starmap_node_title helper failed")
 		quit(1)
 		return
-	if str(lang.call("starmap_node_desc", "data_extractor", "fallback")).find("Extract") < 0:
+	if str(lang.call("starmap_node_desc", "data_extractor", "fallback")).find("Blue") < 0:
 		printerr("[smoke] starmap_node_desc helper failed")
 		quit(1)
 		return
-	if str(lang.call("t", "starmap.currency")).find("Credits") < 0 and str(lang.call("t", "starmap.currency")).find("BLUE") < 0:
+	if str(lang.call("t", "starmap.currency")).find("BLUE") < 0:
 		printerr("[smoke] starmap.currency EN missing")
 		quit(1)
 		return
