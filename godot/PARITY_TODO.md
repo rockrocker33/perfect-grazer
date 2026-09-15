@@ -49,6 +49,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement yellow NEW badges (score/time, phase-gated) matching Phaser newRecord
 - [x] Settlement RESULT title + CLEAR/FAILED/ABORTED status badge (Phaser SettlementScreen)
 - [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
+- [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 
 ## Todo — high impact
 

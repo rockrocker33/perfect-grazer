@@ -372,6 +372,100 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] level clear -> settlement OK")
+
+	# Discharge clear: active Overload Buster → pierce-laser past boss (no hyper-dash).
+	root.set("_game_over", false)
+	root.set("_level_clearing", false)
+	root.set("_currency_granted", false)
+	root.set("_clear_hyper_dashing", false)
+	player.call("revive", Vector2(640, 520))
+	player.visible = true
+	player.set("is_disabled", false)
+	sett.call("hide_result")
+	root.get_node("GameOverLayer").visible = false
+	if bw_clear:
+		bw_clear.call("reset_visual")
+		bw_clear.set("_intro_t", 1.0)
+		bw_clear.set("_bar_width", 380.0)
+		bw_clear.call("set_clear_progress", 3000.0, 3000.0)
+	var heat_pierce = root.get("heat")
+	heat_pierce.call("set_heat", 1000.0)
+	for i in 8:
+		pool.call("fire", 200.0 + float(i) * 40.0, 200.0 + float(i) * 20.0, 90.0, 40.0, Color.ORANGE_RED)
+	root.call("_cast_buster")
+	await process_frame
+	var bust_clear = root.get("_buster")
+	if bust_clear == null or not bool(bust_clear.call("is_active")):
+		printerr("[smoke] buster pierce clear: buster not active")
+		quit(1)
+		return
+	var laser_pierce_dl: int = Time.get_ticks_msec() + 1500
+	while Time.get_ticks_msec() < laser_pierce_dl:
+		await process_frame
+		if bool(bust_clear.call("is_laser_phase")):
+			break
+	if not bool(bust_clear.call("is_laser_phase")):
+		printerr("[smoke] buster pierce clear: never laser phase")
+		quit(1)
+		return
+	var tip_before: Vector2 = bust_clear.call("get_beam_end")
+	root.call("_on_clear")
+	if not bool(root.get("_level_clearing")):
+		printerr("[smoke] buster pierce clear did not start")
+		quit(1)
+		return
+	await process_frame
+	await process_frame
+	if bool(root.get("_clear_hyper_dashing")):
+		printerr("[smoke] buster clear should skip hyper-dash")
+		quit(1)
+		return
+	if not bool(bust_clear.call("is_pierce_clear")):
+		printerr("[smoke] buster clear should begin pierce")
+		quit(1)
+		return
+	# Wait past shatter (0.4s) + tip extend (0.2s).
+	var tip_extended := false
+	var pierce_tip_dl: int = Time.get_ticks_msec() + 1000
+	while Time.get_ticks_msec() < pierce_tip_dl:
+		await process_frame
+		var tip_now: Vector2 = bust_clear.call("get_beam_end")
+		if tip_now.distance_to(tip_before) > 200.0:
+			tip_extended = true
+			break
+	if not tip_extended:
+		printerr("[smoke] buster pierce tip did not extend past boss tip=", bust_clear.call("get_beam_end"))
+		quit(1)
+		return
+	print("[smoke] buster pierce tip OK end=", bust_clear.call("get_beam_end"))
+	# Shrink window starts ~1.6s after clear; assert pierce progress drops.
+	var shrink_seen := false
+	var shrink_dl: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < shrink_dl:
+		await process_frame
+		if not bool(bust_clear.call("is_pierce_clear")):
+			break
+		if float(bust_clear.call("get_pierce_progress")) < 0.45:
+			shrink_seen = true
+			break
+	if not shrink_seen:
+		printerr("[smoke] buster pierce progress never shrank prog=", bust_clear.call("get_pierce_progress"))
+		quit(1)
+		return
+	print("[smoke] buster pierce shrink OK prog=", bust_clear.call("get_pierce_progress"))
+	var pierce_fin_dl: int = Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < pierce_fin_dl and bool(root.get("_level_clearing")):
+		await process_frame
+	if bool(root.get("_level_clearing")):
+		printerr("[smoke] buster pierce clear did not finish")
+		quit(1)
+		return
+	if sett == null or not bool(sett.visible):
+		printerr("[smoke] settlement missing after buster pierce clear")
+		quit(1)
+		return
+	print("[smoke] buster pierce clear OK")
+
 	# Reset for remaining systems tests.
 	root.set("_game_over", false)
 	root.set("_currency_granted", false)

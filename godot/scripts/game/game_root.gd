@@ -484,9 +484,9 @@ func _on_clear() -> void:
 		_clear_banner.text = LanguageManager.t("settlement.clear")
 	if _boss_widget:
 		_boss_widget.set_clear_progress(heat.score, heat.clear_score)
-	# Phaser: discharge (buster) skips hyper-dash; normal clear dashes first.
-	if _buster != null and _buster.is_active():
-		_start_clear_condense_shatter(0.4)
+	# Phaser: discharge (buster) skips hyper-dash → mega-laser pierce past boss.
+	if _buster != null and is_instance_valid(_buster) and _buster.is_active():
+		_start_clear_buster_pierce()
 	else:
 		_start_clear_hyper_dash()
 
@@ -506,6 +506,70 @@ func _start_clear_condense_shatter(shatter_delay: float) -> void:
 	tw.tween_callback(_play_clear_flash)
 	tw.tween_interval(0.35)
 	tw.tween_callback(_finish_level_clear)
+
+
+func _start_clear_buster_pierce() -> void:
+	## Phaser Mega Laser Pierce Clearance: keep Overload Buster beam alive,
+	## condense → 400ms → shatter + extend tip past boss → hold → shrink width → flash.
+	if _buster != null and is_instance_valid(_buster):
+		_buster.begin_pierce_clear()
+	if _boss_widget:
+		_boss_widget.play_condense()
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_interval(0.4)
+	tw.tween_callback(_on_buster_pierce_shatter)
+	# Phaser: bg×6 (~1s) and pierce-hold (~1.2s) overlap after shatter.
+	tw.set_parallel(true)
+	tw.tween_property(self, "_clear_bg_mult", 6.0, 1.0).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(1.2)
+	tw.set_parallel(false)
+	tw.tween_method(_set_buster_pierce_progress, 0.5, 0.0, 1.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(_end_buster_pierce_beam)
+	tw.tween_property(self, "_clear_bg_mult", 0.1, 0.8)
+	if _clear_banner:
+		tw.parallel().tween_property(_clear_banner, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(_play_clear_flash)
+	tw.tween_interval(0.55)
+	tw.tween_callback(_finish_level_clear)
+
+
+func _on_buster_pierce_shatter() -> void:
+	_play_boss_shatter()
+	_clear_combat_fx()
+	_start_buster_pierce_tip_extend()
+
+
+func _start_buster_pierce_tip_extend() -> void:
+	if _buster == null or not is_instance_valid(_buster) or not _buster.is_pierce_clear():
+		return
+	var from := player.global_position
+	var boss_pos := boss.global_position
+	var tip_start: Vector2 = _buster.get_beam_end()
+	var delta := boss_pos - from
+	var dist := delta.length()
+	var dir := delta / dist if dist > 0.001 else Vector2(0.0, -1.0)
+	var tip_end := boss_pos + dir * 2000.0
+	var et := create_tween()
+	et.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	et.tween_method(
+		func(p: Vector2) -> void:
+			if _buster != null and is_instance_valid(_buster):
+				_buster.set_pierce_end(p),
+		tip_start,
+		tip_end,
+		0.2
+	).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+
+
+func _set_buster_pierce_progress(p: float) -> void:
+	if _buster != null and is_instance_valid(_buster):
+		_buster.set_pierce_progress(p)
+
+
+func _end_buster_pierce_beam() -> void:
+	if _buster != null and is_instance_valid(_buster):
+		_buster.end_pierce_clear()
 
 
 func _start_clear_hyper_dash() -> void:

@@ -49,6 +49,9 @@ var _hit_col: Array[Color] = []
 
 var _impact_t := 0.0
 var _power_mult := 1.0
+var _pierce_clear := false
+var _pierce_end := Vector2.ZERO
+var _pierce_progress := 0.5 # Phaser megaLaserPierceProgress (0.5 = max width)
 
 
 func _ready() -> void:
@@ -107,6 +110,62 @@ func is_laser_phase() -> bool:
 	return _active and _phase == &"laser"
 
 
+func is_pierce_clear() -> bool:
+	return _pierce_clear
+
+
+func get_beam_end() -> Vector2:
+	if _pierce_clear:
+		return _pierce_end
+	if is_instance_valid(_boss):
+		return _boss.global_position
+	return Vector2.ZERO
+
+
+func get_pierce_progress() -> float:
+	return _pierce_progress
+
+
+func begin_pierce_clear() -> void:
+	## Phaser discharge clear: keep mega laser alive past normal DURATION and aim past boss.
+	if not _active:
+		return
+	_pierce_clear = true
+	_pierce_progress = 0.5
+	if _phase == &"absorb":
+		_begin_laser()
+	if is_instance_valid(_boss):
+		_pierce_end = _boss.global_position
+	_update_beam(1.0)
+	queue_redraw()
+
+
+func set_pierce_end(pos: Vector2) -> void:
+	_pierce_end = pos
+	if _pierce_clear:
+		_update_beam(1.0)
+		queue_redraw()
+
+
+func set_pierce_progress(p: float) -> void:
+	## 0.5 → full width (sin(PI/2)=1); 0 → collapsed.
+	_pierce_progress = clampf(p, 0.0, 0.5)
+	if _pierce_clear:
+		_update_beam(1.0)
+		queue_redraw()
+
+
+func end_pierce_clear() -> void:
+	if not _pierce_clear and not _active:
+		return
+	_pierce_clear = false
+	_active = false
+	_phase = &"idle"
+	_clear_particles()
+	_hide_beams()
+	finished.emit()
+
+
 func get_absorb_particle_count() -> int:
 	return _suck_from.size()
 
@@ -117,9 +176,10 @@ func get_beam_particle_count() -> int:
 
 func stop() -> void:
 	## Hard-cancel without emitting finished (tests / scene teardown).
-	if not _active:
+	if not _active and not _pierce_clear:
 		return
 	_active = false
+	_pierce_clear = false
 	_phase = &"idle"
 	_t = 0.0
 	_score_left = 0.0
@@ -268,27 +328,39 @@ func _update_absorb_ring() -> void:
 
 
 func _update_beam(pulse: float) -> void:
-	if not is_instance_valid(_player) or not is_instance_valid(_boss):
+	if not is_instance_valid(_player):
+		return
+	if not _pierce_clear and not is_instance_valid(_boss):
 		return
 	var a: Vector2 = _player.global_position
-	var b: Vector2 = _boss.global_position
-	var progress := clampf(_t / DURATION, 0.0, 1.0)
-	# Phaser: sin(progress * PI) burst curve; width scaled by absorbed count.
-	var power := sin(progress * PI)
+	var b: Vector2 = _pierce_end if _pierce_clear else _boss.global_position
+	var power: float
+	var progress: float
+	if _pierce_clear:
+		# Phaser megaLaserPierceProgress: 0.5 → sin(PI/2)=1 max width.
+		progress = _pierce_progress
+		power = sin(progress * PI)
+	else:
+		progress = clampf(_t / DURATION, 0.0, 1.0)
+		power = sin(progress * PI)
 	var core_w := (18.0 * power + 6.0 * progress) * _power_mult
 	var mid_w := (42.0 * power + 12.0 * progress) * _power_mult
 	var outer_w := (90.0 * power) * _power_mult
 	_laser.points = PackedVector2Array([a, b])
 	_glow.points = PackedVector2Array([a, b])
 	_outer.points = PackedVector2Array([a, b])
-	_laser.width = maxf(4.0, core_w + pulse * 4.0)
-	_glow.width = maxf(10.0, mid_w + pulse * 8.0)
-	_outer.width = maxf(20.0, outer_w)
+	_laser.width = maxf(2.0, core_w + pulse * 4.0)
+	_glow.width = maxf(6.0, mid_w + pulse * 8.0)
+	_outer.width = maxf(12.0, outer_w)
 	_laser.default_color = Color(1, 1, 1, 0.85 + 0.15 * pulse)
 	_glow.default_color = Color(1.0, 0.2, 0.05, 0.55 + 0.2 * power)
 	_outer.default_color = Color(0.55, 0.0, 0.0, 0.18 + 0.2 * power)
+	_laser.visible = power > 0.02
+	_glow.visible = power > 0.02
+	_outer.visible = power > 0.02
 	_core.global_position = b
 	_core.scale = Vector2.ONE * (1.0 + power * 1.4 + pulse * 0.3) * _power_mult
+	_core.visible = power > 0.05
 	_update_impact_ellipses(b, progress)
 
 
@@ -330,20 +402,33 @@ func _ellipse_points(line: Line2D, center: Vector2, rx: float, ry: float) -> voi
 
 
 func _spawn_beam_bursts(delta: float) -> void:
-	if not is_instance_valid(_player) or not is_instance_valid(_boss):
+	if not is_instance_valid(_player):
+		return
+	var tip: Vector2 = get_beam_end()
+	if tip == Vector2.ZERO:
 		return
 	var a: Vector2 = _player.global_position
-	var b: Vector2 = _boss.global_position
+	var b: Vector2 = tip
 	var dir := (b - a).normalized()
 	if dir.length_squared() < 0.001:
 		return
 	# Tighter spawn rate with more absorbed bullets (Phaser frequency curve).
 	var freq := maxf(0.012, 0.05 - float(_absorbed) / 1000.0)
+	if _pierce_clear:
+		freq = 0.035
 	var budget := int(ceil(delta / freq))
 	budget = clampi(budget, 1, 6)
 	for _i in budget:
 		if _beam_pos.size() >= MAX_BEAM_PARTICLES:
 			break
+		if _pierce_clear and randf() < 0.45:
+			# Residual sparks along the piercing path (Phaser clear fade).
+			var line_t := randf_range(0.1, 0.9)
+			_beam_pos.append(a.lerp(b, line_t))
+			_beam_vel.append(Vector2(randf_range(-40.0, 40.0), randf_range(-40.0, 40.0)))
+			_beam_life.append(randf_range(0.4, 0.9))
+			_beam_col.append(Color(1, 1, 1, 1) if randf() < 0.5 else Color(0.7, 1.0, 1.0, 1))
+			continue
 		var spread := deg_to_rad(randf_range(-12.0, 12.0))
 		var vdir := dir.rotated(spread)
 		var spd := randf_range(900.0, 2200.0)
@@ -357,7 +442,7 @@ func _spawn_beam_bursts(delta: float) -> void:
 			_beam_col.append(Color(1.0, 0.35, 0.2, 1))
 		else:
 			_beam_col.append(Color(1.0, 0.1, 0.1, 1))
-	# Impact sparks at boss.
+	# Impact sparks at tip (boss or pierce end).
 	for _j in mini(3, budget):
 		if _hit_pos.size() >= 36:
 			break
@@ -398,7 +483,7 @@ func _tick_beam_particles(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _active or GameState.is_paused:
+	if (not _active and not _pierce_clear) or GameState.is_paused:
 		return
 	if _phase == &"absorb":
 		_t += delta
@@ -410,7 +495,16 @@ func _process(delta: float) -> void:
 			_begin_laser()
 		return
 
-	# Laser phase
+	# Laser phase (normal or pierce-clear hold).
+	if _pierce_clear:
+		_impact_t += delta
+		var pulse_p := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
+		_update_beam(pulse_p)
+		_spawn_beam_bursts(delta)
+		_tick_beam_particles(delta)
+		queue_redraw()
+		return
+
 	_t += delta
 	_impact_t += delta
 	var pulse := 0.5 + 0.5 * sin(_t * 18.0)
@@ -439,20 +533,20 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if not _active:
+	if not _active and not _pierce_clear:
 		return
 	if _phase == &"absorb" and is_instance_valid(_player):
 		var target: Vector2 = _player.global_position
 		for i in _suck_from.size():
 			var dur: float = maxf(0.05, _suck_dur[i])
-			var u := clampf(_suck_age[i] / dur, 0.0, 1.0)
-			var e := _ease_back_in(u)
+			var uu := clampf(_suck_age[i] / dur, 0.0, 1.0)
+			var e := _ease_back_in(uu)
 			var pos := _suck_from[i].lerp(target, e)
 			# Draw in local space of this node (identity at world origin assumed).
 			var lp := to_local(pos)
 			var c: Color = _suck_col[i]
-			c.a = 1.0 - u * 0.35
-			var sz: float = _suck_size[i] * (1.0 - u * 0.5)
+			c.a = 1.0 - uu * 0.35
+			var sz: float = _suck_size[i] * (1.0 - uu * 0.5)
 			draw_circle(lp, sz, c)
 			draw_circle(lp, sz * 0.45, Color(1, 1, 1, c.a))
 		return
