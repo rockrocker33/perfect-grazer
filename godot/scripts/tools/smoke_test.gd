@@ -1850,6 +1850,37 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music CLEAR/FAILED status OK id=", clear_id)
+	# Delete confirm modal (Phaser ConfirmationModal) before remove.
+	lang_ms.call("set_language", "en")
+	msel.call("open_delete_confirm_for_test")
+	await process_frame
+	if not bool(msel.call("is_delete_confirm_open")):
+		printerr("[smoke] delete confirm did not open")
+		quit(1)
+		return
+	var del_title: String = str(lang_ms.call("t", "music.confirm_delete"))
+	if del_title.find("DELETE") < 0 and del_title.find("削除") < 0 and del_title.find("刪除") < 0:
+		printerr("[smoke] delete confirm title missing")
+		quit(1)
+		return
+	var before_del: int = int(music_imp.call("get_tracks").size())
+	msel.call("confirm_delete_for_test")
+	await process_frame
+	if bool(msel.call("is_delete_confirm_open")):
+		printerr("[smoke] delete confirm still open after confirm")
+		quit(1)
+		return
+	if int(music_imp.call("get_tracks").size()) != before_del - 1:
+		printerr("[smoke] confirm delete did not remove import")
+		quit(1)
+		return
+	print("[smoke] music delete confirm OK")
+	# Re-import so existing delete-via-controller path still validates restore.
+	imported = music_imp.call("import_file", "/tmp/smoke_audio/120bpm_click.wav", "Smoke Click")
+	if imported.is_empty():
+		printerr("[smoke] re-import after confirm delete failed")
+		quit(1)
+		return
 	# Delete imported track via MusicController (UI delete needs focus).
 	if not bool(music_imp.call("remove_imported", str(imported.get("id", "")))):
 		printerr("[smoke] remove_imported failed")

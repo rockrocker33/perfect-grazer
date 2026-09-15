@@ -36,6 +36,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Heat unlock / capacity progression (`heat_unlock`, capacity → max heat)
 - [x] Star-map idle hint i18n + music-select vinyl disc (Phaser grooves)
 - [x] Music-select CLEAR!/FAILED status + localized high-score chrome
+- [x] Music-select delete confirm modal (Phaser ConfirmationModal)
 
 ## Todo — high impact
 
@@ -53,6 +54,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Heat unlock / capacity progression vs Phaser (`heat_unlock`, capacity nodes)
 - [x] Star-map hint i18n + music-select vinyl visual
 - [x] Music-select CLEAR!/FAILED + high-score chrome
+- [x] Music-select delete confirm modal
 
 ## Todo — low / tools
 
@@ -62,6 +64,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement ↔ star-map return
 - [x] Music-select vinyl disc visual (Phaser MusicSelectMenu)
 - [x] Music-select CLEAR!/FAILED status badge
+- [x] Music-select delete confirm modal
 
 ## Verify
 

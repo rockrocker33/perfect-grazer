@@ -208,9 +208,69 @@ func _on_delete() -> void:
 	if str(t.get("type", "")) != "import":
 		return
 	SfxManager.play_ui_click()
+	_show_delete_confirm()
+
+
+func _show_delete_confirm() -> void:
+	## Phaser MusicSelectMenu ConfirmationModal before delete.
+	if is_delete_confirm_open():
+		return
+	var dlg := ConfirmationDialog.new()
+	dlg.title = LanguageManager.t("music.confirm_delete")
+	dlg.dialog_text = LanguageManager.t("music.confirm_delete_msg")
+	dlg.ok_button_text = LanguageManager.t("music.delete")
+	dlg.cancel_button_text = LanguageManager.t("menu.cancel")
+	add_child(dlg)
+	dlg.confirmed.connect(func():
+		SfxManager.play_ui_click()
+		dlg.queue_free()
+		_confirm_delete_current()
+	)
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.close_requested.connect(dlg.queue_free)
+	dlg.popup_centered()
+
+
+func _confirm_delete_current() -> void:
+	if _tracks.is_empty():
+		return
+	var t: Dictionary = _tracks[_index]
+	if str(t.get("type", "")) != "import":
+		return
 	MusicController.remove_imported(str(t.get("id", "")))
 	_reload()
 	hint.text = LanguageManager.t("music.deleted")
+
+
+func is_delete_confirm_open() -> bool:
+	var want := LanguageManager.t("music.confirm_delete")
+	for c in get_children():
+		if c is ConfirmationDialog and is_instance_valid(c) and (c as Window).visible:
+			if str((c as ConfirmationDialog).title) == want:
+				return true
+	return false
+
+
+func open_delete_confirm_for_test() -> void:
+	## Smoke/capture helper: force-select an import if present, then open modal.
+	for i in _tracks.size():
+		if str(_tracks[i].get("type", "")) == "import":
+			select_index(i)
+			break
+	_show_delete_confirm()
+
+
+func confirm_delete_for_test() -> void:
+	## Smoke helper: accept open delete dialog (or delete immediately).
+	var want := LanguageManager.t("music.confirm_delete")
+	for c in get_children():
+		if c is ConfirmationDialog and is_instance_valid(c) and (c as Window).visible:
+			if str((c as ConfirmationDialog).title) == want:
+				(c as ConfirmationDialog).hide()
+				c.queue_free()
+				_confirm_delete_current()
+				return
+	_confirm_delete_current()
 
 
 func _on_back() -> void:
