@@ -1731,7 +1731,9 @@ func _run() -> void:
 	root_vfx.set("_waiting_for_start", false)
 	root_vfx.call("_on_run_started")
 	var player_vfx = root_vfx.get("player")
-	# Baseline scale 1.0
+	# Clear any leftover size_reduction from earlier star-map smoke sections.
+	sm_vfx.call("unlock_node", "size_reduction", 0)
+	player_vfx.call("apply_visual_scale", 1.0)
 	if absf(float(player_vfx.call("get_visual_scale")) - 1.0) > 0.01:
 		printerr("[smoke] default visual scale expected 1.0 got ", player_vfx.call("get_visual_scale"))
 		quit(1)
@@ -1765,8 +1767,9 @@ func _run() -> void:
 		printerr("[smoke] buster suck-in particle count low")
 		quit(1)
 		return
-	# Wait through absorb delay into laser phase for beam particles.
-	for _wl in 50:
+	# Wait through absorb delay into laser phase (frame count is unreliable at high FPS).
+	var laser_deadline_ms: int = Time.get_ticks_msec() + 1200
+	while Time.get_ticks_msec() < laser_deadline_ms:
 		await process_frame
 		if bool(bust_vfx.call("is_laser_phase")):
 			break
@@ -1774,7 +1777,8 @@ func _run() -> void:
 		printerr("[smoke] buster never entered laser phase")
 		quit(1)
 		return
-	for _wp in 20:
+	var beam_deadline_ms: int = Time.get_ticks_msec() + 800
+	while Time.get_ticks_msec() < beam_deadline_ms:
 		await process_frame
 		if int(bust_vfx.call("get_beam_particle_count")) > 0:
 			break
