@@ -304,8 +304,8 @@ func _run() -> void:
 		printerr("[smoke] boss shattered before condense delay")
 		quit(1)
 		return
-	# Wall-clock wait: condense delay (1.0s) + bg tweens (~0.8s).
-	var clear_deadline: int = Time.get_ticks_msec() + 4000
+	# Wall-clock wait: condense delay (1.0s) + bg tweens (~0.8s) + flash (~0.35s).
+	var clear_deadline: int = Time.get_ticks_msec() + 5000
 	while Time.get_ticks_msec() < clear_deadline and bool(root.get("_level_clearing")):
 		await process_frame
 	if bool(root.get("_level_clearing")):
@@ -316,6 +316,23 @@ func _run() -> void:
 		printerr("[smoke] boss did not shatter after clear")
 		quit(1)
 		return
+	var shatter_fx = root.get("boss_shatter_fx")
+	if shatter_fx == null:
+		printerr("[smoke] boss shatter fx missing")
+		quit(1)
+		return
+	# Particles may have mostly expired by finish; explode once more to assert API.
+	shatter_fx.call("explode", Vector2(640, 120), 60)
+	await process_frame
+	if int(shatter_fx.call("get_active_count")) < 40:
+		printerr("[smoke] boss shatter streaks too few ", shatter_fx.call("get_active_count"))
+		quit(1)
+		return
+	if not bool(shatter_fx.call("is_shocking")):
+		printerr("[smoke] boss shatter shockwave missing")
+		quit(1)
+		return
+	print("[smoke] boss shatter fx OK streaks=", shatter_fx.call("get_active_count"))
 	if int(pool.call("get_active_count")) != 0:
 		printerr("[smoke] bullets remained after level clear")
 		quit(1)

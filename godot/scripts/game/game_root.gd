@@ -51,6 +51,7 @@ var _border_pulse := 0.0
 var _clear_banner: Label
 var _eq_hud: EqHud
 var hit_sparks: HitSparkPool
+var boss_shatter_fx: BossShatterFx
 var skill_vfx: SkillVfx
 var _settlement: SettlementPanel
 var _ach_toast: AchievementToast
@@ -61,6 +62,7 @@ var _shake: ScreenShake
 var _waiting_for_start := false
 var _combat_hud: CombatHud
 var _boss_widget: BossWidget
+var _clear_flash: ColorRect
 
 
 func _ready() -> void:
@@ -492,6 +494,9 @@ func _on_clear() -> void:
 	tw.tween_property(self, "_clear_bg_mult", 0.2, 0.35).set_ease(Tween.EASE_OUT)
 	if _clear_banner:
 		tw.parallel().tween_property(_clear_banner, "modulate:a", 0.0, 0.35)
+	# Phaser: delayed white flash so shatter is visible, then settlement.
+	tw.tween_callback(_play_clear_flash)
+	tw.tween_interval(0.35)
 	tw.tween_callback(_finish_level_clear)
 
 
@@ -499,6 +504,24 @@ func _play_boss_shatter() -> void:
 	if _boss_widget:
 		_boss_widget.play_shatter()
 	SfxManager.play_massive_shatter()
+	if boss_shatter_fx:
+		boss_shatter_fx.explode(boss.global_position, 180)
+	if _shake:
+		_shake.shake(0.55, 18.0)
+
+
+func _play_clear_flash() -> void:
+	if _clear_flash == null:
+		return
+	_clear_flash.visible = true
+	_clear_flash.modulate.a = 1.0
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(_clear_flash, "modulate:a", 0.0, 0.55).set_delay(0.12)
+	tw.tween_callback(func():
+		if _clear_flash:
+			_clear_flash.visible = false
+	)
 
 
 func _finish_level_clear() -> void:
@@ -521,6 +544,8 @@ func _setup_eq_and_sparks() -> void:
 	($HUD/Root as Control).add_child(_eq_hud)
 	hit_sparks = HitSparkPool.new()
 	add_child(hit_sparks)
+	boss_shatter_fx = BossShatterFx.new()
+	add_child(boss_shatter_fx)
 
 
 func _setup_skill_vfx() -> void:
@@ -827,6 +852,13 @@ func _setup_clear_banner() -> void:
 	_clear_banner.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_clear_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_clear_banner)
+	_clear_flash = ColorRect.new()
+	_clear_flash.visible = false
+	_clear_flash.color = Color(1, 1, 1, 1)
+	_clear_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_clear_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clear_flash.modulate.a = 0.0
+	layer.add_child(_clear_flash)
 
 
 func _on_boss_damaged(amount: float, source: StringName) -> void:
