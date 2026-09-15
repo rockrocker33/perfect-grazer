@@ -216,7 +216,9 @@ func _on_back() -> void:
 
 
 func apply_clear_score_for_test(score: int) -> void:
+	_clear_spin.step = 1.0
 	_clear_spin.value = float(score)
+	_cfg["clear_score"] = int(score)
 
 
 func save_for_test() -> void:
