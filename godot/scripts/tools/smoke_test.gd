@@ -1472,9 +1472,116 @@ func _run() -> void:
 		await process_frame
 	sm = get_root().get_node("SaveManager")
 
-	# Reset progress wipes achievements / scores / tutorials, keeps volumes.
+	# Per-track LevelConfig (Phaser LevelConfigStore): clear score / schedule / stages / stars.
+	sm.call("clear_level_config", "neon_space")
+	var def_cfg: Dictionary = LevelConfig.defaults()
+	if int(def_cfg.get("clear_score", 0)) != 3000:
+		printerr("[smoke] default clear_score expected 3000")
+		quit(1)
+		return
+	var lc_ov := {
+		"clear_score": 5000,
+		"pattern_schedule": {"HOMING": 5.0, "SPIRAL": 12.0},
+		"difficulty_stages": [
+			{"time": 0.0, "rate_cap": 4},
+			{"time": 5.0, "rate_cap": 12},
+		],
+		"endless_ramp_start": 10.0,
+		"endless_ramp_rate": 2.0,
+		"star_thresholds": {"bronze": 10.0, "silver": 20.0, "gold": 30.0},
+	}
+	sm.call("set_level_config", "neon_space", lc_ov)
+	var merged: Dictionary = sm.call("get_merged_level_config", "neon_space")
+	if int(merged.get("clear_score", 0)) != 5000:
+		printerr("[smoke] LevelConfig clear_score override failed ", merged.get("clear_score"))
+		quit(1)
+		return
+	var sched_m: Dictionary = merged.get("pattern_schedule", {})
+	if float(sched_m.get("HOMING", -1)) != 5.0 or float(sched_m.get("SPIRAL", -1)) != 12.0:
+		printerr("[smoke] LevelConfig schedule merge failed ", sched_m.get("HOMING"), sched_m.get("SPIRAL"))
+		quit(1)
+		return
+	if float(sched_m.get("GALAXY", -1)) != 70.0:
+		printerr("[smoke] LevelConfig should keep default GALAXY=70")
+		quit(1)
+		return
+	if LevelStars.count_for_survival(15.0, merged.get("star_thresholds", {})) != 1:
+		printerr("[smoke] custom star thresholds failed at 15s")
+		quit(1)
+		return
+	if LevelStars.count_for_survival(25.0, merged.get("star_thresholds", {})) != 2:
+		printerr("[smoke] custom star thresholds failed at 25s")
+		quit(1)
+		return
+	# Apply into a fresh director/heat pair (avoid class_name from -s where possible via root helpers).
+	var err_lc := change_scene_to_file("res://scenes/game.tscn")
+	if err_lc != OK:
+		printerr("[smoke] failed to reload game for LevelConfig")
+		quit(1)
+		return
+	for _lk in 8:
+		await process_frame
+	var root_lc := current_scene
+	sm.call("mark_tutorial_seen", "introSeen")
+	sm.call("mark_tutorial_seen", "grazeSeen")
+	root_lc.call("_on_run_started")
+	var gs_lc: Node = get_root().get_node("GameState")
+	gs_lc.set("is_paused", false)
+	var tut_lc = root_lc.get("_tutorial")
+	if tut_lc:
+		tut_lc.call("hide_overlay")
+	var start_lc = root_lc.get("_start_overlay")
+	if start_lc:
+		start_lc.call("hide_overlay")
+	# Ensure track id matches override.
+	var music_lc: Node = get_root().get_node("MusicController")
+	music_lc.set("current_track_id", "neon_space")
+	root_lc.call("_apply_level_config")
+	var heat_lc = root_lc.get("heat")
+	var dir_lc = root_lc.get("director")
+	if int(heat_lc.get("clear_score")) != 5000:
+		printerr("[smoke] heat clear_score not applied ", heat_lc.get("clear_score"))
+		quit(1)
+		return
+	if not bool(dir_lc.call("is_pattern_unlocked", "HOMING", 5.0)):
+		printerr("[smoke] HOMING should unlock at 5s with override")
+		quit(1)
+		return
+	if bool(dir_lc.call("is_pattern_unlocked", "HOMING", 4.0)):
+		printerr("[smoke] HOMING should stay locked at 4s with override")
+		quit(1)
+		return
+	var cap_ov: int = int(dir_lc.call("get_rate_cap", 6.0))
+	if cap_ov != 12:
+		printerr("[smoke] rate cap override expected 12 at t=6 got ", cap_ov)
+		quit(1)
+		return
+	var cap_ramp: int = int(dir_lc.call("get_rate_cap", 12.0))
+	# stage 12 at t>=5, plus (12-10)*2 = 4 → 16
+	if cap_ramp != 16:
+		printerr("[smoke] endless ramp override expected 16 at t=12 got ", cap_ramp)
+		quit(1)
+		return
+	# Clear triggers at custom clear_score.
+	heat_lc.call("reset")
+	heat_lc.call("set_clear_score", 5000)
+	heat_lc.call("add_score", 4999.0, &"OTHER")
+	if bool(heat_lc.get("is_cleared")):
+		printerr("[smoke] should not clear below custom clear_score")
+		quit(1)
+		return
+	heat_lc.call("add_score", 2.0, &"OTHER")
+	if not bool(heat_lc.get("is_cleared")):
+		printerr("[smoke] should clear at custom clear_score")
+		quit(1)
+		return
+	sm.call("clear_level_config", "neon_space")
+	print("[smoke] LevelConfig per-track OK clear=5000 HOMING@5 ramp=", cap_ramp)
+
+	# Reset progress wipes achievements / scores / tutorials / level configs, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)
+	sm.call("set_level_config", "neon_space", {"clear_score": 1234})
 	sm.call("mark_tutorial_seen", "introSeen")
 	sm.call("set_volume", "master", 42.0)
 	sm.call("reset_progress")
@@ -1485,6 +1592,10 @@ func _run() -> void:
 	var wiped: Dictionary = sm.call("get_track_score", "neon_space")
 	if int(wiped.get("high_score", 1)) != 0:
 		printerr("[smoke] reset did not clear scores")
+		quit(1)
+		return
+	if not sm.call("get_level_config", "neon_space").is_empty():
+		printerr("[smoke] reset did not clear level configs")
 		quit(1)
 		return
 	if bool(sm.call("is_tutorial_seen", "introSeen")):

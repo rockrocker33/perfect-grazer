@@ -22,6 +22,8 @@ var starmap_unlocked: Dictionary = {
 var currency := {"blue": 200, "yellow": 0, "red": 0, "score": 0}
 ## track_id -> {high_score, max_survival, cleared, stars}
 var scores: Dictionary = {}
+## track_id -> LevelConfig override dict (Phaser LevelConfigStore).
+var level_configs: Dictionary = {}
 var achievements: Array = []
 var tutorials := {
 	"introSeen": false,
@@ -54,6 +56,8 @@ func load_save() -> void:
 		currency.merge(data.currency, true)
 	if data.has("scores") and typeof(data.scores) == TYPE_DICTIONARY:
 		scores = data.scores
+	if data.has("level_configs") and typeof(data.level_configs) == TYPE_DICTIONARY:
+		level_configs = data.level_configs
 	if data.has("achievements") and typeof(data.achievements) == TYPE_ARRAY:
 		achievements = data.achievements
 	if data.has("tutorials") and typeof(data.tutorials) == TYPE_DICTIONARY:
@@ -76,6 +80,7 @@ func save() -> void:
 		"starmap_unlocked": starmap_unlocked,
 		"currency": currency,
 		"scores": scores,
+		"level_configs": level_configs,
 		"achievements": achievements,
 		"tutorials": tutorials,
 	}
@@ -137,11 +142,13 @@ func get_track_score(track_id: String) -> Dictionary:
 	}
 
 
-func save_run_score(track_id: String, score: int, survival_sec: float, cleared: bool = false) -> Dictionary:
+func save_run_score(track_id: String, score: int, survival_sec: float, cleared: bool = false, stars: int = -1) -> Dictionary:
 	if track_id == "":
 		track_id = "unknown"
 	var cur := get_track_score(track_id)
-	var stars := LevelStars.count_for_survival(survival_sec)
+	if stars < 0:
+		var cfg := get_merged_level_config(track_id)
+		stars = LevelStars.count_for_survival(survival_sec, cfg.get("star_thresholds", {}))
 	var new_record := score > int(cur["high_score"])
 	var new_time := survival_sec > float(cur["max_survival"])
 	scores[track_id] = {
@@ -194,6 +201,37 @@ func list_achievements() -> Array:
 	]
 
 
+func get_level_config(track_id: String) -> Dictionary:
+	var raw = level_configs.get(track_id, {})
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	return (raw as Dictionary).duplicate(true)
+
+
+func get_merged_level_config(track_id: String) -> Dictionary:
+	## Defaults ⊕ per-track overrides (Phaser LevelConfigStore.getConfig).
+	var base := LevelConfig.defaults()
+	if track_id == "":
+		return base
+	var stored := get_level_config(track_id)
+	if stored.is_empty():
+		return base
+	return LevelConfig.merge(base, stored)
+
+
+func set_level_config(track_id: String, config: Dictionary) -> void:
+	if track_id == "":
+		return
+	level_configs[track_id] = config.duplicate(true)
+	save()
+
+
+func clear_level_config(track_id: String) -> void:
+	if level_configs.has(track_id):
+		level_configs.erase(track_id)
+		save()
+
+
 func reset_progress() -> void:
 	## Wipe starmap / currency / scores / achievements / tutorials; keep audio + language.
 	starmap_unlocked = {
@@ -206,6 +244,7 @@ func reset_progress() -> void:
 	}
 	currency = {"blue": 200, "yellow": 0, "red": 0, "score": 0}
 	scores = {}
+	level_configs = {}
 	achievements = []
 	tutorials = {
 		"introSeen": false,

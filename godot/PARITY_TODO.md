@@ -22,10 +22,11 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement cascade economy + phased reveal (TIME/SCORE/RESOURCE) + Next Track
 - [x] CROSS_SWEEP / PAD routing (corner sweeps; SPIRAL moved to VOCAL)
 - [x] Grazer unlock gate for graze system (star-map node + combat gate + unlock tutorial)
+- [x] Per-track LevelConfig (clear score / pattern schedule / rate stages / star thresholds)
 
 ## Todo — high impact
 
-- [ ] Per-track LevelConfig (clear score / schedule / stages)
+- [ ] Star-map visual graph (edges, icons, pan/zoom) + fuller catalog
 
 ## Todo — medium
 

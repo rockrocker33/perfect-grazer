@@ -26,14 +26,26 @@ var schedule := {
 }
 
 ## Phaser LevelConfigStore defaults: max bullets spawned per second by survival time.
-const RATE_STAGES := [
+var rate_stages: Array = [
 	{"time": 0.0, "rate_cap": 8},
 	{"time": 10.0, "rate_cap": 20},
 	{"time": 20.0, "rate_cap": 40},
 	{"time": 30.0, "rate_cap": 80},
 ]
-const ENDLESS_RAMP_START := 40.0
-const ENDLESS_RAMP_RATE := 1.0
+var endless_ramp_start := 40.0
+var endless_ramp_rate := 1.0
+
+
+func apply_config(cfg: Dictionary) -> void:
+	## Apply a LevelConfig dict (pattern schedule + rate stages + endless ramp).
+	if cfg.has("pattern_schedule") and typeof(cfg["pattern_schedule"]) == TYPE_DICTIONARY:
+		schedule = (cfg["pattern_schedule"] as Dictionary).duplicate(true)
+	if cfg.has("difficulty_stages") and typeof(cfg["difficulty_stages"]) == TYPE_ARRAY:
+		rate_stages = (cfg["difficulty_stages"] as Array).duplicate(true)
+	if cfg.has("endless_ramp_start"):
+		endless_ramp_start = float(cfg["endless_ramp_start"])
+	if cfg.has("endless_ramp_rate"):
+		endless_ramp_rate = float(cfg["endless_ramp_rate"])
 
 
 func _enabled(pid: String, sec: float) -> bool:
@@ -42,13 +54,13 @@ func _enabled(pid: String, sec: float) -> bool:
 
 func get_rate_cap(survival_sec: float) -> int:
 	var cap := 80
-	for stage in RATE_STAGES:
+	for stage in rate_stages:
 		if survival_sec >= float(stage["time"]):
 			cap = int(stage["rate_cap"])
 		else:
 			break
-	if survival_sec > ENDLESS_RAMP_START:
-		cap += int(floor((survival_sec - ENDLESS_RAMP_START) * ENDLESS_RAMP_RATE))
+	if survival_sec > endless_ramp_start:
+		cap += int(floor((survival_sec - endless_ramp_start) * endless_ramp_rate))
 	return maxi(1, cap)
 
 

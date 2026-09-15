@@ -7,12 +7,15 @@ const SILVER_SEC := 60.0
 const GOLD_SEC := 90.0
 
 
-static func count_for_survival(survival_sec: float) -> int:
-	if survival_sec >= GOLD_SEC:
+static func count_for_survival(survival_sec: float, thresholds: Dictionary = {}) -> int:
+	var bronze := float(thresholds.get("bronze", BRONZE_SEC))
+	var silver := float(thresholds.get("silver", SILVER_SEC))
+	var gold := float(thresholds.get("gold", GOLD_SEC))
+	if survival_sec >= gold:
 		return 3
-	if survival_sec >= SILVER_SEC:
+	if survival_sec >= silver:
 		return 2
-	if survival_sec >= BRONZE_SEC:
+	if survival_sec >= bronze:
 		return 1
 	return 0
 

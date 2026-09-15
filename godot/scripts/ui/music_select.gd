@@ -18,7 +18,8 @@ func _ready() -> void:
 		var mark := " ★" if cleared else ""
 		var stars := int(sc.get("stars", 0))
 		if stars <= 0 and surv > 0.0:
-			stars = LevelStars.count_for_survival(surv)
+			var cfg := SaveManager.get_merged_level_config(id)
+			stars = LevelStars.count_for_survival(surv, cfg.get("star_thresholds", {}))
 		var star_txt := LevelStars.glyphs(stars) if stars > 0 or hs > 0 else ""
 		if hs > 0 or surv > 0.0:
 			btn.text = "%s%s\n%s  Hi %d · Best %.0fs" % [str(t.title), mark, star_txt, hs, surv]

@@ -15,6 +15,7 @@ extends Node2D
 var heat: HeatManager
 var director: DifficultyDirector
 var starfield: Starfield
+var _level_cfg: Dictionary = {}
 
 var _survival := 0.0
 var _intensity := 0.25
@@ -71,6 +72,7 @@ func _ready() -> void:
 	_buster.tick.connect(_on_buster_tick)
 	_buster.finished.connect(_on_buster_finished)
 	director = DifficultyDirector.new()
+	_apply_level_config()
 	starfield = Starfield.new()
 	add_child(starfield)
 	move_child(starfield, 0)
@@ -335,6 +337,19 @@ func _on_hit() -> void:
 	_show_settlement(false)
 
 
+func _apply_level_config() -> void:
+	## Load Phaser-parity LevelConfig for the active track and push into director/heat.
+	var track_id := ""
+	var mc := get_node_or_null("/root/MusicController")
+	if mc != null:
+		track_id = str(mc.get("current_track_id"))
+	_level_cfg = SaveManager.get_merged_level_config(track_id)
+	if director != null:
+		director.apply_config(_level_cfg)
+	if heat != null:
+		heat.set_clear_score(int(_level_cfg.get("clear_score", HeatManager.CLEAR_SCORE)))
+
+
 func _grant_currency(force_cleared: bool = false) -> Dictionary:
 	if _currency_granted:
 		return {}
@@ -365,12 +380,14 @@ func _grant_currency(force_cleared: bool = false) -> Dictionary:
 	SaveManager.save()
 	var cleared := force_cleared or heat.is_cleared
 	var track := MusicController.current_track_id
-	var meta: Dictionary = SaveManager.save_run_score(track, sc, _survival, cleared)
+	var stars := LevelStars.count_for_survival(_survival, _level_cfg.get("star_thresholds", {}))
+	var meta: Dictionary = SaveManager.save_run_score(track, sc, _survival, cleared, stars)
 	meta["blue"] = blue
 	meta["yellow"] = yellow
 	meta["red"] = red
 	meta["score"] = sc
 	meta["survival"] = _survival
+	meta["stars"] = stars
 	meta["splits"] = heat.get_split_scores()
 	meta["cleared"] = cleared
 	var next_track: Dictionary = MusicController.find_next_track(track) if cleared else {}
@@ -390,7 +407,7 @@ func _show_settlement(cleared: bool) -> void:
 			"survival": _survival,
 			"splits": heat.get_split_scores(),
 			"cleared": cleared or heat.is_cleared,
-			"stars": LevelStars.count_for_survival(_survival),
+			"stars": LevelStars.count_for_survival(_survival, _level_cfg.get("star_thresholds", {})),
 			"blue": 0,
 			"yellow": 0,
 			"red": 0,
@@ -408,7 +425,7 @@ func _on_clear() -> void:
 		return
 	_level_clearing = true
 	if _boss_widget:
-		_boss_widget.set_clear_progress(heat.score)
+		_boss_widget.set_clear_progress(heat.score, heat.clear_score)
 		_boss_widget.play_shatter()
 	player.is_disabled = true
 	bullet_pool.freeze_all(true, 0.0)
@@ -522,7 +539,7 @@ func _show_start_overlay() -> void:
 	pause_layer.visible = false
 	var target := 3000
 	if heat != null:
-		target = int(HeatManager.CLEAR_SCORE)
+		target = int(heat.clear_score)
 	if _start_overlay:
 		_start_overlay.show_ready(target)
 
@@ -624,10 +641,10 @@ func _setup_boss_widget() -> void:
 func _award_score(points: float, kind: StringName, is_plasma: bool = false) -> float:
 	var gained := heat.add_score(points, kind)
 	if _boss_widget and gained > 0.0:
-		_boss_widget.set_clear_progress(heat.score)
+		_boss_widget.set_clear_progress(heat.score, heat.clear_score)
 		_boss_widget.flash_hit(gained, is_plasma)
 	elif _boss_widget:
-		_boss_widget.set_clear_progress(heat.score)
+		_boss_widget.set_clear_progress(heat.score, heat.clear_score)
 	return gained
 
 

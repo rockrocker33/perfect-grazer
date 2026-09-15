@@ -6,6 +6,7 @@ signal survival_tick(base_score: float)
 
 const CLEAR_SCORE := 3000
 
+var clear_score := CLEAR_SCORE
 var heat := 0.0
 var score := 0.0
 var survival_score := 0.0
@@ -43,6 +44,10 @@ func reset() -> void:
 	_overload_at = StatsHelper.get_overload_threshold()
 	_survival_accrual = 0.0
 	_push()
+
+
+func set_clear_score(value: int) -> void:
+	clear_score = maxi(1, value)
 
 
 func add_heat(amount: float) -> void:
@@ -89,7 +94,7 @@ func add_score(points: float, kind: StringName = &"OTHER") -> float:
 		_:
 			survival_score += final_p
 	_push()
-	if not is_cleared and score >= CLEAR_SCORE:
+	if not is_cleared and score >= clear_score:
 		is_cleared = true
 		level_clear_reached.emit()
 	return final_p
