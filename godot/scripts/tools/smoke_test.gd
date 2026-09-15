@@ -233,6 +233,10 @@ func _run() -> void:
 	print("[smoke] CROSS_SWEEP/PAD patterns OK cross=", sw_n, " single=", sw1, " active=", pool.call("get_active_count"))
 	await create_timer(4.5).timeout
 	pool.call("clear_all")
+	# Re-arm rate-cap window after long sweep waits advanced survival time.
+	root.set("_survival", 0.5)
+	root.set("_spawn_sec_bucket", -1)
+	root.set("_spawns_this_sec", 0)
 	root.call("_on_audio", &"BEAT", 1.0)
 	var after1: int = int(pool.call("get_active_count"))
 	root.call("_on_audio", &"BEAT", 1.0)
