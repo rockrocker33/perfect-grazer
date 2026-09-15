@@ -54,7 +54,8 @@ godot --path godot
 - Graze burst VFX: white-hot core flash + gold/orange particle shower
 - Star-map tutorials: research intro + data extractor init; settlement guide + Upgrade CTA
 - Flash Safety: early INVULN→COMBO handoff (+0.1s/level) with overlapping invulnerability
-- Star-map system unlock tutorials: Heat / Plasma / Transfer / Flash / Freeze / Gear / Overload
+- Star-map system unlock tutorials: Grazer / Heat / Plasma / Transfer / Flash / Freeze / Gear / Overload
+- Grazer star-map gate: graze combat + radius require the Grazer node (free; default unlocked)
 - Star-map upgrade confirm dialog for paid nodes (cancel / confirm + cost)
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
