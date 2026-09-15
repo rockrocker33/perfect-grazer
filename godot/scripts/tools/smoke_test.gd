@@ -1352,6 +1352,54 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement skip hint OK text=", skip_want)
+	# Phaser NEW badges: score from SCORE+, time from TIME+; EN text is "NEW".
+	sett_g.call("hide_result")
+	var lang_badge: Node = get_root().get_node("LanguageManager")
+	lang_badge.call("set_language", "en")
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 2,
+		"survival": 45.0,
+		"score": 5000,
+		"new_record": true,
+		"new_time": true,
+		"splits": {"graze": 100},
+		"blue": 5,
+		"yellow": 0,
+		"red": 0,
+	})
+	await process_frame
+	if not bool(sett_g.call("is_new_time_badge_visible")):
+		printerr("[smoke] NEW time badge should show in TIME phase")
+		quit(1)
+		return
+	if bool(sett_g.call("is_new_record_badge_visible")):
+		printerr("[smoke] NEW score badge should wait until SCORE phase")
+		quit(1)
+		return
+	if str(sett_g.call("get_new_time_badge_text")) != "NEW":
+		printerr("[smoke] time badge EN expected NEW got=", sett_g.call("get_new_time_badge_text"))
+		quit(1)
+		return
+	sett_g.set("_elapsed", 2.05)
+	sett_g.set("_tick_accum", 0.0)
+	await process_frame
+	await process_frame
+	if not bool(sett_g.call("is_new_record_badge_visible")):
+		printerr("[smoke] NEW score badge should show in SCORE phase")
+		quit(1)
+		return
+	if str(sett_g.call("get_new_record_badge_text")) != "NEW":
+		printerr("[smoke] score badge EN expected NEW got=", sett_g.call("get_new_record_badge_text"))
+		quit(1)
+		return
+	sett_g.call("skip_animation")
+	await process_frame
+	if not bool(sett_g.call("is_new_record_badge_visible")) or not bool(sett_g.call("is_new_time_badge_visible")):
+		printerr("[smoke] both NEW badges should remain at DONE")
+		quit(1)
+		return
+	print("[smoke] settlement NEW badges OK time=", sett_g.call("get_new_time_badge_text"), " score=", sett_g.call("get_new_record_badge_text"))
 	var lang_conv: Node = get_root().get_node("LanguageManager")
 	lang_conv.call("set_language", "en")
 	# Refresh conversion labels after language change.

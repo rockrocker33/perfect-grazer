@@ -17,7 +17,14 @@ var _title: Label
 var _stars: Label
 var _time: Label
 var _total: Label
-var _record: Label
+var _record: Label # legacy joined text (hidden); badges are Phaser chrome
+var _badge_time: PanelContainer
+var _badge_score: PanelContainer
+var _badge_time_label: Label
+var _badge_score_label: Label
+var _has_new_record := false
+var _has_new_time := false
+var _badge_bounce := 0.0
 var _splits: Label
 var _gains: Label
 var _conv_title: Label
@@ -116,22 +123,41 @@ func _ready() -> void:
 	_stars.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
 	v.add_child(_stars)
 
+	var time_row := HBoxContainer.new()
+	time_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	time_row.add_theme_constant_override("separation", 8)
+	v.add_child(time_row)
+
+	_badge_time = _make_new_badge()
+	_badge_time_label = _badge_time.get_node("Label") as Label
+	time_row.add_child(_badge_time)
+
 	_time = Label.new()
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_time.add_theme_font_size_override("font_size", 16)
 	_time.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
-	v.add_child(_time)
+	time_row.add_child(_time)
+
+	var total_row := HBoxContainer.new()
+	total_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	total_row.add_theme_constant_override("separation", 10)
+	v.add_child(total_row)
 
 	_total = Label.new()
 	_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_total.add_theme_font_size_override("font_size", 22)
 	_total.add_theme_color_override("font_color", Color(0.3, 1.0, 1.0))
-	v.add_child(_total)
+	total_row.add_child(_total)
 
+	_badge_score = _make_new_badge()
+	_badge_score_label = _badge_score.get_node("Label") as Label
+	_badge_score.rotation_degrees = 12.0
+	total_row.add_child(_badge_score)
+
+	# Keep a hidden legacy label so older smoke can still query _record.
 	_record = Label.new()
+	_record.visible = false
 	_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_record.add_theme_font_size_override("font_size", 14)
-	_record.add_theme_color_override("font_color", Color(1.0, 0.75, 0.2))
 	v.add_child(_record)
 
 	_splits = Label.new()
@@ -233,6 +259,26 @@ func get_skip_hint_text() -> String:
 	return _skip_hint.text if _skip_hint else ""
 
 
+func get_new_record_badge_text() -> String:
+	if _badge_score_label == null or not _badge_score.visible:
+		return ""
+	return _badge_score_label.text
+
+
+func get_new_time_badge_text() -> String:
+	if _badge_time_label == null or not _badge_time.visible:
+		return ""
+	return _badge_time_label.text
+
+
+func is_new_record_badge_visible() -> bool:
+	return _badge_score != null and _badge_score.visible
+
+
+func is_new_time_badge_visible() -> bool:
+	return _badge_time != null and _badge_time.visible
+
+
 func show_result(data: Dictionary) -> void:
 	_data = data.duplicate(true)
 	var cleared := bool(data.get("cleared", false))
@@ -254,13 +300,21 @@ func show_result(data: Dictionary) -> void:
 	_final_splits = data.get("splits", {})
 	_next_track_id = str(data.get("next_track_id", ""))
 
+	_has_new_record = bool(data.get("new_record", false))
+	_has_new_time = bool(data.get("new_time", false))
+	if _badge_score_label:
+		_badge_score_label.text = LanguageManager.t("settlement.new_record")
+	if _badge_time_label:
+		_badge_time_label.text = LanguageManager.t("settlement.new_time")
+	# Legacy joined text for any old readers of _record.
 	var bits: PackedStringArray = []
-	if bool(data.get("new_record", false)):
+	if _has_new_record:
 		bits.append(LanguageManager.t("settlement.new_record"))
-	if bool(data.get("new_time", false)):
+	if _has_new_time:
 		bits.append(LanguageManager.t("settlement.new_time"))
 	_record.text = " · ".join(bits)
-	_record.visible = not bits.is_empty()
+	_record.visible = false
+	_refresh_new_badges()
 
 	_upgrade.text = LanguageManager.t("settlement.upgrade")
 	if _upgrade_sub:
@@ -287,6 +341,7 @@ func show_result(data: Dictionary) -> void:
 	_chime_time = false
 	_chime_score = false
 	_chime_res = false
+	_badge_bounce = 0.0
 	_animating = true
 	_phase = &"TIME"
 	_apply_progress(0.0, 0.0, 0.0)
@@ -309,9 +364,27 @@ func hide_result() -> void:
 	if _tutorial:
 		_tutorial.hide_overlay()
 	visible = false
+	if _badge_time:
+		_badge_time.visible = false
+		_badge_time.scale = Vector2.ONE
+	if _badge_score:
+		_badge_score.visible = false
+		_badge_score.scale = Vector2.ONE
 
 
 func _process(delta: float) -> void:
+	if not _animating and _phase != &"DONE":
+		return
+	# Bounce NEW badges while visible (Phaser animate-bounce).
+	if (_badge_time != null and _badge_time.visible) or (_badge_score != null and _badge_score.visible):
+		_badge_bounce = fmod(_badge_bounce + delta * 6.0, TAU)
+		var s := 1.0 + 0.08 * absf(sin(_badge_bounce))
+		if _badge_time and _badge_time.visible:
+			_badge_time.pivot_offset = _badge_time.size * 0.5
+			_badge_time.scale = Vector2(s, s)
+		if _badge_score and _badge_score.visible:
+			_badge_score.pivot_offset = _badge_score.size * 0.5
+			_badge_score.scale = Vector2(s, s)
 	if not _animating:
 		return
 	_skip_pulse = fmod(_skip_pulse + delta * 2.5, TAU)
@@ -379,7 +452,8 @@ func _maybe_tick() -> void:
 
 func _finish_animation() -> void:
 	_animating = false
-	set_process(false)
+	# Keep process for badge bounce while DONE and visible.
+	set_process(true)
 	_phase = &"DONE"
 	_phase_label.text = ""
 	_apply_progress(1.0, 1.0, 1.0)
@@ -402,6 +476,44 @@ func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
 	_append_split(lines, "settlement.buster", int(floor(float(_final_splits.get("overload_buster", 0)) * score_p)))
 	_splits.text = "\n".join(lines)
 	_refresh_conversion(res_p)
+	_refresh_new_badges()
+
+
+func _refresh_new_badges() -> void:
+	## Phaser: time badge from TIME+; score badge from SCORE+.
+	var time_on := _has_new_time and (_phase == &"TIME" or _phase == &"SCORE" or _phase == &"RESOURCE" or _phase == &"DONE")
+	var score_on := _has_new_record and (_phase == &"SCORE" or _phase == &"RESOURCE" or _phase == &"DONE")
+	if _badge_time:
+		_badge_time.visible = time_on
+	if _badge_score:
+		_badge_score.visible = score_on
+
+
+func _make_new_badge() -> PanelContainer:
+	## Phaser yellow NEW sticker (bounce + slight rotate on score).
+	var panel := PanelContainer.new()
+	panel.visible = false
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.95, 0.75, 0.05)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	style.shadow_color = Color(0.95, 0.75, 0.05, 0.45)
+	style.shadow_size = 4
+	panel.add_theme_stylebox_override("panel", style)
+	var lab := Label.new()
+	lab.name = "Label"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_font_size_override("font_size", 11)
+	lab.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
+	lab.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+	lab.text = "NEW"
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(lab)
+	return panel
 
 
 
