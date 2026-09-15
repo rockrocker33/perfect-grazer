@@ -276,6 +276,12 @@ func _build_library() -> void:
 		{"stream": _tone(1046.5, 0.08, 0.28, 0.001, 0.06, &"sine"), "delay": 0.12},
 		{"stream": _noise_burst(0.06, 0.22, 5500.0, true), "delay": 0.14},
 	])
+	# Heat level-up: Phaser revSynth FM C4 ("2n") — saw carrier + sine mod harmonic.
+	_streams[&"heat_level_up"] = _mix_at([
+		{"stream": _tone(261.63, 0.55, 0.58, 0.01, 0.48, &"saw"), "delay": 0.0},
+		{"stream": _tone(523.25, 0.40, 0.32, 0.08, 0.32, &"sine"), "delay": 0.0},
+		{"stream": _tone(784.0, 0.22, 0.14, 0.05, 0.18, &"sine"), "delay": 0.04},
+	])
 
 
 func _metal_clink(freq: float, dur: float, amp: float) -> AudioStreamWAV:

@@ -2114,11 +2114,41 @@ func _run() -> void:
 		printerr("[smoke] power_up sfx not counted")
 		quit(1)
 		return
-	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter", &"time_glitch"]:
+	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter", &"time_glitch", &"heat_level_up"]:
 		if not bool(sfx.call("has_stream", sid)):
 			printerr("[smoke] missing layered stream ", sid)
 			quit(1)
 			return
+	# Phaser GameHUD heat level-up: floor(heat/100) crossings fire playHeatLevelUp.
+	sfx.call("reset_counts")
+	sm.call("unlock_node", "heat_unlock")
+	sm.call("unlock_node", "heat_capacity", 8)
+	heat.call("set_heat", 50.0)
+	await process_frame
+	if int(sfx.call("get_play_count", &"heat_level_up")) != 0:
+		printerr("[smoke] heat level-up should not fire below 100")
+		quit(1)
+		return
+	heat.call("set_heat", 150.0)
+	await process_frame
+	if int(sfx.call("get_play_count", &"heat_level_up")) < 1:
+		printerr("[smoke] heat level-up missing on 100 crossing")
+		quit(1)
+		return
+	heat.call("set_heat", 250.0)
+	await process_frame
+	if int(sfx.call("get_play_count", &"heat_level_up")) < 2:
+		printerr("[smoke] heat level-up missing on 200 crossing")
+		quit(1)
+		return
+	var hl_after: int = int(sfx.call("get_play_count", &"heat_level_up"))
+	heat.call("set_heat", 200.0)
+	await process_frame
+	if int(sfx.call("get_play_count", &"heat_level_up")) != hl_after:
+		printerr("[smoke] heat level-up should not fire on decrease")
+		quit(1)
+		return
+	print("[smoke] heat level-up SFX OK count=", hl_after)
 	# Casting skills should also bump counts via game_root hooks.
 	var plasma_before: int = int(sfx.call("get_play_count", &"plasma"))
 	sm.call("unlock_node", "plasma_unlock")

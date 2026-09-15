@@ -52,6 +52,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 - [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)
 - [x] Main-menu START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY subtitle
+- [x] Heat level-up SFX (`playHeatLevelUp` / FM C4) on each 100-pt heat segment
 
 ## Todo — high impact
 

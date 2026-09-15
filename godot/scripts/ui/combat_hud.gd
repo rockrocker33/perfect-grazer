@@ -38,6 +38,7 @@ var _skill_panels: Dictionary = {} # id -> {panel, fill, cd, label, key}
 var _displayed_heat := 0.0
 var _target_heat := 0.0
 var _max_heat := 1000.0
+var _prev_heat_for_level := 0.0
 var _survival_flash := 0.0
 var _gear := 3
 var _gear_min := 3
@@ -85,6 +86,10 @@ func flash_survival() -> void:
 func set_heat(heat: float, max_heat: float) -> void:
 	# Phaser: maxHeat 0 while heat system locked — show HEAT SYSTEM OFFLINE.
 	_max_heat = maxf(0.0, max_heat)
+	if _max_heat > 0.0:
+		_maybe_heat_level_up(heat)
+	else:
+		_prev_heat_for_level = 0.0
 	_target_heat = clampf(heat, 0.0, _max_heat) if _max_heat > 0.0 else 0.0
 	if _max_heat <= 0.0 or heat <= 0.01:
 		_displayed_heat = 0.0
@@ -102,6 +107,15 @@ func set_heat(heat: float, max_heat: float) -> void:
 		_heat_status.modulate = Color(1.0, 0.45, 0.75)
 	else:
 		_heat_status.text = ""
+
+
+func _maybe_heat_level_up(heat: float) -> void:
+	## Phaser GameHUD: floor(heat/100) increase → playHeatLevelUp.
+	var prev_level := int(floor(_prev_heat_for_level / 100.0))
+	var cur_level := int(floor(heat / 100.0))
+	if cur_level > prev_level and cur_level > 0:
+		SfxManager.play_heat_level_up()
+	_prev_heat_for_level = heat
 
 
 func is_heat_offline() -> bool:
