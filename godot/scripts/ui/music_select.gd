@@ -8,6 +8,7 @@ extends Control
 @onready var vinyl_host: Control = $Center/VinylHost
 @onready var card_title: Label = $Center/Card/VBox/TrackTitle
 @onready var card_meta: Label = $Center/Card/VBox/Meta
+@onready var card_status: Label = $Center/Card/VBox/Status
 @onready var card_score: Label = $Center/Card/VBox/Score
 @onready var prev_btn: Button = $Center/Row/PrevBtn
 @onready var next_btn: Button = $Center/Row/NextBtn
@@ -19,6 +20,7 @@ extends Control
 var _tracks: Array = []
 var _index := 0
 var _vinyl: VinylDisc
+var _status_pulse := 0.0
 
 const _ACCENTS: Array[Color] = [
 	Color(0.15, 0.75, 0.95),
@@ -28,6 +30,8 @@ const _ACCENTS: Array[Color] = [
 	Color(0.7, 0.4, 0.95),
 	Color(0.3, 0.85, 0.75),
 ]
+const _CLEAR_COLOR := Color(0.2, 0.9, 1.0, 1.0)
+const _FAILED_COLOR := Color(0.55, 0.55, 0.6, 1.0)
 
 
 func _ready() -> void:
@@ -59,8 +63,28 @@ func is_vinyl_spinning() -> bool:
 	return has_vinyl() and bool(_vinyl.spinning) and _vinyl.visible
 
 
+func get_status_text() -> String:
+	return card_status.text if card_status else ""
+
+
+func is_track_cleared() -> bool:
+	if _tracks.is_empty():
+		return false
+	var id := str(_tracks[_index].get("id", ""))
+	return bool(SaveManager.get_track_score(id).get("cleared", false))
+
+
 func get_carousel_index() -> int:
 	return _index
+
+
+func _process(delta: float) -> void:
+	# Phaser CLEAR! pulse glow.
+	if card_status == null or not is_track_cleared():
+		return
+	_status_pulse = fmod(_status_pulse + delta * 2.5, TAU)
+	var a := 0.7 + 0.3 * sin(_status_pulse)
+	card_status.modulate = Color(_CLEAR_COLOR.r, _CLEAR_COLOR.g, _CLEAR_COLOR.b, a)
 
 
 func get_track_count() -> int:
@@ -95,6 +119,7 @@ func _refresh_card() -> void:
 	if _tracks.is_empty():
 		card_title.text = "—"
 		card_meta.text = ""
+		card_status.text = ""
 		card_score.text = ""
 		play_btn.disabled = true
 		delete_btn.visible = false
@@ -117,12 +142,23 @@ func _refresh_card() -> void:
 	var hs := int(sc.get("high_score", 0))
 	var surv := float(sc.get("max_survival", 0.0))
 	var stars := int(sc.get("stars", 0))
+	var cleared := bool(sc.get("cleared", false))
+	# Phaser MusicSelectMenu: CLEAR! vs FAILED badge.
+	if cleared:
+		card_status.text = LanguageManager.t("music.clear")
+		card_status.add_theme_color_override("font_color", _CLEAR_COLOR)
+		card_status.modulate = Color(1, 1, 1, 1)
+		_status_pulse = 0.0
+	else:
+		card_status.text = LanguageManager.t("music.failed")
+		card_status.add_theme_color_override("font_color", _FAILED_COLOR)
+		card_status.modulate = Color(1, 1, 1, 1)
 	if stars <= 0 and surv > 0.0:
 		var cfg := SaveManager.get_merged_level_config(id)
 		stars = LevelStars.count_for_survival(surv, cfg.get("star_thresholds", {}))
 	var star_txt := LevelStars.glyphs(stars) if stars > 0 or hs > 0 else ""
 	if hs > 0 or surv > 0.0:
-		card_score.text = "%s  Hi %d · Best %.0fs" % [star_txt, hs, surv]
+		card_score.text = "%s  %s %d · Best %.0fs" % [star_txt, LanguageManager.t("music.high_score"), hs, surv]
 	else:
 		card_score.text = LanguageManager.t("music.no_score")
 	delete_btn.visible = (kind == "import")

@@ -1809,6 +1809,47 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music vinyl disc OK")
+	# CLEAR! / FAILED status badge (Phaser MusicSelectMenu).
+	var lang_ms: Node = get_root().get_node("LanguageManager")
+	lang_ms.call("set_language", "en")
+	var failed_txt: String = str(lang_ms.call("t", "music.failed"))
+	var clear_txt: String = str(lang_ms.call("t", "music.clear"))
+	# neon_space is cleared earlier in smoke — scan for any uncleared track.
+	var fail_idx := -1
+	for ti in count_ms:
+		msel.call("select_index", ti)
+		await process_frame
+		if not bool(msel.call("is_track_cleared")):
+			fail_idx = ti
+			break
+	if fail_idx < 0:
+		printerr("[smoke] expected at least one FAILED track before clear seed")
+		quit(1)
+		return
+	if str(msel.call("get_status_text")) != failed_txt:
+		printerr("[smoke] expected FAILED status got '", msel.call("get_status_text"), "'")
+		quit(1)
+		return
+	var tracks_ms: Array = music_imp.call("get_tracks")
+	var clear_id := str(tracks_ms[fail_idx].get("id", "neon_space"))
+	sm.call("save_run_score", clear_id, 5000, 45.0, true, 2)
+	msel.call("select_index", fail_idx)
+	await process_frame
+	if str(msel.call("get_status_text")) != clear_txt:
+		printerr("[smoke] expected CLEAR! status got '", msel.call("get_status_text"), "'")
+		quit(1)
+		return
+	if not bool(msel.call("is_track_cleared")):
+		printerr("[smoke] cleared track not flagged")
+		quit(1)
+		return
+	var hs_label: String = str(lang_ms.call("t", "music.high_score"))
+	var score_lbl: Label = msel.get_node_or_null("Center/Card/VBox/Score")
+	if score_lbl == null or str(score_lbl.text).find(hs_label) < 0:
+		printerr("[smoke] high score chrome missing label")
+		quit(1)
+		return
+	print("[smoke] music CLEAR/FAILED status OK id=", clear_id)
 	# Delete imported track via MusicController (UI delete needs focus).
 	if not bool(music_imp.call("remove_imported", str(imported.get("id", "")))):
 		printerr("[smoke] remove_imported failed")

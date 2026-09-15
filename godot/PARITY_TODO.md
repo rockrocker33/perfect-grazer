@@ -35,6 +35,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map node title/desc localization (en/zh/ja) for all catalog nodes
 - [x] Heat unlock / capacity progression (`heat_unlock`, capacity → max heat)
 - [x] Star-map idle hint i18n + music-select vinyl disc (Phaser grooves)
+- [x] Music-select CLEAR!/FAILED status + localized high-score chrome
 
 ## Todo — high impact
 
@@ -51,6 +52,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map node title/desc localization (en/zh/ja)
 - [x] Heat unlock / capacity progression vs Phaser (`heat_unlock`, capacity nodes)
 - [x] Star-map hint i18n + music-select vinyl visual
+- [x] Music-select CLEAR!/FAILED + high-score chrome
 
 ## Todo — low / tools
 
@@ -59,6 +61,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Menu hover SFX polish everywhere
 - [x] Settlement ↔ star-map return
 - [x] Music-select vinyl disc visual (Phaser MusicSelectMenu)
+- [x] Music-select CLEAR!/FAILED status badge
 
 ## Verify
 
