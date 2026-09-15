@@ -1207,6 +1207,20 @@ func _run() -> void:
 		printerr("[smoke] settlement should be animating")
 		quit(1)
 		return
+	var lang_skip: Node = get_root().get_node("LanguageManager")
+	lang_skip.call("set_language", "en")
+	# Refresh skip text after language change.
+	if sett_g.has_method("_set_skip_hint_visible"):
+		sett_g.call("_set_skip_hint_visible", true)
+	var skip_want: String = str(lang_skip.call("t", "settlement.skip"))
+	if not bool(sett_g.call("is_skip_hint_visible")):
+		printerr("[smoke] settlement skip hint should show while animating")
+		quit(1)
+		return
+	if str(sett_g.call("get_skip_hint_text")) != skip_want:
+		printerr("[smoke] skip hint expected '", skip_want, "' got '", sett_g.call("get_skip_hint_text"), "'")
+		quit(1)
+		return
 	if bool(sett_g.get("_upgrade").disabled) != true:
 		printerr("[smoke] actions should be disabled during animation")
 		quit(1)
@@ -1217,6 +1231,11 @@ func _run() -> void:
 		printerr("[smoke] skip should reach DONE")
 		quit(1)
 		return
+	if bool(sett_g.call("is_skip_hint_visible")):
+		printerr("[smoke] skip hint should hide after DONE")
+		quit(1)
+		return
+	print("[smoke] settlement skip hint OK text=", skip_want)
 	var next_btn = sett_g.get("_next_btn")
 	if next_btn == null or not bool(next_btn.visible):
 		printerr("[smoke] next track button not visible on clear")

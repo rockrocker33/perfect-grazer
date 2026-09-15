@@ -21,6 +21,8 @@ var _record: Label
 var _splits: Label
 var _gains: Label
 var _phase_label: Label
+var _skip_hint: Label
+var _skip_pulse := 0.0
 var _next_btn: Button
 var _upgrade: Button
 var _retry: Button
@@ -58,6 +60,22 @@ func _ready() -> void:
 	dim.color = Color(0.06, 0.02, 0.08, 0.82)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(dim)
+
+	# Phaser SettlementScreen: skip hint while cascade phases run.
+	_skip_hint = Label.new()
+	_skip_hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_skip_hint.anchor_left = 1.0
+	_skip_hint.anchor_right = 1.0
+	_skip_hint.offset_left = -320.0
+	_skip_hint.offset_right = -24.0
+	_skip_hint.offset_top = 28.0
+	_skip_hint.offset_bottom = 52.0
+	_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_skip_hint.add_theme_font_size_override("font_size", 12)
+	_skip_hint.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	_skip_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skip_hint.visible = false
+	_root.add_child(_skip_hint)
 
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -179,6 +197,14 @@ func get_phase() -> StringName:
 	return _phase
 
 
+func is_skip_hint_visible() -> bool:
+	return _skip_hint != null and _skip_hint.visible
+
+
+func get_skip_hint_text() -> String:
+	return _skip_hint.text if _skip_hint else ""
+
+
 func show_result(data: Dictionary) -> void:
 	_data = data.duplicate(true)
 	var cleared := bool(data.get("cleared", false))
@@ -227,6 +253,7 @@ func show_result(data: Dictionary) -> void:
 	_phase = &"TIME"
 	_apply_progress(0.0, 0.0, 0.0)
 	_set_actions_enabled(false)
+	_set_skip_hint_visible(true)
 	visible = true
 	set_process(true)
 
@@ -240,6 +267,7 @@ func skip_animation() -> void:
 func hide_result() -> void:
 	_animating = false
 	set_process(false)
+	_set_skip_hint_visible(false)
 	if _tutorial:
 		_tutorial.hide_overlay()
 	visible = false
@@ -248,6 +276,10 @@ func hide_result() -> void:
 func _process(delta: float) -> void:
 	if not _animating:
 		return
+	_skip_pulse = fmod(_skip_pulse + delta * 2.5, TAU)
+	if _skip_hint:
+		var a := 0.45 + 0.35 * (0.5 + 0.5 * sin(_skip_pulse))
+		_skip_hint.modulate = Color(1, 1, 1, a)
 	_elapsed += delta
 	_tick_accum += delta
 	var time_end := TIME_DUR
@@ -290,6 +322,16 @@ func _process(delta: float) -> void:
 		_finish_animation()
 
 
+func _set_skip_hint_visible(on: bool) -> void:
+	if _skip_hint == null:
+		return
+	_skip_hint.text = LanguageManager.t("settlement.skip")
+	_skip_hint.visible = on
+	if on:
+		_skip_pulse = 0.0
+		_skip_hint.modulate = Color(1, 1, 1, 0.8)
+
+
 func _maybe_tick() -> void:
 	if _tick_accum < TICK_INTERVAL:
 		return
@@ -304,6 +346,7 @@ func _finish_animation() -> void:
 	_phase_label.text = ""
 	_apply_progress(1.0, 1.0, 1.0)
 	_set_actions_enabled(true)
+	_set_skip_hint_visible(false)
 	call_deferred("_maybe_show_guide")
 
 

@@ -40,6 +40,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
 - [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
 - [x] Combat HUD SPEED GEAR label + clickable gear bars (Phaser speedGear)
+- [x] Settlement PRESS ANY KEY TO SKIP hint (Phaser settlement.skip)
 
 ## Todo — high impact
 
