@@ -45,6 +45,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Boss clear condense → delayed shatter + massive shatter SFX (Phaser boss:condense/shattered)
 - [x] Boss shatter radial streaks + shockwave + clear white flash (Phaser clear cinematic)
 - [x] Clear hyper-dash (face → wind-up → cyan dash) + time-glitch SFX before condense
+- [x] Combat HUD SURVIVAL TIME + >>> SYSTEM OVERLOAD / MAXIMUM OVERDRIVE <<< (Phaser thresholds)
 
 ## Todo — high impact
 

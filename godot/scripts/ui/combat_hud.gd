@@ -93,11 +93,11 @@ func set_heat(heat: float, max_heat: float) -> void:
 	if _max_heat <= 0.0:
 		return
 	_heat_value.text = "%d%%" % int(heat)
-	var overload_at := maxf(100.0, _max_heat - 100.0)
-	if heat >= _max_heat - 0.5:
+	# Phaser GameHUD: >=900 overload (if unlocked); 800–899 overdrive (if max>=800).
+	if heat >= 900.0 and StatsHelper.is_overload_unlocked():
 		_heat_status.text = LanguageManager.t("hud.overload")
 		_heat_status.modulate = Color(1.0, 0.25, 0.35)
-	elif heat >= overload_at:
+	elif heat >= 800.0 and heat < 900.0 and _max_heat >= 800.0:
 		_heat_status.text = LanguageManager.t("hud.overdrive")
 		_heat_status.modulate = Color(1.0, 0.45, 0.75)
 	else:

@@ -744,6 +744,31 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size())
+	# HUD chrome: SURVIVAL TIME + >>> SYSTEM OVERLOAD <<< / >>> MAXIMUM OVERDRIVE <<<
+	var lang_hud: Node = get_root().get_node("LanguageManager")
+	lang_hud.call("set_language", "en")
+	ch.call("refresh_labels")
+	var survival_title := str(ch.get("_timer_title").text) if ch.get("_timer_title") else ""
+	if survival_title != "SURVIVAL TIME":
+		printerr("[smoke] survival title expect SURVIVAL TIME got=", survival_title)
+		quit(1)
+		return
+	sm.call("unlock_node", "overload_unlock")
+	ch.call("set_heat", 850.0, 1000.0)
+	await process_frame
+	var overdrive_txt := str(ch.call("get_heat_status_text"))
+	if overdrive_txt.find("MAXIMUM OVERDRIVE") < 0:
+		printerr("[smoke] overdrive status missing got=", overdrive_txt)
+		quit(1)
+		return
+	ch.call("set_heat", 950.0, 1000.0)
+	await process_frame
+	var overload_txt := str(ch.call("get_heat_status_text"))
+	if overload_txt.find("SYSTEM OVERLOAD") < 0:
+		printerr("[smoke] overload status missing got=", overload_txt)
+		quit(1)
+		return
+	print("[smoke] HUD overload chrome OK survival=", survival_title, " od=", overdrive_txt, " ol=", overload_txt)
 	# SPEED GEAR label + clickable bars (Phaser GameHUD).
 	var lang_gear: Node = get_root().get_node("LanguageManager")
 	lang_gear.call("set_language", "en")
