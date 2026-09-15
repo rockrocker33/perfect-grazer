@@ -678,6 +678,40 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size())
+	# SPEED GEAR label + clickable bars (Phaser GameHUD).
+	var lang_gear: Node = get_root().get_node("LanguageManager")
+	lang_gear.call("set_language", "en")
+	ch.call("refresh_labels")
+	var gear_lbl: String = str(ch.call("get_gear_label_text"))
+	var gear_want: String = str(lang_gear.call("t", "hud.speed_gear"))
+	if gear_lbl != gear_want:
+		printerr("[smoke] gear label expected '", gear_want, "' got '", gear_lbl, "'")
+		quit(1)
+		return
+	if not bool(ch.call("is_gear_bar_clickable", 1)):
+		printerr("[smoke] gear 1 should be clickable")
+		quit(1)
+		return
+	if bool(ch.call("is_gear_bar_clickable", 5)):
+		printerr("[smoke] gear 5 should stay locked (max 4)")
+		quit(1)
+		return
+	# HUD gear_clicked is connected in GameRoot._setup_combat_hud.
+	root.call("_set_gear", 4, false)
+	ch.call("set_gear", 4, 1, 4, true)
+	ch.call("click_gear_for_test", 1)
+	await process_frame
+	if int(root.get("_gear")) != 1:
+		printerr("[smoke] HUD gear click did not set gear 1 got=", root.get("_gear"))
+		quit(1)
+		return
+	ch.call("click_gear_for_test", 3)
+	await process_frame
+	if int(root.get("_gear")) != 3:
+		printerr("[smoke] HUD gear click did not set gear 3 got=", root.get("_gear"))
+		quit(1)
+		return
+	print("[smoke] SPEED GEAR HUD OK label=", gear_lbl, " gear=", root.get("_gear"))
 
 	# Boss widget: clear progress + floater + shatter.
 	var bw = root.get("_boss_widget")

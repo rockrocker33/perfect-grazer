@@ -648,8 +648,22 @@ func _setup_screen_shake() -> void:
 func _setup_combat_hud() -> void:
 	_combat_hud = CombatHud.new()
 	add_child(_combat_hud)
+	if not _combat_hud.gear_clicked.is_connected(_on_hud_gear_clicked):
+		_combat_hud.gear_clicked.connect(_on_hud_gear_clicked)
 	_combat_hud.refresh_labels()
 	_sync_combat_hud()
+
+
+func _on_hud_gear_clicked(gear: int) -> void:
+	## Phaser GameHUD segment click → MainScene.setGear(g).
+	if not StatsHelper.is_gear_unlocked():
+		return
+	var prev := _gear
+	_set_gear(gear, true)
+	if _gear > prev:
+		SfxManager.play_gear_up()
+	elif _gear < prev:
+		SfxManager.play_gear_down()
 
 
 func _sync_combat_hud() -> void:

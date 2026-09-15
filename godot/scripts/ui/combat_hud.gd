@@ -31,6 +31,7 @@ var _segment_fills: Array[ColorRect] = []
 var _gear_box: HBoxContainer
 var _gear_bars: Array[ColorRect] = []
 var _gear_root: Control
+var _gear_label: Label
 var _skills_box: HBoxContainer
 var _skill_panels: Dictionary = {} # id -> {panel, fill, cd, label, key}
 
@@ -42,6 +43,9 @@ var _gear := 3
 var _gear_min := 3
 var _gear_max := 3
 var _gear_unlocked := false
+
+## Phaser GameHUD: click a gear segment to jump to that gear.
+signal gear_clicked(gear: int)
 
 
 func _ready() -> void:
@@ -133,24 +137,51 @@ func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
 	_gear_max = gear_max
 	_gear_unlocked = unlocked
 	_gear_root.visible = unlocked
+	if _gear_label:
+		_gear_label.text = LanguageManager.t("hud.speed_gear")
 	if not unlocked:
 		return
 	for i in range(_gear_bars.size()):
 		var g := i + 1
 		var bar := _gear_bars[i]
 		var locked := g < gear_min or g > gear_max
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE if locked else Control.MOUSE_FILTER_STOP
+		bar.mouse_default_cursor_shape = Control.CURSOR_ARROW if locked else Control.CURSOR_POINTING_HAND
 		if locked:
 			bar.color = Color(0.12, 0.12, 0.14)
-			bar.custom_minimum_size = Vector2(10, 6)
+			bar.custom_minimum_size = Vector2(12, 6)
 			bar.modulate.a = 0.45
 		elif g <= gear:
 			bar.color = Color(0.25, 0.95, 1.0)
-			bar.custom_minimum_size = Vector2(10, 16 if g == gear else 10)
+			bar.custom_minimum_size = Vector2(12, 16 if g == gear else 10)
 			bar.modulate.a = 1.0
 		else:
 			bar.color = Color(0.2, 0.22, 0.25)
-			bar.custom_minimum_size = Vector2(10, 8)
+			bar.custom_minimum_size = Vector2(12, 8)
 			bar.modulate.a = 1.0
+
+
+func get_gear_label_text() -> String:
+	return _gear_label.text if _gear_label else ""
+
+
+func get_current_gear() -> int:
+	return _gear
+
+
+func is_gear_bar_clickable(gear: int) -> bool:
+	if not _gear_unlocked:
+		return false
+	if gear < _gear_min or gear > _gear_max:
+		return false
+	return gear >= 1 and gear <= _gear_bars.size()
+
+
+func click_gear_for_test(gear: int) -> void:
+	## Smoke helper: emulate Phaser segment click.
+	if not is_gear_bar_clickable(gear):
+		return
+	gear_clicked.emit(gear)
 
 
 func set_skill(id: StringName, unlocked: bool, cd_left: float, cd_total: float, key_hint: String) -> void:
@@ -178,6 +209,8 @@ func refresh_labels() -> void:
 	_timer_title.text = LanguageManager.t("hud.survival_time")
 	_score_title.text = LanguageManager.t("hud.score")
 	_heat_title.text = LanguageManager.t("hud.heat")
+	if _gear_label:
+		_gear_label.text = LanguageManager.t("hud.speed_gear")
 	if _skill_panels.has(&"freeze"):
 		(_skill_panels[&"freeze"]["label"] as Label).text = LanguageManager.t("hud.skill_freeze")
 	if _skill_panels.has(&"plasma"):
@@ -379,22 +412,23 @@ func _build() -> void:
 	_gear_root.add_theme_constant_override("separation", 4)
 	_gear_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(_gear_root)
-	var gear_lab := Label.new()
-	gear_lab.text = "GEAR"
-	gear_lab.add_theme_font_size_override("font_size", 10)
-	gear_lab.add_theme_color_override("font_color", Color(0.55, 0.55, 0.6))
-	gear_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gear_root.add_child(gear_lab)
+	_gear_label = Label.new()
+	_gear_label.text = LanguageManager.t("hud.speed_gear")
+	_gear_label.add_theme_font_size_override("font_size", 10)
+	_gear_label.add_theme_color_override("font_color", Color(0.55, 0.55, 0.6))
+	_gear_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear_root.add_child(_gear_label)
 	_gear_box = HBoxContainer.new()
 	_gear_box.add_theme_constant_override("separation", 4)
-	_gear_box.alignment = BoxContainer.ALIGNMENT_END
+	_gear_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_gear_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gear_root.add_child(_gear_box)
-	for _i in range(5):
+	for i in range(5):
 		var bar := ColorRect.new()
-		bar.custom_minimum_size = Vector2(10, 8)
+		bar.custom_minimum_size = Vector2(12, 8)
 		bar.color = Color(0.2, 0.22, 0.25)
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.mouse_filter = Control.MOUSE_FILTER_STOP
+		bar.gui_input.connect(_on_gear_bar_gui_input.bind(i + 1))
 		_gear_box.add_child(bar)
 		_gear_bars.append(bar)
 
@@ -489,3 +523,11 @@ func _add_skill(id: StringName, accent: Color) -> void:
 		"key": key_lab,
 	}
 	panel.visible = false
+
+
+func _on_gear_bar_gui_input(event: InputEvent, gear: int) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			if is_gear_bar_clickable(gear):
+				gear_clicked.emit(gear)
