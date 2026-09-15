@@ -2280,6 +2280,34 @@ func _run() -> void:
 		printerr("[smoke] heat should be locked max=", heat_probe.call("get_max_heat"))
 		quit(1)
 		return
+	var hud_heat = game_heat.get("_combat_hud")
+	if hud_heat == null:
+		printerr("[smoke] combat hud missing for heat offline")
+		quit(1)
+		return
+	var lang_heat: Node = get_root().get_node("LanguageManager")
+	lang_heat.call("set_language", "en")
+	hud_heat.call("set_heat", 0.0, 0.0)
+	hud_heat.call("set_multipliers", 1.5, 1.2, 1.0, 1.0)
+	await process_frame
+	if not bool(hud_heat.call("is_heat_offline")):
+		printerr("[smoke] heat HUD should be offline while locked")
+		quit(1)
+		return
+	var offline_want: String = str(lang_heat.call("t", "hud.heat_offline"))
+	if str(hud_heat.call("get_heat_status_text")) != offline_want:
+		printerr("[smoke] heat offline text expected '", offline_want, "' got '", hud_heat.call("get_heat_status_text"), "'")
+		quit(1)
+		return
+	if bool(hud_heat.get("_segments_box").visible):
+		printerr("[smoke] heat segments should hide while offline")
+		quit(1)
+		return
+	if bool(hud_heat.get("_mult_total").visible):
+		printerr("[smoke] multipliers should hide while heat offline")
+		quit(1)
+		return
+	print("[smoke] heat HUD offline OK text=", offline_want)
 	heat_probe.call("add_heat", 50.0)
 	if float(heat_probe.get("heat")) > 0.01:
 		printerr("[smoke] add_heat while locked should no-op got=", heat_probe.get("heat"))
@@ -2293,6 +2321,18 @@ func _run() -> void:
 		printerr("[smoke] heat_unlock base max expect 100 got=", heat_probe.call("get_max_heat"))
 		quit(1)
 		return
+	hud_heat.call("set_heat", 0.0, float(heat_probe.call("get_max_heat")))
+	hud_heat.call("set_multipliers", 1.0, 1.0, 1.0, 1.0)
+	await process_frame
+	if bool(hud_heat.call("is_heat_offline")):
+		printerr("[smoke] heat HUD should leave offline after unlock")
+		quit(1)
+		return
+	if not bool(hud_heat.get("_segments_box").visible):
+		printerr("[smoke] heat segments should show after unlock")
+		quit(1)
+		return
+	print("[smoke] heat HUD online after unlock OK")
 	unlocked_hu = sm_heat.get("starmap_unlocked")
 	unlocked_hu["heat_capacity"] = 8
 	unlocked_hu["overload_unlock"] = 1

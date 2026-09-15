@@ -38,6 +38,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select CLEAR!/FAILED status + localized high-score chrome
 - [x] Music-select delete confirm modal (Phaser ConfirmationModal)
 - [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
+- [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
 
 ## Todo — high impact
 
@@ -57,6 +58,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select CLEAR!/FAILED + high-score chrome
 - [x] Music-select delete confirm modal
 - [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
+- [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
 
 ## Todo — low / tools
 
@@ -68,6 +70,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select CLEAR!/FAILED status badge
 - [x] Music-select delete confirm modal
 - [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
+- [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
 
 ## Verify
 

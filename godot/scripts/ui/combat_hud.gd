@@ -79,16 +79,16 @@ func flash_survival() -> void:
 
 
 func set_heat(heat: float, max_heat: float) -> void:
-	# Phaser: maxHeat 0 while heat system locked — keep HUD at 0 / no overload labels.
+	# Phaser: maxHeat 0 while heat system locked — show HEAT SYSTEM OFFLINE.
 	_max_heat = maxf(0.0, max_heat)
 	_target_heat = clampf(heat, 0.0, _max_heat) if _max_heat > 0.0 else 0.0
 	if _max_heat <= 0.0 or heat <= 0.01:
 		_displayed_heat = 0.0
 		_apply_segments()
-	_heat_value.text = "%d%%" % int(heat if _max_heat > 0.0 else 0.0)
+	_apply_heat_lock_ui()
 	if _max_heat <= 0.0:
-		_heat_status.text = ""
 		return
+	_heat_value.text = "%d%%" % int(heat)
 	var overload_at := maxf(100.0, _max_heat - 100.0)
 	if heat >= _max_heat - 0.5:
 		_heat_status.text = LanguageManager.t("hud.overload")
@@ -100,7 +100,23 @@ func set_heat(heat: float, max_heat: float) -> void:
 		_heat_status.text = ""
 
 
+func is_heat_offline() -> bool:
+	return _max_heat <= 0.0
+
+
+func get_heat_status_text() -> String:
+	return _heat_status.text if _heat_status else ""
+
+
 func set_multipliers(total: float, heat_m: float, overload_m: float, ice_fire: float = 1.0) -> void:
+	# Phaser hides multiplier chips entirely while heat is locked.
+	if _max_heat <= 0.0:
+		_mult_total.visible = false
+		_mult_heat.visible = false
+		_mult_overload.visible = false
+		_mult_ice.visible = false
+		return
+	_mult_total.visible = true
 	_mult_total.text = "x%.2f" % total
 	_mult_total.modulate = Color(1.0, 0.9, 0.2) if total > 1.01 else Color(0.55, 0.55, 0.6)
 	_mult_heat.visible = heat_m > 1.01
@@ -168,6 +184,37 @@ func refresh_labels() -> void:
 		(_skill_panels[&"plasma"]["label"] as Label).text = LanguageManager.t("hud.skill_plasma")
 	if _skill_panels.has(&"flash"):
 		(_skill_panels[&"flash"]["label"] as Label).text = LanguageManager.t("hud.skill_flash")
+	_apply_heat_lock_ui()
+
+
+func _apply_heat_lock_ui() -> void:
+	## Phaser GameHUD: replace gauge with localized heatOffline when maxHeat == 0.
+	var offline := _max_heat <= 0.0
+	if _heat_title:
+		_heat_title.visible = not offline
+	if _heat_value:
+		_heat_value.visible = not offline
+		if offline:
+			_heat_value.text = ""
+	if _segments_box:
+		_segments_box.visible = not offline
+	if _heat_status == null:
+		return
+	if offline:
+		_heat_status.text = LanguageManager.t("hud.heat_offline")
+		_heat_status.modulate = Color(0.45, 0.48, 0.52)
+		_heat_status.visible = true
+		if _mult_total:
+			_mult_total.visible = false
+		if _mult_heat:
+			_mult_heat.visible = false
+		if _mult_overload:
+			_mult_overload.visible = false
+		if _mult_ice:
+			_mult_ice.visible = false
+	elif _heat_status.text == LanguageManager.t("hud.heat_offline"):
+		_heat_status.text = ""
+
 
 
 func _animate_heat(delta: float) -> void:
