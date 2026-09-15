@@ -62,6 +62,10 @@ godot --path godot
 - Music select carousel with file import + WAV auto-BPM
 - Settings: fullscreen toggle + controls reference (keyboard/gamepad)
 - Gamepad InputMap auto-bind (stick/D-pad move, face buttons skills, L1/R1 gear)
+- Overload Buster suck-in particles + mega-laser juice (scales with absorbed count)
+- Ship visual scale shrinks with Hitbox Cut (`size_reduction`) star-map levels
+- Focus-loss auto-pause; main-menu quit confirm dialog
+- Matrix-rain starfield (neon green; grey while overloading)
 - Star-map upgrade confirm dialog for paid nodes (cancel / confirm + cost)
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster

@@ -1846,6 +1846,66 @@ func _run() -> void:
 		return
 	print("[smoke] controls/fullscreen/gamepad OK")
 
+	# Focus-loss auto-pause + main-menu quit confirm + matrix-rain starfield.
+	var err_misc := change_scene_to_file("res://scenes/game.tscn")
+	if err_misc != OK:
+		printerr("[smoke] game reload for misc failed")
+		quit(1)
+		return
+	for _mi in 8:
+		await process_frame
+	var root_misc = current_scene
+	var gs_misc: Node = get_root().get_node("GameState")
+	gs_misc.set("is_paused", false)
+	var tut_misc = root_misc.get("_tutorial")
+	if tut_misc:
+		tut_misc.call("hide_overlay")
+	var start_misc = root_misc.get("_start_overlay")
+	if start_misc:
+		start_misc.call("hide_overlay")
+	root_misc.set("_waiting_for_start", false)
+	root_misc.call("_on_run_started")
+	await process_frame
+	var sf = root_misc.get("starfield")
+	if sf == null or int(sf.call("get_drop_count")) < 50:
+		printerr("[smoke] matrix starfield missing drops")
+		quit(1)
+		return
+	sf.call("set_overload_mode", true)
+	if not bool(sf.call("is_overload_mode")):
+		printerr("[smoke] starfield overload mode not set")
+		quit(1)
+		return
+	sf.call("set_overload_mode", false)
+	root_misc.call("pause_from_focus_loss")
+	await process_frame
+	if not bool(gs_misc.get("is_paused")):
+		printerr("[smoke] focus-loss did not pause")
+		quit(1)
+		return
+	var pause_vis: bool = bool(root_misc.get("pause_layer").get("visible"))
+	if not pause_vis:
+		printerr("[smoke] focus-loss pause layer not visible")
+		quit(1)
+		return
+	print("[smoke] focus-loss pause + matrix rain OK drops=", sf.call("get_drop_count"))
+
+	var err_quit := change_scene_to_file("res://scenes/main_menu.tscn")
+	if err_quit != OK:
+		printerr("[smoke] main menu reload for quit confirm failed")
+		quit(1)
+		return
+	for _mq in 8:
+		await process_frame
+	var menu_q := current_scene
+	menu_q.call("open_quit_confirm_for_test")
+	await process_frame
+	if not bool(menu_q.call("is_quit_confirm_open")):
+		printerr("[smoke] quit confirm dialog not open")
+		quit(1)
+		return
+	print("[smoke] quit confirm OK")
+
 	# Reset progress wipes achievements / scores / tutorials / level configs, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)

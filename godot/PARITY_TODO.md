@@ -27,6 +27,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music import, carousel UI, auto BPM (WAV peak detect)
 - [x] Controls UI, fullscreen toggle, gamepad binds
 - [x] Overload suck-in particles + richer buster juice + ship visual scale
+- [x] Focus-loss pause, main-menu quit confirm, matrix-rain starfield
 
 ## Todo — high impact
 
@@ -37,8 +38,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Controls UI, fullscreen toggle, gamepad binds
 - [x] Overload suck-in particles, richer buster juice
 - [x] Ship visual scale tied to hitbox upgrades
-- [ ] Focus-loss pause, main-menu quit confirm
-- [ ] Matrix-rain starfield
+- [x] Focus-loss pause, main-menu quit confirm
+- [x] Matrix-rain starfield
 - [ ] Richer Tone.js-parity SFX timbres / settlement tick polish
 
 ## Todo — low / tools

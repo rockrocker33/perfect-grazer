@@ -397,4 +397,35 @@ func _on_lang_ja() -> void:
 
 func _on_quit() -> void:
 	SfxManager.play_ui_click()
-	get_tree().quit()
+	_show_quit_confirm()
+
+
+func _show_quit_confirm() -> void:
+	## Phaser App ConfirmationModal before window.close / reload.
+	var dlg := ConfirmationDialog.new()
+	dlg.title = LanguageManager.t("menu.exit_title")
+	dlg.dialog_text = LanguageManager.t("menu.exit_message")
+	dlg.ok_button_text = LanguageManager.t("menu.exit_confirm")
+	dlg.cancel_button_text = LanguageManager.t("menu.cancel")
+	add_child(dlg)
+	dlg.confirmed.connect(func():
+		SfxManager.play_ui_click()
+		dlg.queue_free()
+		get_tree().quit()
+	)
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.close_requested.connect(dlg.queue_free)
+	dlg.popup_centered()
+
+
+func is_quit_confirm_open() -> bool:
+	for c in get_children():
+		if c is ConfirmationDialog and is_instance_valid(c) and (c as Window).visible:
+			# Distinguish from reset dialog by title.
+			if str((c as ConfirmationDialog).title) == LanguageManager.t("menu.exit_title"):
+				return true
+	return false
+
+
+func open_quit_confirm_for_test() -> void:
+	_show_quit_confirm()

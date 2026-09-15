@@ -162,6 +162,10 @@ func _process(delta: float) -> void:
 	if _freeze_stack > 0:
 		bg *= pow(StatsHelper.get_freeze_slow(), float(_freeze_stack))
 	starfield.set_speed_boost(bg)
+	# Phaser matrix rain turns grey in "hacker space" while overloading.
+	starfield.set_overload_mode(
+		StatsHelper.is_overload_unlocked() and heat.heat >= 900.0
+	)
 	_intensity = clampf(0.25 + _survival / 90.0 + heat.heat / 2000.0, 0.25, 1.6)
 	_update_border(delta)
 	if _eq_hud:
@@ -748,6 +752,29 @@ func _on_boss_damaged(amount: float, source: StringName) -> void:
 func _update_boss_hud() -> void:
 	($HUD/Root/BossBar as ProgressBar).value = boss.get_hp_ratio() * 100.0
 	($HUD/Root/BossValue as Label).text = "%d / %d" % [int(boss.hp), int(boss.max_hp)]
+
+
+func _notification(what: int) -> void:
+	# Phaser window blur → auto-pause while a run is live.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_pause_from_focus_loss()
+
+
+func _pause_from_focus_loss() -> void:
+	if _game_over or _level_clearing or _waiting_for_start:
+		return
+	if _tutorial != null and _tutorial.is_active():
+		return
+	if GameState.is_paused:
+		return
+	GameState.is_paused = true
+	pause_layer.visible = true
+	MusicController.pause_music(true)
+
+
+func pause_from_focus_loss() -> void:
+	## Test / tooling hook for focus-loss auto-pause.
+	_pause_from_focus_loss()
 
 
 func _unhandled_input(event: InputEvent) -> void:
