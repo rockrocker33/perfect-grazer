@@ -2049,7 +2049,7 @@ func _run() -> void:
 
 	# Settlement → Star Map → Back restores settlement (Phaser returnToSettlement).
 	GameState.clear_settlement_return()
-	var sett_payload := {
+	var sett_ret_payload := {
 		"score": 4242,
 		"survival": 42.0,
 		"splits": {"survival": 1000, "graze": 500},
@@ -2061,29 +2061,29 @@ func _run() -> void:
 		"new_record": false,
 		"new_time": false,
 	}
-	GameState.stash_settlement(sett_payload)
+	GameState.stash_settlement(sett_ret_payload)
 	GameState.begin_settlement_upgrade()
 	if not bool(GameState.return_to_settlement):
 		printerr("[smoke] begin_settlement_upgrade did not set flag")
 		quit(1)
 		return
-	var err_ret := change_scene_to_file("res://scenes/star_map.tscn")
-	if err_ret != OK:
+	var err_sett_ret := change_scene_to_file("res://scenes/star_map.tscn")
+	if err_sett_ret != OK:
 		printerr("[smoke] star map for settlement return failed")
 		quit(1)
 		return
 	for _rs in 6:
 		await process_frame
-	var smap_ret := current_scene
-	if smap_ret == null or not smap_ret.has_method("_on_back"):
+	var smap_sett := current_scene
+	if smap_sett == null or not smap_sett.has_method("_on_back"):
 		printerr("[smoke] star map missing _on_back")
 		quit(1)
 		return
-	smap_ret.call("_on_back")
+	smap_sett.call("_on_back")
 	for _rg in 10:
 		await process_frame
-	var game_ret := current_scene
-	if game_ret == null:
+	var game_sett := current_scene
+	if game_sett == null:
 		printerr("[smoke] expected game scene after settlement return")
 		quit(1)
 		return
@@ -2091,45 +2091,44 @@ func _run() -> void:
 		printerr("[smoke] return_to_settlement flag should be consumed")
 		quit(1)
 		return
-	var sett_ret = game_ret.get("_settlement")
-	if sett_ret == null or not bool(sett_ret.visible):
+	var sett_panel = game_sett.get("_settlement")
+	if sett_panel == null or not bool(sett_panel.visible):
 		printerr("[smoke] settlement not restored after star-map back")
 		quit(1)
 		return
-	if int(sett_ret.get("_final_score")) != 4242:
-		printerr("[smoke] restored settlement score mismatch ", sett_ret.get("_final_score"))
+	if int(sett_panel.get("_final_score")) != 4242:
+		printerr("[smoke] restored settlement score mismatch ", sett_panel.get("_final_score"))
 		quit(1)
 		return
 	print("[smoke] settlement star-map return OK")
 
 	# Opening star-map from main menu must NOT resume settlement.
-	GameState.stash_settlement(sett_payload)
+	GameState.stash_settlement(sett_ret_payload)
 	GameState.begin_settlement_upgrade()
 	var err_menu_clear := change_scene_to_file("res://scenes/main_menu.tscn")
 	if err_menu_clear != OK:
 		printerr("[smoke] main menu for clear-return failed")
 		quit(1)
 		return
-	for _mm in 6:
+	for _mmc in 6:
 		await process_frame
-	var menu_c := current_scene
-	menu_c.call("_on_starmap")
-	for _ms in 6:
+	var menu_clear := current_scene
+	menu_clear.call("_on_starmap")
+	for _msc in 6:
 		await process_frame
 	if bool(GameState.return_to_settlement):
 		printerr("[smoke] main-menu starmap should clear return flag")
 		quit(1)
 		return
-	var smap2 := current_scene
-	smap2.call("_on_back")
-	for _mb in 6:
+	var smap_clear := current_scene
+	smap_clear.call("_on_back")
+	for _mbc in 6:
 		await process_frame
 	if current_scene == null or not str(current_scene.scene_file_path).ends_with("main_menu.tscn"):
 		printerr("[smoke] star-map back without return flag should go main menu got ", current_scene.scene_file_path if current_scene else null)
 		quit(1)
 		return
 	print("[smoke] star-map menu return OK")
-
 	# Reset progress wipes achievements / scores / tutorials / level configs, keeps volumes.
 	sm.call("unlock_achievement", "ACH_FIRST_DEATH")
 	sm.call("save_run_score", "neon_space", 999, 99.0, true)
