@@ -63,7 +63,7 @@ static func generate_wav_bytes(duration_sec: float = 30.0, bpm: float = 120.0, s
 
 		var s := kick + hat + bass + pad + lead
 		# Soft clip.
-		s = tanhf(s * 1.15)
+		s = tanh(s * 1.15)
 		pcm[i] = s
 
 	return _pcm_to_wav(pcm, rate)
