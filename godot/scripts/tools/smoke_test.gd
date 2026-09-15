@@ -231,6 +231,9 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] CROSS_SWEEP/PAD patterns OK cross=", sw_n, " single=", sw1, " active=", pool.call("get_active_count"))
+	# Drain remaining delayed sweep timers (~4.5s) so they don't leak into later tests.
+	for _drain in 300:
+		await process_frame
 	pool.call("clear_all")
 	root.call("_on_audio", &"BEAT", 1.0)
 	var after1: int = int(pool.call("get_active_count"))
