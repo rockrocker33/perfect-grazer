@@ -2048,7 +2048,8 @@ func _run() -> void:
 	print("[smoke] tools menu wiring OK")
 
 	# Settlement → Star Map → Back restores settlement (Phaser returnToSettlement).
-	GameState.clear_settlement_return()
+	var gs_ret: Node = get_root().get_node("GameState")
+	gs_ret.call("clear_settlement_return")
 	var sett_ret_payload := {
 		"score": 4242,
 		"survival": 42.0,
@@ -2061,9 +2062,9 @@ func _run() -> void:
 		"new_record": false,
 		"new_time": false,
 	}
-	GameState.stash_settlement(sett_ret_payload)
-	GameState.begin_settlement_upgrade()
-	if not bool(GameState.return_to_settlement):
+	gs_ret.call("stash_settlement", sett_ret_payload)
+	gs_ret.call("begin_settlement_upgrade")
+	if not bool(gs_ret.get("return_to_settlement")):
 		printerr("[smoke] begin_settlement_upgrade did not set flag")
 		quit(1)
 		return
@@ -2087,7 +2088,7 @@ func _run() -> void:
 		printerr("[smoke] expected game scene after settlement return")
 		quit(1)
 		return
-	if bool(GameState.return_to_settlement):
+	if bool(gs_ret.get("return_to_settlement")):
 		printerr("[smoke] return_to_settlement flag should be consumed")
 		quit(1)
 		return
@@ -2103,8 +2104,8 @@ func _run() -> void:
 	print("[smoke] settlement star-map return OK")
 
 	# Opening star-map from main menu must NOT resume settlement.
-	GameState.stash_settlement(sett_ret_payload)
-	GameState.begin_settlement_upgrade()
+	gs_ret.call("stash_settlement", sett_ret_payload)
+	gs_ret.call("begin_settlement_upgrade")
 	var err_menu_clear := change_scene_to_file("res://scenes/main_menu.tscn")
 	if err_menu_clear != OK:
 		printerr("[smoke] main menu for clear-return failed")
@@ -2116,7 +2117,7 @@ func _run() -> void:
 	menu_clear.call("_on_starmap")
 	for _msc in 6:
 		await process_frame
-	if bool(GameState.return_to_settlement):
+	if bool(gs_ret.get("return_to_settlement")):
 		printerr("[smoke] main-menu starmap should clear return flag")
 		quit(1)
 		return
