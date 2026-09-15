@@ -745,6 +745,8 @@ func _run() -> void:
 		return
 	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size())
 	# HUD chrome: SURVIVAL TIME + >>> SYSTEM OVERLOAD <<< / >>> MAXIMUM OVERDRIVE <<<
+	# Pause root so live heat sync does not overwrite the staged values.
+	root.set_process(false)
 	var lang_hud: Node = get_root().get_node("LanguageManager")
 	lang_hud.call("set_language", "en")
 	ch.call("refresh_labels")
@@ -769,6 +771,7 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] HUD overload chrome OK survival=", survival_title, " od=", overdrive_txt, " ol=", overload_txt)
+	root.set_process(true)
 	# SPEED GEAR label + clickable bars (Phaser GameHUD).
 	var lang_gear: Node = get_root().get_node("LanguageManager")
 	lang_gear.call("set_language", "en")
