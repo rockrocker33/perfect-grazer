@@ -170,9 +170,10 @@ func _ready() -> void:
 	v.add_child(_record)
 
 	_splits = Label.new()
-	_splits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_splits.add_theme_font_size_override("font_size", 13)
+	_splits.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_splits.add_theme_font_size_override("font_size", 12)
 	_splits.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
+	_splits.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(_splits)
 
 	_conv_title = Label.new()
@@ -294,6 +295,10 @@ func get_status_badge_text() -> String:
 
 func is_status_badge_clear() -> bool:
 	return _cleared_run and not _manual_exit
+
+
+func get_splits_text() -> String:
+	return _splits.text if _splits else ""
 
 
 func show_result(data: Dictionary) -> void:
@@ -489,18 +494,69 @@ func _finish_animation() -> void:
 func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
 	_time.text = "%s  %s" % [LanguageManager.t("settlement.survival"), _fmt_time(_final_survival * time_p)]
 	_total.text = "%s  %d" % [LanguageManager.t("settlement.total"), int(floor(float(_final_score) * score_p))]
-	var lines: PackedStringArray = []
-	_append_split(lines, "settlement.survival_score", int(floor(float(_final_splits.get("survival", 0)) * score_p)))
-	_append_split(lines, "settlement.graze_score", int(floor(float(_final_splits.get("graze", 0)) * score_p)))
-	_append_split(lines, "settlement.flash_score", int(floor(float(_final_splits.get("flash_graze", 0)) * score_p)))
-	_append_split(lines, "settlement.freeze_graze", int(floor(float(_final_splits.get("freeze_graze", 0)) * score_p)))
-	_append_split(lines, "settlement.plasma_score", int(floor(float(_final_splits.get("plasma", 0)) * score_p)))
-	_append_split(lines, "settlement.thunder", int(floor(float(_final_splits.get("time_thunder", 0)) * score_p)))
-	_append_split(lines, "settlement.storm", int(floor(float(_final_splits.get("thunderstorm", 0)) * score_p)))
-	_append_split(lines, "settlement.buster", int(floor(float(_final_splits.get("overload_buster", 0)) * score_p)))
-	_splits.text = "\n".join(lines)
+	_splits.text = _build_breakdown_text(score_p)
 	_refresh_conversion(res_p)
 	_refresh_new_badges()
+
+
+func _split_disp(key: String, score_p: float) -> int:
+	return int(floor(float(_final_splits.get(key, 0)) * score_p))
+
+
+func _breakdown_denom() -> float:
+	## Phaser % denominator is final totalScore (sum of all split buckets).
+	var denom := float(_final_score)
+	if denom > 0.0:
+		return denom
+	var sum := 0.0
+	for k in _final_splits.keys():
+		sum += float(_final_splits[k])
+	return sum
+
+
+func _build_breakdown_text(score_p: float) -> String:
+	## Phaser SettlementScreen left panel: Survival / Graze / Weapons categories
+	## with category totals, indented sub-rows, and % share of total score.
+	var denom := _breakdown_denom()
+	var lines: PackedStringArray = []
+
+	var v_surv := _split_disp("survival", score_p)
+	var v_th := _split_disp("time_thunder", score_p)
+	var v_st := _split_disp("thunderstorm", score_p)
+	if v_surv + v_th + v_st > 0:
+		lines.append("%s  %d" % [LanguageManager.t("settlement.survival_score"), v_surv + v_th + v_st])
+		_append_breakdown_row(lines, "settlement.base_survival", v_surv, denom)
+		_append_breakdown_row(lines, "settlement.thunder", v_th, denom)
+		_append_breakdown_row(lines, "settlement.storm", v_st, denom)
+
+	var v_gr := _split_disp("graze", score_p)
+	var v_fr := _split_disp("freeze_graze", score_p)
+	var v_fl := _split_disp("flash_graze", score_p)
+	if v_gr + v_fr + v_fl > 0:
+		if lines.size() > 0:
+			lines.append("")
+		lines.append("%s  %d" % [LanguageManager.t("settlement.graze_score"), v_gr + v_fr + v_fl])
+		_append_breakdown_row(lines, "settlement.base_graze", v_gr, denom)
+		_append_breakdown_row(lines, "settlement.freeze_graze", v_fr, denom)
+		_append_breakdown_row(lines, "settlement.flash_score", v_fl, denom)
+
+	var v_pl := _split_disp("plasma", score_p)
+	var v_bu := _split_disp("overload_buster", score_p)
+	if v_pl + v_bu > 0:
+		if lines.size() > 0:
+			lines.append("")
+		lines.append("%s  %d" % [LanguageManager.t("settlement.weapon_scores"), v_pl + v_bu])
+		_append_breakdown_row(lines, "settlement.plasma_score", v_pl, denom)
+		_append_breakdown_row(lines, "settlement.buster", v_bu, denom)
+
+	return "\n".join(lines)
+
+
+func _append_breakdown_row(lines: PackedStringArray, key: String, value: int, denom: float) -> void:
+	if value <= 0:
+		return
+	var pct := 0.0 if denom <= 0.0 else (float(value) / denom) * 100.0
+	lines.append("  %s  %d  %.1f%%" % [LanguageManager.t(key), value, pct])
 
 
 func _refresh_new_badges() -> void:
@@ -714,12 +770,6 @@ func _on_tutorial_dismissed(kind: StringName) -> void:
 	if kind == &"settlement":
 		if _upgrade:
 			_upgrade.grab_focus()
-
-
-func _append_split(lines: PackedStringArray, key: String, value: int) -> void:
-	if value <= 0:
-		return
-	lines.append("%s  %d" % [LanguageManager.t(key), value])
 
 
 func _star_glyphs(n: int) -> String:

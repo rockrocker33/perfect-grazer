@@ -1658,6 +1658,71 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement SCORE CONVERSION OK title=", conv_title)
+	# Phaser SCORE BREAKDOWN: categorized Survival / Graze / Weapons + % share.
+	var lang_bd: Node = get_root().get_node("LanguageManager")
+	lang_bd.call("set_language", "en")
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 2,
+		"survival": 45.0,
+		"score": 1000,
+		"splits": {
+			"survival": 200,
+			"time_thunder": 50,
+			"thunderstorm": 0,
+			"graze": 300,
+			"freeze_graze": 100,
+			"flash_graze": 50,
+			"plasma": 200,
+			"overload_buster": 100,
+		},
+		"blue": 5,
+		"yellow": 0,
+		"red": 0,
+		"data_unlocked": true,
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	var bd_text: String = str(sett_g.call("get_splits_text"))
+	if bd_text.find("SURVIVAL SCORE") < 0 or bd_text.find("GRAZE SCORE") < 0 or bd_text.find("WEAPON SCORES") < 0:
+		printerr("[smoke] breakdown missing category headers text=", bd_text)
+		quit(1)
+		return
+	if bd_text.find("Base Survival") < 0 or bd_text.find("Base Graze") < 0 or bd_text.find("Plasma Target") < 0:
+		printerr("[smoke] breakdown missing sub-rows text=", bd_text)
+		quit(1)
+		return
+	if bd_text.find("%") < 0:
+		printerr("[smoke] breakdown missing percent share text=", bd_text)
+		quit(1)
+		return
+	# Zero-value categories stay hidden (no survival bucket when only graze).
+	sett_g.call("show_result", {
+		"cleared": false,
+		"stars": 0,
+		"survival": 10.0,
+		"score": 300,
+		"splits": {"graze": 300},
+		"blue": 0,
+		"yellow": 0,
+		"red": 0,
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	var bd_graze_only: String = str(sett_g.call("get_splits_text"))
+	if bd_graze_only.find("SURVIVAL SCORE") >= 0 or bd_graze_only.find("WEAPON SCORES") >= 0:
+		printerr("[smoke] zero categories should hide text=", bd_graze_only)
+		quit(1)
+		return
+	if bd_graze_only.find("GRAZE SCORE") < 0:
+		printerr("[smoke] graze-only missing GRAZE SCORE text=", bd_graze_only)
+		quit(1)
+		return
+	if bd_graze_only.find("100.0%") < 0:
+		printerr("[smoke] graze-only percent expected 100.0% text=", bd_graze_only)
+		quit(1)
+		return
+	print("[smoke] settlement SCORE BREAKDOWN OK")
 	var next_btn = sett_g.get("_next_btn")
 	if next_btn == null or not bool(next_btn.visible):
 		printerr("[smoke] next track button not visible on clear")
