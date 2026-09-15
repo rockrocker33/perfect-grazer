@@ -26,6 +26,7 @@ func _run() -> void:
 	menu.call("force_neon_z", true)
 	for _j in 4:
 		await process_frame
+	var a_on: float = float(menu.call("get_neon_z_alpha"))
 	var img_on: Image = get_root().get_viewport().get_texture().get_image()
 	img_on.save_png("/opt/cursor/artifacts/screenshots/main_menu_neon_z_on.png")
 	img_on.save_png("/opt/cursor/artifacts/main_menu_neon_z_on.png")
@@ -33,14 +34,10 @@ func _run() -> void:
 	menu.call("force_neon_z", false)
 	for _k in 4:
 		await process_frame
+	var a_off: float = float(menu.call("get_neon_z_alpha"))
 	var img_off: Image = get_root().get_viewport().get_texture().get_image()
 	img_off.save_png("/opt/cursor/artifacts/screenshots/main_menu_neon_z_off.png")
 	img_off.save_png("/opt/cursor/artifacts/main_menu_neon_z_off.png")
 
-	print(
-		"[capture] neon Z OK on_a=", menu.call("get_neon_z_alpha"),
-		" (forced off next) sub=", menu.call("get_subtitle_text")
-	)
-	# Re-read off alpha after force_off already applied.
-	print("[capture] neon Z off_a=", menu.call("get_neon_z_alpha"))
+	print("[capture] neon Z OK on_a=", a_on, " off_a=", a_off, " sub=", menu.call("get_subtitle_text"))
 	quit(0)
