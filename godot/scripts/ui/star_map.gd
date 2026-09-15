@@ -7,6 +7,7 @@ const WORLD_SIZE := Vector2(2200, 1500)
 const NODE_SIZE := Vector2(136, 64)
 const ZOOM_MIN := 0.45
 const ZOOM_MAX := 2.25
+const _EdgesScript = preload("res://scripts/ui/star_map_edges.gd")
 
 
 @onready var title: Label = $Top/Title
@@ -28,7 +29,7 @@ var _confirm_pending: Dictionary = {}
 var _confirm_open := false
 
 var _world: Control
-var _edges: StarMapEdges
+var _edges: Control
 var _zoom := 1.0
 var _panning := false
 var _did_pan := false
@@ -315,7 +316,7 @@ func _build_nodes() -> void:
 	_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_area.add_child(_world)
 
-	_edges = StarMapEdges.new()
+	_edges = _EdgesScript.new()
 	_edges.name = "Edges"
 	_edges.position = Vector2.ZERO
 	_edges.size = WORLD_SIZE

@@ -233,10 +233,24 @@ func _run() -> void:
 	print("[smoke] CROSS_SWEEP/PAD patterns OK cross=", sw_n, " single=", sw1, " active=", pool.call("get_active_count"))
 	await create_timer(4.5).timeout
 	pool.call("clear_all")
+	# Sweeps may have killed the player during the drain waits — revive so BEAT can spawn.
+	root.set("_game_over", false)
+	root.set("_level_clearing", false)
+	var gs_beat: Node = get_root().get_node("GameState")
+	gs_beat.set("is_paused", false)
+	player.call("revive", Vector2(640, 500))
+	player.set("is_disabled", false)
+	var settlement = root.get("_settlement")
+	if settlement != null and settlement.has_method("hide_result"):
+		settlement.call("hide_result")
+	var gol = root.get_node_or_null("GameOverLayer")
+	if gol:
+		gol.visible = false
 	# Re-arm rate-cap window after long sweep waits advanced survival time.
 	root.set("_survival", 0.5)
 	root.set("_spawn_sec_bucket", -1)
 	root.set("_spawns_this_sec", 0)
+	root.set("_intensity", 1.0)
 	root.call("_on_audio", &"BEAT", 1.0)
 	var after1: int = int(pool.call("get_active_count"))
 	root.call("_on_audio", &"BEAT", 1.0)
@@ -1340,22 +1354,22 @@ func _run() -> void:
 		printerr("[smoke] plasma branch expected offense")
 		quit(1)
 		return
-	var zoom0: float = float(smap2.call("get_zoom"))
-	var pos0: Vector2 = smap2.call("get_world_position")
+	var sm_zoom0: float = float(smap2.call("get_zoom"))
+	var sm_pos0: Vector2 = smap2.call("get_world_position")
 	smap2.call("pan_by", Vector2(80, -40))
-	var pos1: Vector2 = smap2.call("get_world_position")
-	if pos1.distance_to(pos0) < 10.0:
+	var sm_pos1: Vector2 = smap2.call("get_world_position")
+	if sm_pos1.distance_to(sm_pos0) < 10.0:
 		printerr("[smoke] star-map pan did not move world")
 		quit(1)
 		return
 	smap2.call("zoom_by", 1.25)
-	var zoom1: float = float(smap2.call("get_zoom"))
-	if zoom1 <= zoom0 + 0.05:
-		printerr("[smoke] star-map zoom did not increase ", zoom0, " -> ", zoom1)
+	var sm_zoom1: float = float(smap2.call("get_zoom"))
+	if sm_zoom1 <= sm_zoom0 + 0.05:
+		printerr("[smoke] star-map zoom did not increase ", sm_zoom0, " -> ", sm_zoom1)
 		quit(1)
 		return
 	smap2.call("zoom_by", 0.5)
-	print("[smoke] star map visual graph OK edges=", edge_n, " zoom=", zoom1)
+	print("[smoke] star map visual graph OK edges=", edge_n, " zoom=", sm_zoom1)
 
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).

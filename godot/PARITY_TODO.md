@@ -23,10 +23,11 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] CROSS_SWEEP / PAD routing (corner sweeps; SPIRAL moved to VOCAL)
 - [x] Grazer unlock gate for graze system (star-map node + combat gate + unlock tutorial)
 - [x] Per-track LevelConfig (clear score / pattern schedule / rate stages / star thresholds)
+- [x] Star-map visual graph (edges, branch icons, pan/zoom) + flash_score catalog nodes
 
 ## Todo — high impact
 
-- [ ] Star-map visual graph (edges, icons, pan/zoom) + fuller catalog
+(none — pick next from medium)
 
 ## Todo — medium
 

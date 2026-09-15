@@ -57,6 +57,7 @@ godot --path godot
 - Star-map system unlock tutorials: Grazer / Heat / Plasma / Transfer / Flash / Freeze / Gear / Overload
 - Grazer star-map gate: graze combat + radius require the Grazer node (free; default unlocked)
 - Per-track LevelConfig: clear score, pattern schedule, rate stages, endless ramp, star thresholds
+- Star-map visual graph: prerequisite edges, branch-colored icons, pan/zoom camera
 - Star-map upgrade confirm dialog for paid nodes (cancel / confirm + cost)
 - Player death particle burst
 - Overload Buster READY / FIRE banner + screen shake on death/buster
