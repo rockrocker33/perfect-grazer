@@ -34,7 +34,8 @@ godot --path godot
 - Flash counter meteors + Beat Flash combo (cost window, bullet convert)
 - Ice & Fire graze sparks (ice eject / fire bezier) with freeze heat/score bonuses
 - Survival bolts to boss (cyan orb / Time Thunder / Thunderstorm)
-- Overload Buster (I): at 1000+ heat, absorb bullets and fire mega laser
+- Overload Buster (I): at 1000+ heat, suck-in absorb particles then mega laser (width/particles scale with absorbed count)
+- Ship visual scale shrinks with Hitbox Cut (`size_reduction`) star-map levels
 - Sniper salvos (edge warning → cyan aim shots; BPM-scaled count/interval)
 - Silence punishment: after 12s without audio events, spam weak red homing
 - Manual Gear ([ ] / mouse wheel): star-map unlocks gears 1–5; scales move + starfield speed

@@ -28,9 +28,21 @@ func _ready() -> void:
 	_build()
 	graze_radius = StatsHelper.get_graze_radius()
 	base_speed = StatsHelper.get_player_speed()
+	hit_radius = StatsHelper.get_player_hitbox()
+	apply_visual_scale(StatsHelper.get_player_visual_scale())
 	_on_resize()
 	get_viewport().size_changed.connect(_on_resize)
 	set_process(true)
+
+
+func apply_visual_scale(s: float) -> void:
+	## Ship draw scale from hitbox upgrades (hit_radius stays separate).
+	_base_scale = maxf(0.1, s)
+	scale = Vector2.ONE * _base_scale
+
+
+func get_visual_scale() -> float:
+	return _base_scale
 
 
 func _build() -> void:

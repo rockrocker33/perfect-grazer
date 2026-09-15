@@ -21,6 +21,12 @@ static func get_player_hitbox() -> float:
 	return maxf(1.0, size)
 
 
+static func get_player_visual_scale() -> float:
+	## Phaser StatsHelper.getPlayerVisualScale — −10% ship scale per size_reduction level.
+	var steps := lvl("size_reduction")
+	return maxf(0.1, 1.0 - float(steps) * 0.1)
+
+
 static func is_graze_unlocked() -> bool:
 	## Phaser StatsHelper.isGrazeUnlocked — star-map node id "Grazer".
 	return unlocked("Grazer")

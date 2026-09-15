@@ -81,6 +81,7 @@ func _ready() -> void:
 	player.hit_radius = StatsHelper.get_player_hitbox()
 	player.graze_radius = StatsHelper.get_graze_radius()
 	player.base_speed = StatsHelper.get_player_speed()
+	player.apply_visual_scale(StatsHelper.get_player_visual_scale())
 	player.global_position = Vector2(vp.x * 0.5, vp.y * 0.78)
 
 	bullet_pool.bind_player(player, player.hit_radius, player.graze_radius)
@@ -1110,17 +1111,18 @@ func _cast_buster() -> void:
 	if heat.heat < StatsHelper.get_overload_buster_min_heat():
 		return
 	_buster_heat0 = heat.heat
-	# Freeze world bullets, grant safety, absorb all.
+	# Freeze world bullets, grant safety, snapshot for suck-in VFX, then clear.
 	bullet_pool.set_invulnerable(true)
 	laser_pool.set_invulnerable(true)
 	bullet_pool.freeze_all(true, 0.0)
 	laser_pool.clear_all()
-	var absorbed := bullet_pool.get_active_count()
+	var absorb_positions: Array[Vector2] = bullet_pool.snapshot_active_positions()
+	var absorbed := absorb_positions.size()
 	bullet_pool.clear_all()
 	_safety = maxf(_safety, 3.0)
 	player.set_overload_visuals(true)
 	player.set_heat_visuals(heat.heat)
-	_buster.start(player, boss, absorbed, StatsHelper.get_graze_score())
+	_buster.start(player, boss, absorbed, StatsHelper.get_graze_score(), absorb_positions)
 	SfxManager.play_buster()
 	if _overload_banner:
 		_overload_banner.show_fire(2.0)

@@ -129,6 +129,23 @@ func get_active_count() -> int:
 	return _active
 
 
+func snapshot_active_positions() -> Array[Vector2]:
+	## World positions of live bullets (for Overload suck-in VFX).
+	var out: Array[Vector2] = []
+	out.resize(_active)
+	var n := 0
+	for i in MAX_BULLETS:
+		if not alive[i]:
+			continue
+		out[n] = Vector2(pos_x[i], pos_y[i])
+		n += 1
+		if n >= _active:
+			break
+	if n < out.size():
+		out.resize(n)
+	return out
+
+
 func clear_all() -> void:
 	for i in MAX_BULLETS:
 		if alive[i]:

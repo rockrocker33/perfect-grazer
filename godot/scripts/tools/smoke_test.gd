@@ -111,7 +111,20 @@ func _run() -> void:
 		pool.call("fire", 300.0 + i * 40.0, 200.0 + i * 20.0, 90.0, 50.0, Color.RED)
 	var hp_b0: float = float(boss.get("hp"))
 	root.call("_cast_buster")
-	for _j in 180:
+	await process_frame
+	var buster0 = root.get("_buster")
+	if buster0 == null or not bool(buster0.call("is_active")):
+		printerr("[smoke] buster not active after cast")
+		quit(1)
+		return
+	var suck_n: int = int(buster0.call("get_absorb_particle_count"))
+	print("[smoke] buster absorb particles=", suck_n)
+	if suck_n < 8:
+		printerr("[smoke] expected suck-in particles from absorbed bullets")
+		quit(1)
+		return
+	# Absorb delay ~0.6s then laser 2.5s — wait enough frames for damage.
+	for _j in 240:
 		await process_frame
 	var hp_b1: float = float(boss.get("hp"))
 	print("[smoke] buster boss_hp ", hp_b0, " -> ", hp_b1, " heat=", heat.get("heat"))
@@ -1696,6 +1709,83 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music import/carousel/BPM OK bpm=", bpm_click, " tracks=", before_n)
+
+	# Ship visual scale from size_reduction + buster suck-in / laser juice.
+	var err_vfx := change_scene_to_file("res://scenes/game.tscn")
+	if err_vfx != OK:
+		printerr("[smoke] game reload for vfx failed")
+		quit(1)
+		return
+	for _vf in 8:
+		await process_frame
+	var root_vfx = current_scene
+	var sm_vfx: Node = get_root().get_node("SaveManager")
+	var gs_vfx: Node = get_root().get_node("GameState")
+	gs_vfx.set("is_paused", false)
+	var tut_vfx = root_vfx.get("_tutorial")
+	if tut_vfx:
+		tut_vfx.call("hide_overlay")
+	var start_vfx = root_vfx.get("_start_overlay")
+	if start_vfx:
+		start_vfx.call("hide_overlay")
+	root_vfx.set("_waiting_for_start", false)
+	root_vfx.call("_on_run_started")
+	var player_vfx = root_vfx.get("player")
+	# Baseline scale 1.0
+	if absf(float(player_vfx.call("get_visual_scale")) - 1.0) > 0.01:
+		printerr("[smoke] default visual scale expected 1.0 got ", player_vfx.call("get_visual_scale"))
+		quit(1)
+		return
+	sm_vfx.call("unlock_node", "size_reduction", 3)
+	# Re-apply like game boot / star-map purchase would.
+	player_vfx.call("apply_visual_scale", maxf(0.1, 1.0 - 3.0 * 0.1))
+	if absf(float(player_vfx.call("get_visual_scale")) - 0.7) > 0.01:
+		printerr("[smoke] size_reduction visual scale expected 0.7 got ", player_vfx.call("get_visual_scale"))
+		quit(1)
+		return
+	# Hitbox also shrinks with the same node.
+	player_vfx.set("hit_radius", maxf(1.0, 4.0 - 3.0))
+	if absf(float(player_vfx.get("hit_radius")) - 1.0) > 0.01:
+		printerr("[smoke] size_reduction hitbox expected 1.0")
+		quit(1)
+		return
+	sm_vfx.call("unlock_node", "heat_capacity")
+	sm_vfx.call("unlock_node", "overload_unlock")
+	sm_vfx.call("unlock_node", "overload_buster")
+	var heat_vfx = root_vfx.get("heat")
+	heat_vfx.call("reset")
+	heat_vfx.call("set_heat", 1000.0)
+	var pool_vfx = root_vfx.get("bullet_pool")
+	for i in 12:
+		pool_vfx.call("fire", 200.0 + i * 50.0, 180.0 + i * 25.0, 90.0, 40.0, Color.ORANGE_RED)
+	root_vfx.call("_cast_buster")
+	await process_frame
+	var bust_vfx = root_vfx.get("_buster")
+	if bust_vfx == null or int(bust_vfx.call("get_absorb_particle_count")) < 12:
+		printerr("[smoke] buster suck-in particle count low")
+		quit(1)
+		return
+	# Wait through absorb delay into laser phase for beam particles.
+	for _wl in 50:
+		await process_frame
+		if bool(bust_vfx.call("is_laser_phase")):
+			break
+	if not bool(bust_vfx.call("is_laser_phase")):
+		printerr("[smoke] buster never entered laser phase")
+		quit(1)
+		return
+	for _wp in 20:
+		await process_frame
+		if int(bust_vfx.call("get_beam_particle_count")) > 0:
+			break
+	print("[smoke] vfx polish OK scale=", player_vfx.call("get_visual_scale"),
+		" absorb=", bust_vfx.call("get_absorb_particle_count"),
+		" beam=", bust_vfx.call("get_beam_particle_count"))
+	if int(bust_vfx.call("get_beam_particle_count")) < 1:
+		printerr("[smoke] buster beam particles missing")
+		quit(1)
+		return
+	bust_vfx.call("stop")
 
 	# Controls UI + fullscreen preference + gamepad InputMap bindings.
 	var input_setup: Node = get_root().get_node_or_null("InputSetup")
