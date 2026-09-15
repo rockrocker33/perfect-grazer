@@ -1,10 +1,11 @@
 extends Control
-## Carousel music select with import + delete (Phaser MusicSelectMenu).
+## Carousel music select with import + delete + vinyl (Phaser MusicSelectMenu).
 
 
 @onready var title: Label = $Top/Title
 @onready var back_btn: Button = $Top/BackBtn
 @onready var import_btn: Button = $Top/ImportBtn
+@onready var vinyl_host: Control = $Center/VinylHost
 @onready var card_title: Label = $Center/Card/VBox/TrackTitle
 @onready var card_meta: Label = $Center/Card/VBox/Meta
 @onready var card_score: Label = $Center/Card/VBox/Score
@@ -17,6 +18,16 @@ extends Control
 
 var _tracks: Array = []
 var _index := 0
+var _vinyl: VinylDisc
+
+const _ACCENTS: Array[Color] = [
+	Color(0.15, 0.75, 0.95),
+	Color(0.95, 0.35, 0.55),
+	Color(0.45, 0.9, 0.4),
+	Color(0.95, 0.7, 0.2),
+	Color(0.7, 0.4, 0.95),
+	Color(0.3, 0.85, 0.75),
+]
 
 
 func _ready() -> void:
@@ -34,7 +45,18 @@ func _ready() -> void:
 	file_dialog.title = LanguageManager.t("music.import")
 	for b in [back_btn, import_btn, prev_btn, next_btn, play_btn, delete_btn]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_vinyl = VinylDisc.new()
+	_vinyl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vinyl_host.add_child(_vinyl)
 	_reload()
+
+
+func has_vinyl() -> bool:
+	return _vinyl != null and is_instance_valid(_vinyl)
+
+
+func is_vinyl_spinning() -> bool:
+	return has_vinyl() and bool(_vinyl.spinning) and _vinyl.visible
 
 
 func get_carousel_index() -> int:
@@ -76,8 +98,15 @@ func _refresh_card() -> void:
 		card_score.text = ""
 		play_btn.disabled = true
 		delete_btn.visible = false
+		if _vinyl:
+			_vinyl.set_spinning(false)
+			_vinyl.visible = false
 		return
 	play_btn.disabled = false
+	if _vinyl:
+		_vinyl.visible = true
+		_vinyl.set_spinning(true)
+		_vinyl.set_accent(_ACCENTS[_index % _ACCENTS.size()])
 	var t: Dictionary = _tracks[_index]
 	var id := str(t.get("id", ""))
 	card_title.text = str(t.get("title", id))
@@ -129,7 +158,6 @@ func _on_file_selected(path: String) -> void:
 		hint.text = LanguageManager.t("music.import_failed")
 		return
 	_reload()
-	# Jump to newly imported track.
 	for i in _tracks.size():
 		if str(_tracks[i].get("id", "")) == str(entry.get("id", "")):
 			select_index(i)

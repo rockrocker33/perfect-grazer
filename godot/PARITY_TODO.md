@@ -34,6 +34,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement ↔ star-map return (Upgrade → Back restores settlement)
 - [x] Star-map node title/desc localization (en/zh/ja) for all catalog nodes
 - [x] Heat unlock / capacity progression (`heat_unlock`, capacity → max heat)
+- [x] Star-map idle hint i18n + music-select vinyl disc (Phaser grooves)
 
 ## Todo — high impact
 
@@ -49,6 +50,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Richer Tone.js-parity SFX timbres / settlement tick polish
 - [x] Star-map node title/desc localization (en/zh/ja)
 - [x] Heat unlock / capacity progression vs Phaser (`heat_unlock`, capacity nodes)
+- [x] Star-map hint i18n + music-select vinyl visual
 
 ## Todo — low / tools
 
@@ -56,6 +58,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Procedural generate-music menu (WAV forge → Vinyl import)
 - [x] Menu hover SFX polish everywhere
 - [x] Settlement ↔ star-map return
+- [x] Music-select vinyl disc visual (Phaser MusicSelectMenu)
 
 ## Verify
 

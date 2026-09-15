@@ -40,6 +40,7 @@ var _preserve_camera := false
 func _ready() -> void:
 	title.text = LanguageManager.t("starmap.title")
 	back_btn.text = LanguageManager.t("menu.back")
+	info.text = LanguageManager.t("starmap.hint")
 	map_area.clip_contents = true
 	map_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_area.gui_input.connect(_on_map_gui_input)
@@ -57,6 +58,7 @@ func _ready() -> void:
 func _on_language_changed(_lang: String) -> void:
 	title.text = LanguageManager.t("starmap.title")
 	back_btn.text = LanguageManager.t("menu.back")
+	info.text = LanguageManager.t("starmap.hint")
 	_refresh_currency()
 	_refresh_confirm_chrome()
 	await _build_nodes()
@@ -439,6 +441,7 @@ func _make_node_button(n: Dictionary) -> Button:
 	var captured: Dictionary = n
 	btn.pressed.connect(_on_node.bind(captured))
 	btn.mouse_entered.connect(_on_hover.bind(captured))
+	btn.mouse_exited.connect(_on_hover_exit)
 	return btn
 
 
@@ -472,6 +475,10 @@ func _on_tutorial_dismissed(kind: StringName) -> void:
 	elif kind == &"data_intro":
 		SaveManager.mark_tutorial_seen("dataIntroSeen")
 		_set_extractor_pulse(false)
+
+
+func _on_hover_exit() -> void:
+	info.text = LanguageManager.t("starmap.hint")
 
 
 func _on_hover(n: Dictionary) -> void:

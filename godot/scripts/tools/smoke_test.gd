@@ -1800,6 +1800,15 @@ func _run() -> void:
 		printerr("[smoke] carousel prev did not return")
 		quit(1)
 		return
+	if not bool(msel.call("has_vinyl")):
+		printerr("[smoke] music select missing vinyl disc")
+		quit(1)
+		return
+	if not bool(msel.call("is_vinyl_spinning")):
+		printerr("[smoke] vinyl should be spinning with tracks")
+		quit(1)
+		return
+	print("[smoke] music vinyl disc OK")
 	# Delete imported track via MusicController (UI delete needs focus).
 	if not bool(music_imp.call("remove_imported", str(imported.get("id", "")))):
 		printerr("[smoke] remove_imported failed")
@@ -2111,6 +2120,17 @@ func _run() -> void:
 		return
 	if str(lang.call("t", "starmap.currency")).find("BLUE") < 0:
 		printerr("[smoke] starmap.currency EN missing")
+		quit(1)
+		return
+	lang.call("set_language", "en")
+	var en_hint: String = str(lang.call("t", "starmap.hint"))
+	lang.call("set_language", "zh")
+	var zh_hint: String = str(lang.call("t", "starmap.hint"))
+	lang.call("set_language", "ja")
+	var ja_hint: String = str(lang.call("t", "starmap.hint"))
+	lang.call("set_language", "en")
+	if en_hint.find("Select") < 0 or zh_hint == en_hint or ja_hint == en_hint:
+		printerr("[smoke] starmap.hint i18n bad en=", en_hint, " zh=", zh_hint, " ja=", ja_hint)
 		quit(1)
 		return
 	print("[smoke] star-map node i18n OK")
