@@ -858,7 +858,11 @@ func _run() -> void:
 		printerr("[smoke] overload READY title chrome missing got=", ready_title)
 		quit(1)
 		return
-	print("[smoke] overload READY banner chrome OK sub=", ready_sub, " title=", ready_title)
+	if int(banner.call("get_ready_title_font_size")) != 18:
+		printerr("[smoke] overload READY title font expect 18 got=", banner.call("get_ready_title_font_size"))
+		quit(1)
+		return
+	print("[smoke] overload READY banner chrome OK sub=", ready_sub, " title=", ready_title, " title_px=18")
 	root.call("_cast_buster")
 	await process_frame
 	var fire_state: int = int(banner.call("get_state"))
@@ -866,12 +870,21 @@ func _run() -> void:
 		printerr("[smoke] overload FIRE banner not shown")
 		quit(1)
 		return
+	var fire_title := str(banner.call("get_fire_title_text"))
+	if fire_title.find("F I R E") < 0 and fire_title.find("FIRE") < 0:
+		printerr("[smoke] overload FIRE title chrome missing got=", fire_title)
+		quit(1)
+		return
+	if int(banner.call("get_fire_title_font_size")) != 20:
+		printerr("[smoke] overload FIRE title font expect 20 got=", banner.call("get_fire_title_font_size"))
+		quit(1)
+		return
 	var shake = root.get("_shake")
 	if shake == null or float(shake.get("_time_left")) <= 0.0:
 		printerr("[smoke] screen shake did not start on buster")
 		quit(1)
 		return
-	print("[smoke] overload FIRE + shake OK time_left=", shake.get("_time_left"))
+	print("[smoke] overload FIRE + shake OK title=", fire_title, " title_px=20 time_left=", shake.get("_time_left"))
 
 	# Volume settings apply to audio buses.
 	sm.call("set_volume", "master", 42.0)

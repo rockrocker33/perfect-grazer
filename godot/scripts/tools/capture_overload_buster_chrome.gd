@@ -54,6 +54,7 @@ func _run() -> void:
 	var banner = game.get("_overload_banner")
 	print(
 		"[capture] overload READY chrome OK title=", banner.call("get_ready_title_text"),
+		" title_px=", banner.call("get_ready_title_font_size"),
 		" sub=", banner.call("get_sub_text"),
 		" state=", banner.call("get_state")
 	)
@@ -63,5 +64,9 @@ func _run() -> void:
 	var img2: Image = get_root().get_viewport().get_texture().get_image()
 	img2.save_png("/opt/cursor/artifacts/screenshots/overload_buster_fire_chrome.png")
 	img2.save_png("/opt/cursor/artifacts/overload_buster_fire_chrome.png")
-	print("[capture] overload FIRE chrome OK state=", banner.call("get_state"))
+	print(
+		"[capture] overload FIRE chrome OK title=", banner.call("get_fire_title_text"),
+		" title_px=", banner.call("get_fire_title_font_size"),
+		" state=", banner.call("get_state")
+	)
 	quit(0)

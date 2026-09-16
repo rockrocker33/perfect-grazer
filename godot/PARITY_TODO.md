@@ -54,6 +54,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Achievements + Pause italic yellow→orange gradient titles (Phaser AchievementsMenu / PauseMenu)
 - [x] Music-select italic SELECT TRACK + 48px white track title (Phaser MusicSelectMenu)
 - [x] Start overlay SYSTEM READY cyber-title magenta→white→cyan @ 72px (Phaser GameCanvas)
+- [x] Overload BUSTER/FIRE italic gradient titles (Phaser GameHUD charge overlay)
 - [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
 - [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 - [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)
