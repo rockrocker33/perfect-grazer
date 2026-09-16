@@ -6,6 +6,8 @@ const CLEAR_TARGET := HeatManager.CLEAR_SCORE
 
 var _root: Control
 var _vinyl: Control
+var _bar_shell: PanelContainer
+var _bar_shell_style: StyleBoxFlat
 var _bar_bg: ColorRect
 var _bar_fill: ColorRect
 var _pct: Label
@@ -129,6 +131,9 @@ func _process(delta: float) -> void:
 		var s := lerpf(2.6, 1.0, ease(_intro_t, 0.4))
 		_vinyl.scale = Vector2.ONE * s
 		_bar_width = lerpf(0.0, 380.0, clampf((_intro_t - 0.35) / 0.65, 0.0, 1.0))
+		if _bar_shell:
+			_bar_shell.custom_minimum_size.x = _bar_width
+			_bar_shell.size.x = _bar_width
 		_bar_bg.custom_minimum_size.x = _bar_width
 		_bar_bg.size.x = _bar_width
 		_pct.modulate.a = clampf((_intro_t - 0.5) * 2.0, 0.0, 1.0)
@@ -151,12 +156,40 @@ func _apply_bar() -> void:
 	_bar_fill.custom_minimum_size = Vector2(w, 12)
 	_bar_fill.color = _bar_color()
 	_pct.text = "%.1f%%" % (_progress * 100.0)
+	if _bar_shell:
+		_bar_shell.custom_minimum_size = Vector2(_bar_width, 16)
+		_bar_shell.size = Vector2(_bar_width, 16)
+	if _bar_bg:
+		_bar_bg.custom_minimum_size = Vector2(_bar_width, 12)
+		_bar_bg.size = Vector2(_bar_width, 12)
+	_apply_bar_border()
+
+
+func _apply_bar_border() -> void:
+	## Phaser BossWidget getBorderColor: yellow → orange → red (+ glow).
+	if _bar_shell_style == null:
+		return
 	if _progress >= 1.0:
-		_bar_bg.modulate = Color(1.0, 0.35, 0.4)
+		_bar_shell_style.border_color = Color(0.95, 0.25, 0.28)
+		_bar_shell_style.shadow_color = Color(0.95, 0.2, 0.22, 0.85)
+		_bar_shell_style.shadow_size = 14
 	elif _progress >= 0.5:
-		_bar_bg.modulate = Color(1.0, 0.65, 0.35)
+		_bar_shell_style.border_color = Color(0.98, 0.55, 0.15)
+		_bar_shell_style.shadow_color = Color(0.95, 0.45, 0.1, 0.65)
+		_bar_shell_style.shadow_size = 10
 	else:
-		_bar_bg.modulate = Color(1.0, 0.9, 0.45)
+		_bar_shell_style.border_color = Color(0.92, 0.75, 0.08)
+		_bar_shell_style.shadow_color = Color(0.9, 0.7, 0.05, 0.45)
+		_bar_shell_style.shadow_size = 8
+	_bar_shell.add_theme_stylebox_override("panel", _bar_shell_style)
+
+
+func get_bar_border_color() -> Color:
+	return _bar_shell_style.border_color if _bar_shell_style else Color.BLACK
+
+
+func get_progress() -> float:
+	return _progress
 
 
 func _bar_color() -> Color:
@@ -214,23 +247,49 @@ func _build() -> void:
 	col.add_child(_vinyl)
 
 	var bar_wrap := Control.new()
-	bar_wrap.custom_minimum_size = Vector2(380, 16)
+	bar_wrap.custom_minimum_size = Vector2(380, 18)
 	bar_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(bar_wrap)
 
+	_bar_shell = PanelContainer.new()
+	_bar_shell.name = "BarShell"
+	_bar_shell.position = Vector2(0, 0)
+	_bar_shell.custom_minimum_size = Vector2(0, 16)
+	_bar_shell.size = Vector2(0, 16)
+	_bar_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_shell_style = StyleBoxFlat.new()
+	_bar_shell_style.bg_color = Color(0.06, 0.07, 0.09, 0.85)
+	_bar_shell_style.border_color = Color(0.92, 0.75, 0.08)
+	_bar_shell_style.set_border_width_all(2)
+	_bar_shell_style.set_corner_radius_all(8)
+	_bar_shell_style.content_margin_left = 0
+	_bar_shell_style.content_margin_right = 0
+	_bar_shell_style.content_margin_top = 0
+	_bar_shell_style.content_margin_bottom = 0
+	_bar_shell_style.shadow_color = Color(0.9, 0.7, 0.05, 0.45)
+	_bar_shell_style.shadow_size = 8
+	_bar_shell.add_theme_stylebox_override("panel", _bar_shell_style)
+	bar_wrap.add_child(_bar_shell)
+
+	var bar_inner := Control.new()
+	bar_inner.custom_minimum_size = Vector2(0, 12)
+	bar_inner.clip_contents = true
+	bar_inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_shell.add_child(bar_inner)
+
 	_bar_bg = ColorRect.new()
-	_bar_bg.position = Vector2(0, 2)
+	_bar_bg.position = Vector2(0, 0)
 	_bar_bg.size = Vector2(0, 12)
 	_bar_bg.color = Color(0.08, 0.09, 0.12, 0.9)
 	_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_wrap.add_child(_bar_bg)
+	bar_inner.add_child(_bar_bg)
 
 	_bar_fill = ColorRect.new()
-	_bar_fill.position = Vector2(0, 2)
+	_bar_fill.position = Vector2(0, 0)
 	_bar_fill.size = Vector2(0, 12)
 	_bar_fill.color = Color(1.0, 0.85, 0.2)
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_wrap.add_child(_bar_fill)
+	bar_inner.add_child(_bar_fill)
 
 	_pct = Label.new()
 	_pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -256,11 +315,11 @@ func _draw_vinyl() -> void:
 	var c := Vector2(48, 48)
 	# Outer rim
 	_vinyl.draw_circle(c, 47.0, Color(0.14, 0.14, 0.16))
-	# Grooves
-	for i in 14:
-		var r := 44.0 - float(i) * 2.2
-		var a := 0.22 if i % 2 == 0 else 0.1
-		_vinyl.draw_arc(c, r, 0.0, TAU, 48, Color(0.4, 0.4, 0.42, a), 1.0, true)
+	# Grooves — denser rings like Phaser vinyl (≈40).
+	for i in 28:
+		var r := 45.0 - float(i) * 1.15
+		var a := 0.45 if i % 3 == 0 else (0.28 if i % 3 == 1 else 0.18)
+		_vinyl.draw_arc(c, r, 0.0, TAU, 56, Color(0.35, 0.35, 0.37, a), 0.8, true)
 	# Spinning highlight wedge
 	var a0 := _spin
 	_vinyl.draw_colored_polygon(

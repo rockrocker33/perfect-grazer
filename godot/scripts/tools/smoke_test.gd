@@ -935,7 +935,24 @@ func _run() -> void:
 	ch.call("set_survival", 65.432)
 	ch.call("set_score", 12345, 67)
 	ch.call("set_heat", 450.0, 1000.0)
+	# Pause root so live _sync_combat_hud does not overwrite staged multipliers / skill CDs.
+	root.set_process(false)
 	ch.call("set_multipliers", 2.5, 1.5, 1.5, 1.0)
+	await process_frame
+	if str(ch.call("get_mult_total_text")).find("x2.50") < 0:
+		printerr("[smoke] mult total chip text bad got=", ch.call("get_mult_total_text"))
+		quit(1)
+		return
+	var total_bg: Color = ch.call("get_mult_total_bg_color")
+	if total_bg.r < 0.7 or total_bg.g < 0.5:
+		printerr("[smoke] mult total chip should be yellow when >1 got=", total_bg)
+		quit(1)
+		return
+	if str(ch.call("get_mult_heat_text")).find("Heat x1.5") < 0:
+		printerr("[smoke] heat mult chip text bad got=", ch.call("get_mult_heat_text"))
+		quit(1)
+		return
+	print("[smoke] multiplier chip chrome OK total=", ch.call("get_mult_total_text"), " bg=", total_bg)
 	sm.call("unlock_node", "unlock_gear")
 	sm.call("unlock_node", "unlock_gear_1")
 	sm.call("unlock_node", "unlock_gear_4")
@@ -943,8 +960,6 @@ func _run() -> void:
 	sm.call("unlock_node", "freeze_unlock")
 	sm.call("unlock_node", "flash_unlock")
 	ch.call("set_gear", 4, 1, 4, true)
-	# Pause root so live _sync_combat_hud does not overwrite staged skill CDs.
-	root.set_process(false)
 	ch.call("set_skill", &"plasma", true, 1.25, 3.0, "J")
 	ch.call("set_skill", &"freeze", true, 0.0, 3.0, "L")
 	ch.call("set_skill", &"flash", true, 0.5, 2.0, "K")
@@ -1096,6 +1111,20 @@ func _run() -> void:
 		printerr("[smoke] boss widget progress bad: ", prog)
 		quit(1)
 		return
+	var boss_border: Color = bw.call("get_bar_border_color")
+	# Mid progress → orange border (Phaser border-orange-500).
+	if boss_border.r < 0.7 or boss_border.g < 0.35:
+		printerr("[smoke] boss bar mid border should be orange got=", boss_border)
+		quit(1)
+		return
+	bw.call("set_clear_progress", 3000.0, 3000.0)
+	await process_frame
+	var boss_border_full: Color = bw.call("get_bar_border_color")
+	if boss_border_full.g > 0.4:
+		printerr("[smoke] boss bar full border should be red got=", boss_border_full)
+		quit(1)
+		return
+	print("[smoke] boss bar border chrome OK mid=", boss_border, " full=", boss_border_full)
 	bw.call("play_condense")
 	await process_frame
 	if not bool(bw.call("is_condensing")):

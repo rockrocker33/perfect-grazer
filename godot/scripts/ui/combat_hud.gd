@@ -21,10 +21,10 @@ var _timer_label: Label
 var _timer_title: Label
 var _score_title: Label
 var _score_value: Label
-var _mult_total: Label
-var _mult_heat: Label
-var _mult_overload: Label
-var _mult_ice: Label
+var _mult_total: PanelContainer
+var _mult_heat: PanelContainer
+var _mult_overload: PanelContainer
+var _mult_ice: PanelContainer
 var _heat_title: Label
 var _heat_value: Label
 var _heat_status: Label
@@ -159,14 +159,31 @@ func set_multipliers(total: float, heat_m: float, overload_m: float, ice_fire: f
 		_mult_ice.visible = false
 		return
 	_mult_total.visible = true
-	_mult_total.text = "x%.2f" % total
-	_mult_total.modulate = Color(1.0, 0.9, 0.2) if total > 1.01 else Color(0.55, 0.55, 0.6)
+	_set_chip_text(_mult_total, "x%.2f" % total)
+	_style_total_chip(total > 1.01)
 	_mult_heat.visible = heat_m > 1.01
-	_mult_heat.text = "Heat x%.1f" % heat_m
+	_set_chip_text(_mult_heat, "Heat x%.1f" % heat_m)
 	_mult_overload.visible = overload_m > 1.01
-	_mult_overload.text = "Overload x%.1f" % overload_m
+	_set_chip_text(_mult_overload, "Overload x%.1f" % overload_m)
 	_mult_ice.visible = ice_fire > 1.01
-	_mult_ice.text = "Ice & Fire x%.1f" % ice_fire
+	_set_chip_text(_mult_ice, "Ice & Fire x%.1f" % ice_fire)
+
+
+func get_mult_total_text() -> String:
+	return _chip_text(_mult_total)
+
+
+func get_mult_heat_text() -> String:
+	return _chip_text(_mult_heat)
+
+
+func get_mult_total_bg_color() -> Color:
+	if _mult_total == null:
+		return Color.BLACK
+	var st := _mult_total.get_theme_stylebox("panel")
+	if st is StyleBoxFlat:
+		return (st as StyleBoxFlat).bg_color
+	return Color.BLACK
 
 
 func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
@@ -453,6 +470,8 @@ func _build() -> void:
 	_timer_label = Label.new()
 	_timer_label.add_theme_font_size_override("font_size", 34)
 	_timer_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	_timer_label.add_theme_color_override("font_outline_color", Color(0.05, 0.85, 0.95, 0.45))
+	_timer_label.add_theme_constant_override("outline_size", 2)
 	_timer_label.pivot_offset = Vector2(80, 20)
 	_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(_timer_label)
@@ -469,18 +488,23 @@ func _build() -> void:
 	_score_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(_score_value)
 
-	_mult_total = Label.new()
-	_mult_total.add_theme_font_size_override("font_size", 24)
-	_mult_total.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mult_total = _chip(
+		Color(0.12, 0.12, 0.14),
+		Color(0.55, 0.55, 0.6),
+		Color(0.2, 0.2, 0.22, 0.4),
+		22
+	)
+	_style_total_chip(false)
 	left.add_child(_mult_total)
 
 	var chips := HBoxContainer.new()
 	chips.add_theme_constant_override("separation", 6)
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(chips)
-	_mult_heat = _chip(Color(0.9, 0.35, 0.35))
-	_mult_overload = _chip(Color(0.75, 0.35, 0.95))
-	_mult_ice = _chip(Color(0.35, 0.85, 1.0))
+	## Phaser: red-900/80 + red-700/50 border / purple-900 / cyan ice chip.
+	_mult_heat = _chip(Color(0.45, 0.05, 0.08, 0.82), Color(1.0, 0.78, 0.78), Color(0.72, 0.18, 0.22, 0.55), 11)
+	_mult_overload = _chip(Color(0.32, 0.08, 0.45, 0.82), Color(0.88, 0.75, 1.0), Color(0.55, 0.25, 0.75, 0.55), 11)
+	_mult_ice = _chip(Color(0.05, 0.28, 0.42, 0.82), Color(0.65, 0.95, 1.0), Color(0.2, 0.65, 0.85, 0.5), 11)
 	chips.add_child(_mult_heat)
 	chips.add_child(_mult_overload)
 	chips.add_child(_mult_ice)
@@ -609,13 +633,65 @@ func _build() -> void:
 	refresh_labels()
 
 
-func _chip(col: Color) -> Label:
+func _chip(bg: Color, fg: Color, border: Color, font_size: int) -> PanelContainer:
+	## Phaser GameHUD multiplier chips (rounded pill panels).
+	var panel := PanelContainer.new()
+	panel.visible = false
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.border_color = border
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 8
+	st.content_margin_right = 8
+	st.content_margin_top = 3
+	st.content_margin_bottom = 3
+	panel.add_theme_stylebox_override("panel", st)
 	var lab := Label.new()
-	lab.add_theme_font_size_override("font_size", 11)
-	lab.add_theme_color_override("font_color", col)
-	lab.visible = false
+	lab.name = "Label"
+	lab.add_theme_font_size_override("font_size", font_size)
+	lab.add_theme_color_override("font_color", fg)
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return lab
+	panel.add_child(lab)
+	return panel
+
+
+func _style_total_chip(active: bool) -> void:
+	if _mult_total == null:
+		return
+	var st := StyleBoxFlat.new()
+	if active:
+		st.bg_color = Color(0.92, 0.72, 0.08)
+		st.border_color = Color(0.95, 0.8, 0.2, 0.65)
+	else:
+		st.bg_color = Color(0.12, 0.12, 0.14)
+		st.border_color = Color(0.22, 0.22, 0.24, 0.5)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	_mult_total.add_theme_stylebox_override("panel", st)
+	var lab := _mult_total.get_node_or_null("Label") as Label
+	if lab:
+		lab.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05) if active else Color(0.55, 0.55, 0.6))
+
+
+func _set_chip_text(chip: PanelContainer, text: String) -> void:
+	if chip == null:
+		return
+	var lab := chip.get_node_or_null("Label") as Label
+	if lab:
+		lab.text = text
+
+
+func _chip_text(chip: PanelContainer) -> String:
+	if chip == null:
+		return ""
+	var lab := chip.get_node_or_null("Label") as Label
+	return lab.text if lab else ""
 
 
 func _add_skill(id: StringName, accent: Color, icon_glyph: String) -> void:

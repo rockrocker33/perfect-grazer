@@ -64,6 +64,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] ConfirmationModal chrome (danger shell + [A/D] SELECT [J] CONFIRM)
 - [x] Skill CD conic cooldown clocks (Phaser SkillIcon conic-gradient + Xs)
 - [x] SkillIcon tile chrome (black/60, white/10 border, glyph + ready cyan pulse)
+- [x] HUD multiplier chips (yellow total / red Heat / purple Overload panels)
+- [x] Boss clear-bar border chrome (yellow→orange→red + denser vinyl grooves)
 - [x] Forge chrome: [ RETURN ] / INITIATE GENERATION SEQUENCE / SYNTHESIZING / OUTPUT FORMAT
 - [x] Forge cyan glow panel + gradient PROCEDURAL AUDIO FORGE title (Phaser GenerateMusicMenu)
 - [x] Star-map DATA panel + CLOSE LINK + NEURAL NETWORK title (Phaser StarMap chrome)
