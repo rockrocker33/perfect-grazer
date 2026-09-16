@@ -48,7 +48,12 @@ func _run() -> void:
 	var img = tex.get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/settlement_status_clear.png")
 	img.save_png("/opt/cursor/artifacts/settlement_status_clear.png")
-	print("[capture] status CLEAR OK title=", sett.get("_title").text, " badge=", sett.call("get_status_badge_text"))
+	print(
+		"[capture] status CLEAR OK title=", sett.call("get_result_title_text"),
+		" title_px=", sett.call("get_result_title_font_size"),
+		" badge=", sett.call("get_status_badge_text"),
+		" badge_px=", sett.call("get_status_badge_font_size"),
+	)
 	# Also capture FAILED for contrast.
 	sett.call("show_result", {
 		"cleared": false,

@@ -1856,16 +1856,29 @@ func _run() -> void:
 	})
 	sett_g.call("skip_animation")
 	await process_frame
-	if str(sett_g.get("_title").text) != "RESULT":
-		printerr("[smoke] settlement title expect RESULT got=", sett_g.get("_title").text)
+	if str(sett_g.call("get_result_title_text")) != "RESULT":
+		printerr("[smoke] settlement title expect RESULT got=", sett_g.call("get_result_title_text"))
+		quit(1)
+		return
+	if int(sett_g.call("get_result_title_font_size")) != 56:
+		printerr("[smoke] RESULT title font expect 56 got=", sett_g.call("get_result_title_font_size"))
 		quit(1)
 		return
 	if str(sett_g.call("get_status_badge_text")) != "CLEAR":
 		printerr("[smoke] status badge expect CLEAR got=", sett_g.call("get_status_badge_text"))
 		quit(1)
 		return
+	if int(sett_g.call("get_status_badge_font_size")) != 36:
+		printerr("[smoke] CLEAR badge font expect 36 got=", sett_g.call("get_status_badge_font_size"))
+		quit(1)
+		return
 	if not bool(sett_g.call("is_status_badge_clear")):
 		printerr("[smoke] status badge should be clear style")
+		quit(1)
+		return
+	var clear_border: Color = sett_g.call("get_status_badge_border_color")
+	if clear_border.b < 0.85 or clear_border.g < 0.75:
+		printerr("[smoke] CLEAR badge border expect cyan glow got=", clear_border)
 		quit(1)
 		return
 	sett_g.call("show_result", {

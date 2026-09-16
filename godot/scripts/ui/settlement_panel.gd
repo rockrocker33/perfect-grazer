@@ -13,7 +13,7 @@ const RES_DUR := 1.0
 const TICK_INTERVAL := 0.05 # Phaser SettlementScreen TICK_INTERVAL = 50ms
 
 var _root: Control
-var _title: Label
+var _title: RichTextLabel
 var _stars: Label
 var _time: Label
 var _total: Label
@@ -110,10 +110,18 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 8)
 	panel.add_child(v)
 
-	_title = Label.new()
+	_title = RichTextLabel.new()
+	_title.name = "ResultTitle"
+	_title.bbcode_enabled = true
+	_title.fit_content = true
+	_title.scroll_active = false
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 28)
-	_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	_title.add_theme_font_size_override("normal_font_size", 56)
+	_title.add_theme_color_override("default_color", Color(0.95, 0.98, 1.0))
+	_title.add_theme_constant_override("outline_size", 3)
+	_title.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.25))
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_title)
 
 	_phase_label = Label.new()
@@ -293,6 +301,27 @@ func get_status_badge_text() -> String:
 	return _status_badge_label.text if _status_badge_label else ""
 
 
+func get_result_title_text() -> String:
+	if _title == null:
+		return ""
+	return _title.get_parsed_text().strip_edges()
+
+
+func get_result_title_font_size() -> int:
+	return _title.get_theme_font_size("normal_font_size") if _title else 0
+
+
+func get_status_badge_font_size() -> int:
+	return _status_badge_label.get_theme_font_size("font_size") if _status_badge_label else 0
+
+
+func get_status_badge_border_color() -> Color:
+	if _status_badge == null:
+		return Color.BLACK
+	var style: StyleBoxFlat = _status_badge.get_meta("style") as StyleBoxFlat
+	return style.border_color if style else Color.BLACK
+
+
 func is_status_badge_clear() -> bool:
 	return _cleared_run and not _manual_exit
 
@@ -306,8 +335,18 @@ func show_result(data: Dictionary) -> void:
 	_cleared_run = bool(data.get("cleared", false))
 	_manual_exit = bool(data.get("manual_exit", false))
 	# Phaser hero header is always RESULT; CLEAR/FAILED/ABORTED live in the status badge.
-	_title.text = LanguageManager.t("settlement.result")
-	_title.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	var result_txt := LanguageManager.t("settlement.result")
+	if result_txt == "RESULT":
+		_title.text = (
+			"[center][font_size=56][b][i]"
+			+ "[color=#ffffff]RE[/color]"
+			+ "[color=#e0f7fa]S[/color]"
+			+ "[color=#b2ebf2]U[/color]"
+			+ "[color=#90a4ae]LT[/color]"
+			+ "[/i][/b][/font_size][/center]"
+		)
+	else:
+		_title.text = "[center][font_size=48][b][i][color=#e8f4ff]%s[/color][/i][/b][/font_size][/center]" % result_txt
 	_apply_status_badge()
 
 	var stars := clampi(int(data.get("stars", 0)), 0, 3)
@@ -616,8 +655,10 @@ func _make_status_badge() -> PanelContainer:
 	var lab := Label.new()
 	lab.name = "Label"
 	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lab.add_theme_font_size_override("font_size", 20)
-	lab.add_theme_color_override("font_color", Color(0.2, 0.95, 1.0))
+	lab.add_theme_font_size_override("font_size", 36)
+	lab.add_theme_color_override("font_color", Color(0.25, 0.92, 1.0))
+	lab.add_theme_color_override("font_outline_color", Color(0.15, 0.85, 0.95, 0.45))
+	lab.add_theme_constant_override("outline_size", 2)
 	lab.text = "CLEAR"
 	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(lab)
@@ -633,21 +674,34 @@ func _apply_status_badge() -> void:
 	_status_badge.visible = true
 	if _cleared_run and not _manual_exit:
 		_status_badge_label.text = LanguageManager.t("settlement.status_clear")
-		_status_badge_label.add_theme_color_override("font_color", Color(0.2, 0.95, 1.0))
-		style.bg_color = Color(0.05, 0.25, 0.35, 0.55)
+		_status_badge_label.add_theme_font_size_override("font_size", 36)
+		_status_badge_label.add_theme_color_override("font_color", Color(0.25, 0.92, 1.0))
+		_status_badge_label.add_theme_color_override("font_outline_color", Color(0.15, 0.85, 0.95, 0.55))
+		_status_badge_label.add_theme_constant_override("outline_size", 2)
+		style.bg_color = Color(0.04, 0.22, 0.32, 0.45)
 		style.border_color = Color(0.25, 0.9, 1.0)
-		style.shadow_color = Color(0.2, 0.9, 1.0, 0.35)
-		style.shadow_size = 6
+		style.content_margin_left = 18
+		style.content_margin_right = 18
+		style.content_margin_top = 8
+		style.content_margin_bottom = 8
+		style.shadow_color = Color(0.15, 0.85, 0.95, 0.55)
+		style.shadow_size = 14
 	else:
 		_status_badge_label.text = LanguageManager.t("settlement.status_aborted" if _manual_exit else "settlement.status_failed")
+		_status_badge_label.add_theme_font_size_override("font_size", 36)
 		_status_badge_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.28))
+		_status_badge_label.add_theme_color_override("font_outline_color", Color(0.4, 0.05, 0.05, 0.5))
+		_status_badge_label.add_theme_constant_override("outline_size", 2)
 		style.bg_color = Color(0.35, 0.05, 0.08, 0.65)
 		style.border_color = Color(0.55, 0.1, 0.12)
-		style.shadow_color = Color(0, 0, 0, 0.5)
-		style.shadow_size = 4
+		style.content_margin_left = 14
+		style.content_margin_right = 14
+		style.content_margin_top = 8
+		style.content_margin_bottom = 8
+		style.shadow_color = Color(0, 0, 0, 0.55)
+		style.shadow_size = 8
 	_status_badge.add_theme_stylebox_override("panel", style)
 	_status_badge.modulate = Color.WHITE
-
 
 
 func _refresh_conversion(res_p: float) -> void:
