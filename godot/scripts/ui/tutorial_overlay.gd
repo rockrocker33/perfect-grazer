@@ -12,6 +12,7 @@ var _intro_block: VBoxContainer
 var _simple_block: VBoxContainer
 var _title: Label
 var _body: Label
+var _rich_body: RichTextLabel
 var _alert_row: HBoxContainer
 var _alert_label: Label
 var _tag_badge: Label
@@ -226,6 +227,17 @@ func _build_simple_block() -> void:
 	_body.custom_minimum_size = Vector2(560, 0)
 	_simple_block.add_child(_body)
 
+	_rich_body = RichTextLabel.new()
+	_rich_body.name = "RichBody"
+	_rich_body.bbcode_enabled = true
+	_rich_body.fit_content = true
+	_rich_body.scroll_active = false
+	_rich_body.custom_minimum_size = Vector2(560, 0)
+	_rich_body.add_theme_font_size_override("normal_font_size", 16)
+	_rich_body.add_theme_color_override("default_color", Color(0.95, 0.96, 0.98))
+	_rich_body.visible = false
+	_simple_block.add_child(_rich_body)
+
 
 func is_active() -> bool:
 	return _active
@@ -236,6 +248,10 @@ func show_intro() -> void:
 	_apply_shell(Color(0.15, 0.85, 0.95), Color(0.05, 0.7, 0.85, 0.35), false)
 	_intro_block.visible = true
 	_simple_block.visible = false
+	_panel.offset_left = -340.0
+	_panel.offset_right = 340.0
+	_panel.offset_top = -240.0
+	_panel.offset_bottom = 240.0
 	_title.text = str(_lm().call("t", "tutorial.intro.title"))
 	_move_title.text = str(_lm().call("t", "tutorial.intro.movement_title"))
 	_move_body.text = str(_lm().call("t", "tutorial.intro.movement_desc"))
@@ -247,12 +263,39 @@ func show_intro() -> void:
 
 
 func show_graze() -> void:
-	_show_simple(
-		&"graze",
-		str(_lm().call("t", "tutorial.graze.title")),
-		str(_lm().call("t", "tutorial.graze.body")),
-		true
+	## Phaser graze tutorial: yellow shell + SYSTEM ALERT + NEW MECHANIC + colored HEAT/SCORE.
+	_kind = &"graze"
+	_apply_shell(Color(0.92, 0.75, 0.08), Color(0.92, 0.7, 0.05, 0.45), true)
+	_style_cta(Color(0.85, 0.65, 0.08), Color(0.05, 0.05, 0.08))
+	_intro_block.visible = false
+	_simple_block.visible = true
+	_title.text = str(_lm().call("t", "tutorial.graze.title"))
+	_alert_row.visible = true
+	_alert_label.text = str(_lm().call("t", "tutorial.alert"))
+	_alert_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.2))
+	_tag_badge.text = str(_lm().call("t", "tutorial.tag"))
+	_tag_badge.get_parent().visible = true
+	_body.visible = false
+	_rich_body.visible = true
+	var graze_word := str(_lm().call("t", "tutorial.graze"))
+	var online := str(_lm().call("t", "tutorial.online"))
+	var d1 := str(_lm().call("t", "tutorial.desc1"))
+	var pre := str(_lm().call("t", "tutorial.desc2_pre"))
+	var heat := str(_lm().call("t", "tutorial.desc2_heat"))
+	var mid := str(_lm().call("t", "tutorial.desc2_mid"))
+	var score := str(_lm().call("t", "tutorial.desc2_score"))
+	var post := str(_lm().call("t", "tutorial.desc2_post"))
+	var d3 := str(_lm().call("t", "tutorial.desc3"))
+	_rich_body.text = (
+		"[b][color=#40e0ff]%s[/color][/b]%s\n\n%s\n\n%s[color=#ff9a3c][b]%s[/b][/color]%s[color=#e84dff][b]%s[/b][/color]%s\n%s"
+		% [graze_word, online, d1, pre, heat, mid, score, post, d3]
 	)
+	_cta.text = str(_lm().call("t", "tutorial.acknowledge"))
+	_panel.offset_left = -300.0
+	_panel.offset_right = 300.0
+	_panel.offset_top = -200.0
+	_panel.offset_bottom = 200.0
+	_activate()
 
 
 func show_star_map_intro() -> void:
@@ -303,10 +346,17 @@ func _show_simple(kind: StringName, title: String, body: String, yellow: bool) -
 		_style_cta(Color(0.1, 0.65, 0.85), Color(1, 1, 1))
 	_intro_block.visible = false
 	_simple_block.visible = true
+	_panel.offset_left = -340.0
+	_panel.offset_right = 340.0
+	_panel.offset_top = -240.0
+	_panel.offset_bottom = 240.0
 	# Keep legacy `_title` in sync — smoke reads `_title.text` for system unlocks.
 	_title.text = title
 	_alert_row.visible = true
 	_tag_badge.text = str(_lm().call("t", "tutorial.tag"))
+	_body.visible = true
+	if _rich_body:
+		_rich_body.visible = false
 	if yellow:
 		_alert_label.text = str(_lm().call("t", "tutorial.alert"))
 		_alert_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.2))
@@ -394,8 +444,32 @@ func has_score_card() -> bool:
 	return _intro_block != null and _intro_block.find_child("ScoreCard", true, false) != null
 
 
+func get_alert_text() -> String:
+	return _alert_label.text if _alert_label else ""
+
+
+func get_tag_text() -> String:
+	return _tag_badge.text if _tag_badge else ""
+
+
+func get_rich_body_text() -> String:
+	return _rich_body.get_parsed_text() if _rich_body else ""
+
+
+func is_graze_layout() -> bool:
+	return _kind == &"graze" and _rich_body != null and _rich_body.visible
+
+
+func has_tag_badge() -> bool:
+	return _tag_badge != null and _tag_badge.get_parent() != null and bool(_tag_badge.get_parent().visible)
+
+
 func show_intro_for_test() -> void:
 	show_intro()
+
+
+func show_graze_for_test() -> void:
+	show_graze()
 
 
 func _on_cta_pressed() -> void:

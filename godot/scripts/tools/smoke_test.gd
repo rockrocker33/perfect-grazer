@@ -720,6 +720,38 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] intro tutorial chrome OK cta=", tut2.call("get_cta_text"))
+	# Phaser graze tutorial: yellow SYSTEM ALERT + NEW MECHANIC + colored HEAT/SCORE.
+	lang_tut.call("set_language", "en")
+	tut2.call("show_graze")
+	await process_frame
+	if not bool(tut2.call("is_graze_layout")):
+		printerr("[smoke] graze should use rich yellow layout")
+		quit(1)
+		return
+	if str(tut2.call("get_alert_text")) != "SYSTEM ALERT":
+		printerr("[smoke] graze alert expected SYSTEM ALERT got=", tut2.call("get_alert_text"))
+		quit(1)
+		return
+	if str(tut2.call("get_tag_text")) != "NEW MECHANIC":
+		printerr("[smoke] graze tag expected NEW MECHANIC got=", tut2.call("get_tag_text"))
+		quit(1)
+		return
+	if str(tut2.call("get_cta_text")) != "ACKNOWLEDGE":
+		printerr("[smoke] graze CTA expected ACKNOWLEDGE got=", tut2.call("get_cta_text"))
+		quit(1)
+		return
+	var graze_body: String = str(tut2.call("get_rich_body_text"))
+	if graze_body.find("GRAZING") < 0 or graze_body.find("HEAT") < 0 or graze_body.find("SCORE") < 0:
+		printerr("[smoke] graze body missing GRAZING/HEAT/SCORE got=", graze_body)
+		quit(1)
+		return
+	var graze_border: Color = tut2.call("get_border_color")
+	if graze_border.r < 0.7 or graze_border.g < 0.55 or graze_border.b > 0.25:
+		printerr("[smoke] graze shell should be yellow got=", graze_border)
+		quit(1)
+		return
+	print("[smoke] graze tutorial chrome OK alert=", tut2.call("get_alert_text"), " tag=", tut2.call("get_tag_text"))
+	tut2.call("hide_overlay")
 	tut2.emit_signal("dismissed", &"intro")
 	# Simulate dismiss path used by overlay.
 	root.call("_on_tutorial_dismissed", &"intro")
