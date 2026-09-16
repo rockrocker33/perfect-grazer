@@ -1612,6 +1612,10 @@ func _run() -> void:
 		printerr("[smoke] expected data_intro kind got ", sm_tut.get("_kind"))
 		quit(1)
 		return
+	if int(sm_tut.call("get_alert_font_size")) != 30:
+		printerr("[smoke] dataIntro title font expect 30 got=", sm_tut.call("get_alert_font_size"))
+		quit(1)
+		return
 	sm_tut.call("hide_overlay")
 	sm_tut.emit_signal("dismissed", &"data_intro")
 	await process_frame
@@ -1619,7 +1623,7 @@ func _run() -> void:
 		printerr("[smoke] dataIntroSeen not marked")
 		quit(1)
 		return
-	print("[smoke] star map dataIntro OK")
+	print("[smoke] star map dataIntro OK title_px=", 30)
 
 	# starMapGuide path: lock extractor.
 	sm.set("tutorials", {
