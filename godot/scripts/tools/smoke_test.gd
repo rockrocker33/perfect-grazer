@@ -800,7 +800,7 @@ func _run() -> void:
 		printerr("[smoke] introSeen not marked")
 		quit(1)
 		return
-	print("[smoke] tutorial intro OK")
+	print("[smoke] tutorial intro OK title_px=", tut2.call("get_title_font_size"))
 
 	# Death burst VFX
 	root.set("_game_over", false)
