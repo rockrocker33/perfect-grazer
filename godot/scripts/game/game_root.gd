@@ -16,6 +16,7 @@ var heat: HeatManager
 var director: DifficultyDirector
 var starfield: Starfield
 var _level_cfg: Dictionary = {}
+var _pause_shell: StyleBoxFlat
 
 var _survival := 0.0
 var _intensity := 0.25
@@ -158,6 +159,87 @@ func _ready() -> void:
 	_setup_screen_shake()
 	_setup_combat_hud()
 	_setup_boss_widget()
+	_setup_pause_chrome()
+
+
+func _setup_pause_chrome() -> void:
+	## Phaser PauseMenu: yellow-bordered shell + gradient PAUSED title + accent buttons.
+	var dim := $PauseLayer/Dim as ColorRect
+	if dim:
+		dim.color = Color(0, 0, 0, 0.6)
+	var panel := $PauseLayer/Panel as PanelContainer
+	panel.offset_left = -168.0
+	panel.offset_right = 168.0
+	panel.offset_top = -168.0
+	panel.offset_bottom = 168.0
+	_pause_shell = StyleBoxFlat.new()
+	_pause_shell.bg_color = Color(0.07, 0.08, 0.11, 0.95)
+	_pause_shell.border_color = Color(0.92, 0.75, 0.08)
+	_pause_shell.set_border_width_all(2)
+	_pause_shell.set_corner_radius_all(8)
+	_pause_shell.content_margin_left = 28
+	_pause_shell.content_margin_right = 28
+	_pause_shell.content_margin_top = 28
+	_pause_shell.content_margin_bottom = 28
+	_pause_shell.shadow_color = Color(0.92, 0.7, 0.05, 0.3)
+	_pause_shell.shadow_size = 28
+	panel.add_theme_stylebox_override("panel", _pause_shell)
+
+	var vbox := $PauseLayer/Panel/VBox as VBoxContainer
+	vbox.add_theme_constant_override("separation", 16)
+
+	var title := $PauseLayer/Panel/VBox/Title as Label
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.18))
+	title.add_theme_color_override("font_outline_color", Color(0.95, 0.45, 0.08, 0.55))
+	title.add_theme_constant_override("outline_size", 2)
+	title.add_theme_constant_override("shadow_outline_size", 0)
+
+	_style_pause_button($PauseLayer/Panel/VBox/ResumeBtn as Button, Color(0.95, 0.78, 0.15))
+	_style_pause_button($PauseLayer/Panel/VBox/RestartBtn as Button, Color(0.25, 0.9, 1.0))
+	_style_pause_button($PauseLayer/Panel/VBox/MenuBtn as Button, Color(0.95, 0.28, 0.32))
+
+
+func _style_pause_button(btn: Button, accent: Color) -> void:
+	btn.custom_minimum_size = Vector2(0, 48)
+	btn.add_theme_color_override("font_color", Color(0.78, 0.8, 0.82))
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
+	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(1, 1, 1, 0.05)
+	normal.border_color = Color(1, 1, 1, 0.1)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(6)
+	normal.content_margin_left = 16
+	normal.content_margin_right = 16
+	normal.content_margin_top = 12
+	normal.content_margin_bottom = 12
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(accent.r, accent.g, accent.b, 0.22)
+	hover.border_color = accent
+	hover.set_border_width_all(1)
+	hover.shadow_color = Color(accent.r, accent.g, accent.b, 0.3)
+	hover.shadow_size = 12
+	var pressed := hover.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(accent.r, accent.g, accent.b, 0.32)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+
+
+func get_pause_shell_border_color() -> Color:
+	return _pause_shell.border_color if _pause_shell else Color.WHITE
+
+
+func get_pause_title_color() -> Color:
+	var title := $PauseLayer/Panel/VBox/Title as Label
+	return title.get_theme_color("font_color")
+
+
+func get_pause_title_text() -> String:
+	return ($PauseLayer/Panel/VBox/Title as Label).text
 
 
 func _process(delta: float) -> void:

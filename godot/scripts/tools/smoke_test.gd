@@ -1057,6 +1057,26 @@ func _run() -> void:
 
 	# Pause menu: Restart + Exit confirmation dialogs (Phaser PauseMenu).
 	root.call("_refresh_labels")
+	var lang_pause: Node = get_root().get_node("LanguageManager")
+	lang_pause.call("set_language", "en")
+	root.call("_refresh_labels")
+	await process_frame
+	# Phaser PauseMenu yellow shell + gradient PAUSED title.
+	var pause_shell_border: Color = root.call("get_pause_shell_border_color")
+	if pause_shell_border.r < 0.7 or pause_shell_border.g < 0.55 or pause_shell_border.b > 0.25:
+		printerr("[smoke] pause shell should be yellow border got=", pause_shell_border)
+		quit(1)
+		return
+	if str(root.call("get_pause_title_text")) != "PAUSED":
+		printerr("[smoke] pause title expected PAUSED got=", root.call("get_pause_title_text"))
+		quit(1)
+		return
+	var pause_title_col: Color = root.call("get_pause_title_color")
+	if pause_title_col.r < 0.85 or pause_title_col.g < 0.5 or pause_title_col.b > 0.35:
+		printerr("[smoke] pause title should be yellow-orange got=", pause_title_col)
+		quit(1)
+		return
+	print("[smoke] pause yellow shell OK title=", root.call("get_pause_title_text"), " border=", pause_shell_border)
 	var restart_btn = root.get_node_or_null("PauseLayer/Panel/VBox/RestartBtn")
 	if restart_btn == null:
 		printerr("[smoke] pause RestartBtn missing")
