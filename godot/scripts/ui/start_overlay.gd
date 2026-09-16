@@ -9,7 +9,7 @@ var _armed := false
 var _root: Control
 var _frame: PanelContainer
 var _shell: StyleBoxFlat
-var _title: Label
+var _title: RichTextLabel
 var _target_label: Label
 var _target_value: Label
 var _hint: Label
@@ -38,8 +38,9 @@ func _ready() -> void:
 	host.set_anchors_preset(Control.PRESET_CENTER)
 	host.offset_left = -420.0
 	host.offset_right = 420.0
-	host.offset_top = -140.0
-	host.offset_bottom = 140.0
+	# Slightly taller frame for cyber-title 72px.
+	host.offset_top = -160.0
+	host.offset_bottom = 160.0
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(host)
 
@@ -82,13 +83,16 @@ func _ready() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame.add_child(box)
 
-	_title = Label.new()
+	_title = RichTextLabel.new()
 	_title.name = "Title"
+	_title.bbcode_enabled = true
+	_title.fit_content = true
+	_title.scroll_active = false
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 56)
-	_title.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
-	_title.add_theme_color_override("font_outline_color", Color(0.2, 0.9, 1.0, 0.55))
-	_title.add_theme_constant_override("outline_size", 2)
+	_title.add_theme_font_size_override("normal_font_size", 72)
+	_title.add_theme_constant_override("outline_size", 3)
+	_title.add_theme_color_override("font_outline_color", Color(1.0, 0.0, 1.0, 0.35))
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_title)
 
@@ -213,10 +217,24 @@ func show_ready(clear_score: int = 3000) -> void:
 
 
 func _refresh_labels() -> void:
-	_title.text = str(_lm().call("t", "start.system_ready"))
+	_title.text = _title_bbcode(str(_lm().call("t", "start.system_ready")))
 	_target_label.text = str(_lm().call("t", "start.target_score"))
 	_target_value.text = _format_score(_clear_score)
 	_hint.text = str(_lm().call("t", "start.press_any"))
+
+
+func _title_bbcode(raw: String) -> String:
+	## Phaser `.cyber-title !text-8xl`: italic magenta→white→cyan neon gradient.
+	var safe := raw.replace("[", "(").replace("]", ")")
+	if raw == "SYSTEM READY":
+		return (
+			"[center][font_size=72][b][i]"
+			+ "[color=#d946ef]SYS[/color]"
+			+ "[color=#ffffff]TEM [/color]"
+			+ "[color=#67e8f9]READY[/color]"
+			+ "[/i][/b][/font_size][/center]"
+		)
+	return "[center][font_size=64][b][i][color=#d946ef]%s[/color][/i][/b][/font_size][/center]" % safe
 
 
 func _lm() -> Node:
@@ -245,7 +263,13 @@ func hide_overlay() -> void:
 
 
 func get_title_text() -> String:
-	return _title.text if _title else ""
+	if _title == null:
+		return ""
+	return _title.get_parsed_text().strip_edges()
+
+
+func get_title_font_size() -> int:
+	return _title.get_theme_font_size("normal_font_size") if _title else 0
 
 
 func get_target_label_text() -> String:

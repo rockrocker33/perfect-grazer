@@ -2921,7 +2921,11 @@ func _run() -> void:
 		printerr("[smoke] max survival chrome missing in '", score_txt, "'")
 		quit(1)
 		return
-	print("[smoke] music chrome OK play=", play_want, " sys=", sys_want)
+	print(
+		"[smoke] music chrome OK play=", play_want, " sys=", sys_want,
+		" header=", mchrome.call("get_header_title_text"),
+		" track_px=", mchrome.call("get_track_title_font_size"),
+	)
 
 	# Re-import so existing delete-via-controller path still validates restore.
 	imported = music_imp.call("import_file", "/tmp/smoke_audio/120bpm_click.wav", "Smoke Click")
