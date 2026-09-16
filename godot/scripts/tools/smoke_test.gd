@@ -727,6 +727,7 @@ func _run() -> void:
 		printerr("[smoke] intro title font expect 36 got=", tut2.call("get_title_font_size"))
 		quit(1)
 		return
+	var intro_title_px := int(tut2.call("get_title_font_size"))
 	if not bool(tut2.call("is_intro_layout")):
 		printerr("[smoke] intro should use two-card layout")
 		quit(1)
@@ -813,7 +814,7 @@ func _run() -> void:
 		printerr("[smoke] introSeen not marked")
 		quit(1)
 		return
-	print("[smoke] tutorial intro OK title_px=", tut2.call("get_title_font_size"))
+	print("[smoke] tutorial intro OK title_px=", intro_title_px)
 
 	# Death burst VFX
 	root.set("_game_over", false)
