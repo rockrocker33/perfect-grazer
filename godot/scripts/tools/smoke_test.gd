@@ -795,6 +795,37 @@ func _run() -> void:
 		printerr("[smoke] waiting_for_start not set")
 		quit(1)
 		return
+	# Phaser GameCanvas start chrome: SYSTEM READY / TARGET SCORE / press-any / cyan frame.
+	var lang_start: Node = get_root().get_node("LanguageManager")
+	lang_start.call("set_language", "en")
+	start2.call("_refresh_labels")
+	await process_frame
+	if str(start2.call("get_title_text")) != "SYSTEM READY":
+		printerr("[smoke] start title expected SYSTEM READY got=", start2.call("get_title_text"))
+		quit(1)
+		return
+	if str(start2.call("get_target_label_text")) != "TARGET SCORE:":
+		printerr("[smoke] start target label bad got=", start2.call("get_target_label_text"))
+		quit(1)
+		return
+	if str(start2.call("get_hint_text")).find("PRESS ANY KEY") < 0:
+		printerr("[smoke] start hint missing PRESS ANY KEY got=", start2.call("get_hint_text"))
+		quit(1)
+		return
+	var start_border: Color = start2.call("get_frame_border_color")
+	if start_border.g < 0.6 or start_border.b < 0.7:
+		printerr("[smoke] start frame should be cyan border got=", start_border)
+		quit(1)
+		return
+	if not bool(start2.call("has_corner_accents")):
+		printerr("[smoke] start corner accents missing")
+		quit(1)
+		return
+	if not bool(start2.call("has_magenta_hint_bars")):
+		printerr("[smoke] start magenta hint bars missing")
+		quit(1)
+		return
+	print("[smoke] start overlay chrome OK title=", start2.call("get_title_text"), " target=", start2.call("get_target_value_text"))
 	print("[smoke] start overlay active")
 	start2.emit_signal("started")
 	root.call("_on_run_started")

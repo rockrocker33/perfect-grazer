@@ -7,60 +7,176 @@ signal started
 var _active := false
 var _armed := false
 var _root: Control
+var _frame: PanelContainer
+var _shell: StyleBoxFlat
 var _title: Label
-var _target: Label
+var _target_label: Label
+var _target_value: Label
 var _hint: Label
 var _pulse := 0.0
+var _clear_score := 3000
 
 
 func _ready() -> void:
 	layer = 22
 	_root = Control.new()
+	_root.name = "Root"
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.gui_input.connect(_on_gui_input)
 	add_child(_root)
 
 	var dim := ColorRect.new()
+	dim.name = "Dim"
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0, 0, 0, 0.4)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(dim)
 
+	var host := Control.new()
+	host.name = "FrameHost"
+	host.set_anchors_preset(Control.PRESET_CENTER)
+	host.offset_left = -420.0
+	host.offset_right = 420.0
+	host.offset_top = -140.0
+	host.offset_bottom = 140.0
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(host)
+
+	_frame = PanelContainer.new()
+	_frame.name = "Frame"
+	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shell = StyleBoxFlat.new()
+	_shell.bg_color = Color(0, 0, 0, 0.6)
+	_shell.border_color = Color(0.2, 0.85, 1.0, 0.5)
+	_shell.border_width_top = 2
+	_shell.border_width_bottom = 2
+	_shell.border_width_left = 0
+	_shell.border_width_right = 0
+	_shell.content_margin_left = 48
+	_shell.content_margin_right = 48
+	_shell.content_margin_top = 36
+	_shell.content_margin_bottom = 36
+	_shell.shadow_color = Color(0.05, 0.7, 0.85, 0.22)
+	_shell.shadow_size = 28
+	_frame.add_theme_stylebox_override("panel", _shell)
+	host.add_child(_frame)
+
+	# Corner accents on the host (Phaser white L-brackets).
+	_add_corner(host, "TL", true, true)
+	_add_corner(host, "TR", false, true)
+	_add_corner(host, "BL", true, false)
+	_add_corner(host, "BR", false, false)
+
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.offset_left = -280.0
-	box.offset_right = 280.0
-	box.offset_top = -110.0
-	box.offset_bottom = 110.0
-	box.add_theme_constant_override("separation", 14)
+	box.name = "VBox"
+	box.add_theme_constant_override("separation", 18)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(box)
+	_frame.add_child(box)
 
 	_title = Label.new()
+	_title.name = "Title"
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 42)
-	_title.add_theme_color_override("font_color", Color(0.2, 1.0, 1.0))
+	_title.add_theme_font_size_override("font_size", 56)
+	_title.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	_title.add_theme_color_override("font_outline_color", Color(0.2, 0.9, 1.0, 0.55))
+	_title.add_theme_constant_override("outline_size", 2)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_title)
 
-	_target = Label.new()
-	_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_target.add_theme_font_size_override("font_size", 18)
-	_target.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
-	_target.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_target)
+	var target_row := HBoxContainer.new()
+	target_row.name = "TargetRow"
+	target_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	target_row.add_theme_constant_override("separation", 12)
+	target_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(target_row)
+	_target_label = Label.new()
+	_target_label.name = "TargetLabel"
+	_target_label.add_theme_font_size_override("font_size", 14)
+	_target_label.add_theme_color_override("font_color", Color(0.45, 0.9, 1.0, 0.85))
+	_target_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_row.add_child(_target_label)
+	_target_value = Label.new()
+	_target_value.name = "TargetValue"
+	_target_value.add_theme_font_size_override("font_size", 26)
+	_target_value.add_theme_color_override("font_color", Color(1.0, 0.82, 0.2))
+	_target_value.add_theme_color_override("font_outline_color", Color(0.95, 0.7, 0.1, 0.45))
+	_target_value.add_theme_constant_override("outline_size", 2)
+	_target_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_row.add_child(_target_value)
 
+	var hint_row := HBoxContainer.new()
+	hint_row.name = "HintRow"
+	hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hint_row.add_theme_constant_override("separation", 14)
+	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(hint_row)
+	hint_row.add_child(_make_magenta_bar("HintLeft"))
 	_hint = Label.new()
+	_hint.name = "Hint"
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_font_size_override("font_size", 14)
-	_hint.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0))
+	_hint.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_hint)
+	hint_row.add_child(_hint)
+	hint_row.add_child(_make_magenta_bar("HintRight"))
 
 	visible = false
 	set_process(false)
 	set_process_unhandled_input(false)
+
+
+func _add_corner(host: Control, cname: String, left: bool, top: bool) -> void:
+	var corner_host := Control.new()
+	corner_host.name = cname
+	corner_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if top and left:
+		corner_host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		corner_host.offset_left = 0.0
+		corner_host.offset_right = 16.0
+		corner_host.offset_top = 0.0
+		corner_host.offset_bottom = 16.0
+	elif top and not left:
+		corner_host.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		corner_host.offset_left = -16.0
+		corner_host.offset_right = 0.0
+		corner_host.offset_top = 0.0
+		corner_host.offset_bottom = 16.0
+	elif not top and left:
+		corner_host.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		corner_host.offset_left = 0.0
+		corner_host.offset_right = 16.0
+		corner_host.offset_top = -16.0
+		corner_host.offset_bottom = 0.0
+	else:
+		corner_host.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		corner_host.offset_left = -16.0
+		corner_host.offset_right = 0.0
+		corner_host.offset_top = -16.0
+		corner_host.offset_bottom = 0.0
+	host.add_child(corner_host)
+	var h := ColorRect.new()
+	h.color = Color(1, 1, 1, 0.55)
+	h.size = Vector2(14, 2)
+	h.position = Vector2(0 if left else 2, 0 if top else 14)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner_host.add_child(h)
+	var v := ColorRect.new()
+	v.color = Color(1, 1, 1, 0.55)
+	v.size = Vector2(2, 14)
+	v.position = Vector2(0 if left else 14, 0 if top else 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner_host.add_child(v)
+
+
+func _make_magenta_bar(bname: String) -> ColorRect:
+	var bar := ColorRect.new()
+	bar.name = bname
+	bar.custom_minimum_size = Vector2(48, 2)
+	bar.color = Color(1.0, 0.15, 1.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return bar
 
 
 func is_active() -> bool:
@@ -68,9 +184,8 @@ func is_active() -> bool:
 
 
 func show_ready(clear_score: int = 3000) -> void:
-	_title.text = LanguageManager.t("start.system_ready")
-	_target.text = "%s  %s" % [LanguageManager.t("start.target_score"), str(clear_score)]
-	_hint.text = LanguageManager.t("start.press_any")
+	_clear_score = clear_score
+	_refresh_labels()
 	_active = true
 	_armed = false
 	visible = true
@@ -84,6 +199,30 @@ func show_ready(clear_score: int = 3000) -> void:
 	)
 
 
+func _refresh_labels() -> void:
+	_title.text = str(_lm().call("t", "start.system_ready"))
+	_target_label.text = str(_lm().call("t", "start.target_score"))
+	_target_value.text = _format_score(_clear_score)
+	_hint.text = str(_lm().call("t", "start.press_any"))
+
+
+func _lm() -> Node:
+	return get_tree().root.get_node("LanguageManager")
+
+
+func _format_score(n: int) -> String:
+	## Simple thousands separator for TARGET SCORE chrome.
+	var s := str(n)
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		if count > 0 and count % 3 == 0:
+			out = "," + out
+		out = s[i] + out
+		count += 1
+	return out
+
+
 func hide_overlay() -> void:
 	_active = false
 	_armed = false
@@ -92,12 +231,53 @@ func hide_overlay() -> void:
 	set_process_unhandled_input(false)
 
 
+func get_title_text() -> String:
+	return _title.text if _title else ""
+
+
+func get_target_label_text() -> String:
+	return _target_label.text if _target_label else ""
+
+
+func get_target_value_text() -> String:
+	return _target_value.text if _target_value else ""
+
+
+func get_hint_text() -> String:
+	return _hint.text if _hint else ""
+
+
+func get_frame_border_color() -> Color:
+	return _shell.border_color if _shell else Color.WHITE
+
+
+func has_corner_accents() -> bool:
+	return _root != null and _root.find_child("TL", true, false) != null
+
+
+func has_magenta_hint_bars() -> bool:
+	return _frame != null and _frame.find_child("HintLeft", true, false) != null
+
+
+func show_for_test(clear_score: int = 3000) -> void:
+	## Tooling: show without arming input.
+	_clear_score = clear_score
+	_refresh_labels()
+	_active = true
+	_armed = false
+	visible = true
+	_pulse = 0.0
+	set_process(true)
+
+
 func _process(delta: float) -> void:
 	if not _active:
 		return
 	_pulse += delta * 4.0
 	_hint.modulate.a = 0.55 + 0.45 * absf(sin(_pulse))
 	_title.modulate.a = 0.85 + 0.15 * absf(sin(_pulse * 0.7))
+	if _target_value:
+		_target_value.modulate.a = 0.75 + 0.25 * absf(sin(_pulse * 0.9))
 
 
 func _on_gui_input(event: InputEvent) -> void:
