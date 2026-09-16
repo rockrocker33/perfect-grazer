@@ -3097,6 +3097,49 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] audio forge OK id=", forge_entry.get("id"), " bytes=", wav_bytes.size())
+	# Phaser GenerateMusicMenu chrome: [ RETURN ] / INITIATE… / OUTPUT FORMAT / nav.
+	var lang_forge: Node = get_root().get_node("LanguageManager")
+	lang_forge.call("set_language", "en")
+	var err_forge_ui := change_scene_to_file("res://scenes/generate_music_menu.tscn")
+	if err_forge_ui != OK:
+		printerr("[smoke] forge menu scene failed")
+		quit(1)
+		return
+	for _fu in 10:
+		await process_frame
+	var forge_ui := current_scene
+	if forge_ui == null:
+		printerr("[smoke] forge menu missing")
+		quit(1)
+		return
+	if str(forge_ui.call("get_return_text")) != "[ RETURN ]":
+		printerr("[smoke] forge return expected [ RETURN ] got=", forge_ui.call("get_return_text"))
+		quit(1)
+		return
+	if str(forge_ui.call("get_generate_text")).find("INITIATE GENERATION SEQUENCE") < 0:
+		printerr("[smoke] forge generate chrome bad got=", forge_ui.call("get_generate_text"))
+		quit(1)
+		return
+	if str(forge_ui.call("get_hint_text")).find("OUTPUT FORMAT: WAV") < 0:
+		printerr("[smoke] forge hint bad got=", forge_ui.call("get_hint_text"))
+		quit(1)
+		return
+	if str(forge_ui.call("get_nav_text")).find("[A/D]") < 0 and str(forge_ui.call("get_nav_text")).find("[ARROWS/WASD]") < 0:
+		printerr("[smoke] forge nav hint bad got=", forge_ui.call("get_nav_text"))
+		quit(1)
+		return
+	if str(forge_ui.call("get_body_text")).find("Neural Audio Engine") < 0:
+		printerr("[smoke] forge body missing Neural Audio Engine got=", forge_ui.call("get_body_text"))
+		quit(1)
+		return
+	forge_ui.call("set_busy_chrome_for_test", true)
+	await process_frame
+	if str(forge_ui.call("get_generate_text")) != "SYNTHESIZING...":
+		printerr("[smoke] forge busy CTA expected SYNTHESIZING... got=", forge_ui.call("get_generate_text"))
+		quit(1)
+		return
+	forge_ui.call("set_busy_chrome_for_test", false)
+	print("[smoke] forge chrome OK return=", forge_ui.call("get_return_text"), " gen=", forge_ui.call("get_generate_text"))
 
 	sm.call("clear_level_config", "neon_space")
 	var err_ed := change_scene_to_file("res://scenes/level_editor.tscn")

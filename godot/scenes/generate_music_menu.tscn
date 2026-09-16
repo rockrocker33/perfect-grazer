@@ -47,7 +47,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.75, 0.85, 1)
 theme_override_font_sizes/font_size = 14
-text = "Synthesize a loopable WAV and register it in the Vinyl library."
+text = "Initialize the Neural Audio Engine to synthesize a unique high-fidelity audio track. The generated artifact can be loaded into the Vinyl System."
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -80,19 +80,19 @@ layout_mode = 2
 [node name="GenBtn" type="Button" parent="Panel/VBox"]
 custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-text = "INITIATE GENERATION"
+text = "INITIATE GENERATION SEQUENCE (60s)"
 
 [node name="Status" type="Label" parent="Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.85, 0.7, 1)
 theme_override_font_sizes/font_size = 12
-text = "OUTPUT: WAV · 22.05kHz · MONO"
+text = "OUTPUT FORMAT: WAV // 44.1kHz // STEREO"
 horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="BackBtn" type="Button" parent="Panel/VBox"]
 layout_mode = 2
-text = "BACK"
+text = "[ RETURN ]"
 
 [connection signal="pressed" from="Panel/VBox/GenBtn" to="." method="_on_generate"]
 [connection signal="pressed" from="Panel/VBox/BackBtn" to="." method="_on_back"]

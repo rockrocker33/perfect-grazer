@@ -63,6 +63,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Quit/pause cancel → STAY CONNECTED (Phaser menu.cancel EN)
 - [x] ConfirmationModal chrome (danger shell + [A/D] SELECT [J] CONFIRM)
 - [x] Skill CD conic cooldown clocks (Phaser SkillIcon conic-gradient + Xs)
+- [x] Forge chrome: [ RETURN ] / INITIATE GENERATION SEQUENCE / SYNTHESIZING / OUTPUT FORMAT
 
 ## Todo — high impact
 
