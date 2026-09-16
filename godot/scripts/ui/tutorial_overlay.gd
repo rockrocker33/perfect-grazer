@@ -10,7 +10,7 @@ var _shell: StyleBoxFlat
 var _content: VBoxContainer
 var _intro_block: VBoxContainer
 var _simple_block: VBoxContainer
-var _title: Label
+var _title: RichTextLabel
 var _body: Label
 var _rich_body: RichTextLabel
 var _alert_row: HBoxContainer
@@ -90,11 +90,16 @@ func _build_intro_block() -> void:
 	_intro_block.add_theme_constant_override("separation", 16)
 	_content.add_child(_intro_block)
 
-	_title = Label.new()
+	_title = RichTextLabel.new()
 	_title.name = "Title"
+	_title.bbcode_enabled = true
+	_title.fit_content = true
+	_title.scroll_active = false
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 32)
-	_title.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	_title.add_theme_font_size_override("normal_font_size", 36)
+	_title.add_theme_color_override("default_color", Color(0.25, 0.9, 1.0))
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_intro_block.add_child(_title)
 
 	var rule := ColorRect.new()
@@ -256,7 +261,7 @@ func show_intro() -> void:
 	_panel.offset_right = 340.0
 	_panel.offset_top = -240.0
 	_panel.offset_bottom = 240.0
-	_title.text = str(_lm().call("t", "tutorial.intro.title"))
+	_title.text = _intro_title_bbcode(str(_lm().call("t", "tutorial.intro.title")))
 	_move_title.text = str(_lm().call("t", "tutorial.intro.movement_title"))
 	_move_body.text = str(_lm().call("t", "tutorial.intro.movement_desc"))
 	_score_title.text = str(_lm().call("t", "tutorial.intro.scoring_title"))
@@ -264,6 +269,19 @@ func show_intro() -> void:
 	_style_cta(Color(0.1, 0.65, 0.85), Color(1, 1, 1))
 	_cta.text = str(_lm().call("t", "tutorial.intro.engage"))
 	_activate()
+
+
+func _intro_title_bbcode(raw: String) -> String:
+	## Phaser GameCanvas intro: text-4xl font-black italic cyan-400 mono.
+	var safe := raw.replace("[", "(").replace("]", ")")
+	if raw == "SYSTEM INITIALIZED":
+		return (
+			"[center][font_size=36][b][i]"
+			+ "[color=#22d3ee]SYSTEM [/color]"
+			+ "[color=#67e8f9]INITIALIZED[/color]"
+			+ "[/i][/b][/font_size][/center]"
+		)
+	return "[center][font_size=32][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size][/center]" % safe
 
 
 func show_graze() -> void:
@@ -416,8 +434,14 @@ func hide_overlay() -> void:
 
 func get_title_text() -> String:
 	if _intro_block != null and _intro_block.visible:
-		return _title.text if _title else ""
+		if _title == null:
+			return ""
+		return _title.get_parsed_text().strip_edges()
 	return _alert_label.text if _alert_label else ""
+
+
+func get_title_font_size() -> int:
+	return _title.get_theme_font_size("normal_font_size") if _title else 0
 
 
 func get_cta_text() -> String:

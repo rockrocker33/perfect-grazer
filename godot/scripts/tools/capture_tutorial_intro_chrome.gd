@@ -38,6 +38,7 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/tutorial_intro_chrome.png")
 	print(
 		"[capture] intro tutorial chrome OK title=", tut.call("get_title_text"),
+		" title_px=", tut.call("get_title_font_size"),
 		" move=", tut.call("get_movement_title"),
 		" score=", tut.call("get_scoring_title"),
 		" cta=", tut.call("get_cta_text")

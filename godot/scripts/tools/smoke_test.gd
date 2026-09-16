@@ -723,6 +723,10 @@ func _run() -> void:
 		printerr("[smoke] intro title expected SYSTEM INITIALIZED got=", tut2.call("get_title_text"))
 		quit(1)
 		return
+	if int(tut2.call("get_title_font_size")) != 36:
+		printerr("[smoke] intro title font expect 36 got=", tut2.call("get_title_font_size"))
+		quit(1)
+		return
 	if not bool(tut2.call("is_intro_layout")):
 		printerr("[smoke] intro should use two-card layout")
 		quit(1)
