@@ -303,23 +303,20 @@ func _show_simple(kind: StringName, title: String, body: String, yellow: bool) -
 		_style_cta(Color(0.1, 0.65, 0.85), Color(1, 1, 1))
 	_intro_block.visible = false
 	_simple_block.visible = true
-	_alert_label.text = title if not yellow else str(_lm().call("t", "tutorial.alert"))
+	# Keep legacy `_title` in sync — smoke reads `_title.text` for system unlocks.
+	_title.text = title
+	_alert_row.visible = true
 	_tag_badge.text = str(_lm().call("t", "tutorial.tag"))
-	_alert_row.visible = yellow
-	if not yellow:
-		# Non-graze simple popups use title as main heading.
+	if yellow:
+		_alert_label.text = str(_lm().call("t", "tutorial.alert"))
+		_alert_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.2))
+		_tag_badge.get_parent().visible = true
+		_body.text = "%s\n\n%s" % [title, body]
+	else:
 		_alert_label.text = title
 		_alert_label.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
 		_tag_badge.get_parent().visible = false
-	else:
-		_alert_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.2))
-		_tag_badge.get_parent().visible = true
-		# Graze shows SYSTEM ALERT + tag, body carries graze copy; also show title in body header.
-		_body.text = "%s\n\n%s" % [title, body]
-		_activate()
-		_cta.text = str(_lm().call("t", "tutorial.acknowledge"))
-		return
-	_body.text = body
+		_body.text = body
 	_cta.text = str(_lm().call("t", "tutorial.acknowledge"))
 	_activate()
 
