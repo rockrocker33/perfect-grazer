@@ -79,7 +79,6 @@ func _ready() -> void:
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_col.add_child(_title)
 
-	LanguageManager.language_changed.connect(func(_l): _refresh_badge())
 	_refresh_badge()
 
 
