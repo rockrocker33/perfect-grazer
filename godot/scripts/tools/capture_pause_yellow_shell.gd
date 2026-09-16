@@ -45,6 +45,7 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/pause_yellow_shell.png")
 	print(
 		"[capture] pause yellow shell OK title=", game.call("get_pause_title_text"),
+		" title_px=", game.call("get_pause_title_font_size"),
 		" border=", game.call("get_pause_shell_border_color"),
 		" title_col=", game.call("get_pause_title_color")
 	)

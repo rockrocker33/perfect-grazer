@@ -1315,12 +1315,16 @@ func _run() -> void:
 		printerr("[smoke] pause title expected PAUSED got=", root.call("get_pause_title_text"))
 		quit(1)
 		return
-	var pause_title_col: Color = root.call("get_pause_title_color")
-	if pause_title_col.r < 0.85 or pause_title_col.g < 0.5 or pause_title_col.b > 0.35:
-		printerr("[smoke] pause title should be yellow-orange got=", pause_title_col)
+	if int(root.call("get_pause_title_font_size")) != 36:
+		printerr("[smoke] pause title font expect 36 got=", root.call("get_pause_title_font_size"))
 		quit(1)
 		return
-	print("[smoke] pause yellow shell OK title=", root.call("get_pause_title_text"), " border=", pause_shell_border)
+	var pause_title_col: Color = root.call("get_pause_title_color")
+	if pause_title_col.r < 0.9 or pause_title_col.g < 0.7 or pause_title_col.b > 0.25:
+		printerr("[smoke] pause title should be yellow-400 lead got=", pause_title_col)
+		quit(1)
+		return
+	print("[smoke] pause yellow shell OK title=", root.call("get_pause_title_text"), " border=", pause_shell_border, " title_px=36")
 	var restart_btn = root.get_node_or_null("PauseLayer/Panel/VBox/RestartBtn")
 	if restart_btn == null:
 		printerr("[smoke] pause RestartBtn missing")
