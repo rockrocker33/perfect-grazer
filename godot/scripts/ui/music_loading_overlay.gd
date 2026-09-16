@@ -58,22 +58,24 @@ func _ready() -> void:
 	_spinner_label.offset_bottom = 10.0
 	_spinner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_spinner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_spinner_label.add_theme_font_size_override("font_size", 11)
-	_spinner_label.add_theme_color_override("font_color", Color(0.35, 0.92, 0.95))
+	_spinner_label.add_theme_font_size_override("font_size", 12)
+	_spinner_label.add_theme_color_override("font_color", Color(0.133, 0.827, 0.933, 1)) # cyan-400
 	_spinner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spin_host.add_child(_spinner_label)
 
 	_headline = Label.new()
 	_headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_headline.add_theme_font_size_override("font_size", 26)
+	## Phaser GameCanvas: text-2xl font-bold white tracking-widest.
+	_headline.add_theme_font_size_override("font_size", 24)
 	_headline.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 	_headline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_headline)
 
 	_wait = Label.new()
 	_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wait.add_theme_font_size_override("font_size", 13)
-	_wait.add_theme_color_override("font_color", Color(0.2, 0.85, 0.95, 0.7))
+	## Phaser: text-sm text-cyan-500/70.
+	_wait.add_theme_font_size_override("font_size", 14)
+	_wait.add_theme_color_override("font_color", Color(0.024, 0.714, 0.831, 0.7)) # #06b6d4 @ 70%
 	_wait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_wait)
 
@@ -108,12 +110,24 @@ func get_headline_text() -> String:
 	return _headline.text if _headline else ""
 
 
+func get_headline_font_size() -> int:
+	return _headline.get_theme_font_size("font_size") if _headline else 0
+
+
 func get_wait_text() -> String:
 	return _wait.text if _wait else ""
 
 
+func get_wait_font_size() -> int:
+	return _wait.get_theme_font_size("font_size") if _wait else 0
+
+
 func get_spinner_label_text() -> String:
 	return _spinner_label.text if _spinner_label else ""
+
+
+func get_spinner_font_size() -> int:
+	return _spinner_label.get_theme_font_size("font_size") if _spinner_label else 0
 
 
 func show_for_test() -> void:
