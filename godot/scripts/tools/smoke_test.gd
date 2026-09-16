@@ -719,6 +719,14 @@ func _run() -> void:
 		printerr("[smoke] intro cards missing")
 		quit(1)
 		return
+	if str(tut2.call("get_intro_badge_text", "MoveCard")) != "WASD":
+		printerr("[smoke] intro WASD badge missing got=", tut2.call("get_intro_badge_text", "MoveCard"))
+		quit(1)
+		return
+	if str(tut2.call("get_intro_badge_text", "ScoreCard")) != "PTS":
+		printerr("[smoke] intro PTS badge missing got=", tut2.call("get_intro_badge_text", "ScoreCard"))
+		quit(1)
+		return
 	print("[smoke] intro tutorial chrome OK cta=", tut2.call("get_cta_text"))
 	# Phaser graze tutorial: yellow SYSTEM ALERT + NEW MECHANIC + colored HEAT/SCORE.
 	lang_tut.call("set_language", "en")
@@ -1034,6 +1042,14 @@ func _run() -> void:
 	var gear_panel_border: Color = ch.call("get_gear_panel_border_color")
 	if gear_panel_border.a < 0.05:
 		printerr("[smoke] gear panel shell border missing got=", gear_panel_border)
+		quit(1)
+		return
+	ch.call("set_skill", &"plasma", true, 0.0, 3.0, "J")
+	ch.call("set_skill", &"flash", true, 1.2, 3.0, "K")
+	await process_frame
+	var skills_panel_border: Color = ch.call("get_skills_panel_border_color")
+	if skills_panel_border.a < 0.05:
+		printerr("[smoke] skills panel shell border missing got=", skills_panel_border)
 		quit(1)
 		return
 	# HUD gear_clicked is connected in GameRoot._setup_combat_hud.

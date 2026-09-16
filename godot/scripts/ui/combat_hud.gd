@@ -35,6 +35,7 @@ var _gear_bars: Array[ColorRect] = []
 var _gear_shell: PanelContainer
 var _gear_root: Control
 var _gear_label: Label
+var _skills_shell: PanelContainer
 var _skills_box: HBoxContainer
 var _skill_panels: Dictionary = {} # id -> {panel, fill, mat, cd, label, key, ready_border, progress, ready}
 var _skill_pulse_t := 0.0
@@ -199,9 +200,17 @@ func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
 
 
 func get_gear_panel_border_color() -> Color:
-	if _gear_shell == null:
+	return _panel_border_color(_gear_shell)
+
+
+func get_skills_panel_border_color() -> Color:
+	return _panel_border_color(_skills_shell)
+
+
+func _panel_border_color(shell: PanelContainer) -> Color:
+	if shell == null:
 		return Color.BLACK
-	var st := _gear_shell.get_theme_stylebox("panel")
+	var st := shell.get_theme_stylebox("panel")
 	if st is StyleBoxFlat:
 		return (st as StyleBoxFlat).border_color
 	return Color.BLACK
@@ -257,6 +266,19 @@ func set_skill(id: StringName, unlocked: bool, cd_left: float, cd_total: float, 
 	(pack["label"] as Label).modulate = Color(0.35, 0.95, 1.0) if ready else Color(0.45, 0.45, 0.5)
 	(pack["key"] as Label).text = key_hint
 	(pack["key"] as Label).modulate = Color(0.55, 0.95, 1.0) if ready else Color(0.55, 0.55, 0.6)
+	_sync_skills_shell()
+
+
+func _sync_skills_shell() -> void:
+	if _skills_shell == null:
+		return
+	var any := false
+	for id in _skill_panels.keys():
+		var panel: Control = _skill_panels[id]["panel"]
+		if panel.visible:
+			any = true
+			break
+	_skills_shell.visible = any
 
 
 func get_skill_cd_text(id: StringName) -> String:
@@ -527,10 +549,26 @@ func _build() -> void:
 		_gear_box.add_child(bar)
 		_gear_bars.append(bar)
 
+	_skills_shell = PanelContainer.new()
+	_skills_shell.name = "SkillsShell"
+	_skills_shell.visible = false
+	_skills_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var skill_style := StyleBoxFlat.new()
+	skill_style.bg_color = Color(0.0, 0.0, 0.0, 0.4)
+	skill_style.border_color = Color(1.0, 1.0, 1.0, 0.08)
+	skill_style.set_border_width_all(1)
+	skill_style.set_corner_radius_all(6)
+	skill_style.content_margin_left = 8
+	skill_style.content_margin_right = 8
+	skill_style.content_margin_top = 6
+	skill_style.content_margin_bottom = 6
+	_skills_shell.add_theme_stylebox_override("panel", skill_style)
+	bottom.add_child(_skills_shell)
+
 	_skills_box = HBoxContainer.new()
 	_skills_box.add_theme_constant_override("separation", 8)
 	_skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(_skills_box)
+	_skills_shell.add_child(_skills_box)
 	_add_skill(&"freeze", Color(0.45, 0.85, 1.0))
 	_add_skill(&"plasma", Color(1.0, 0.85, 0.25))
 	_add_skill(&"flash", Color(0.55, 0.75, 1.0))

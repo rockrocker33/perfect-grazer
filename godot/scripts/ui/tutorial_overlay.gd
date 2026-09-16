@@ -112,7 +112,7 @@ func _build_intro_block() -> void:
 		"MoveCard",
 		"WASD",
 		Color(0.95, 0.75, 0.15),
-		Color(0.95, 0.75, 0.15, 0.2)
+		Color(0.42, 0.32, 0.04, 0.5)
 	)
 	cards.add_child(move_card)
 	_move_title = move_card.get_node("VBox/HeadRow/Title") as Label
@@ -122,7 +122,7 @@ func _build_intro_block() -> void:
 		"ScoreCard",
 		"PTS",
 		Color(0.95, 0.25, 0.85),
-		Color(0.95, 0.25, 0.85, 0.2)
+		Color(0.38, 0.05, 0.28, 0.5)
 	)
 	cards.add_child(score_card)
 	_score_title = score_card.get_node("VBox/HeadRow/Title") as Label
@@ -135,7 +135,7 @@ func _make_info_card(cname: String, badge: String, accent: Color, badge_bg: Colo
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0, 0, 0, 0.5)
-	st.border_color = Color(0.22, 0.24, 0.28)
+	st.border_color = Color(0.15, 0.16, 0.18)
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(6)
 	st.content_margin_left = 14
@@ -163,10 +163,14 @@ func _make_info_card(cname: String, badge: String, accent: Color, badge_bg: Colo
 	bst.content_margin_top = 4
 	bst.content_margin_bottom = 4
 	badge_wrap.add_theme_stylebox_override("panel", bst)
+	badge_wrap.custom_minimum_size = Vector2(32, 32)
 	head.add_child(badge_wrap)
 	var badge_l := Label.new()
+	badge_l.name = "BadgeText"
 	badge_l.text = badge
-	badge_l.add_theme_font_size_override("font_size", 11)
+	badge_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_l.add_theme_font_size_override("font_size", 12)
 	badge_l.add_theme_color_override("font_color", accent)
 	badge_wrap.add_child(badge_l)
 	var t := Label.new()
@@ -442,6 +446,16 @@ func has_move_card() -> bool:
 
 func has_score_card() -> bool:
 	return _intro_block != null and _intro_block.find_child("ScoreCard", true, false) != null
+
+
+func get_intro_badge_text(card_name: String) -> String:
+	if _intro_block == null:
+		return ""
+	var card := _intro_block.find_child(card_name, true, false) as PanelContainer
+	if card == null:
+		return ""
+	var badge_l := card.get_node_or_null("VBox/HeadRow/Badge/BadgeText") as Label
+	return badge_l.text if badge_l else ""
 
 
 func get_alert_text() -> String:
