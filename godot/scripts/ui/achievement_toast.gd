@@ -96,10 +96,15 @@ func enqueue(id: String) -> void:
 
 
 func show_for_test(id: String) -> void:
-	## Tooling: force-show one toast without queue delay.
+	## Tooling: force-show one toast without queue delay / tween.
 	_queue.clear()
-	_busy = false
-	enqueue(id)
+	_busy = true
+	_refresh_badge()
+	_title.text = LanguageManager.t("achievement.%s.title" % id)
+	_panel.visible = true
+	_panel.modulate.a = 1.0
+	_panel.offset_left = -360.0
+	_panel.offset_right = -16.0
 
 
 func is_toast_visible() -> bool:
