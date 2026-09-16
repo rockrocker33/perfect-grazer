@@ -6,6 +6,7 @@ signal audio_event(event_type: StringName, intensity: float)
 signal track_started(track_id: String)
 signal track_stopped
 signal library_changed
+signal music_loading_changed(loading: bool)
 
 const BUILTIN := [
 	{"id": "neon_space", "title": "01. NEON SPACE", "path": "res://assets/music/01.Neon Space.mp3", "bpm": 128, "type": "builtin"},
@@ -35,6 +36,8 @@ var _last_any := 0.0
 var _last_fallback := 0.0
 var _beat_accum := 0.0
 var _energy_smooth := 0.0
+var _stream_cache: Dictionary = {}
+var _load_pending_id := ""
 
 
 func _ready() -> void:
@@ -183,17 +186,47 @@ func play_track(track_id: String) -> void:
 	var track := get_track(track_id)
 	if track.is_empty():
 		track = BUILTIN[0]
+	var path := str(track.get("path", ""))
+	if path != "" and _stream_cache.has(path):
+		_apply_track_stream(track, _stream_cache[path] as AudioStream)
+		return
+	if _load_pending_id != "":
+		_load_pending_id = str(track.id)
+		return
+	_load_pending_id = str(track.id)
+	music_loading_changed.emit(true)
+	call_deferred("_deferred_play_track", track_id)
+
+
+func _deferred_play_track(track_id: String) -> void:
+	var tid := track_id
+	if _load_pending_id != "":
+		tid = _load_pending_id
+	_load_pending_id = ""
+	var track := get_track(tid)
+	if track.is_empty():
+		track = BUILTIN[0]
 	current_track_id = str(track.id)
 	bpm = float(track.get("bpm", 120))
 	var path := str(track.get("path", ""))
 	var stream: AudioStream = null
-	if path.begins_with("res://"):
+	if path != "" and _stream_cache.has(path):
+		stream = _stream_cache[path] as AudioStream
+	elif path.begins_with("res://"):
 		stream = load(path) as AudioStream
 	elif FileAccess.file_exists(path):
 		stream = _load_user_stream(path)
 	if stream == null:
+		music_loading_changed.emit(false)
 		push_warning("Missing track: %s" % path)
 		return
+	if path != "":
+		_stream_cache[path] = stream
+	_apply_track_stream(track, stream)
+	music_loading_changed.emit(false)
+
+
+func _apply_track_stream(track: Dictionary, stream: AudioStream) -> void:
 	if stream is AudioStreamMP3:
 		(stream as AudioStreamMP3).loop = true
 	elif stream is AudioStreamOggVorbis:
@@ -206,6 +239,10 @@ func play_track(track_id: String) -> void:
 	_last_any = Time.get_ticks_msec() / 1000.0
 	GameState.set_track(current_track_id, str(track.title))
 	track_started.emit(current_track_id)
+
+
+func clear_stream_cache_for_test() -> void:
+	_stream_cache.clear()
 
 
 func stop() -> void:

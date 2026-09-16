@@ -2685,6 +2685,22 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music tip IMPORT MP3 OK tip=", lang_ms.call("t", "music.tip"))
+	var mload := MusicLoadingOverlay.new()
+	get_root().add_child(mload)
+	await process_frame
+	mload.call("show_for_test")
+	await process_frame
+	var mhead := str(mload.call("get_headline_text"))
+	if mhead.find("ANALYZING AUDIO") < 0:
+		printerr("[smoke] music loading headline missing got=", mhead)
+		quit(1)
+		return
+	if str(mload.call("get_spinner_label_text")) != "LOAD":
+		printerr("[smoke] music loading spinner label bad")
+		quit(1)
+		return
+	mload.queue_free()
+	print("[smoke] music loading overlay chrome OK headline=", mhead)
 	# Seed survival score and confirm MAX SURVIVAL label appears.
 	var tracks_ch: Array = music_imp.call("get_tracks")
 	var chrome_id := str(tracks_ch[0].get("id", "neon_space"))

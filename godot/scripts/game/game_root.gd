@@ -58,6 +58,7 @@ var _settlement: SettlementPanel
 var _ach_toast: AchievementToast
 var _tutorial: TutorialOverlay
 var _start_overlay: StartOverlay
+var _music_loading: MusicLoadingOverlay
 var _overload_banner: OverloadBanner
 var _shake: ScreenShake
 var _waiting_for_start := false
@@ -135,10 +136,6 @@ func _ready() -> void:
 
 	if not MusicController.audio_event.is_connected(_on_audio):
 		MusicController.audio_event.connect(_on_audio)
-	if MusicController.current_track_id == "":
-		MusicController.play_track("neon_space")
-	elif not MusicController.is_playing:
-		MusicController.play_track(MusicController.current_track_id)
 
 	_refresh_labels()
 	_update_boss_hud()
@@ -155,11 +152,32 @@ func _ready() -> void:
 	_setup_settlement()
 	_setup_tutorial()
 	_setup_start_overlay()
+	_setup_music_loading_overlay()
 	_setup_overload_banner()
 	_setup_screen_shake()
 	_setup_combat_hud()
 	_setup_boss_widget()
 	_setup_pause_chrome()
+	call_deferred("_ensure_music_playing")
+
+
+func _ensure_music_playing() -> void:
+	if MusicController.current_track_id == "":
+		MusicController.play_track("neon_space")
+	elif not MusicController.is_playing:
+		MusicController.play_track(MusicController.current_track_id)
+
+
+func _setup_music_loading_overlay() -> void:
+	_music_loading = MusicLoadingOverlay.new()
+	add_child(_music_loading)
+	if not MusicController.music_loading_changed.is_connected(_on_music_loading_changed):
+		MusicController.music_loading_changed.connect(_on_music_loading_changed)
+
+
+func _on_music_loading_changed(loading: bool) -> void:
+	if _music_loading:
+		_music_loading.set_loading(loading)
 
 
 func _setup_pause_chrome() -> void:
@@ -243,6 +261,8 @@ func get_pause_title_text() -> String:
 
 
 func _process(delta: float) -> void:
+	if _music_loading != null and _music_loading.is_blocking():
+		return
 	if _game_over or GameState.is_paused or _waiting_for_start:
 		return
 	if _level_clearing:
@@ -1148,6 +1168,8 @@ func pause_from_focus_loss() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _music_loading != null and _music_loading.is_blocking():
+		return
 	if event.is_action_pressed("pause") and not _game_over:
 		if _tutorial != null and _tutorial.is_active():
 			return
