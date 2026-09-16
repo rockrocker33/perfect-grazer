@@ -71,6 +71,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select tip IMPORT MP3 copy (Phaser musicSelect.tip)
 - [x] Level editor header/CTAs (LEVEL DESIGN // id + RESET/SAVE/EXPORT/EXIT)
 - [x] Start overlay SYSTEM READY chrome (cyan frame + TARGET SCORE + press-any)
+- [x] Intro tutorial chrome (SYSTEM INITIALIZED + MOVEMENT/SCORING cards + ENGAGE)
 
 ## Todo — high impact
 

@@ -685,6 +685,41 @@ func _run() -> void:
 		printerr("[smoke] intro tutorial did not activate")
 		quit(1)
 		return
+	# Phaser intro tutorial chrome: cyan shell + MOVEMENT/SCORING cards + ENGAGE SYSTEMS.
+	var lang_tut: Node = get_root().get_node("LanguageManager")
+	lang_tut.call("set_language", "en")
+	tut2.call("show_intro")
+	await process_frame
+	if str(tut2.call("get_title_text")) != "SYSTEM INITIALIZED":
+		printerr("[smoke] intro title expected SYSTEM INITIALIZED got=", tut2.call("get_title_text"))
+		quit(1)
+		return
+	if not bool(tut2.call("is_intro_layout")):
+		printerr("[smoke] intro should use two-card layout")
+		quit(1)
+		return
+	if str(tut2.call("get_movement_title")) != "MOVEMENT":
+		printerr("[smoke] intro MOVEMENT card bad got=", tut2.call("get_movement_title"))
+		quit(1)
+		return
+	if str(tut2.call("get_scoring_title")) != "SCORING & DAMAGE":
+		printerr("[smoke] intro SCORING card bad got=", tut2.call("get_scoring_title"))
+		quit(1)
+		return
+	if str(tut2.call("get_cta_text")) != "ENGAGE SYSTEMS":
+		printerr("[smoke] intro CTA expected ENGAGE SYSTEMS got=", tut2.call("get_cta_text"))
+		quit(1)
+		return
+	var intro_border: Color = tut2.call("get_border_color")
+	if intro_border.g < 0.6 or intro_border.b < 0.7:
+		printerr("[smoke] intro shell should be cyan got=", intro_border)
+		quit(1)
+		return
+	if not bool(tut2.call("has_move_card")) or not bool(tut2.call("has_score_card")):
+		printerr("[smoke] intro cards missing")
+		quit(1)
+		return
+	print("[smoke] intro tutorial chrome OK cta=", tut2.call("get_cta_text"))
 	tut2.emit_signal("dismissed", &"intro")
 	# Simulate dismiss path used by overlay.
 	root.call("_on_tutorial_dismissed", &"intro")
