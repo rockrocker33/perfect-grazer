@@ -43,5 +43,10 @@ func _run() -> void:
 	var img = tex.get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/hud_overload_chrome.png")
 	img.save_png("/opt/cursor/artifacts/hud_overload_chrome.png")
-	print("[capture] HUD overload OK status=", hud.call("get_heat_status_text"), " title=", hud.get("_timer_title").text)
+	print(
+		"[capture] HUD overload OK status=", hud.call("get_heat_status_text"),
+		" title=", hud.get("_timer_title").text,
+		" heat_title_col=", hud.call("get_heat_title_color"),
+		" ice_row=", hud.call("is_ice_chip_on_status_row")
+	)
 	quit(0)

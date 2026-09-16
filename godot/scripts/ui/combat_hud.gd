@@ -28,6 +28,9 @@ var _mult_ice: PanelContainer
 var _heat_title: Label
 var _heat_value: Label
 var _heat_status: Label
+var _status_row: HBoxContainer
+var _heat_status_pulse := false
+var _ice_status_pulse := false
 var _segments_box: HBoxContainer
 var _segment_fills: Array[ColorRect] = []
 var _segment_slots: Array[Control] = []
@@ -66,6 +69,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_animate_heat(delta)
 	_animate_skill_ready_pulse(delta)
+	_animate_status_pulse()
 	if _survival_flash > 0.0:
 		_survival_flash = maxf(0.0, _survival_flash - delta)
 		var f := clampf(_survival_flash / 0.08, 0.0, 1.0)
@@ -74,6 +78,20 @@ func _process(delta: float) -> void:
 	else:
 		_timer_label.modulate = Color(1, 1, 1)
 		_timer_label.scale = Vector2.ONE
+
+
+func _animate_status_pulse() -> void:
+	var pulse := 0.65 + 0.35 * absf(sin(_skill_pulse_t * 3.5))
+	if _heat_status and _heat_status_pulse and _heat_status.visible:
+		var base := _heat_status.modulate
+		_heat_status.modulate = Color(base.r, base.g, base.b, pulse)
+	elif _heat_status and not _heat_status_pulse:
+		var b2 := _heat_status.modulate
+		_heat_status.modulate = Color(b2.r, b2.g, b2.b, 1.0)
+	if _mult_ice and _ice_status_pulse and _mult_ice.visible:
+		_mult_ice.modulate.a = pulse
+	elif _mult_ice and not _ice_status_pulse:
+		_mult_ice.modulate.a = 1.0
 
 
 func _animate_skill_ready_pulse(delta: float) -> void:
@@ -126,14 +144,18 @@ func set_heat(heat: float, max_heat: float) -> void:
 		return
 	_heat_value.text = "%d%%" % int(heat)
 	# Phaser GameHUD: >=900 overload (if unlocked); 800–899 overdrive (if max>=800).
+	_heat_status_pulse = false
 	if heat >= 900.0 and StatsHelper.is_overload_unlocked():
 		_heat_status.text = LanguageManager.t("hud.overload")
-		_heat_status.modulate = Color(1.0, 0.25, 0.35)
+		_heat_status.modulate = Color(1.0, 0.2, 0.28, 1.0)
+		_heat_status_pulse = true
 	elif heat >= 800.0 and heat < 900.0 and _max_heat >= 800.0:
 		_heat_status.text = LanguageManager.t("hud.overdrive")
-		_heat_status.modulate = Color(1.0, 0.45, 0.75)
+		_heat_status.modulate = Color(1.0, 0.35, 0.65, 1.0)
+		_heat_status_pulse = true
 	else:
 		_heat_status.text = ""
+		_heat_status.modulate = Color(1, 1, 1, 1)
 
 
 func _maybe_heat_level_up(heat: float) -> void:
@@ -168,6 +190,8 @@ func set_multipliers(total: float, heat_m: float, overload_m: float, ice_fire: f
 	_set_chip_text(_mult_heat, "Heat x%.1f" % heat_m)
 	_mult_overload.visible = overload_m > 1.01
 	_set_chip_text(_mult_overload, "Overload x%.1f" % overload_m)
+	## Phaser: Ice & Fire sits on the heat-status row (right), not under left chips.
+	_ice_status_pulse = ice_fire > 1.01
 	_mult_ice.visible = ice_fire > 1.01
 	_set_chip_text(_mult_ice, "Ice & Fire x%.1f" % ice_fire)
 
@@ -178,6 +202,22 @@ func get_mult_total_text() -> String:
 
 func get_mult_heat_text() -> String:
 	return _chip_text(_mult_heat)
+
+
+func get_mult_ice_text() -> String:
+	return _chip_text(_mult_ice)
+
+
+func is_ice_chip_on_status_row() -> bool:
+	return _status_row != null and _mult_ice != null and _mult_ice.get_parent() == _status_row
+
+
+func get_heat_title_color() -> Color:
+	return _heat_title.get_theme_color("font_color") if _heat_title else Color.WHITE
+
+
+func get_heat_value_outline_size() -> int:
+	return _heat_value.get_theme_constant("outline_size") if _heat_value else 0
 
 
 func get_mult_total_bg_color() -> Color:
@@ -561,13 +601,11 @@ func _build() -> void:
 	chips.add_theme_constant_override("separation", 6)
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(chips)
-	## Phaser: red-900/80 + red-700/50 border / purple-900 / cyan ice chip.
+	## Phaser: red-900/80 + red-700/50 border / purple-900 under left timer.
 	_mult_heat = _chip(Color(0.45, 0.05, 0.08, 0.82), Color(1.0, 0.78, 0.78), Color(0.72, 0.18, 0.22, 0.55), 11)
 	_mult_overload = _chip(Color(0.32, 0.08, 0.45, 0.82), Color(0.88, 0.75, 1.0), Color(0.55, 0.25, 0.75, 0.55), 11)
-	_mult_ice = _chip(Color(0.05, 0.28, 0.42, 0.82), Color(0.65, 0.95, 1.0), Color(0.2, 0.65, 0.85, 0.5), 11)
 	chips.add_child(_mult_heat)
 	chips.add_child(_mult_overload)
-	chips.add_child(_mult_ice)
 
 	# Top-right: segmented heat
 	var right := VBoxContainer.new()
@@ -577,23 +615,29 @@ func _build() -> void:
 	right.offset_left = -420.0
 	right.offset_right = -18.0
 	right.offset_top = 14.0
-	right.offset_bottom = 90.0
+	right.offset_bottom = 120.0
 	right.add_theme_constant_override("separation", 4)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(right)
 
 	var heat_row := HBoxContainer.new()
 	heat_row.alignment = BoxContainer.ALIGNMENT_END
+	heat_row.add_theme_constant_override("separation", 2)
 	heat_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(heat_row)
+	## Phaser: red HEAT label + white % inline with glow outlines.
 	_heat_title = Label.new()
 	_heat_title.add_theme_font_size_override("font_size", 14)
-	_heat_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	_heat_title.add_theme_color_override("font_color", Color(0.95, 0.2, 0.22))
+	_heat_title.add_theme_color_override("font_outline_color", Color(0.95, 0.15, 0.18, 0.55))
+	_heat_title.add_theme_constant_override("outline_size", 2)
 	_heat_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heat_row.add_child(_heat_title)
 	_heat_value = Label.new()
 	_heat_value.add_theme_font_size_override("font_size", 20)
 	_heat_value.add_theme_color_override("font_color", Color(1, 1, 1))
+	_heat_value.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.35))
+	_heat_value.add_theme_constant_override("outline_size", 2)
 	_heat_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heat_row.add_child(_heat_value)
 
@@ -603,11 +647,22 @@ func _build() -> void:
 	_segments_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(_segments_box)
 
+	_status_row = HBoxContainer.new()
+	_status_row.name = "StatusRow"
+	_status_row.alignment = BoxContainer.ALIGNMENT_END
+	_status_row.add_theme_constant_override("separation", 8)
+	_status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(_status_row)
+
+	## Phaser Ice & Fire badge lives next to OVERLOAD / OVERDRIVE status.
+	_mult_ice = _chip(Color(0.02, 0.12, 0.18, 0.55), Color(0.35, 0.92, 1.0), Color(0.2, 0.85, 0.95, 0.5), 11)
+	_status_row.add_child(_mult_ice)
+
 	_heat_status = Label.new()
 	_heat_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_heat_status.add_theme_font_size_override("font_size", 12)
 	_heat_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	right.add_child(_heat_status)
+	_status_row.add_child(_heat_status)
 
 	# Bottom-left: gear + skills
 	var bottom := HBoxContainer.new()

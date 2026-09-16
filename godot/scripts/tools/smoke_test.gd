@@ -953,6 +953,26 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] multiplier chip chrome OK total=", ch.call("get_mult_total_text"), " bg=", total_bg)
+	ch.call("set_multipliers", 2.5, 1.5, 1.5, 1.8)
+	await process_frame
+	if not bool(ch.call("is_ice_chip_on_status_row")):
+		printerr("[smoke] Ice & Fire chip should sit on heat status row")
+		quit(1)
+		return
+	if str(ch.call("get_mult_ice_text")).find("Ice & Fire x1.8") < 0:
+		printerr("[smoke] ice chip text bad got=", ch.call("get_mult_ice_text"))
+		quit(1)
+		return
+	var heat_title_col: Color = ch.call("get_heat_title_color")
+	if heat_title_col.r < 0.7 or heat_title_col.g > 0.4:
+		printerr("[smoke] heat title should be red glow got=", heat_title_col)
+		quit(1)
+		return
+	if int(ch.call("get_heat_value_outline_size")) < 1:
+		printerr("[smoke] heat % value should have outline glow")
+		quit(1)
+		return
+	print("[smoke] heat header + ice status chrome OK ice=", ch.call("get_mult_ice_text"))
 	sm.call("unlock_node", "unlock_gear")
 	sm.call("unlock_node", "unlock_gear_1")
 	sm.call("unlock_node", "unlock_gear_4")
