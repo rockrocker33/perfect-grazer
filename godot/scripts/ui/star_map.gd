@@ -20,6 +20,8 @@ var _tutorial: TutorialOverlay
 var _node_btns: Dictionary = {} # id -> Button
 var _pulse_btn: Button
 var _pulse_t := 0.0
+var _selected_node_id := ""
+var _focus_glow: Panel
 var _confirm_layer: CanvasLayer
 var _confirm_title: Label
 var _confirm_body: Label
@@ -436,11 +438,15 @@ func _on_confirm_upgrade() -> void:
 
 
 func _process(delta: float) -> void:
-	if _pulse_btn == null or not is_instance_valid(_pulse_btn):
-		return
 	_pulse_t += delta
-	var a := 0.55 + 0.45 * sin(_pulse_t * 6.0)
-	_pulse_btn.modulate = Color(1.0, 0.95, 0.35, 1.0) * Color(1, 1, 1, a)
+	if _pulse_btn != null and is_instance_valid(_pulse_btn):
+		var a := 0.55 + 0.45 * sin(_pulse_t * 6.0)
+		_pulse_btn.modulate = Color(1.0, 0.95, 0.35, 1.0) * Color(1, 1, 1, a)
+	# Phaser play-mode focus: pulsing yellow/20 inset glow behind selected node.
+	if _focus_glow != null and is_instance_valid(_focus_glow) and _selected_node_id != "":
+		var ga := 0.28 + 0.32 * (0.5 + 0.5 * sin(_pulse_t * 3.0))
+		_focus_glow.modulate = Color(1, 1, 1, ga)
+	_sync_process()
 
 
 func _refresh_currency() -> void:
@@ -482,6 +488,7 @@ func _build_nodes() -> void:
 		c.queue_free()
 	_node_btns.clear()
 	_pulse_btn = null
+	_focus_glow = null
 	_edges = null
 	_world = null
 	await get_tree().process_frame
@@ -531,6 +538,115 @@ func _build_nodes() -> void:
 		_zoom = 1.0
 		_center_on("data_extractor")
 	_preserve_camera = true
+	if _selected_node_id != "":
+		_apply_focus_chrome(_selected_node_id)
+	_sync_process()
+
+
+func get_selected_node_id() -> String:
+	return _selected_node_id
+
+
+func is_node_focused(node_id: String) -> bool:
+	return _selected_node_id != "" and _selected_node_id == node_id
+
+
+func get_focus_border_color(node_id: String) -> Color:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return Color.BLACK
+	var style: StyleBoxFlat = btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return style.border_color if style else Color.BLACK
+
+
+func get_focus_glow_visible() -> bool:
+	return _focus_glow != null and is_instance_valid(_focus_glow) and _focus_glow.visible
+
+
+func select_node_for_test(node_id: String) -> void:
+	_set_selected_node(node_id)
+
+
+func _set_selected_node(node_id: String) -> void:
+	_selected_node_id = node_id
+	_apply_focus_chrome(node_id)
+	_sync_process()
+
+
+func _apply_focus_chrome(node_id: String) -> void:
+	## Phaser play-mode focus: yellow-400 border + yellow glow shadow + pulse halo.
+	if _focus_glow != null and is_instance_valid(_focus_glow):
+		_focus_glow.queue_free()
+	_focus_glow = null
+	for id in _node_btns.keys():
+		var btn: Button = _node_btns[id] as Button
+		if btn == null:
+			continue
+		_restyle_node_button(btn, str(id), str(id) == node_id)
+	var focused: Button = _node_btns.get(node_id) as Button
+	if focused == null or _world == null:
+		return
+	_focus_glow = Panel.new()
+	_focus_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_focus_glow.z_index = -1
+	var glow_style := StyleBoxFlat.new()
+	glow_style.bg_color = Color(0.98, 0.8, 0.15, 0.22)
+	glow_style.set_corner_radius_all(14)
+	glow_style.shadow_color = Color(0.98, 0.8, 0.15, 0.45)
+	glow_style.shadow_size = 14
+	_focus_glow.add_theme_stylebox_override("panel", glow_style)
+	_focus_glow.size = NODE_SIZE + Vector2(20, 20)
+	_focus_glow.position = focused.position - Vector2(10, 10)
+	_world.add_child(_focus_glow)
+	_world.move_child(_focus_glow, focused.get_index())
+	_focus_glow.modulate = Color(1, 1, 1, 0.55)
+
+
+func _restyle_node_button(btn: Button, id: String, focused: bool) -> void:
+	var n: Dictionary = StarMapCatalog.by_id(id)
+	var branch := StarMapCatalog.branch_of(id)
+	var accent := StarMapCatalog.branch_color(branch)
+	if n.is_empty():
+		accent = Color(0.45, 0.55, 0.7)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.04, 0.06, 0.10, 0.92)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	style.set_border_width_all(2)
+	if focused:
+		style.border_color = Color(0.98, 0.8, 0.15)
+		style.shadow_color = Color(0.98, 0.8, 0.15, 0.5)
+		style.shadow_size = 12
+		style.bg_color = Color(0.12, 0.10, 0.02, 0.94)
+	else:
+		style.border_color = accent
+		style.shadow_size = 0
+	btn.add_theme_stylebox_override("normal", style)
+	var hover := style.duplicate() as StyleBoxFlat
+	if focused:
+		hover.bg_color = Color(0.16, 0.14, 0.04, 0.96)
+		hover.border_color = Color(1.0, 0.88, 0.25)
+	else:
+		hover.bg_color = Color(0.08, 0.12, 0.18, 0.96)
+		hover.border_color = accent.lightened(0.25)
+	btn.add_theme_stylebox_override("hover", hover)
+	var pressed := style.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.10, 0.16, 0.22, 0.98) if not focused else Color(0.18, 0.15, 0.05, 0.98)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	var disabled := style.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.03, 0.03, 0.05, 0.85)
+	disabled.border_color = Color(0.25, 0.28, 0.32)
+	disabled.shadow_size = 0
+	btn.add_theme_stylebox_override("disabled", disabled)
+
+
+func _sync_process() -> void:
+	var need := (_pulse_btn != null and is_instance_valid(_pulse_btn)) \
+		or (_selected_node_id != "" and _focus_glow != null and is_instance_valid(_focus_glow))
+	set_process(need)
 
 
 func _make_node_button(n: Dictionary) -> Button:
@@ -539,8 +655,6 @@ func _make_node_button(n: Dictionary) -> Button:
 	var max_lv: int = int(n.get("max", 1))
 	var met := _reqs_met(n)
 	var at_cap := lvl >= max_lv
-	var branch := StarMapCatalog.branch_of(id)
-	var accent := StarMapCatalog.branch_color(branch)
 
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
@@ -550,28 +664,7 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.06, 0.10, 0.92)
-	style.border_color = accent
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	btn.add_theme_stylebox_override("normal", style)
-	var hover := style.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.08, 0.12, 0.18, 0.96)
-	hover.border_color = accent.lightened(0.25)
-	btn.add_theme_stylebox_override("hover", hover)
-	var pressed := style.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.10, 0.16, 0.22, 0.98)
-	btn.add_theme_stylebox_override("pressed", pressed)
-	var disabled := style.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.03, 0.03, 0.05, 0.85)
-	disabled.border_color = Color(0.25, 0.28, 0.32)
-	btn.add_theme_stylebox_override("disabled", disabled)
+	_restyle_node_button(btn, id, _selected_node_id == id)
 
 	if at_cap:
 		btn.modulate = Color(0.55, 1.0, 0.82)
@@ -603,13 +696,12 @@ func _maybe_show_tutorials() -> void:
 
 func _set_extractor_pulse(on: bool) -> void:
 	_pulse_btn = null
-	set_process(on)
-	if not on:
-		return
-	var btn: Button = _node_btns.get("data_extractor") as Button
-	if btn:
-		_pulse_btn = btn
-		_pulse_t = 0.0
+	if on:
+		var btn: Button = _node_btns.get("data_extractor") as Button
+		if btn:
+			_pulse_btn = btn
+			_pulse_t = 0.0
+	_sync_process()
 
 
 func _on_tutorial_dismissed(kind: StringName) -> void:
@@ -656,6 +748,7 @@ func _on_node(n: Dictionary) -> void:
 	if _confirm_open:
 		return
 	var id := str(n.get("id", ""))
+	_set_selected_node(id)
 	var cur := str(n.get("currency", "blue"))
 	var max_lv := int(n.get("max", 1))
 	var lvl := SaveManager.get_node_level(id)

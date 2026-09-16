@@ -2294,6 +2294,38 @@ func _run() -> void:
 	smap2.call("zoom_by", 0.5)
 	print("[smoke] star map visual graph OK edges=", edge_n, " zoom=", sm_zoom1)
 
+	# Play-mode yellow focus chrome (Phaser selectedNodeId border-yellow-400 + pulse glow).
+	smap2.call("select_node_for_test", "data_extractor")
+	await process_frame
+	if str(smap2.call("get_selected_node_id")) != "data_extractor":
+		printerr("[smoke] star-map focus id expect data_extractor got=", smap2.call("get_selected_node_id"))
+		quit(1)
+		return
+	if not bool(smap2.call("is_node_focused", "data_extractor")):
+		printerr("[smoke] data_extractor should be focused")
+		quit(1)
+		return
+	var focus_border: Color = smap2.call("get_focus_border_color", "data_extractor")
+	if focus_border.r < 0.9 or focus_border.g < 0.7 or focus_border.b > 0.35:
+		printerr("[smoke] focus border expect yellow got=", focus_border)
+		quit(1)
+		return
+	if not bool(smap2.call("get_focus_glow_visible")):
+		printerr("[smoke] focus glow halo should be visible")
+		quit(1)
+		return
+	smap2.call("select_node_for_test", "Grazer")
+	await process_frame
+	if not bool(smap2.call("is_node_focused", "Grazer")):
+		printerr("[smoke] Grazer should become focused")
+		quit(1)
+		return
+	if bool(smap2.call("is_node_focused", "data_extractor")):
+		printerr("[smoke] previous focus should clear")
+		quit(1)
+		return
+	print("[smoke] star-map yellow focus chrome OK id=Grazer border=", focus_border)
+
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
 	sm.call("unlock_node", "plasma_duration", 0)
