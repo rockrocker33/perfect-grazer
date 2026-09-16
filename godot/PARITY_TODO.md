@@ -62,6 +62,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings DISPLAY resolution grid + ENABLED/DISABLED + BACK/CONFIRM footer
 - [x] Quit/pause cancel → STAY CONNECTED (Phaser menu.cancel EN)
 - [x] ConfirmationModal chrome (danger shell + [A/D] SELECT [J] CONFIRM)
+- [x] Skill CD conic cooldown clocks (Phaser SkillIcon conic-gradient + Xs)
 
 ## Todo — high impact
 

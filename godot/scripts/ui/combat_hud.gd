@@ -15,6 +15,8 @@ const SEG_COLORS: Array[Color] = [
 	Color(0.55, 0.2, 0.75),
 ]
 
+const SkillCdConicScript := preload("res://scripts/ui/skill_cd_conic.gd")
+
 var _timer_label: Label
 var _timer_title: Label
 var _score_title: Label
@@ -33,7 +35,8 @@ var _gear_bars: Array[ColorRect] = []
 var _gear_root: Control
 var _gear_label: Label
 var _skills_box: HBoxContainer
-var _skill_panels: Dictionary = {} # id -> {panel, fill, cd, label, key}
+var _skill_panels: Dictionary = {} # id -> {panel, fill, mat, cd, label, key, ready_border, progress, ready}
+var _skill_pulse_t := 0.0
 
 var _displayed_heat := 0.0
 var _target_heat := 0.0
@@ -57,6 +60,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_animate_heat(delta)
+	_animate_skill_ready_pulse(delta)
 	if _survival_flash > 0.0:
 		_survival_flash = maxf(0.0, _survival_flash - delta)
 		var f := clampf(_survival_flash / 0.08, 0.0, 1.0)
@@ -65,6 +69,21 @@ func _process(delta: float) -> void:
 	else:
 		_timer_label.modulate = Color(1, 1, 1)
 		_timer_label.scale = Vector2.ONE
+
+
+func _animate_skill_ready_pulse(delta: float) -> void:
+	_skill_pulse_t += delta
+	var pulse := 0.5 + 0.5 * sin(_skill_pulse_t * 4.0)
+	for id in _skill_panels.keys():
+		var pack: Dictionary = _skill_panels[id]
+		if not bool(pack.get("ready", false)):
+			continue
+		var fill = pack.get("fill")
+		if fill and fill.has_method("set_conic"):
+			fill.call("set_conic", 1.0, true, pulse)
+		var border := pack.get("ready_border") as Control
+		if border:
+			border.modulate.a = 0.45 + 0.35 * pulse
 
 
 func set_survival(seconds: float) -> void:
@@ -205,18 +224,52 @@ func set_skill(id: StringName, unlocked: bool, cd_left: float, cd_total: float, 
 	var panel: Control = pack["panel"]
 	panel.visible = unlocked
 	if not unlocked:
+		pack["ready"] = false
 		return
-	var fill: ColorRect = pack["fill"]
+	var fill = pack["fill"]
 	var cd_lab: Label = pack["cd"]
+	var ready_border: Control = pack["ready_border"]
 	var ready := cd_left <= 0.05
-	var ratio := 0.0 if cd_total <= 0.0 else clampf(1.0 - cd_left / cd_total, 0.0, 1.0)
-	fill.anchor_top = 1.0 - ratio
-	fill.color = Color(0.15, 0.55, 0.65, 0.45) if ready else Color(0, 0, 0, 0.55)
+	## Phaser SkillIcon progress = elapsed/total (recharged wedge).
+	var ratio := 1.0 if cd_total <= 0.0 else clampf(1.0 - cd_left / cd_total, 0.0, 1.0)
+	pack["progress"] = ratio
+	pack["ready"] = ready
+	if fill and fill.has_method("set_conic"):
+		fill.call("set_conic", ratio, ready, 0.5)
+	fill.visible = true
+	ready_border.visible = ready
 	cd_lab.visible = not ready
 	if not ready:
-		cd_lab.text = "%.1f" % cd_left
+		cd_lab.text = "%.1fs" % cd_left
 	(pack["label"] as Label).modulate = Color(0.35, 0.95, 1.0) if ready else Color(0.45, 0.45, 0.5)
 	(pack["key"] as Label).text = key_hint
+	(pack["key"] as Label).modulate = Color(0.55, 0.95, 1.0) if ready else Color(0.55, 0.55, 0.6)
+
+
+func get_skill_cd_text(id: StringName) -> String:
+	if not _skill_panels.has(id):
+		return ""
+	var cd_lab: Label = _skill_panels[id]["cd"]
+	return cd_lab.text if cd_lab.visible else ""
+
+
+func get_skill_progress(id: StringName) -> float:
+	if not _skill_panels.has(id):
+		return 0.0
+	return float(_skill_panels[id].get("progress", 0.0))
+
+
+func is_skill_ready(id: StringName) -> bool:
+	if not _skill_panels.has(id):
+		return false
+	return bool(_skill_panels[id].get("ready", false))
+
+
+func uses_skill_conic_shader(id: StringName) -> bool:
+	if not _skill_panels.has(id):
+		return false
+	var fill = _skill_panels[id].get("fill")
+	return fill != null and fill.has_method("set_conic")
 
 
 func refresh_labels() -> void:
@@ -474,28 +527,36 @@ func _chip(col: Color) -> Label:
 func _add_skill(id: StringName, accent: Color) -> void:
 	var panel := Control.new()
 	panel.custom_minimum_size = Vector2(56, 56)
+	panel.clip_contents = true
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_skills_box.add_child(panel)
 
 	var bg := ColorRect.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.05, 0.06, 0.08, 0.75)
+	bg.color = Color(accent.r * 0.12, accent.g * 0.12, accent.b * 0.12, 0.8)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(bg)
 
-	var fill := ColorRect.new()
+	var fill = SkillCdConicScript.new()
+	fill.name = "ConicFill"
 	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fill.color = Color(0, 0, 0, 0.55)
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.call("set_conic", 1.0, true, 0.5)
 	panel.add_child(fill)
 
-	var border := ColorRect.new()
-	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	border.color = Color(0, 0, 0, 0)
-	border.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Use thin frame via modulate on a StyleBox-less approach: four edges skipped; tint bg instead.
-	bg.color = Color(accent.r * 0.12, accent.g * 0.12, accent.b * 0.12, 0.8)
-	panel.add_child(border)
+	## Phaser ready cyan border (inset glow).
+	var ready_border := Panel.new()
+	ready_border.name = "ReadyFrame"
+	ready_border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ready_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame_sb := StyleBoxFlat.new()
+	frame_sb.bg_color = Color(0, 0, 0, 0)
+	frame_sb.border_color = Color(0.25, 0.9, 1.0, 0.55)
+	frame_sb.set_border_width_all(2)
+	frame_sb.set_corner_radius_all(6)
+	ready_border.add_theme_stylebox_override("panel", frame_sb)
+	ready_border.visible = false
+	panel.add_child(ready_border)
 
 	var name_lab := Label.new()
 	name_lab.set_anchors_preset(Control.PRESET_CENTER)
@@ -523,7 +584,7 @@ func _add_skill(id: StringName, accent: Color) -> void:
 	cd_lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cd_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cd_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cd_lab.add_theme_font_size_override("font_size", 14)
+	cd_lab.add_theme_font_size_override("font_size", 12)
 	cd_lab.add_theme_color_override("font_color", Color(1, 1, 1))
 	cd_lab.visible = false
 	cd_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -535,6 +596,9 @@ func _add_skill(id: StringName, accent: Color) -> void:
 		"cd": cd_lab,
 		"label": name_lab,
 		"key": key_lab,
+		"ready_border": ready_border,
+		"progress": 1.0,
+		"ready": true,
 	}
 	panel.visible = false
 

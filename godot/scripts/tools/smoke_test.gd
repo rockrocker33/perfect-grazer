@@ -822,11 +822,43 @@ func _run() -> void:
 	sm.call("unlock_node", "freeze_unlock")
 	sm.call("unlock_node", "flash_unlock")
 	ch.call("set_gear", 4, 1, 4, true)
+	# Pause root so live _sync_combat_hud does not overwrite staged skill CDs.
+	root.set_process(false)
 	ch.call("set_skill", &"plasma", true, 1.25, 3.0, "J")
 	ch.call("set_skill", &"freeze", true, 0.0, 3.0, "L")
 	ch.call("set_skill", &"flash", true, 0.5, 2.0, "K")
 	ch.call("flash_survival")
 	await process_frame
+	# Phaser SkillIcon: conic CD + Xs label + ready cyan border.
+	if not bool(ch.call("uses_skill_conic_shader", &"plasma")):
+		printerr("[smoke] plasma skill missing conic shader")
+		quit(1)
+		return
+	var plasma_cd: String = str(ch.call("get_skill_cd_text", &"plasma"))
+	if plasma_cd.find("1.3s") < 0 and plasma_cd.find("1.2s") < 0:
+		printerr("[smoke] plasma CD expect ~1.3s/1.2s got=", plasma_cd)
+		quit(1)
+		return
+	var plasma_prog: float = float(ch.call("get_skill_progress", &"plasma"))
+	# 1 - 1.25/3 ≈ 0.583
+	if plasma_prog < 0.5 or plasma_prog > 0.7:
+		printerr("[smoke] plasma conic progress bad got=", plasma_prog)
+		quit(1)
+		return
+	if not bool(ch.call("is_skill_ready", &"freeze")):
+		printerr("[smoke] freeze should be ready")
+		quit(1)
+		return
+	if str(ch.call("get_skill_cd_text", &"freeze")) != "":
+		printerr("[smoke] ready freeze should hide CD text")
+		quit(1)
+		return
+	var flash_cd: String = str(ch.call("get_skill_cd_text", &"flash"))
+	if flash_cd.find("0.5s") < 0:
+		printerr("[smoke] flash CD expect 0.5s got=", flash_cd)
+		quit(1)
+		return
+	print("[smoke] skill CD conic OK plasma=", plasma_cd, " prog=", plasma_prog)
 	var timer_txt := str(ch.get("_timer_label").text) if ch.get("_timer_label") else ""
 	if not timer_txt.begins_with("01:05"):
 		printerr("[smoke] combat hud timer bad: ", timer_txt)
@@ -839,8 +871,7 @@ func _run() -> void:
 		return
 	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size())
 	# HUD chrome: SURVIVAL TIME + >>> SYSTEM OVERLOAD <<< / >>> MAXIMUM OVERDRIVE <<<
-	# Pause root so live heat sync does not overwrite the staged values.
-	root.set_process(false)
+	# Keep root paused so live heat sync does not overwrite the staged values.
 	var lang_hud: Node = get_root().get_node("LanguageManager")
 	lang_hud.call("set_language", "en")
 	ch.call("refresh_labels")
