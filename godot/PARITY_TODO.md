@@ -69,6 +69,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Pause yellow shell + gradient PAUSED title (Phaser PauseMenu)
 - [x] Achievement toast yellow left-border chrome (Phaser AchievementToast)
 - [x] Music-select tip IMPORT MP3 copy (Phaser musicSelect.tip)
+- [x] Level editor header/CTAs (LEVEL DESIGN // id + RESET/SAVE/EXPORT/EXIT)
 
 ## Todo — high impact
 

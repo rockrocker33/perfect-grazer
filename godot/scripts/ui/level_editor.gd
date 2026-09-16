@@ -1,5 +1,6 @@
 extends Control
 ## Per-track LevelConfig editor (clear score / schedule / stages / endless ramp).
+## Phaser LevelEditorScreen header: LEVEL DESIGN // trackId + CTA row.
 
 @onready var _title: Label = $Panel/VBox/Title
 @onready var _track_option: OptionButton = $Panel/VBox/TrackRow/TrackOption
@@ -25,25 +26,146 @@ var _tracks: Array = []
 var _current_id: String = ""
 var _cfg: Dictionary = {}
 var _sched_keys: Array = []
+var _title_prefix: Label
+var _title_track: Label
+var _btn_export: Button
+var _settings_header: Label
+var _last_export_path: String = ""
 
 
 func _ready() -> void:
+	_setup_editor_chrome()
 	_localize()
 	_btn_save.pressed.connect(_on_save)
 	_btn_reset.pressed.connect(_on_reset)
 	_btn_back.pressed.connect(_on_back)
+	_btn_export.pressed.connect(_on_export)
 	_rate_apply.pressed.connect(_on_rate_apply)
 	_stage_apply.pressed.connect(_on_stage_apply)
 	_track_option.item_selected.connect(_on_track_selected)
 	_schedule.item_selected.connect(_on_schedule_selected)
 	_stages.item_selected.connect(_on_stage_selected)
-	for b in [_btn_save, _btn_reset, _btn_back, _rate_apply, _stage_apply]:
+	for b in [_btn_save, _btn_reset, _btn_back, _btn_export, _rate_apply, _stage_apply]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_reload_tracks()
 
 
+func _setup_editor_chrome() -> void:
+	## Phaser LevelEditorScreen: dark shell, LEVEL DESIGN // id, accent CTAs.
+	var panel := $Panel as PanelContainer
+	panel.offset_left = -460.0
+	panel.offset_right = 460.0
+	panel.offset_top = -340.0
+	panel.offset_bottom = 340.0
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.06, 0.07, 0.1, 0.96)
+	shell.border_color = Color(0.18, 0.22, 0.28)
+	shell.set_border_width_all(1)
+	shell.set_corner_radius_all(4)
+	shell.content_margin_left = 0
+	shell.content_margin_right = 0
+	shell.content_margin_top = 0
+	shell.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", shell)
+
+	var vbox := $Panel/VBox as VBoxContainer
+	vbox.add_theme_constant_override("separation", 10)
+
+	# Header bar with title + track id (Phaser h-16 header).
+	_title.visible = false
+	var header := PanelContainer.new()
+	header.name = "Header"
+	var header_style := StyleBoxFlat.new()
+	header_style.bg_color = Color(0.08, 0.09, 0.12, 1)
+	header_style.border_color = Color(0.2, 0.22, 0.26)
+	header_style.border_width_bottom = 1
+	header_style.content_margin_left = 18
+	header_style.content_margin_right = 18
+	header_style.content_margin_top = 14
+	header_style.content_margin_bottom = 14
+	header.add_theme_stylebox_override("panel", header_style)
+	vbox.add_child(header)
+	vbox.move_child(header, 0)
+	var header_row := HBoxContainer.new()
+	header_row.name = "HeaderRow"
+	header_row.add_theme_constant_override("separation", 0)
+	header.add_child(header_row)
+	_title_prefix = Label.new()
+	_title_prefix.name = "TitlePrefix"
+	_title_prefix.add_theme_font_size_override("font_size", 22)
+	_title_prefix.add_theme_color_override("font_color", Color(1, 1, 1))
+	header_row.add_child(_title_prefix)
+	_title_track = Label.new()
+	_title_track.name = "TitleTrack"
+	_title_track.add_theme_font_size_override("font_size", 22)
+	_title_track.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	header_row.add_child(_title_track)
+
+	# LEVEL SETTINGS section label above clear score.
+	_settings_header = Label.new()
+	_settings_header.name = "SettingsHeader"
+	_settings_header.add_theme_font_size_override("font_size", 14)
+	_settings_header.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	vbox.add_child(_settings_header)
+	var clear_row := $Panel/VBox/ClearRow as Control
+	vbox.move_child(_settings_header, clear_row.get_index())
+
+	# Body margins via spacer wrappers — nudge existing rows.
+	for child in vbox.get_children():
+		if child == header:
+			continue
+		if child is Control and not (child is PanelContainer):
+			(child as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	# Export JSON between Save and Reset (Phaser order: Reset, Save, Export, Exit).
+	_btn_export = Button.new()
+	_btn_export.name = "ExportBtn"
+	_btn_export.custom_minimum_size = Vector2(140, 40)
+	var buttons := $Panel/VBox/Buttons as HBoxContainer
+	buttons.add_theme_constant_override("separation", 10)
+	buttons.add_child(_btn_export)
+	# Phaser CTA order: RESET / SAVE / EXPORT / EXIT
+	buttons.move_child(_btn_reset, 0)
+	buttons.move_child(_btn_save, 1)
+	buttons.move_child(_btn_export, 2)
+	buttons.move_child(_btn_back, 3)
+
+	_style_cta(_btn_reset, Color(0.95, 0.28, 0.32), false)
+	_style_cta(_btn_save, Color(0.2, 0.85, 1.0), true)
+	_style_cta(_btn_export, Color(0.35, 0.55, 1.0), true)
+	_style_cta(_btn_back, Color(0.55, 0.58, 0.62), true)
+
+
+func _style_cta(btn: Button, accent: Color, bordered: bool) -> void:
+	btn.custom_minimum_size = Vector2(maxf(btn.custom_minimum_size.x, 130), 40)
+	btn.add_theme_color_override("font_color", accent)
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1) if bordered else accent.lightened(0.2))
+	btn.add_theme_color_override("font_pressed_color", Color(0.05, 0.05, 0.08) if bordered else accent)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(accent.r, accent.g, accent.b, 0.12 if bordered else 0.0)
+	normal.border_color = accent if bordered else Color(accent.r, accent.g, accent.b, 0.0)
+	normal.set_border_width_all(1 if bordered else 0)
+	normal.set_corner_radius_all(2)
+	normal.content_margin_left = 12
+	normal.content_margin_right = 12
+	normal.content_margin_top = 8
+	normal.content_margin_bottom = 8
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(accent.r, accent.g, accent.b, 0.28 if bordered else 0.15)
+	hover.border_color = accent
+	hover.set_border_width_all(1)
+	var pressed := hover.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(accent.r, accent.g, accent.b, 0.85)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+
+
 func _localize() -> void:
-	_title.text = str(LanguageManager.t("editor.title"))
+	_refresh_header_title()
+	if _settings_header:
+		_settings_header.text = str(LanguageManager.t("editor.settings"))
 	$Panel/VBox/TrackRow/TrackLabel.text = str(LanguageManager.t("editor.track"))
 	$Panel/VBox/ClearRow/ClearLabel.text = str(LanguageManager.t("editor.clear_score"))
 	$Panel/VBox/StarsRow/StarsLabel.text = str(LanguageManager.t("editor.stars"))
@@ -57,7 +179,49 @@ func _localize() -> void:
 	$Panel/VBox/RampRow/RampLabel.text = str(LanguageManager.t("editor.endless"))
 	_btn_save.text = str(LanguageManager.t("editor.save"))
 	_btn_reset.text = str(LanguageManager.t("editor.reset"))
-	_btn_back.text = str(LanguageManager.t("menu.back"))
+	_btn_export.text = str(LanguageManager.t("editor.export"))
+	_btn_back.text = str(LanguageManager.t("editor.exit"))
+
+
+func _refresh_header_title() -> void:
+	if _title_prefix == null or _title_track == null:
+		return
+	_title_prefix.text = "%s // " % str(LanguageManager.t("editor.title"))
+	_title_track.text = _current_id if _current_id != "" else "—"
+
+
+func get_header_title_text() -> String:
+	if _title_prefix == null or _title_track == null:
+		return _title.text if _title else ""
+	return "%s%s" % [_title_prefix.text, _title_track.text]
+
+
+func get_save_text() -> String:
+	return _btn_save.text if _btn_save else ""
+
+
+func get_reset_text() -> String:
+	return _btn_reset.text if _btn_reset else ""
+
+
+func get_export_text() -> String:
+	return _btn_export.text if _btn_export else ""
+
+
+func get_exit_text() -> String:
+	return _btn_back.text if _btn_back else ""
+
+
+func get_settings_header_text() -> String:
+	return _settings_header.text if _settings_header else ""
+
+
+func get_last_export_path() -> String:
+	return _last_export_path
+
+
+func has_export_button() -> bool:
+	return _btn_export != null and is_instance_valid(_btn_export)
 
 
 func _reload_tracks() -> void:
@@ -75,6 +239,7 @@ func _reload_tracks() -> void:
 		_track_option.add_item("%s [%s]" % [str(t.get("title", "?")), str(t.get("id", ""))])
 	if _tracks.is_empty():
 		_status.text = str(LanguageManager.t("editor.no_tracks"))
+		_refresh_header_title()
 		return
 	_track_option.select(0)
 	_on_track_selected(0)
@@ -91,6 +256,7 @@ func _on_track_selected(idx: int) -> void:
 	else:
 		_cfg = LevelConfig.defaults()
 	_populate_fields()
+	_refresh_header_title()
 	_status.text = ""
 
 
@@ -208,6 +374,30 @@ func _on_reset() -> void:
 	_populate_fields()
 	_status.text = str(LanguageManager.t("editor.reset_done"))
 	SfxManager.play_ui_click()
+
+
+func _on_export() -> void:
+	## Phaser EXPORT JSON — write level-config-{id}.json under user://.
+	if _current_id == "":
+		return
+	SfxManager.play_ui_click()
+	var payload := _collect_cfg()
+	payload["trackId"] = _current_id
+	var json := JSON.stringify(payload, "\t")
+	var path := "user://level-config-%s.json" % _current_id
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		_status.text = "Export failed"
+		return
+	f.store_string(json)
+	f.close()
+	_last_export_path = path
+	_status.text = str(LanguageManager.t("editor.exported")) % path
+
+
+func export_for_test() -> String:
+	_on_export()
+	return _last_export_path
 
 
 func _on_back() -> void:

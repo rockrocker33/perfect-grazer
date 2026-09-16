@@ -2571,8 +2571,6 @@ func _run() -> void:
 			return
 	# Phaser EN tip quotes IMPORT MP3 (button label stays IMPORT).
 	lang_ms.call("set_language", "en")
-	mchrome.call("_refresh_labels")
-	await process_frame
 	if str(lang_ms.call("t", "music.tip")).find("IMPORT MP3") < 0:
 		printerr("[smoke] EN music tip should mention IMPORT MP3 got=", lang_ms.call("t", "music.tip"))
 		quit(1)
@@ -3250,6 +3248,50 @@ func _run() -> void:
 		printerr("[smoke] level editor has no track")
 		quit(1)
 		return
+	# Phaser LevelEditorScreen chrome: LEVEL DESIGN // id + CTA labels.
+	var lang_ed: Node = get_root().get_node("LanguageManager")
+	lang_ed.call("set_language", "en")
+	editor.call("_localize")
+	await process_frame
+	var hdr := str(editor.call("get_header_title_text"))
+	if hdr.find("LEVEL DESIGN //") < 0 or hdr.find(tid) < 0:
+		printerr("[smoke] editor header expected LEVEL DESIGN // ", tid, " got=", hdr)
+		quit(1)
+		return
+	if str(editor.call("get_save_text")) != "SAVE CONFIG":
+		printerr("[smoke] editor SAVE CONFIG bad got=", editor.call("get_save_text"))
+		quit(1)
+		return
+	if str(editor.call("get_reset_text")) != "RESET DEFAULTS":
+		printerr("[smoke] editor RESET DEFAULTS bad got=", editor.call("get_reset_text"))
+		quit(1)
+		return
+	if str(editor.call("get_export_text")) != "EXPORT JSON":
+		printerr("[smoke] editor EXPORT JSON bad got=", editor.call("get_export_text"))
+		quit(1)
+		return
+	if str(editor.call("get_exit_text")) != "EXIT":
+		printerr("[smoke] editor EXIT bad got=", editor.call("get_exit_text"))
+		quit(1)
+		return
+	if str(editor.call("get_settings_header_text")) != "LEVEL SETTINGS":
+		printerr("[smoke] editor LEVEL SETTINGS bad got=", editor.call("get_settings_header_text"))
+		quit(1)
+		return
+	if not bool(editor.call("has_export_button")):
+		printerr("[smoke] editor export button missing")
+		quit(1)
+		return
+	var export_path := str(editor.call("export_for_test"))
+	if export_path.find("level-config-%s.json" % tid) < 0:
+		printerr("[smoke] editor export path bad got=", export_path)
+		quit(1)
+		return
+	if not FileAccess.file_exists(export_path):
+		printerr("[smoke] editor export file missing path=", export_path)
+		quit(1)
+		return
+	print("[smoke] level editor chrome OK header=", hdr, " export=", export_path)
 	editor.call("apply_clear_score_for_test", 7777)
 	editor.call("save_for_test")
 	await process_frame
