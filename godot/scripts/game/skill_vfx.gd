@@ -15,7 +15,9 @@ var _flash_chain := false
 var _star_t := 0.0
 var _star_pos := Vector2.ZERO
 var _bolts: Array[PackedVector2Array] = []
-var _combo_label: Label
+var _combo_label: RichTextLabel
+var _combo_shell: PanelContainer
+var _combo_count := 0
 
 # Phaser flash-phase telegraph at the player (shrink ring → yellow combo orb).
 var _cue_invuln_left := 0.0
@@ -33,25 +35,47 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
-	_combo_label = Label.new()
-	_combo_label.visible = false
+
+	## Phaser beatComboText: center x, y≈240, italic orange #ffaa00, stroke 4.
+	_combo_shell = PanelContainer.new()
+	_combo_shell.name = "FlashComboShell"
+	_combo_shell.visible = false
+	_combo_shell.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_combo_shell.anchor_left = 0.5
+	_combo_shell.anchor_right = 0.5
+	_combo_shell.offset_left = -200.0
+	_combo_shell.offset_right = 200.0
+	_combo_shell.offset_top = 220.0
+	_combo_shell.offset_bottom = 268.0
+	_combo_shell.pivot_offset = Vector2(200.0, 24.0)
+	_combo_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shell_st := StyleBoxFlat.new()
+	shell_st.bg_color = Color(0.0, 0.0, 0.0, 0.35)
+	shell_st.border_color = Color(1.0, 0.67, 0.0, 0.35)
+	shell_st.set_border_width_all(1)
+	shell_st.set_corner_radius_all(4)
+	shell_st.content_margin_left = 12
+	shell_st.content_margin_right = 12
+	shell_st.content_margin_top = 4
+	shell_st.content_margin_bottom = 4
+	shell_st.shadow_color = Color(1.0, 0.55, 0.0, 0.25)
+	shell_st.shadow_size = 10
+	_combo_shell.add_theme_stylebox_override("panel", shell_st)
+	root.add_child(_combo_shell)
+
+	_combo_label = RichTextLabel.new()
+	_combo_label.name = "FlashComboLabel"
+	_combo_label.bbcode_enabled = true
+	_combo_label.fit_content = true
+	_combo_label.scroll_active = false
+	_combo_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_combo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_combo_label.add_theme_font_size_override("font_size", 28)
-	_combo_label.add_theme_color_override("font_color", Color(1.0, 0.67, 0.0))
-	_combo_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_combo_label.add_theme_font_size_override("normal_font_size", 24)
+	_combo_label.add_theme_color_override("default_color", Color(1.0, 0.667, 0.0)) # #ffaa00
 	_combo_label.add_theme_constant_override("outline_size", 4)
-	_combo_label.anchor_left = 0.5
-	_combo_label.anchor_right = 0.5
-	_combo_label.anchor_top = 0.0
-	_combo_label.anchor_bottom = 0.0
-	_combo_label.offset_left = -220.0
-	_combo_label.offset_right = 220.0
-	_combo_label.offset_top = 200.0
-	_combo_label.offset_bottom = 260.0
-	_combo_label.pivot_offset = Vector2(220.0, 30.0)
+	_combo_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_combo_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_combo_label)
+	_combo_shell.add_child(_combo_label)
 
 
 func play_plasma(at: Vector2, radius: float, duration: float = 0.5) -> void:
@@ -77,25 +101,57 @@ func play_flash_dash(from: Vector2, to: Vector2, is_chain: bool = false) -> void
 func show_flash_combo(combo: int) -> void:
 	if _combo_label == null or combo <= 0:
 		return
-	_combo_label.text = "FLASH COMBO x%d" % combo
+	_combo_count = combo
+	_combo_label.text = "[center][i]FLASH COMBO x%d[/i][/center]" % combo
+	_combo_shell.visible = true
 	_combo_label.visible = true
-	_combo_label.modulate.a = 1.0
-	_combo_label.scale = Vector2(1.5, 1.5)
+	_combo_shell.modulate.a = 1.0
+	_combo_shell.scale = Vector2(1.5, 1.5)
 	var tw := create_tween()
-	tw.tween_property(_combo_label, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_combo_shell, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.55)
-	tw.tween_property(_combo_label, "modulate:a", 0.0, 0.2)
+	tw.tween_property(_combo_shell, "modulate:a", 0.0, 0.2)
 	tw.tween_callback(func():
+		_combo_shell.visible = false
 		_combo_label.visible = false
 		combo_banner_finished.emit()
 	)
 
 
 func hide_flash_combo() -> void:
-	if _combo_label == null:
+	if _combo_shell == null:
 		return
-	_combo_label.visible = false
-	_combo_label.modulate.a = 0.0
+	_combo_shell.visible = false
+	_combo_shell.modulate.a = 0.0
+	if _combo_label:
+		_combo_label.visible = false
+
+
+func get_combo_text() -> String:
+	if _combo_label == null:
+		return ""
+	return _combo_label.get_parsed_text().strip_edges()
+
+
+func get_combo_font_size() -> int:
+	return _combo_label.get_theme_font_size("normal_font_size") if _combo_label else 0
+
+
+func get_combo_color() -> Color:
+	return _combo_label.get_theme_color("default_color") if _combo_label else Color.BLACK
+
+
+func get_combo_shell_border_color() -> Color:
+	if _combo_shell == null:
+		return Color.BLACK
+	var st := _combo_shell.get_theme_stylebox("panel")
+	if st is StyleBoxFlat:
+		return (st as StyleBoxFlat).border_color
+	return Color.BLACK
+
+
+func get_combo_offset_top() -> float:
+	return _combo_shell.offset_top if _combo_shell else 0.0
 
 
 func set_flash_phase(invuln_left: float, combo_left: float, player_pos: Vector2) -> void:
@@ -129,7 +185,7 @@ func is_flash_playing() -> bool:
 
 
 func is_combo_visible() -> bool:
-	return _combo_label != null and _combo_label.visible and _combo_label.modulate.a > 0.05
+	return _combo_shell != null and _combo_shell.visible and _combo_shell.modulate.a > 0.05
 
 
 func is_flash_cue_active() -> bool:

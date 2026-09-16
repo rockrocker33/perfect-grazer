@@ -583,6 +583,31 @@ func _run() -> void:
 		printerr("[smoke] flash combo banner not visible")
 		quit(1)
 		return
+	var combo_txt := str(vfx.call("get_combo_text"))
+	if combo_txt.find("FLASH COMBO x1") < 0:
+		printerr("[smoke] flash combo text bad got=", combo_txt)
+		quit(1)
+		return
+	if int(vfx.call("get_combo_font_size")) != 24:
+		printerr("[smoke] flash combo font expect 24 got=", vfx.call("get_combo_font_size"))
+		quit(1)
+		return
+	var combo_col: Color = vfx.call("get_combo_color")
+	if absf(combo_col.r - 1.0) > 0.05 or absf(combo_col.g - 0.667) > 0.05:
+		printerr("[smoke] flash combo color expect #ffaa00 got=", combo_col)
+		quit(1)
+		return
+	var combo_y: float = float(vfx.call("get_combo_offset_top"))
+	if combo_y < 200.0 or combo_y > 250.0:
+		printerr("[smoke] flash combo y expect ~240 got=", combo_y)
+		quit(1)
+		return
+	var combo_border: Color = vfx.call("get_combo_shell_border_color")
+	if combo_border.a < 0.2:
+		printerr("[smoke] flash combo shell border missing got=", combo_border)
+		quit(1)
+		return
+	print("[smoke] flash combo banner chrome OK text=", combo_txt, " size=24 y=", combo_y)
 
 	# Settlement stars + first-death achievement.
 	var stars30 := LevelStars.count_for_survival(30.0)
