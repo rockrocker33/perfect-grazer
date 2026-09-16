@@ -40,7 +40,10 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/music_loading_chrome.png")
 	print(
 		"[capture] music loading chrome OK headline=", overlay.call("get_headline_text"),
+		" title_px=", overlay.call("get_headline_font_size"),
 		" wait=", overlay.call("get_wait_text"),
-		" spin=", overlay.call("get_spinner_label_text")
+		" wait_px=", overlay.call("get_wait_font_size"),
+		" spin=", overlay.call("get_spinner_label_text"),
+		" spin_px=", overlay.call("get_spinner_font_size")
 	)
 	quit(0)

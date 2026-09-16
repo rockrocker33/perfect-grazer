@@ -2925,12 +2925,27 @@ func _run() -> void:
 		printerr("[smoke] music loading headline missing got=", mhead)
 		quit(1)
 		return
+	if int(mload.call("get_headline_font_size")) != 24:
+		printerr("[smoke] music loading headline font expect 24 got=", mload.call("get_headline_font_size"))
+		quit(1)
+		return
+	if int(mload.call("get_wait_font_size")) != 14:
+		printerr("[smoke] music loading wait font expect 14 got=", mload.call("get_wait_font_size"))
+		quit(1)
+		return
 	if str(mload.call("get_spinner_label_text")) != "LOAD":
 		printerr("[smoke] music loading spinner label bad")
 		quit(1)
 		return
+	if int(mload.call("get_spinner_font_size")) != 12:
+		printerr("[smoke] music loading spinner font expect 12 got=", mload.call("get_spinner_font_size"))
+		quit(1)
+		return
 	mload.queue_free()
-	print("[smoke] music loading overlay chrome OK headline=", mhead)
+	print(
+		"[smoke] music loading overlay chrome OK headline=", mhead,
+		" title_px=", 24, " wait_px=14 spin_px=12"
+	)
 	# Seed survival score and confirm MAX SURVIVAL label appears.
 	var tracks_ch: Array = music_imp.call("get_tracks")
 	var chrome_id := str(tracks_ch[0].get("id", "neon_space"))
