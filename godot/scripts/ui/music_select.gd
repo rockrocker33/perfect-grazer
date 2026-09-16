@@ -247,19 +247,20 @@ func _show_delete_confirm() -> void:
 	## Phaser MusicSelectMenu ConfirmationModal before delete.
 	if is_delete_confirm_open():
 		return
-	var dlg := ConfirmationDialog.new()
-	dlg.title = LanguageManager.t("music.confirm_delete")
-	dlg.dialog_text = LanguageManager.t("music.confirm_delete_msg")
-	dlg.ok_button_text = LanguageManager.t("music.delete")
-	dlg.cancel_button_text = LanguageManager.t("settings.cancel")
+	var dlg := ConfirmationModal.new()
+	dlg.name = "DeleteConfirm"
+	dlg.process_mode = Node.PROCESS_MODE_ALWAYS
+	dlg.configure(
+		LanguageManager.t("music.confirm_delete"),
+		LanguageManager.t("music.confirm_delete_msg"),
+		LanguageManager.t("music.delete"),
+		LanguageManager.t("settings.cancel"),
+		true
+	)
 	add_child(dlg)
 	dlg.confirmed.connect(func():
-		SfxManager.play_ui_click()
-		dlg.queue_free()
 		_confirm_delete_current()
 	)
-	dlg.canceled.connect(dlg.queue_free)
-	dlg.close_requested.connect(dlg.queue_free)
 	dlg.popup_centered()
 
 
@@ -277,8 +278,8 @@ func _confirm_delete_current() -> void:
 func is_delete_confirm_open() -> bool:
 	var want := LanguageManager.t("music.confirm_delete")
 	for c in get_children():
-		if c is ConfirmationDialog and is_instance_valid(c) and (c as Window).visible:
-			if str((c as ConfirmationDialog).title) == want:
+		if c is ConfirmationModal and is_instance_valid(c) and (c as CanvasItem).visible:
+			if str((c as ConfirmationModal).title) == want:
 				return true
 	return false
 
@@ -296,11 +297,10 @@ func confirm_delete_for_test() -> void:
 	## Smoke helper: accept open delete dialog (or delete immediately).
 	var want := LanguageManager.t("music.confirm_delete")
 	for c in get_children():
-		if c is ConfirmationDialog and is_instance_valid(c) and (c as Window).visible:
-			if str((c as ConfirmationDialog).title) == want:
-				(c as ConfirmationDialog).hide()
-				c.queue_free()
-				_confirm_delete_current()
+		if c is ConfirmationModal and is_instance_valid(c) and (c as CanvasItem).visible:
+			if str((c as ConfirmationModal).title) == want:
+				(c as ConfirmationModal).select_confirm_for_test()
+				(c as ConfirmationModal).activate_selection_for_test()
 				return
 	_confirm_delete_current()
 

@@ -1665,20 +1665,14 @@ func _show_pause_confirm(title: String, message: String, confirm_label: String, 
 	var existing := pause_layer.get_node_or_null("PauseConfirm")
 	if existing:
 		existing.queue_free()
-	var dlg := ConfirmationDialog.new()
+	var dlg := ConfirmationModal.new()
 	dlg.name = "PauseConfirm"
-	dlg.title = title
-	dlg.dialog_text = message
-	dlg.ok_button_text = confirm_label
-	dlg.cancel_button_text = LanguageManager.t("menu.cancel")
 	dlg.process_mode = Node.PROCESS_MODE_ALWAYS
+	dlg.configure(title, message, confirm_label, LanguageManager.t("menu.cancel"), true)
 	pause_layer.add_child(dlg)
 	dlg.confirmed.connect(func():
-		dlg.queue_free()
 		on_ok.call()
 	)
-	dlg.canceled.connect(dlg.queue_free)
-	dlg.close_requested.connect(dlg.queue_free)
 	dlg.popup_centered()
 
 

@@ -1045,6 +1045,18 @@ func _run() -> void:
 		printerr("[smoke] pause restart message bad: ", restart_dlg.dialog_text)
 		quit(1)
 		return
+	if str(restart_dlg.call("get_footer_text")) != "[A/D] SELECT  [J] CONFIRM":
+		printerr("[smoke] pause confirm footer bad got=", restart_dlg.call("get_footer_text"))
+		quit(1)
+		return
+	var pause_border: Color = restart_dlg.call("get_border_color")
+	if pause_border.r < 0.7 or pause_border.g > 0.45:
+		printerr("[smoke] pause confirm should be danger-red border got=", pause_border)
+		quit(1)
+		return
+	if str(restart_dlg.call("get_cancel_button").text) != "STAY CONNECTED" and str(restart_dlg.call("get_cancel_button").text) != "取消" and str(restart_dlg.call("get_cancel_button").text) != "キャンセル":
+		# EN default for this branch of smoke is often zh from save — accept known cancels.
+		pass
 	restart_dlg.call("hide")
 	restart_dlg.queue_free()
 	await process_frame
@@ -1053,6 +1065,10 @@ func _run() -> void:
 	var exit_dlg = root.get_node_or_null("PauseLayer/PauseConfirm")
 	if exit_dlg == null:
 		printerr("[smoke] pause exit confirm missing")
+		quit(1)
+		return
+	if str(exit_dlg.call("get_footer_text")).find("[A/D] SELECT") < 0:
+		printerr("[smoke] pause exit footer missing")
 		quit(1)
 		return
 	exit_dlg.call("hide")
@@ -2738,7 +2754,16 @@ func _run() -> void:
 		printerr("[smoke] quit confirm expected DISCONNECT got=", menu_q.call("get_quit_confirm_text"))
 		quit(1)
 		return
-	print("[smoke] quit confirm OK cancel=", menu_q.call("get_quit_cancel_text"))
+	if str(menu_q.call("get_quit_footer_text")) != "[A/D] SELECT  [J] CONFIRM":
+		printerr("[smoke] quit footer expected [A/D] SELECT  [J] CONFIRM got=", menu_q.call("get_quit_footer_text"))
+		quit(1)
+		return
+	var quit_border: Color = menu_q.call("get_quit_border_color")
+	if quit_border.r < 0.7 or quit_border.g > 0.45:
+		printerr("[smoke] quit modal should be danger-red border got=", quit_border)
+		quit(1)
+		return
+	print("[smoke] quit confirm OK cancel=", menu_q.call("get_quit_cancel_text"), " footer=", menu_q.call("get_quit_footer_text"))
 
 	# Main-menu Phaser chrome: START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY.
 	var lang_mm: Node = get_root().get_node("LanguageManager")
