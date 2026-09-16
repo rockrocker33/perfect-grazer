@@ -25,6 +25,9 @@ var _lang_label: Label
 var _fullscreen_btn: Button
 var _controls_btn: Button
 var _controls_panel: PanelContainer
+var _settings_title: Label
+var _display_header: Label
+var _audio_header: Label
 var _subtitle_pulse: Tween
 var _title_pulse: Tween
 var _neon_t := 0.0
@@ -43,6 +46,7 @@ func _ready() -> void:
 	_build_volume_controls()
 	_build_display_and_controls()
 	_build_achievements_panel()
+	_finalize_settings_chrome()
 	_wire_hover_sfx([start_btn, music_btn, starmap_btn, settings_btn, editor_btn, forge_btn, quit_btn])
 	_wire_hover_sfx([
 		$SettingsPanel/VBox/LangRow/En,
@@ -203,8 +207,100 @@ func _refresh() -> void:
 	_refresh_fullscreen_label()
 	if _controls_btn:
 		_controls_btn.text = LanguageManager.t("settings.controls")
+	if _settings_title:
+		_settings_title.text = LanguageManager.t("settings.title")
+	if _display_header:
+		_display_header.text = LanguageManager.t("settings.display_config")
+	if _audio_header:
+		_audio_header.text = LanguageManager.t("settings.audio_config")
 	_refresh_achievements_list()
 	_refresh_controls_labels()
+
+
+func _make_settings_section_label(node_name: String, key: String) -> Label:
+	var lab := Label.new()
+	lab.name = node_name
+	lab.text = LanguageManager.t(key)
+	lab.add_theme_font_size_override("font_size", 15)
+	lab.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
+	return lab
+
+
+func _finalize_settings_chrome() -> void:
+	## Phaser SettingsMenu: cyan shell + SYSTEM SETTINGS title + DISPLAY/AUDIO section headers.
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.08, 0.09, 0.12, 0.96)
+	shell.border_color = Color(0.15, 0.85, 0.95)
+	shell.set_border_width_all(2)
+	shell.set_corner_radius_all(10)
+	shell.content_margin_left = 14
+	shell.content_margin_right = 14
+	shell.content_margin_top = 12
+	shell.content_margin_bottom = 12
+	shell.shadow_color = Color(0.1, 0.7, 0.85, 0.28)
+	shell.shadow_size = 16
+	settings_panel.add_theme_stylebox_override("panel", shell)
+
+	var vbox := $SettingsPanel/VBox as VBoxContainer
+	_settings_title = Label.new()
+	_settings_title.name = "SettingsTitle"
+	_settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_settings_title.add_theme_font_size_override("font_size", 22)
+	_settings_title.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
+	_settings_title.text = LanguageManager.t("settings.title")
+	vbox.add_child(_settings_title)
+
+	_display_header = _make_settings_section_label("DisplayHeader", "settings.display_config")
+	vbox.add_child(_display_header)
+	_audio_header = _make_settings_section_label("AudioHeader", "settings.audio_config")
+	vbox.add_child(_audio_header)
+
+	var order: Array = [
+		_settings_title,
+		_lang_label,
+		$SettingsPanel/VBox/LangRow,
+		get_node_or_null("SettingsPanel/VBox/AchievementsBtn"),
+		_controls_btn,
+		_display_header,
+		_fullscreen_btn,
+		_audio_header,
+		get_node_or_null("SettingsPanel/VBox/VolRow_master"),
+		get_node_or_null("SettingsPanel/VBox/VolRow_bgm"),
+		get_node_or_null("SettingsPanel/VBox/VolRow_sfx"),
+		get_node_or_null("SettingsPanel/VBox/ResetBtn"),
+		$SettingsPanel/VBox/BackBtn,
+	]
+	var i := 0
+	for n in order:
+		if n == null:
+			continue
+		vbox.move_child(n as Node, i)
+		i += 1
+
+	settings_panel.offset_left = -220.0
+	settings_panel.offset_right = 220.0
+	settings_panel.offset_top = -340.0
+	settings_panel.offset_bottom = 340.0
+
+
+func is_settings_open() -> bool:
+	return settings_panel != null and settings_panel.visible
+
+
+func get_settings_title_text() -> String:
+	return _settings_title.text if _settings_title else ""
+
+
+func get_display_config_text() -> String:
+	return _display_header.text if _display_header else ""
+
+
+func get_audio_config_text() -> String:
+	return _audio_header.text if _audio_header else ""
+
+
+func open_settings_for_test() -> void:
+	_on_settings()
 
 
 func _build_volume_controls() -> void:

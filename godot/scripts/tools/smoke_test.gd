@@ -2834,6 +2834,43 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] achievements menu chrome OK badge=", menu_q.call("get_first_unlocked_badge_text"))
+	# Phaser SettingsMenu: SYSTEM SETTINGS title + DISPLAY/AUDIO CONFIG sections.
+	menu_q.call("open_settings_for_test")
+	await process_frame
+	if not bool(menu_q.call("is_settings_open")):
+		printerr("[smoke] settings panel did not open")
+		quit(1)
+		return
+	if str(menu_q.call("get_settings_title_text")) != "SYSTEM SETTINGS":
+		printerr("[smoke] settings title expected SYSTEM SETTINGS got=", menu_q.call("get_settings_title_text"))
+		quit(1)
+		return
+	if str(menu_q.call("get_display_config_text")) != "DISPLAY CONFIG":
+		printerr("[smoke] display header expected DISPLAY CONFIG got=", menu_q.call("get_display_config_text"))
+		quit(1)
+		return
+	if str(menu_q.call("get_audio_config_text")) != "AUDIO CONFIG":
+		printerr("[smoke] audio header expected AUDIO CONFIG got=", menu_q.call("get_audio_config_text"))
+		quit(1)
+		return
+	if menu_q.get("fullscreen_btn") == null or not bool(menu_q.get("_fullscreen_btn").visible):
+		printerr("[smoke] fullscreen should sit under DISPLAY CONFIG")
+		quit(1)
+		return
+	var vol_master = menu_q.get_node_or_null("SettingsPanel/VBox/VolRow_master")
+	if vol_master == null:
+		printerr("[smoke] volume rows missing under AUDIO CONFIG")
+		quit(1)
+		return
+	lang_mm.call("set_language", "zh")
+	await process_frame
+	if str(menu_q.call("get_settings_title_text")) != "系統設定":
+		printerr("[smoke] zh settings title bad got=", menu_q.call("get_settings_title_text"))
+		quit(1)
+		return
+	lang_mm.call("set_language", "en")
+	await process_frame
+	print("[smoke] settings chrome OK title=", menu_q.call("get_settings_title_text"))
 	# Phaser: START MISSION opens Music Select (vinyl), not combat directly.
 	if bool(menu_q.get("music_btn").visible):
 		printerr("[smoke] MUSIC button should be hidden; START MISSION is vinyl entry")
