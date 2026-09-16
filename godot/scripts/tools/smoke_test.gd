@@ -3277,7 +3277,15 @@ func _run() -> void:
 		printerr("[smoke] achievements close expected CLOSE got=", menu_q.call("get_achievements_close_text"))
 		quit(1)
 		return
-	print("[smoke] achievements menu chrome OK badge=", menu_q.call("get_first_unlocked_badge_text"))
+	if str(menu_q.call("get_achievements_title_text")) != "ACHIEVEMENTS":
+		printerr("[smoke] achievements title expect ACHIEVEMENTS got=", menu_q.call("get_achievements_title_text"))
+		quit(1)
+		return
+	if int(menu_q.call("get_achievements_title_font_size")) != 24:
+		printerr("[smoke] achievements title font expect 24 got=", menu_q.call("get_achievements_title_font_size"))
+		quit(1)
+		return
+	print("[smoke] achievements menu chrome OK badge=", menu_q.call("get_first_unlocked_badge_text"), " title_px=24")
 	# Phaser AchievementToast chrome: yellow left border + UNLOCKED + trophy + title.
 	var toast := AchievementToast.new()
 	toast.name = "SmokeAchievementToast"

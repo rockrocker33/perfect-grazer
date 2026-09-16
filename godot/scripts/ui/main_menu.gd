@@ -18,7 +18,7 @@ extends Control
 
 var _ach_panel: PanelContainer
 var _ach_list: VBoxContainer
-var _ach_title: Label
+var _ach_title: RichTextLabel
 var _ach_close: Button
 var _vol_sliders: Dictionary = {}
 var _lang_label: Label
@@ -1040,12 +1040,16 @@ func _build_achievements_panel() -> void:
 	trophy.add_theme_font_size_override("font_size", 26)
 	trophy.add_theme_color_override("font_color", Color(0.95, 0.75, 0.1))
 	header_row.add_child(trophy)
-	_ach_title = Label.new()
+	_ach_title = RichTextLabel.new()
 	_ach_title.name = "Title"
 	_ach_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ach_title.add_theme_font_size_override("font_size", 24)
-	_ach_title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.15))
-	_ach_title.text = LanguageManager.t("achievements.menu")
+	_ach_title.bbcode_enabled = true
+	_ach_title.fit_content = true
+	_ach_title.scroll_active = false
+	_ach_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_ach_title.add_theme_font_size_override("normal_font_size", 24)
+	_ach_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ach_title.text = _achievements_title_bbcode(LanguageManager.t("achievements.menu"))
 	header_row.add_child(_ach_title)
 
 	var body := PanelContainer.new()
@@ -1125,7 +1129,7 @@ func _refresh_achievements_list() -> void:
 		var unlocked := SaveManager.has_achievement(id)
 		_ach_list.add_child(_make_achievement_card(entry, unlocked))
 	if _ach_title:
-		_ach_title.text = LanguageManager.t("achievements.menu")
+		_ach_title.text = _achievements_title_bbcode(LanguageManager.t("achievements.menu"))
 	if _ach_close:
 		_ach_close.text = LanguageManager.t("achievements.close")
 
@@ -1228,6 +1232,28 @@ func _make_achievement_card(entry: Dictionary, unlocked: bool) -> PanelContainer
 
 func is_achievements_open() -> bool:
 	return _ach_panel != null and _ach_panel.visible
+
+
+func get_achievements_title_text() -> String:
+	if _ach_title == null:
+		return ""
+	return _ach_title.get_parsed_text().strip_edges()
+
+
+func get_achievements_title_font_size() -> int:
+	return _ach_title.get_theme_font_size("normal_font_size") if _ach_title else 0
+
+
+func _achievements_title_bbcode(raw: String) -> String:
+	## Phaser AchievementsMenu: text-2xl font-black italic yellow→orange gradient.
+	if raw == "ACHIEVEMENTS":
+		return (
+			"[font_size=24][b][i]"
+			+ "[color=#facc15]ACHIEVE[/color]"
+			+ "[color=#f97316]MENTS[/color]"
+			+ "[/i][/b][/font_size]"
+		)
+	return "[font_size=22][b][i][color=#facc15]%s[/color][/i][/b][/font_size]" % raw
 
 
 func get_achievements_close_text() -> String:

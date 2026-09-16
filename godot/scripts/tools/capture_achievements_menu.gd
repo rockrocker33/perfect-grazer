@@ -32,6 +32,8 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/achievements_menu.png")
 	print(
 		"[capture] achievements menu OK open=", menu.call("is_achievements_open"),
+		" title=", menu.call("get_achievements_title_text"),
+		" title_px=", menu.call("get_achievements_title_font_size"),
 		" cards=", menu.call("get_achievement_card_count"),
 		" badges=", menu.call("count_unlocked_badges"),
 		" close=", menu.call("get_achievements_close_text")

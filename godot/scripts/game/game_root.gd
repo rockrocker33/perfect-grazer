@@ -17,6 +17,7 @@ var director: DifficultyDirector
 var starfield: Starfield
 var _level_cfg: Dictionary = {}
 var _pause_shell: StyleBoxFlat
+var _pause_title_rich: RichTextLabel
 
 var _survival := 0.0
 var _intensity := 0.25
@@ -207,15 +208,35 @@ func _setup_pause_chrome() -> void:
 	vbox.add_theme_constant_override("separation", 16)
 
 	var title := $PauseLayer/Panel/VBox/Title as Label
-	title.add_theme_font_size_override("font_size", 36)
-	title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.18))
-	title.add_theme_color_override("font_outline_color", Color(0.95, 0.45, 0.08, 0.55))
-	title.add_theme_constant_override("outline_size", 2)
-	title.add_theme_constant_override("shadow_outline_size", 0)
+	title.visible = false
+	_pause_title_rich = RichTextLabel.new()
+	_pause_title_rich.name = "TitleRich"
+	_pause_title_rich.bbcode_enabled = true
+	_pause_title_rich.fit_content = true
+	_pause_title_rich.scroll_active = false
+	_pause_title_rich.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_pause_title_rich.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_title_rich.add_theme_font_size_override("normal_font_size", 36)
+	_pause_title_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_title_rich.text = _pause_title_bbcode(LanguageManager.t("game.paused"))
+	vbox.add_child(_pause_title_rich)
+	vbox.move_child(_pause_title_rich, title.get_index())
 
 	_style_pause_button($PauseLayer/Panel/VBox/ResumeBtn as Button, Color(0.95, 0.78, 0.15))
 	_style_pause_button($PauseLayer/Panel/VBox/RestartBtn as Button, Color(0.25, 0.9, 1.0))
 	_style_pause_button($PauseLayer/Panel/VBox/MenuBtn as Button, Color(0.95, 0.28, 0.32))
+
+
+func _pause_title_bbcode(raw: String) -> String:
+	## Phaser PauseMenu: text-4xl font-black italic yellow→orange gradient.
+	if raw == "PAUSED":
+		return (
+			"[center][font_size=36][b][i]"
+			+ "[color=#facc15]PAUS[/color]"
+			+ "[color=#f97316]ED[/color]"
+			+ "[/i][/b][/font_size][/center]"
+		)
+	return "[center][font_size=32][b][i][color=#facc15]%s[/color][/i][/b][/font_size][/center]" % raw
 
 
 func _style_pause_button(btn: Button, accent: Color) -> void:
@@ -252,12 +273,18 @@ func get_pause_shell_border_color() -> Color:
 
 
 func get_pause_title_color() -> Color:
-	var title := $PauseLayer/Panel/VBox/Title as Label
-	return title.get_theme_color("font_color")
+	## Leading yellow-400 of the PAUSED gradient (Phaser from-yellow-400).
+	return Color(0.98, 0.8, 0.08)
 
 
 func get_pause_title_text() -> String:
+	if _pause_title_rich != null:
+		return _pause_title_rich.get_parsed_text().strip_edges()
 	return ($PauseLayer/Panel/VBox/Title as Label).text
+
+
+func get_pause_title_font_size() -> int:
+	return _pause_title_rich.get_theme_font_size("normal_font_size") if _pause_title_rich else 0
 
 
 func _process(delta: float) -> void:
@@ -1690,7 +1717,10 @@ func _refresh_labels() -> void:
 	($HUD/Root/ScoreLabel as Label).text = LanguageManager.t("hud.score")
 	($HUD/Root/HeatLabel as Label).text = LanguageManager.t("hud.heat")
 	($HUD/Root/BossLabel as Label).text = "BOSS"
-	($PauseLayer/Panel/VBox/Title as Label).text = LanguageManager.t("game.paused")
+	var pause_raw := LanguageManager.t("game.paused")
+	($PauseLayer/Panel/VBox/Title as Label).text = pause_raw
+	if _pause_title_rich:
+		_pause_title_rich.text = _pause_title_bbcode(pause_raw)
 	($PauseLayer/Panel/VBox/ResumeBtn as Button).text = LanguageManager.t("pause.resume")
 	($PauseLayer/Panel/VBox/RestartBtn as Button).text = LanguageManager.t("pause.restart")
 	($PauseLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("pause.exit")
