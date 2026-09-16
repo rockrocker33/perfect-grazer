@@ -64,6 +64,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] ConfirmationModal chrome (danger shell + [A/D] SELECT [J] CONFIRM)
 - [x] Skill CD conic cooldown clocks (Phaser SkillIcon conic-gradient + Xs)
 - [x] Forge chrome: [ RETURN ] / INITIATE GENERATION SEQUENCE / SYNTHESIZING / OUTPUT FORMAT
+- [x] Forge cyan glow panel + gradient PROCEDURAL AUDIO FORGE title (Phaser GenerateMusicMenu)
 - [x] Star-map DATA panel + CLOSE LINK + NEURAL NETWORK title (Phaser StarMap chrome)
 - [x] Controls CONFIGURATION chrome (KEYBOARD/GAMEPAD columns + CLOSE)
 - [x] Pause yellow shell + gradient PAUSED title (Phaser PauseMenu)

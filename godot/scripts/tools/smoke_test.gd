@@ -3346,6 +3346,17 @@ func _run() -> void:
 		printerr("[smoke] forge body missing Neural Audio Engine got=", forge_ui.call("get_body_text"))
 		quit(1)
 		return
+	var forge_border: Color = forge_ui.call("get_panel_border_color")
+	if forge_border.g < 0.65 or forge_border.b < 0.65:
+		printerr("[smoke] forge panel cyan border missing got=", forge_border)
+		quit(1)
+		return
+	var forge_title := str(forge_ui.call("get_title_display"))
+	if forge_title.find("PROCEDURAL") < 0 or forge_title.find("FORGE") < 0:
+		printerr("[smoke] forge gradient title missing got=", forge_title)
+		quit(1)
+		return
+	print("[smoke] forge visual chrome OK border=", forge_border, " title=", forge_title)
 	forge_ui.call("set_busy_chrome_for_test", true)
 	await process_frame
 	if str(forge_ui.call("get_generate_text")) != "SYNTHESIZING...":
