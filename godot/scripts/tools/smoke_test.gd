@@ -2314,6 +2314,15 @@ func _run() -> void:
 		printerr("[smoke] focus glow halo should be visible")
 		quit(1)
 		return
+	var focus_btn = smap2.get("_node_btns").get("data_extractor")
+	if focus_btn == null or Color(focus_btn.modulate).is_equal_approx(Color(0.55, 1.0, 0.82)):
+		printerr("[smoke] focused node should drop green modulate got=", focus_btn.modulate if focus_btn else null)
+		quit(1)
+		return
+	if not Color(focus_btn.modulate).is_equal_approx(Color.WHITE):
+		printerr("[smoke] focused modulate expect white got=", focus_btn.modulate)
+		quit(1)
+		return
 	smap2.call("select_node_for_test", "Grazer")
 	await process_frame
 	if not bool(smap2.call("is_node_focused", "Grazer")):

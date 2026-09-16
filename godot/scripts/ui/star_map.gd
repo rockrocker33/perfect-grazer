@@ -582,9 +582,11 @@ func _apply_focus_chrome(node_id: String) -> void:
 		var btn: Button = _node_btns[id] as Button
 		if btn == null:
 			continue
-		_restyle_node_button(btn, str(id), str(id) == node_id)
-	var focused: Button = _node_btns.get(node_id) as Button
-	if focused == null or _world == null:
+		var focused := str(id) == node_id
+		_restyle_node_button(btn, str(id), focused)
+		_apply_node_modulate(btn, str(id), focused)
+	var focused_btn: Button = _node_btns.get(node_id) as Button
+	if focused_btn == null or _world == null:
 		return
 	_focus_glow = Panel.new()
 	_focus_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -596,10 +598,30 @@ func _apply_focus_chrome(node_id: String) -> void:
 	glow_style.shadow_size = 14
 	_focus_glow.add_theme_stylebox_override("panel", glow_style)
 	_focus_glow.size = NODE_SIZE + Vector2(20, 20)
-	_focus_glow.position = focused.position - Vector2(10, 10)
+	_focus_glow.position = focused_btn.position - Vector2(10, 10)
 	_world.add_child(_focus_glow)
-	_world.move_child(_focus_glow, focused.get_index())
+	_world.move_child(_focus_glow, focused_btn.get_index())
 	_focus_glow.modulate = Color(1, 1, 1, 0.55)
+
+
+func _apply_node_modulate(btn: Button, id: String, focused: bool) -> void:
+	## Focus needs untinted modulate so yellow-400 reads correctly (Phaser does not multiply).
+	if focused:
+		btn.modulate = Color.WHITE
+		return
+	var n: Dictionary = StarMapCatalog.by_id(id)
+	var max_lv: int = int(n.get("max", 1))
+	var lvl: int = SaveManager.get_node_level(id)
+	var met := _reqs_met(n) if not n.is_empty() else false
+	var at_cap := lvl >= max_lv and max_lv > 0
+	if at_cap:
+		btn.modulate = Color(0.55, 1.0, 0.82)
+	elif lvl > 0:
+		btn.modulate = Color(0.70, 0.95, 1.0)
+	elif met:
+		btn.modulate = Color(0.85, 0.88, 0.95)
+	else:
+		btn.modulate = Color(0.45, 0.45, 0.50)
 
 
 func _restyle_node_button(btn: Button, id: String, focused: bool) -> void:
@@ -651,29 +673,21 @@ func _sync_process() -> void:
 
 func _make_node_button(n: Dictionary) -> Button:
 	var id := str(n.get("id", ""))
-	var lvl: int = SaveManager.get_node_level(id)
-	var max_lv: int = int(n.get("max", 1))
 	var met := _reqs_met(n)
-	var at_cap := lvl >= max_lv
 
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.custom_minimum_size = NODE_SIZE
 	btn.size = NODE_SIZE
+	var lvl: int = SaveManager.get_node_level(id)
+	var max_lv: int = int(n.get("max", 1))
 	btn.text = "%s  %s\nLv %d/%d" % [StarMapCatalog.icon_glyph(id), _node_title(n), lvl, max_lv]
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
 	_restyle_node_button(btn, id, _selected_node_id == id)
-
-	if at_cap:
-		btn.modulate = Color(0.55, 1.0, 0.82)
-	elif lvl > 0:
-		btn.modulate = Color(0.70, 0.95, 1.0)
-	elif met:
-		btn.modulate = Color(0.85, 0.88, 0.95)
-	else:
-		btn.modulate = Color(0.45, 0.45, 0.50)
+	_apply_node_modulate(btn, id, _selected_node_id == id)
+	if not met:
 		btn.disabled = true
 
 	var captured: Dictionary = n
