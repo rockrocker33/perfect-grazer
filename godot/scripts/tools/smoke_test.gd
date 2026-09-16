@@ -2857,6 +2857,22 @@ func _run() -> void:
 		printerr("[smoke] play chrome expected '", play_want, "' got '", mchrome.call("get_play_text"), "'")
 		quit(1)
 		return
+	if str(mchrome.call("get_header_title_text")) != "SELECT TRACK":
+		printerr("[smoke] music header expect SELECT TRACK got=", mchrome.call("get_header_title_text"))
+		quit(1)
+		return
+	if int(mchrome.call("get_header_title_font_size")) != 36:
+		printerr("[smoke] music header font expect 36 got=", mchrome.call("get_header_title_font_size"))
+		quit(1)
+		return
+	if int(mchrome.call("get_track_title_font_size")) != 48:
+		printerr("[smoke] music track title font expect 48 got=", mchrome.call("get_track_title_font_size"))
+		quit(1)
+		return
+	if str(mchrome.call("get_track_title_text")) == "":
+		printerr("[smoke] music track title should be non-empty")
+		quit(1)
+		return
 	if str(mchrome.call("get_system_text")) != sys_want:
 		printerr("[smoke] system chrome expected '", sys_want, "' got '", mchrome.call("get_system_text"), "'")
 		quit(1)

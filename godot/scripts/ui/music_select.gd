@@ -22,6 +22,8 @@ var _tracks: Array = []
 var _index := 0
 var _vinyl: VinylDisc
 var _status_pulse := 0.0
+var _title_rich: RichTextLabel
+var _track_title_rich: RichTextLabel
 
 const _ACCENTS: Array[Color] = [
 	Color(0.15, 0.75, 0.95),
@@ -36,7 +38,9 @@ const _FAILED_COLOR := Color(0.55, 0.55, 0.6, 1.0)
 
 
 func _ready() -> void:
+	_setup_title_chrome()
 	title.text = LanguageManager.t("music.select")
+	_apply_header_title(LanguageManager.t("music.select"))
 	if system_lbl:
 		system_lbl.text = LanguageManager.t("music.system")
 	back_btn.text = LanguageManager.t("menu.back")
@@ -57,6 +61,88 @@ func _ready() -> void:
 	vinyl_host.add_child(_vinyl)
 	_reload()
 
+
+func _setup_title_chrome() -> void:
+	## Phaser MusicSelectMenu: text-4xl italic cyan header + text-5xl italic white track title.
+	if title:
+		title.visible = false
+	_title_rich = RichTextLabel.new()
+	_title_rich.name = "TitleRich"
+	_title_rich.bbcode_enabled = true
+	_title_rich.fit_content = true
+	_title_rich.scroll_active = false
+	_title_rich.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title_rich.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_rich.add_theme_font_size_override("normal_font_size", 36)
+	_title_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_rich.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_title_rich.offset_top = 18.0
+	_title_rich.offset_bottom = 62.0
+	_title_rich.offset_left = 160.0
+	_title_rich.offset_right = -160.0
+	add_child(_title_rich)
+
+	if card_title:
+		card_title.visible = false
+	_track_title_rich = RichTextLabel.new()
+	_track_title_rich.name = "TrackTitleRich"
+	_track_title_rich.bbcode_enabled = true
+	_track_title_rich.fit_content = true
+	_track_title_rich.scroll_active = false
+	_track_title_rich.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_track_title_rich.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_track_title_rich.add_theme_font_size_override("normal_font_size", 48)
+	_track_title_rich.add_theme_constant_override("outline_size", 2)
+	_track_title_rich.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.35))
+	_track_title_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vbox := card_title.get_parent() as VBoxContainer
+	if vbox:
+		vbox.add_child(_track_title_rich)
+		vbox.move_child(_track_title_rich, card_title.get_index())
+
+
+func _header_title_bbcode(raw: String) -> String:
+	## Phaser: text-4xl font-black italic text-cyan-500.
+	var safe := raw.replace("[", "(").replace("]", ")")
+	return "[center][font_size=36][b][i][color=#06b6d4]%s[/color][/i][/b][/font_size][/center]" % safe
+
+
+func _track_title_bbcode(raw: String) -> String:
+	## Phaser: text-5xl font-black italic white + soft glow.
+	var safe := raw.replace("[", "(").replace("]", ")")
+	return "[center][font_size=48][b][i][color=#ffffff]%s[/color][/i][/b][/font_size][/center]" % safe
+
+
+func _apply_header_title(raw: String) -> void:
+	title.text = raw
+	if _title_rich:
+		_title_rich.text = _header_title_bbcode(raw)
+
+
+func _apply_track_title(raw: String) -> void:
+	card_title.text = raw
+	if _track_title_rich:
+		_track_title_rich.text = _track_title_bbcode(raw)
+
+
+func get_header_title_text() -> String:
+	if _title_rich != null:
+		return _title_rich.get_parsed_text().strip_edges()
+	return title.text if title else ""
+
+
+func get_header_title_font_size() -> int:
+	return _title_rich.get_theme_font_size("normal_font_size") if _title_rich else 0
+
+
+func get_track_title_text() -> String:
+	if _track_title_rich != null:
+		return _track_title_rich.get_parsed_text().strip_edges()
+	return card_title.text if card_title else ""
+
+
+func get_track_title_font_size() -> int:
+	return _track_title_rich.get_theme_font_size("normal_font_size") if _track_title_rich else 0
 
 
 func _refresh_hint() -> void:
@@ -147,7 +233,7 @@ func _reload() -> void:
 
 func _refresh_card() -> void:
 	if _tracks.is_empty():
-		card_title.text = "—"
+		_apply_track_title("—")
 		card_meta.text = ""
 		card_status.text = ""
 		card_score.text = ""
@@ -165,7 +251,7 @@ func _refresh_card() -> void:
 		_vinyl.set_accent(_ACCENTS[_index % _ACCENTS.size()])
 	var t: Dictionary = _tracks[_index]
 	var id := str(t.get("id", ""))
-	card_title.text = str(t.get("title", id))
+	_apply_track_title(str(t.get("title", id)))
 	var kind := str(t.get("type", "builtin"))
 	var kind_label := LanguageManager.t("music.imported") if kind == "import" else LanguageManager.t("music.builtin")
 	card_meta.text = "%s  ·  BPM %d  ·  %d / %d" % [kind_label, int(t.get("bpm", 120)), _index + 1, _tracks.size()]
