@@ -3064,6 +3064,10 @@ func _run() -> void:
 		printerr("[smoke] controls title expected CONTROLS CONFIGURATION got=", menu.call("get_controls_title_text"))
 		quit(1)
 		return
+	if int(menu.call("get_controls_title_font_size")) != 22:
+		printerr("[smoke] controls title font expect 22 got=", menu.call("get_controls_title_font_size"))
+		quit(1)
+		return
 	if str(menu.call("get_controls_keyboard_header")) != "KEYBOARD":
 		printerr("[smoke] controls KEYBOARD header bad got=", menu.call("get_controls_keyboard_header"))
 		quit(1)
@@ -3320,6 +3324,10 @@ func _run() -> void:
 		return
 	if str(menu_q.call("get_settings_title_text")) != "SYSTEM SETTINGS":
 		printerr("[smoke] settings title expected SYSTEM SETTINGS got=", menu_q.call("get_settings_title_text"))
+		quit(1)
+		return
+	if int(menu_q.call("get_settings_title_font_size")) != 22:
+		printerr("[smoke] settings title font expect 22 got=", menu_q.call("get_settings_title_font_size"))
 		quit(1)
 		return
 	if str(menu_q.call("get_display_config_text")) != "DISPLAY CONFIG":

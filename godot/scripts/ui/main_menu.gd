@@ -25,7 +25,7 @@ var _lang_label: Label
 var _fullscreen_btn: Button
 var _controls_btn: Button
 var _controls_panel: PanelContainer
-var _settings_title: Label
+var _settings_title: RichTextLabel
 var _display_header: Label
 var _audio_header: Label
 var _resolution_header: Label
@@ -321,7 +321,7 @@ func _refresh() -> void:
 	if _controls_btn:
 		_controls_btn.text = LanguageManager.t("settings.controls")
 	if _settings_title:
-		_settings_title.text = LanguageManager.t("settings.title")
+		_settings_title.text = _settings_title_bbcode(LanguageManager.t("settings.title"))
 	if _display_header:
 		_display_header.text = LanguageManager.t("settings.display_config")
 	if _audio_header:
@@ -330,6 +330,30 @@ func _refresh() -> void:
 		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
 	_refresh_achievements_list()
 	_refresh_controls_labels()
+
+
+func _settings_title_bbcode(raw: String) -> String:
+	## Phaser SettingsMenu: text-2xl font-black italic cyan→blue gradient.
+	if raw == "SYSTEM SETTINGS":
+		return (
+			"[center][font_size=22][b][i]"
+			+ "[color=#22d3ee]SYSTEM[/color]"
+			+ "[color=#3b82f6] SETTINGS[/color]"
+			+ "[/i][/b][/font_size][/center]"
+		)
+	return "[center][font_size=20][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size][/center]" % raw
+
+
+func _controls_title_bbcode(raw: String) -> String:
+	## Phaser ControlsMenu: text-2xl font-black italic cyan→blue gradient.
+	if raw == "CONTROLS CONFIGURATION":
+		return (
+			"[center][font_size=22][b][i]"
+			+ "[color=#22d3ee]CONTROLS[/color]"
+			+ "[color=#3b82f6] CONFIGURATION[/color]"
+			+ "[/i][/b][/font_size][/center]"
+		)
+	return "[center][font_size=20][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size][/center]" % raw
 
 
 func _settings_back_btn() -> Button:
@@ -364,12 +388,16 @@ func _finalize_settings_chrome() -> void:
 	settings_panel.add_theme_stylebox_override("panel", shell)
 
 	var vbox := $SettingsPanel/VBox as VBoxContainer
-	_settings_title = Label.new()
+	_settings_title = RichTextLabel.new()
 	_settings_title.name = "SettingsTitle"
+	_settings_title.bbcode_enabled = true
+	_settings_title.fit_content = true
+	_settings_title.scroll_active = false
+	_settings_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_settings_title.add_theme_font_size_override("font_size", 22)
-	_settings_title.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
-	_settings_title.text = LanguageManager.t("settings.title")
+	_settings_title.add_theme_font_size_override("normal_font_size", 22)
+	_settings_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_settings_title.text = _settings_title_bbcode(LanguageManager.t("settings.title"))
 	vbox.add_child(_settings_title)
 
 	_display_header = _make_settings_section_label("DisplayHeader", "settings.display_config")
@@ -415,7 +443,13 @@ func is_settings_open() -> bool:
 
 
 func get_settings_title_text() -> String:
-	return _settings_title.text if _settings_title else ""
+	if _settings_title == null:
+		return ""
+	return _settings_title.get_parsed_text().strip_edges()
+
+
+func get_settings_title_font_size() -> int:
+	return _settings_title.get_theme_font_size("normal_font_size") if _settings_title else 0
 
 
 func get_display_config_text() -> String:
@@ -561,12 +595,16 @@ func _build_display_and_controls() -> void:
 	cv.add_theme_constant_override("separation", 12)
 	_controls_panel.add_child(cv)
 
-	var title_l := Label.new()
+	var title_l := RichTextLabel.new()
 	title_l.name = "Title"
+	title_l.bbcode_enabled = true
+	title_l.fit_content = true
+	title_l.scroll_active = false
+	title_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_l.add_theme_font_size_override("font_size", 22)
-	title_l.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
-	title_l.text = LanguageManager.t("controls.title")
+	title_l.add_theme_font_size_override("normal_font_size", 22)
+	title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_l.text = _controls_title_bbcode(LanguageManager.t("controls.title"))
 	cv.add_child(title_l)
 
 	var cols := HBoxContainer.new()
@@ -793,8 +831,17 @@ func is_controls_open() -> bool:
 func get_controls_title_text() -> String:
 	if _controls_panel == null:
 		return ""
-	var title_l := _controls_panel.find_child("Title", true, false) as Label
-	return title_l.text if title_l else ""
+	var title_l := _controls_panel.find_child("Title", true, false) as RichTextLabel
+	if title_l == null:
+		return ""
+	return title_l.get_parsed_text().strip_edges()
+
+
+func get_controls_title_font_size() -> int:
+	if _controls_panel == null:
+		return 0
+	var title_l := _controls_panel.find_child("Title", true, false) as RichTextLabel
+	return title_l.get_theme_font_size("normal_font_size") if title_l else 0
 
 
 func get_controls_keyboard_header() -> String:
@@ -857,9 +904,9 @@ func _refresh_controls_labels() -> void:
 	var cv := _controls_panel.get_child(0) as VBoxContainer
 	if cv == null:
 		return
-	var title_l := cv.get_node_or_null("Title") as Label
+	var title_l := cv.get_node_or_null("Title") as RichTextLabel
 	if title_l:
-		title_l.text = LanguageManager.t("controls.title")
+		title_l.text = _controls_title_bbcode(LanguageManager.t("controls.title"))
 	var kb_hdr := cv.find_child("KeyboardHeader", true, false) as Label
 	if kb_hdr:
 		kb_hdr.text = LanguageManager.t("controls.keyboard")

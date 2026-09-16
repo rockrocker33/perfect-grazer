@@ -50,6 +50,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement RESULT title + CLEAR/FAILED/ABORTED status badge (Phaser SettlementScreen)
 - [x] Settlement RESULT italic gradient + CLEAR badge 36px cyan glow (Phaser SettlementScreen)
 - [x] Star-map play-mode yellow focus ring + pulse glow (Phaser selectedNodeId)
+- [x] Settings + Controls italic cyan→blue gradient titles (Phaser SettingsMenu / ControlsMenu)
 - [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
 - [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 - [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)
