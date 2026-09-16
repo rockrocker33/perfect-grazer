@@ -2566,9 +2566,18 @@ func _run() -> void:
 			return
 	else:
 		if str(mchrome.call("get_hint_text")) != tip_want:
-			printerr("[smoke] tip chrome expected '", tip_want, "' got '", mchrome.call("get_hint_text"), "'")
+			printerr("[smoke] tip chrome expected '", tip_want, "' got=", mchrome.call("get_hint_text"))
 			quit(1)
 			return
+	# Phaser EN tip quotes IMPORT MP3 (button label stays IMPORT).
+	lang_ms.call("set_language", "en")
+	mchrome.call("_refresh_labels")
+	await process_frame
+	if str(lang_ms.call("t", "music.tip")).find("IMPORT MP3") < 0:
+		printerr("[smoke] EN music tip should mention IMPORT MP3 got=", lang_ms.call("t", "music.tip"))
+		quit(1)
+		return
+	print("[smoke] music tip IMPORT MP3 OK tip=", lang_ms.call("t", "music.tip"))
 	# Seed survival score and confirm MAX SURVIVAL label appears.
 	var tracks_ch: Array = music_imp.call("get_tracks")
 	var chrome_id := str(tracks_ch[0].get("id", "neon_space"))

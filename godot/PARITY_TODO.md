@@ -68,6 +68,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Controls CONFIGURATION chrome (KEYBOARD/GAMEPAD columns + CLOSE)
 - [x] Pause yellow shell + gradient PAUSED title (Phaser PauseMenu)
 - [x] Achievement toast yellow left-border chrome (Phaser AchievementToast)
+- [x] Music-select tip IMPORT MP3 copy (Phaser musicSelect.tip)
 
 ## Todo — high impact
 
