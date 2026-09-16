@@ -59,6 +59,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Achievements menu yellow shell + UNLOCKED badge + CLOSE (Phaser AchievementsMenu)
 - [x] Settings SYSTEM SETTINGS title + DISPLAY CONFIG / AUDIO CONFIG section chrome
 - [x] Main-menu LEVEL DESIGN ↔ STAR MAP toggle slot (Phaser designMode + ◀ ▶)
+- [x] Settings DISPLAY resolution grid + ENABLED/DISABLED + BACK/CONFIRM footer
 
 ## Todo — high impact
 

@@ -28,6 +28,12 @@ var _controls_panel: PanelContainer
 var _settings_title: Label
 var _display_header: Label
 var _audio_header: Label
+var _resolution_header: Label
+var _resolution_grid: GridContainer
+var _resolution_btns: Dictionary = {} # value -> Button
+var _confirm_btn: Button
+var _draft_resolution: String = "1920x1080"
+var _settings_snapshot: Dictionary = {}
 var _subtitle_pulse: Tween
 var _title_pulse: Tween
 var _neon_t := 0.0
@@ -58,8 +64,14 @@ func _ready() -> void:
 		$SettingsPanel/VBox/LangRow/En,
 		$SettingsPanel/VBox/LangRow/Zh,
 		$SettingsPanel/VBox/LangRow/Ja,
-		$SettingsPanel/VBox/BackBtn,
+		_settings_back_btn(),
 	])
+	if _confirm_btn:
+		_wire_hover_sfx([_confirm_btn])
+	if _fullscreen_btn:
+		_wire_hover_sfx([_fullscreen_btn])
+	for b in _resolution_btns.values():
+		_wire_hover_sfx([b as Button])
 	_start_title_pulse()
 	_start_subtitle_pulse()
 	set_process(true)
@@ -288,7 +300,11 @@ func _refresh() -> void:
 	# Phaser MainMenu footer is hardcoded EN chrome (not locale keys).
 	if footer:
 		footer.text = VERSION_FOOTER
-	($SettingsPanel/VBox/BackBtn as Button).text = LanguageManager.t("menu.back")
+	var back_btn := _settings_back_btn()
+	if back_btn:
+		back_btn.text = LanguageManager.t("settings.back")
+	if _confirm_btn:
+		_confirm_btn.text = LanguageManager.t("settings.confirm")
 	if _lang_label:
 		_lang_label.text = LanguageManager.t("settings.language")
 	else:
@@ -301,6 +317,7 @@ func _refresh() -> void:
 		reset_btn.text = LanguageManager.t("settings.reset")
 	_refresh_volume_labels()
 	_refresh_fullscreen_label()
+	_refresh_resolution_labels()
 	if _controls_btn:
 		_controls_btn.text = LanguageManager.t("settings.controls")
 	if _settings_title:
@@ -309,8 +326,17 @@ func _refresh() -> void:
 		_display_header.text = LanguageManager.t("settings.display_config")
 	if _audio_header:
 		_audio_header.text = LanguageManager.t("settings.audio_config")
+	if _resolution_header:
+		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
 	_refresh_achievements_list()
 	_refresh_controls_labels()
+
+
+func _settings_back_btn() -> Button:
+	var b := get_node_or_null("SettingsPanel/VBox/FooterRow/BackBtn") as Button
+	if b:
+		return b
+	return get_node_or_null("SettingsPanel/VBox/BackBtn") as Button
 
 
 func _make_settings_section_label(node_name: String, key: String) -> Label:
@@ -351,6 +377,9 @@ func _finalize_settings_chrome() -> void:
 	_audio_header = _make_settings_section_label("AudioHeader", "settings.audio_config")
 	vbox.add_child(_audio_header)
 
+	_build_resolution_grid()
+	_build_settings_footer()
+
 	var order: Array = [
 		_settings_title,
 		_lang_label,
@@ -359,12 +388,14 @@ func _finalize_settings_chrome() -> void:
 		_controls_btn,
 		_display_header,
 		_fullscreen_btn,
+		_resolution_header,
+		_resolution_grid,
 		_audio_header,
 		get_node_or_null("SettingsPanel/VBox/VolRow_master"),
 		get_node_or_null("SettingsPanel/VBox/VolRow_bgm"),
 		get_node_or_null("SettingsPanel/VBox/VolRow_sfx"),
 		get_node_or_null("SettingsPanel/VBox/ResetBtn"),
-		$SettingsPanel/VBox/BackBtn,
+		get_node_or_null("SettingsPanel/VBox/FooterRow"),
 	]
 	var i := 0
 	for n in order:
@@ -373,10 +404,10 @@ func _finalize_settings_chrome() -> void:
 		vbox.move_child(n as Node, i)
 		i += 1
 
-	settings_panel.offset_left = -220.0
-	settings_panel.offset_right = 220.0
-	settings_panel.offset_top = -340.0
-	settings_panel.offset_bottom = 340.0
+	settings_panel.offset_left = -240.0
+	settings_panel.offset_right = 240.0
+	settings_panel.offset_top = -380.0
+	settings_panel.offset_bottom = 380.0
 
 
 func is_settings_open() -> bool:
@@ -395,8 +426,44 @@ func get_audio_config_text() -> String:
 	return _audio_header.text if _audio_header else ""
 
 
+func get_fullscreen_label_text() -> String:
+	return _fullscreen_btn.text if _fullscreen_btn else ""
+
+
+func get_resolution_header_text() -> String:
+	return _resolution_header.text if _resolution_header else ""
+
+
+func get_draft_resolution() -> String:
+	return _draft_resolution
+
+
+func get_confirm_button_text() -> String:
+	return _confirm_btn.text if _confirm_btn else ""
+
+
+func is_confirm_button_present() -> bool:
+	return _confirm_btn != null
+
+
+func is_resolution_grid_present() -> bool:
+	return _resolution_grid != null and _resolution_btns.size() >= 4
+
+
 func open_settings_for_test() -> void:
 	_on_settings()
+
+
+func select_resolution_for_test(value: String) -> void:
+	_select_resolution(value)
+
+
+func confirm_settings_for_test() -> void:
+	_on_settings_confirm()
+
+
+func cancel_settings_for_test() -> void:
+	_on_settings_back()
 
 
 func _build_volume_controls() -> void:
@@ -514,8 +581,130 @@ func _refresh_fullscreen_label() -> void:
 	var on := SaveManager.is_fullscreen()
 	_fullscreen_btn.text = "%s: %s" % [
 		LanguageManager.t("settings.fullscreen"),
-		LanguageManager.t("settings.on" if on else "settings.off"),
+		LanguageManager.t("settings.enabled" if on else "settings.disabled"),
 	]
+
+
+func _build_resolution_grid() -> void:
+	if _resolution_grid != null:
+		return
+	var vbox := $SettingsPanel/VBox as VBoxContainer
+	_resolution_header = Label.new()
+	_resolution_header.name = "ResolutionHeader"
+	_resolution_header.add_theme_font_size_override("font_size", 12)
+	_resolution_header.add_theme_color_override("font_color", Color(0.55, 0.58, 0.62))
+	_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
+	vbox.add_child(_resolution_header)
+
+	_resolution_grid = GridContainer.new()
+	_resolution_grid.name = "ResolutionGrid"
+	_resolution_grid.columns = 2
+	_resolution_grid.add_theme_constant_override("h_separation", 8)
+	_resolution_grid.add_theme_constant_override("v_separation", 8)
+	vbox.add_child(_resolution_grid)
+	_resolution_btns.clear()
+	for entry in SaveManager.RESOLUTIONS:
+		var value := str(entry["value"])
+		var btn := Button.new()
+		btn.name = "Res_%s" % value
+		btn.text = str(entry["label"])
+		btn.custom_minimum_size = Vector2(0, 32)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func():
+			SfxManager.play_ui_click()
+			_select_resolution(value)
+		)
+		_resolution_grid.add_child(btn)
+		_resolution_btns[value] = btn
+	_draft_resolution = SaveManager.get_resolution()
+	_refresh_resolution_labels()
+
+
+func _build_settings_footer() -> void:
+	## Phaser SettingsMenu footer: BACK (cancel/revert) + CONFIRM (persist).
+	if get_node_or_null("SettingsPanel/VBox/FooterRow") != null:
+		return
+	var vbox := $SettingsPanel/VBox as VBoxContainer
+	var back := $SettingsPanel/VBox/BackBtn as Button
+	var footer := HBoxContainer.new()
+	footer.name = "FooterRow"
+	footer.add_theme_constant_override("separation", 12)
+	vbox.add_child(footer)
+	vbox.remove_child(back)
+	footer.add_child(back)
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.text = LanguageManager.t("settings.back")
+	# Soft red outline for cancel (Phaser border-red-500/50).
+	var back_style := StyleBoxFlat.new()
+	back_style.bg_color = Color(0.12, 0.08, 0.08, 0.9)
+	back_style.border_color = Color(0.85, 0.25, 0.3, 0.65)
+	back_style.set_border_width_all(1)
+	back_style.set_corner_radius_all(6)
+	back_style.content_margin_top = 8
+	back_style.content_margin_bottom = 8
+	back.add_theme_stylebox_override("normal", back_style)
+	back.add_theme_color_override("font_color", Color(0.95, 0.35, 0.4))
+
+	_confirm_btn = Button.new()
+	_confirm_btn.name = "ConfirmBtn"
+	_confirm_btn.text = LanguageManager.t("settings.confirm")
+	_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_btn.pressed.connect(_on_settings_confirm)
+	var conf_style := StyleBoxFlat.new()
+	conf_style.bg_color = Color(0.05, 0.55, 0.65)
+	conf_style.border_color = Color(0.25, 0.9, 1.0)
+	conf_style.set_border_width_all(1)
+	conf_style.set_corner_radius_all(6)
+	conf_style.content_margin_top = 8
+	conf_style.content_margin_bottom = 8
+	conf_style.shadow_color = Color(0.1, 0.7, 0.85, 0.35)
+	conf_style.shadow_size = 10
+	_confirm_btn.add_theme_stylebox_override("normal", conf_style)
+	_confirm_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	footer.add_child(_confirm_btn)
+
+
+func _select_resolution(value: String) -> void:
+	_draft_resolution = value
+	_refresh_resolution_labels()
+
+
+func _refresh_resolution_labels() -> void:
+	if _resolution_header:
+		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
+	for value in _resolution_btns.keys():
+		var btn := _resolution_btns[value] as Button
+		var selected := str(value) == _draft_resolution
+		btn.modulate = Color(1, 1, 1) if selected else Color(0.7, 0.72, 0.75)
+		if selected:
+			btn.add_theme_color_override("font_color", Color(0.85, 1.0, 1.0))
+		else:
+			btn.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+
+
+func _begin_settings_draft() -> void:
+	_settings_snapshot = SaveManager.settings.duplicate(true)
+	_draft_resolution = SaveManager.get_resolution()
+	_refresh_fullscreen_label()
+	_refresh_resolution_labels()
+	_refresh_volume_labels()
+
+
+func _restore_settings_snapshot() -> void:
+	if _settings_snapshot.is_empty():
+		return
+	var lang := str(_settings_snapshot.get("language", LanguageManager.current_lang))
+	SaveManager.settings.merge(_settings_snapshot, true)
+	SaveManager.apply_audio()
+	SaveManager.apply_fullscreen()
+	SaveManager.apply_resolution()
+	SaveManager.save()
+	if lang != LanguageManager.current_lang:
+		LanguageManager.set_language(lang)
+	_draft_resolution = SaveManager.get_resolution()
+	_refresh_fullscreen_label()
+	_refresh_resolution_labels()
+	_refresh_volume_labels()
 
 
 func _on_fullscreen_pressed() -> void:
@@ -932,6 +1121,7 @@ func _on_starmap() -> void:
 
 func _on_settings() -> void:
 	SfxManager.play_ui_click()
+	_begin_settings_draft()
 	settings_panel.visible = true
 
 
@@ -960,7 +1150,17 @@ func _on_forge() -> void:
 
 
 func _on_settings_back() -> void:
+	## Phaser handleCancel — revert draft settings then close.
 	SfxManager.play_ui_click()
+	_restore_settings_snapshot()
+	settings_panel.visible = false
+
+
+func _on_settings_confirm() -> void:
+	## Phaser handleConfirm — persist draft resolution + current live prefs.
+	SfxManager.play_ui_click()
+	SaveManager.set_resolution(_draft_resolution)
+	_settings_snapshot.clear()
 	settings_panel.visible = false
 
 

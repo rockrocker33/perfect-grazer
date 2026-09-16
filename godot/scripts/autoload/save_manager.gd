@@ -10,7 +10,15 @@ var settings := {
 	"language": "zh",
 	"last_gear": 3,
 	"fullscreen": false,
+	"resolution": "1920x1080",
 }
+
+const RESOLUTIONS := [
+	{"label": "1280 x 720 (HD)", "value": "1280x720"},
+	{"label": "1920 x 1080 (FHD)", "value": "1920x1080"},
+	{"label": "2560 x 1440 (2K)", "value": "2560x1440"},
+	{"label": "3840 x 2160 (4K)", "value": "3840x2160"},
+]
 
 var starmap_unlocked: Dictionary = {
 	"data_extractor": 1,
@@ -39,6 +47,7 @@ func _ready() -> void:
 	load_save()
 	_apply_audio()
 	apply_fullscreen()
+	apply_resolution()
 
 
 func load_save() -> void:
@@ -148,11 +157,39 @@ func apply_fullscreen() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		apply_resolution()
 
 
 func toggle_fullscreen() -> bool:
 	set_fullscreen(not is_fullscreen())
 	return is_fullscreen()
+
+
+func get_resolution() -> String:
+	return str(settings.get("resolution", "1920x1080"))
+
+
+func set_resolution(value: String) -> void:
+	if value == "":
+		return
+	settings["resolution"] = value
+	apply_resolution()
+	save()
+
+
+func apply_resolution() -> void:
+	## Windowed only — fullscreen ignores explicit size until restored.
+	if bool(settings.get("fullscreen", false)):
+		return
+	var raw := get_resolution()
+	var parts := raw.split("x")
+	if parts.size() != 2:
+		return
+	var w := int(parts[0])
+	var h := int(parts[1])
+	if w < 640 or h < 360:
+		return
+	DisplayServer.window_set_size(Vector2i(w, h))
 
 
 func get_track_score(track_id: String) -> Dictionary:

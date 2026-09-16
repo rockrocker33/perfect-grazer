@@ -2857,6 +2857,67 @@ func _run() -> void:
 		printerr("[smoke] fullscreen should sit under DISPLAY CONFIG")
 		quit(1)
 		return
+	var fs_label: String = str(menu_q.call("get_fullscreen_label_text"))
+	if fs_label.find("ENABLED") < 0 and fs_label.find("DISABLED") < 0:
+		printerr("[smoke] fullscreen should use ENABLED/DISABLED got=", fs_label)
+		quit(1)
+		return
+	if not bool(menu_q.call("is_resolution_grid_present")):
+		printerr("[smoke] resolution grid missing")
+		quit(1)
+		return
+	var res_hdr: String = str(menu_q.call("get_resolution_header_text"))
+	if res_hdr.find("RESOLUTION") < 0:
+		printerr("[smoke] resolution header bad got=", res_hdr)
+		quit(1)
+		return
+	if not bool(menu_q.call("is_confirm_button_present")):
+		printerr("[smoke] settings CONFIRM button missing")
+		quit(1)
+		return
+	if str(menu_q.call("get_confirm_button_text")) != "CONFIRM":
+		printerr("[smoke] confirm text expected CONFIRM got=", menu_q.call("get_confirm_button_text"))
+		quit(1)
+		return
+	var back_set := menu_q.get_node_or_null("SettingsPanel/VBox/FooterRow/BackBtn") as Button
+	if back_set == null:
+		printerr("[smoke] settings BACK should live in FooterRow")
+		quit(1)
+		return
+	if str(back_set.text) != "BACK":
+		printerr("[smoke] settings back expected BACK got=", back_set.text)
+		quit(1)
+		return
+	# Draft resolution → CONFIRM persists; BACK reverts.
+	sm_fs.call("set_resolution", "1920x1080")
+	menu_q.call("select_resolution_for_test", "1280x720")
+	await process_frame
+	if str(menu_q.call("get_draft_resolution")) != "1280x720":
+		printerr("[smoke] draft resolution expected 1280x720 got=", menu_q.call("get_draft_resolution"))
+		quit(1)
+		return
+	if str(sm_fs.call("get_resolution")) != "1920x1080":
+		printerr("[smoke] resolution should stay draft until confirm got=", sm_fs.call("get_resolution"))
+		quit(1)
+		return
+	menu_q.call("confirm_settings_for_test")
+	await process_frame
+	if str(sm_fs.call("get_resolution")) != "1280x720":
+		printerr("[smoke] confirm should persist 1280x720 got=", sm_fs.call("get_resolution"))
+		quit(1)
+		return
+	menu_q.call("open_settings_for_test")
+	await process_frame
+	menu_q.call("select_resolution_for_test", "3840x2160")
+	menu_q.call("cancel_settings_for_test")
+	await process_frame
+	if str(sm_fs.call("get_resolution")) != "1280x720":
+		printerr("[smoke] cancel should keep prior resolution got=", sm_fs.call("get_resolution"))
+		quit(1)
+		return
+	sm_fs.call("set_resolution", "1920x1080")
+	menu_q.call("open_settings_for_test")
+	await process_frame
 	var vol_master = menu_q.get_node_or_null("SettingsPanel/VBox/VolRow_master")
 	if vol_master == null:
 		printerr("[smoke] volume rows missing under AUDIO CONFIG")
@@ -2866,10 +2927,11 @@ func _run() -> void:
 	var vbox_set = menu_q.get_node("SettingsPanel/VBox")
 	var disp_i: int = menu_q.get("_display_header").get_index()
 	var fs_i: int = menu_q.get("_fullscreen_btn").get_index()
+	var res_i: int = menu_q.get("_resolution_grid").get_index()
 	var aud_i: int = menu_q.get("_audio_header").get_index()
 	var vol_i: int = vol_master.get_index()
-	if not (disp_i < fs_i and aud_i < vol_i and fs_i < aud_i):
-		printerr("[smoke] settings section order bad disp=", disp_i, " fs=", fs_i, " aud=", aud_i, " vol=", vol_i)
+	if not (disp_i < fs_i and fs_i < res_i and res_i < aud_i and aud_i < vol_i):
+		printerr("[smoke] settings section order bad disp=", disp_i, " fs=", fs_i, " res=", res_i, " aud=", aud_i, " vol=", vol_i)
 		quit(1)
 		return
 	lang_mm.call("set_language", "zh")
@@ -2878,9 +2940,18 @@ func _run() -> void:
 		printerr("[smoke] zh settings title bad got=", menu_q.call("get_settings_title_text"))
 		quit(1)
 		return
+	fs_label = str(menu_q.call("get_fullscreen_label_text"))
+	if fs_label.find("開啟") < 0 and fs_label.find("關閉") < 0:
+		printerr("[smoke] zh fullscreen ENABLED/DISABLED bad got=", fs_label)
+		quit(1)
+		return
+	if str(menu_q.call("get_confirm_button_text")) != "確認":
+		printerr("[smoke] zh confirm bad got=", menu_q.call("get_confirm_button_text"))
+		quit(1)
+		return
 	lang_mm.call("set_language", "en")
 	await process_frame
-	print("[smoke] settings chrome OK title=", menu_q.call("get_settings_title_text"))
+	print("[smoke] settings chrome OK title=", menu_q.call("get_settings_title_text"), " res=", sm_fs.call("get_resolution"))
 	# Phaser design slot: LEVEL DESIGN ↔ STAR MAP with ◀ ▶ when focused.
 	lang_mm.call("set_language", "en")
 	await process_frame
