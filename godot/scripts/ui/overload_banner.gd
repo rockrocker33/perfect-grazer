@@ -8,9 +8,9 @@ var _state: State = State.HIDDEN
 var _root: Control
 var _ready_block: Control
 var _fire_block: Control
-var _title: Label
+var _title: RichTextLabel
 var _sub: Label
-var _fire_title: Label
+var _fire_title: RichTextLabel
 var _fire_rings: Array[Control] = []
 var _fire_left := 0.0
 var _pulse := 0.0
@@ -136,7 +136,7 @@ func _build_fire_block() -> Control:
 	main_row.add_child(fire_shell)
 	main_row.add_child(_stripe_cluster(false, Color(1.0, 0.55, 0.1), true))
 
-	_fire_title = fire_shell.get_node("Inner/FireTitle") as Label
+	_fire_title = fire_shell.get_node("Inner/FireTitle") as RichTextLabel
 	return wrap
 
 
@@ -163,12 +163,18 @@ func _buster_title_shell(fire: bool) -> PanelContainer:
 	shell.add_child(inner)
 
 	if fire:
-		var fire_lbl := Label.new()
+		var fire_lbl := RichTextLabel.new()
 		fire_lbl.name = "FireTitle"
-		fire_lbl.text = LanguageManager.t("hud.overload_fire")
-		fire_lbl.add_theme_font_size_override("font_size", 24)
-		fire_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.35))
+		fire_lbl.bbcode_enabled = true
+		fire_lbl.fit_content = true
+		fire_lbl.scroll_active = false
+		fire_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		fire_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fire_lbl.add_theme_font_size_override("normal_font_size", 20)
+		fire_lbl.add_theme_constant_override("outline_size", 2)
+		fire_lbl.add_theme_color_override("font_outline_color", Color(1.0, 0.4, 0.05, 0.55))
 		fire_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fire_lbl.text = _fire_title_bbcode(LanguageManager.t("hud.overload_fire"))
 		inner.add_child(fire_lbl)
 	else:
 		var warn_l := Label.new()
@@ -178,12 +184,18 @@ func _buster_title_shell(fire: bool) -> PanelContainer:
 		warn_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(warn_l)
 
-		_title = Label.new()
+		_title = RichTextLabel.new()
 		_title.name = "ReadyTitle"
-		_title.text = LanguageManager.t("hud.overload_ready")
-		_title.add_theme_font_size_override("font_size", 18)
-		_title.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+		_title.bbcode_enabled = true
+		_title.fit_content = true
+		_title.scroll_active = false
+		_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_title.add_theme_font_size_override("normal_font_size", 18)
+		_title.add_theme_constant_override("outline_size", 2)
+		_title.add_theme_color_override("font_outline_color", Color(1.0, 0.05, 0.05, 0.45))
 		_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_title.text = _ready_title_bbcode(LanguageManager.t("hud.overload_ready"))
 		inner.add_child(_title)
 
 		var warn_r := Label.new()
@@ -194,6 +206,34 @@ func _buster_title_shell(fire: bool) -> PanelContainer:
 		inner.add_child(warn_r)
 
 	return shell
+
+
+func _ready_title_bbcode(raw: String) -> String:
+	## Phaser: text-lg italic red-400 → white → red-500.
+	var safe := raw.replace("[", "(").replace("]", ")")
+	if raw == "OVERLOAD BUSTER":
+		return (
+			"[font_size=18][b][i]"
+			+ "[color=#f87171]OVER[/color]"
+			+ "[color=#ffffff]LOAD [/color]"
+			+ "[color=#ef4444]BUSTER[/color]"
+			+ "[/i][/b][/font_size]"
+		)
+	return "[font_size=18][b][i][color=#f87171]%s[/color][/i][/b][/font_size]" % safe
+
+
+func _fire_title_bbcode(raw: String) -> String:
+	## Phaser: text-xl italic orange-400 → white → red-400 ("F I R E").
+	var safe := raw.replace("[", "(").replace("]", ")")
+	if raw == "F I R E":
+		return (
+			"[font_size=20][b][i]"
+			+ "[color=#fb923c]F [/color]"
+			+ "[color=#ffffff]I [/color]"
+			+ "[color=#f87171]R E[/color]"
+			+ "[/i][/b][/font_size]"
+		)
+	return "[font_size=20][b][i][color=#fb923c]%s[/color][/i][/b][/font_size]" % safe
 
 
 func _stripe_cluster(left_side: bool, col: Color, fire := false) -> Control:
@@ -234,7 +274,8 @@ func show_ready() -> void:
 	if _state == State.FIRE:
 		return
 	_state = State.READY
-	_title.text = LanguageManager.t("hud.overload_ready")
+	if _title:
+		_title.text = _ready_title_bbcode(LanguageManager.t("hud.overload_ready"))
 	_sub.text = LanguageManager.t("hud.system_ready")
 	_ready_block.visible = true
 	_fire_block.visible = false
@@ -245,7 +286,7 @@ func show_fire(duration: float = 2.0) -> void:
 	_state = State.FIRE
 	_fire_left = duration
 	if _fire_title:
-		_fire_title.text = LanguageManager.t("hud.overload_fire")
+		_fire_title.text = _fire_title_bbcode(LanguageManager.t("hud.overload_fire"))
 	_ready_block.visible = false
 	_fire_block.visible = true
 	visible = true
@@ -268,7 +309,23 @@ func get_sub_text() -> String:
 
 
 func get_ready_title_text() -> String:
-	return _title.text if _title else ""
+	if _title == null:
+		return ""
+	return _title.get_parsed_text().strip_edges()
+
+
+func get_ready_title_font_size() -> int:
+	return _title.get_theme_font_size("normal_font_size") if _title else 0
+
+
+func get_fire_title_text() -> String:
+	if _fire_title == null:
+		return ""
+	return _fire_title.get_parsed_text().strip_edges()
+
+
+func get_fire_title_font_size() -> int:
+	return _fire_title.get_theme_font_size("normal_font_size") if _fire_title else 0
 
 
 func _process(delta: float) -> void:
