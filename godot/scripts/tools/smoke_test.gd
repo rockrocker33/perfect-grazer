@@ -3222,6 +3222,76 @@ func _run() -> void:
 		printerr("[smoke] starmap.currency EN missing")
 		quit(1)
 		return
+	if str(lang.call("t", "starmap.data")) != "DATA":
+		printerr("[smoke] starmap.data expected DATA got=", lang.call("t", "starmap.data"))
+		quit(1)
+		return
+	if str(lang.call("t", "starmap.close")) != "CLOSE LINK":
+		printerr("[smoke] starmap.close expected CLOSE LINK got=", lang.call("t", "starmap.close"))
+		quit(1)
+		return
+	if str(lang.call("t", "starmap.title")) != "NEURAL NETWORK":
+		printerr("[smoke] starmap.title expected NEURAL NETWORK got=", lang.call("t", "starmap.title"))
+		quit(1)
+		return
+	# Phaser StarMap DATA panel + CLOSE LINK chrome.
+	var err_data := change_scene_to_file("res://scenes/star_map.tscn")
+	if err_data != OK:
+		printerr("[smoke] star map for DATA panel failed")
+		quit(1)
+		return
+	for _dp in 12:
+		await process_frame
+	var smap_data := current_scene
+	if smap_data == null:
+		printerr("[smoke] star map DATA scene missing")
+		quit(1)
+		return
+	var sm_data: Node = get_root().get_node("SaveManager")
+	var cur_data: Dictionary = sm_data.get("currency")
+	cur_data["blue"] = 42
+	cur_data["yellow"] = 0
+	cur_data["red"] = 7
+	sm_data.set("currency", cur_data)
+	smap_data.call("_refresh_currency")
+	await process_frame
+	if not bool(smap_data.call("is_data_panel_present")):
+		printerr("[smoke] DATA panel missing")
+		quit(1)
+		return
+	if str(smap_data.call("get_data_label_text")) != "DATA":
+		printerr("[smoke] DATA label bad got=", smap_data.call("get_data_label_text"))
+		quit(1)
+		return
+	if int(smap_data.call("get_data_blue")) != 42:
+		printerr("[smoke] DATA blue expect 42 got=", smap_data.call("get_data_blue"))
+		quit(1)
+		return
+	if bool(smap_data.call("get_data_yellow_visible")):
+		printerr("[smoke] yellow should hide when 0")
+		quit(1)
+		return
+	if not bool(smap_data.call("get_data_red_visible")):
+		printerr("[smoke] red should show when > 0")
+		quit(1)
+		return
+	if str(smap_data.call("get_close_link_text")) != "CLOSE LINK":
+		printerr("[smoke] CLOSE LINK text bad got=", smap_data.call("get_close_link_text"))
+		quit(1)
+		return
+	if str(smap_data.get("title").text) != "NEURAL NETWORK":
+		printerr("[smoke] star map title expect NEURAL NETWORK got=", smap_data.get("title").text)
+		quit(1)
+		return
+	cur_data["yellow"] = 3
+	sm_data.set("currency", cur_data)
+	smap_data.call("_refresh_currency")
+	await process_frame
+	if not bool(smap_data.call("get_data_yellow_visible")):
+		printerr("[smoke] yellow should show when > 0")
+		quit(1)
+		return
+	print("[smoke] star-map DATA panel OK blue=42 red_vis yellow_vis close=", smap_data.call("get_close_link_text"))
 	lang.call("set_language", "en")
 	var en_hint: String = str(lang.call("t", "starmap.hint"))
 	lang.call("set_language", "zh")

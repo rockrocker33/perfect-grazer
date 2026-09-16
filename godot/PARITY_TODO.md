@@ -64,6 +64,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] ConfirmationModal chrome (danger shell + [A/D] SELECT [J] CONFIRM)
 - [x] Skill CD conic cooldown clocks (Phaser SkillIcon conic-gradient + Xs)
 - [x] Forge chrome: [ RETURN ] / INITIATE GENERATION SEQUENCE / SYNTHESIZING / OUTPUT FORMAT
+- [x] Star-map DATA panel + CLOSE LINK + NEURAL NETWORK title (Phaser StarMap chrome)
 
 ## Todo — high impact
 

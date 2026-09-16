@@ -36,11 +36,23 @@ var _did_pan := false
 var _edge_count := 0
 var _preserve_camera := false
 
+var _data_panel: PanelContainer
+var _data_label: Label
+var _blue_row: HBoxContainer
+var _blue_count: Label
+var _yellow_row: HBoxContainer
+var _yellow_count: Label
+var _red_row: HBoxContainer
+var _red_count: Label
+
 
 func _ready() -> void:
 	title.text = LanguageManager.t("starmap.title")
-	back_btn.text = LanguageManager.t("menu.back")
+	back_btn.text = LanguageManager.t("starmap.close")
+	_style_close_link_btn()
 	info.text = LanguageManager.t("starmap.hint")
+	if currency_label:
+		currency_label.visible = false
 	map_area.clip_contents = true
 	map_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	map_area.gui_input.connect(_on_map_gui_input)
@@ -50,6 +62,7 @@ func _ready() -> void:
 	add_child(_tutorial)
 	_tutorial.dismissed.connect(_on_tutorial_dismissed)
 	_build_confirm_modal()
+	_build_data_panel()
 	_refresh_currency()
 	await _build_nodes()
 	_maybe_show_tutorials()
@@ -57,11 +70,128 @@ func _ready() -> void:
 
 func _on_language_changed(_lang: String) -> void:
 	title.text = LanguageManager.t("starmap.title")
-	back_btn.text = LanguageManager.t("menu.back")
+	back_btn.text = LanguageManager.t("starmap.close")
 	info.text = LanguageManager.t("starmap.hint")
 	_refresh_currency()
 	_refresh_confirm_chrome()
 	await _build_nodes()
+
+
+func _style_close_link_btn() -> void:
+	## Phaser StarMap CLOSE LINK — red CTA under the map chrome.
+	if back_btn == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.75, 0.12, 0.16)
+	st.border_color = Color(0.95, 0.3, 0.35)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	back_btn.add_theme_stylebox_override("normal", st)
+	back_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	# Move to bottom-center area under map (Phaser places CLOSE LINK under the canvas).
+	var parent := back_btn.get_parent()
+	if parent and parent.name == "Top":
+		parent.remove_child(back_btn)
+		add_child(back_btn)
+		back_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		back_btn.offset_left = -70.0
+		back_btn.offset_right = 70.0
+		back_btn.offset_top = -72.0
+		back_btn.offset_bottom = -36.0
+
+
+func _build_data_panel() -> void:
+	## Phaser StarMap bottom-right DATA resources panel.
+	if _data_panel != null:
+		return
+	_data_panel = PanelContainer.new()
+	_data_panel.name = "DataPanel"
+	_data_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_data_panel.offset_left = -320.0
+	_data_panel.offset_right = -24.0
+	_data_panel.offset_top = -88.0
+	_data_panel.offset_bottom = -24.0
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.07, 0.08, 0.11, 0.95)
+	shell.border_color = Color(0.1, 0.75, 0.85, 0.55)
+	shell.set_border_width_all(1)
+	shell.set_corner_radius_all(6)
+	shell.content_margin_left = 14
+	shell.content_margin_right = 14
+	shell.content_margin_top = 10
+	shell.content_margin_bottom = 10
+	shell.shadow_color = Color(0.1, 0.7, 0.85, 0.28)
+	shell.shadow_size = 12
+	_data_panel.add_theme_stylebox_override("panel", shell)
+	add_child(_data_panel)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	_data_panel.add_child(row)
+
+	_data_label = Label.new()
+	_data_label.name = "DataTitle"
+	_data_label.add_theme_font_size_override("font_size", 16)
+	_data_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	row.add_child(_data_label)
+
+	_blue_row = _make_resource_row("BlueRow", Color(0.35, 0.65, 1.0), "▲")
+	_blue_count = _blue_row.get_node("Count") as Label
+	row.add_child(_blue_row)
+
+	_yellow_row = _make_resource_row("YellowRow", Color(0.95, 0.8, 0.2), "■")
+	_yellow_count = _yellow_row.get_node("Count") as Label
+	row.add_child(_yellow_row)
+
+	_red_row = _make_resource_row("RedRow", Color(0.95, 0.35, 0.35), "⬢")
+	_red_count = _red_row.get_node("Count") as Label
+	row.add_child(_red_row)
+
+
+func _make_resource_row(node_name: String, color: Color, glyph: String) -> HBoxContainer:
+	var box := HBoxContainer.new()
+	box.name = node_name
+	box.add_theme_constant_override("separation", 6)
+	var count := Label.new()
+	count.name = "Count"
+	count.add_theme_font_size_override("font_size", 18)
+	count.add_theme_color_override("font_color", color)
+	box.add_child(count)
+	var icon := Label.new()
+	icon.name = "Icon"
+	icon.text = glyph
+	icon.add_theme_font_size_override("font_size", 16)
+	icon.add_theme_color_override("font_color", color)
+	box.add_child(icon)
+	return box
+
+
+func get_data_label_text() -> String:
+	return _data_label.text if _data_label else ""
+
+
+func get_data_blue() -> int:
+	return int(_blue_count.text) if _blue_count else 0
+
+
+func get_data_yellow_visible() -> bool:
+	return _yellow_row != null and _yellow_row.visible
+
+
+func get_data_red_visible() -> bool:
+	return _red_row != null and _red_row.visible
+
+
+func get_close_link_text() -> String:
+	return back_btn.text if back_btn else ""
+
+
+func is_data_panel_present() -> bool:
+	return _data_panel != null and _data_panel.visible
 
 
 func _node_title(n: Dictionary) -> String:
@@ -314,12 +444,26 @@ func _process(delta: float) -> void:
 
 
 func _refresh_currency() -> void:
-	currency_label.text = LanguageManager.t("starmap.currency") % [
-		int(SaveManager.currency.get("blue", 0)),
-		int(SaveManager.currency.get("yellow", 0)),
-		int(SaveManager.currency.get("red", 0)),
-		int(SaveManager.currency.get("score", 0)),
-	]
+	## Phaser StarMap DATA panel — blue always; yellow/red only when > 0.
+	if _data_label:
+		_data_label.text = LanguageManager.t("starmap.data")
+	var blue := int(SaveManager.currency.get("blue", 0))
+	var yellow := int(SaveManager.currency.get("yellow", 0))
+	var red := int(SaveManager.currency.get("red", 0))
+	if _blue_count:
+		_blue_count.text = str(blue)
+	if _yellow_count:
+		_yellow_count.text = str(yellow)
+	if _red_count:
+		_red_count.text = str(red)
+	if _yellow_row:
+		_yellow_row.visible = yellow > 0
+	if _red_row:
+		_red_row.visible = red > 0
+	# Legacy top currency label kept hidden for scene compatibility.
+	if currency_label:
+		currency_label.visible = false
+		currency_label.text = LanguageManager.t("starmap.currency") % [blue, yellow, red, int(SaveManager.currency.get("score", 0))]
 
 
 func _reqs_met(n: Dictionary) -> bool:
