@@ -28,11 +28,12 @@ func _run() -> void:
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/main_menu_chrome.png")
 	img.save_png("/opt/cursor/artifacts/main_menu_chrome.png")
+	var footer_cap: String = str(menu.call("get_version_footer_text")).replace("\n", " | ")
 	print(
 		"[capture] main menu chrome OK start=", menu.get("start_btn").text,
 		" settings=", menu.get("settings_btn").text,
 		" quit=", menu.get("quit_btn").text,
 		" sub=", menu.call("get_subtitle_text"),
-		" footer=", menu.call("get_version_footer_text").replace("\n", " | ")
+		" footer=", footer_cap
 	)
 	quit(0)
