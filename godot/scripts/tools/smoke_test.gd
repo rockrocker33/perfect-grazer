@@ -903,6 +903,10 @@ func _run() -> void:
 		printerr("[smoke] start magenta hint bars missing")
 		quit(1)
 		return
+	if not bool(start2.call("has_scanlines")):
+		printerr("[smoke] start overlay scanlines missing")
+		quit(1)
+		return
 	print("[smoke] start overlay chrome OK title=", start2.call("get_title_text"), " target=", start2.call("get_target_value_text"))
 	print("[smoke] start overlay active")
 	start2.emit_signal("started")
@@ -1025,6 +1029,11 @@ func _run() -> void:
 		return
 	if bool(ch.call("is_gear_bar_clickable", 5)):
 		printerr("[smoke] gear 5 should stay locked (max 4)")
+		quit(1)
+		return
+	var gear_panel_border: Color = ch.call("get_gear_panel_border_color")
+	if gear_panel_border.a < 0.05:
+		printerr("[smoke] gear panel shell border missing got=", gear_panel_border)
 		quit(1)
 		return
 	# HUD gear_clicked is connected in GameRoot._setup_combat_hud.

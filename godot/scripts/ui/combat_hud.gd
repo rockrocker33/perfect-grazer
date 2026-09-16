@@ -32,6 +32,7 @@ var _segments_box: HBoxContainer
 var _segment_fills: Array[ColorRect] = []
 var _gear_box: HBoxContainer
 var _gear_bars: Array[ColorRect] = []
+var _gear_shell: PanelContainer
 var _gear_root: Control
 var _gear_label: Label
 var _skills_box: HBoxContainer
@@ -169,7 +170,10 @@ func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
 	_gear_min = gear_min
 	_gear_max = gear_max
 	_gear_unlocked = unlocked
-	_gear_root.visible = unlocked
+	if _gear_shell:
+		_gear_shell.visible = unlocked
+	elif _gear_root:
+		_gear_root.visible = unlocked
 	if _gear_label:
 		_gear_label.text = LanguageManager.t("hud.speed_gear")
 	if not unlocked:
@@ -192,6 +196,15 @@ func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
 			bar.color = Color(0.2, 0.22, 0.25)
 			bar.custom_minimum_size = Vector2(12, 8)
 			bar.modulate.a = 1.0
+
+
+func get_gear_panel_border_color() -> Color:
+	if _gear_shell == null:
+		return Color.BLACK
+	var st := _gear_shell.get_theme_stylebox("panel")
+	if st is StyleBoxFlat:
+		return (st as StyleBoxFlat).border_color
+	return Color.BLACK
 
 
 func get_gear_label_text() -> String:
@@ -475,10 +488,25 @@ func _build() -> void:
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom)
 
+	_gear_shell = PanelContainer.new()
+	_gear_shell.name = "GearShell"
+	_gear_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gear_style := StyleBoxFlat.new()
+	gear_style.bg_color = Color(0.0, 0.0, 0.0, 0.4)
+	gear_style.border_color = Color(1.0, 1.0, 1.0, 0.08)
+	gear_style.set_border_width_all(1)
+	gear_style.set_corner_radius_all(6)
+	gear_style.content_margin_left = 8
+	gear_style.content_margin_right = 8
+	gear_style.content_margin_top = 6
+	gear_style.content_margin_bottom = 6
+	_gear_shell.add_theme_stylebox_override("panel", gear_style)
+	bottom.add_child(_gear_shell)
+
 	_gear_root = VBoxContainer.new()
 	_gear_root.add_theme_constant_override("separation", 4)
 	_gear_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(_gear_root)
+	_gear_shell.add_child(_gear_root)
 	_gear_label = Label.new()
 	_gear_label.text = LanguageManager.t("hud.speed_gear")
 	_gear_label.add_theme_font_size_override("font_size", 10)

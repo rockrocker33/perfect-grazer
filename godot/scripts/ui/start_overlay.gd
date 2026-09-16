@@ -63,6 +63,13 @@ func _ready() -> void:
 	_frame.add_theme_stylebox_override("panel", _shell)
 	host.add_child(_frame)
 
+	var scan := preload("res://scripts/ui/start_overlay_scanlines.gd").new()
+	scan.name = "Scanlines"
+	scan.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.add_child(scan)
+	_frame.move_child(scan, 0)
+
 	# Corner accents on the host (Phaser white L-brackets).
 	_add_corner(host, "TL", true, true)
 	_add_corner(host, "TR", false, true)
@@ -263,6 +270,10 @@ func has_corner_accents() -> bool:
 
 func has_magenta_hint_bars() -> bool:
 	return _frame != null and _frame.find_child("HintLeft", true, false) != null
+
+
+func has_scanlines() -> bool:
+	return _frame != null and _frame.find_child("Scanlines", true, false) != null
 
 
 func show_for_test(clear_score: int = 3000) -> void:
