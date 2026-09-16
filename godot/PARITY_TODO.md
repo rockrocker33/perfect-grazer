@@ -58,6 +58,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Main-menu version footer (`VER 0.1.0 // ALPHA_BUILD // SYSTEM_ID: ROCKR` + nav hint)
 - [x] Achievements menu yellow shell + UNLOCKED badge + CLOSE (Phaser AchievementsMenu)
 - [x] Settings SYSTEM SETTINGS title + DISPLAY CONFIG / AUDIO CONFIG section chrome
+- [x] Main-menu LEVEL DESIGN ↔ STAR MAP toggle slot (Phaser designMode + ◀ ▶)
 
 ## Todo — high impact
 

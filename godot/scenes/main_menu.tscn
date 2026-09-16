@@ -111,7 +111,7 @@ text = "SYSTEM SETTINGS"
 [node name="EditorBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
-text = "LEVEL EDITOR"
+text = "LEVEL DESIGN"
 
 [node name="ForgeBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)

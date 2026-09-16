@@ -2881,6 +2881,37 @@ func _run() -> void:
 	lang_mm.call("set_language", "en")
 	await process_frame
 	print("[smoke] settings chrome OK title=", menu_q.call("get_settings_title_text"))
+	# Phaser design slot: LEVEL DESIGN ↔ STAR MAP with ◀ ▶ when focused.
+	lang_mm.call("set_language", "en")
+	await process_frame
+	if bool(menu_q.get("starmap_btn").visible):
+		printerr("[smoke] StarMapBtn should be hidden; design slot is EditorBtn")
+		quit(1)
+		return
+	menu_q.call("set_design_mode_for_test", &"EDITOR")
+	menu_q.call("focus_design_slot_for_test")
+	await process_frame
+	var design_txt: String = str(menu_q.call("get_design_slot_text"))
+	if design_txt.find("LEVEL DESIGN") < 0:
+		printerr("[smoke] design slot default expected LEVEL DESIGN got=", design_txt)
+		quit(1)
+		return
+	if design_txt.find("◀") < 0 or design_txt.find("▶") < 0:
+		printerr("[smoke] focused design slot should show ◀ ▶ got=", design_txt)
+		quit(1)
+		return
+	menu_q.call("toggle_design_mode_for_test")
+	await process_frame
+	if str(menu_q.call("get_design_mode")) != "STARMAP":
+		printerr("[smoke] design toggle expected STARMAP got=", menu_q.call("get_design_mode"))
+		quit(1)
+		return
+	design_txt = str(menu_q.call("get_design_slot_text"))
+	if design_txt.find("STAR MAP") < 0:
+		printerr("[smoke] design slot starmap label bad got=", design_txt)
+		quit(1)
+		return
+	print("[smoke] design slot toggle OK mode=", menu_q.call("get_design_mode"), " text=", design_txt)
 	# Phaser: START MISSION opens Music Select (vinyl), not combat directly.
 	if bool(menu_q.get("music_btn").visible):
 		printerr("[smoke] MUSIC button should be hidden; START MISSION is vinyl entry")

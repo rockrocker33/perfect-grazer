@@ -34,6 +34,8 @@ var _neon_t := 0.0
 var _neon_forced := -1 # -1 auto, 0 off, 1 on
 var _spark_armed_08 := true
 var _spark_armed_22 := true
+var _design_mode := &"EDITOR" # Phaser designMode: EDITOR | STARMAP
+var _design_focused := false
 
 
 func _ready() -> void:
@@ -43,6 +45,10 @@ func _ready() -> void:
 	# Phaser MainMenu has no separate Music row — START MISSION opens vinyl select.
 	if music_btn:
 		music_btn.visible = false
+	# Phaser Index 1 is a single LEVEL DESIGN ↔ STAR MAP toggle slot.
+	if starmap_btn:
+		starmap_btn.visible = false
+	_setup_design_slot()
 	_build_volume_controls()
 	_build_display_and_controls()
 	_build_achievements_panel()
@@ -57,6 +63,96 @@ func _ready() -> void:
 	_start_title_pulse()
 	_start_subtitle_pulse()
 	set_process(true)
+	set_process_unhandled_input(true)
+
+
+func _setup_design_slot() -> void:
+	## Phaser MainMenu designMode toggle on the second menu row.
+	if editor_btn == null:
+		return
+	editor_btn.focus_mode = Control.FOCUS_ALL
+	editor_btn.focus_entered.connect(func():
+		_design_focused = true
+		_refresh_design_slot_label()
+	)
+	editor_btn.focus_exited.connect(func():
+		_design_focused = false
+		_refresh_design_slot_label()
+	)
+	editor_btn.mouse_entered.connect(func():
+		_design_focused = true
+		_refresh_design_slot_label()
+	)
+	editor_btn.mouse_exited.connect(func():
+		if not editor_btn.has_focus():
+			_design_focused = false
+			_refresh_design_slot_label()
+	)
+	_refresh_design_slot_label()
+
+
+func _refresh_design_slot_label() -> void:
+	if editor_btn == null:
+		return
+	var key := "menu.level_design" if _design_mode == &"EDITOR" else "menu.starmap"
+	var label := LanguageManager.t(key)
+	if _design_focused:
+		editor_btn.text = "◀  %s  ▶" % label
+	else:
+		editor_btn.text = label
+
+
+func _toggle_design_mode() -> void:
+	_design_mode = &"STARMAP" if _design_mode == &"EDITOR" else &"EDITOR"
+	SfxManager.play_ui_hover()
+	_refresh_design_slot_label()
+
+
+func get_design_mode() -> StringName:
+	return _design_mode
+
+
+func get_design_slot_text() -> String:
+	return editor_btn.text if editor_btn else ""
+
+
+func is_design_slot_focused() -> bool:
+	return _design_focused
+
+
+func focus_design_slot_for_test() -> void:
+	if editor_btn:
+		editor_btn.grab_focus()
+		_design_focused = true
+		_refresh_design_slot_label()
+
+
+func toggle_design_mode_for_test() -> void:
+	_toggle_design_mode()
+
+
+func set_design_mode_for_test(mode: StringName) -> void:
+	_design_mode = mode
+	_refresh_design_slot_label()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _design_focused or editor_btn == null or not editor_btn.visible:
+		return
+	if settings_panel.visible:
+		return
+	if _ach_panel != null and _ach_panel.visible:
+		return
+	if _controls_panel != null and _controls_panel.visible:
+		return
+	var toggle := false
+	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		toggle = true
+	elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
+		toggle = true
+	if toggle:
+		_toggle_design_mode()
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
@@ -183,7 +279,7 @@ func _refresh() -> void:
 	music_btn.text = LanguageManager.t("menu.music")
 	starmap_btn.text = LanguageManager.t("menu.starmap")
 	settings_btn.text = LanguageManager.t("menu.settings")
-	editor_btn.text = LanguageManager.t("menu.editor")
+	_refresh_design_slot_label()
 	forge_btn.text = LanguageManager.t("menu.forge")
 	quit_btn.text = LanguageManager.t("menu.quit")
 	if subtitle:
@@ -830,9 +926,8 @@ func _on_music() -> void:
 
 
 func _on_starmap() -> void:
-	SfxManager.play_ui_click()
-	GameState.clear_settlement_return()
-	get_tree().change_scene_to_file("res://scenes/star_map.tscn")
+	## Direct star-map entry (tests / hidden button alias).
+	_go_starmap()
 
 
 func _on_settings() -> void:
@@ -841,8 +936,22 @@ func _on_settings() -> void:
 
 
 func _on_editor() -> void:
+	## Phaser design slot confirm — EDITOR opens level editor, STARMAP opens star map.
+	if _design_mode == &"STARMAP":
+		_go_starmap()
+	else:
+		_go_editor()
+
+
+func _go_editor() -> void:
 	SfxManager.play_ui_click()
 	get_tree().change_scene_to_file("res://scenes/level_editor.tscn")
+
+
+func _go_starmap() -> void:
+	SfxManager.play_ui_click()
+	GameState.clear_settlement_return()
+	get_tree().change_scene_to_file("res://scenes/star_map.tscn")
 
 
 func _on_forge() -> void:
