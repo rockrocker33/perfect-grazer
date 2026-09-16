@@ -10,6 +10,11 @@ var _queue: PackedStringArray = []
 var _busy := false
 
 
+func _lm() -> Node:
+	## Resolve via path so -s tool scripts can compile this class_name without autoload idents.
+	return get_tree().root.get_node("LanguageManager")
+
+
 func _ready() -> void:
 	layer = 30
 	_panel = PanelContainer.new()
@@ -85,7 +90,7 @@ func _ready() -> void:
 func _refresh_badge() -> void:
 	if _badge:
 		# Phaser AchievementToast uses achievementsMenu.unlocked → "UNLOCKED".
-		_badge.text = LanguageManager.t("achievements.badge_unlocked")
+		_badge.text = str(_lm().call("t", "achievements.badge_unlocked"))
 
 
 func enqueue(id: String) -> void:
@@ -99,7 +104,7 @@ func show_for_test(id: String) -> void:
 	_queue.clear()
 	_busy = true
 	_refresh_badge()
-	_title.text = LanguageManager.t("achievement.%s.title" % id)
+	_title.text = str(_lm().call("t", "achievement.%s.title" % id))
 	_panel.visible = true
 	_panel.modulate.a = 1.0
 	_panel.offset_left = -360.0
@@ -139,7 +144,7 @@ func _show_next() -> void:
 	var id := _queue[0]
 	_queue.remove_at(0)
 	_refresh_badge()
-	_title.text = LanguageManager.t("achievement.%s.title" % id)
+	_title.text = str(_lm().call("t", "achievement.%s.title" % id))
 	_panel.visible = true
 	_panel.modulate.a = 0.0
 	# Slide in from the right (Phaser translate-x).
