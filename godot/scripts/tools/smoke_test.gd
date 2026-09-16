@@ -811,6 +811,17 @@ func _run() -> void:
 		printerr("[smoke] overload READY banner not shown at 1000 heat")
 		quit(1)
 		return
+	var ready_sub := str(banner.call("get_sub_text"))
+	if ready_sub.find("SYSTEM READY") < 0:
+		printerr("[smoke] overload READY sub chrome missing got=", ready_sub)
+		quit(1)
+		return
+	var ready_title := str(banner.call("get_ready_title_text"))
+	if ready_title.find("OVERLOAD BUSTER") < 0:
+		printerr("[smoke] overload READY title chrome missing got=", ready_title)
+		quit(1)
+		return
+	print("[smoke] overload READY banner chrome OK sub=", ready_sub, " title=", ready_title)
 	root.call("_cast_buster")
 	await process_frame
 	var fire_state: int = int(banner.call("get_state"))

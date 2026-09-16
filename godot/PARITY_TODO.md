@@ -73,6 +73,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Start overlay SYSTEM READY chrome (cyan frame + TARGET SCORE + press-any)
 - [x] Intro tutorial chrome (SYSTEM INITIALIZED + MOVEMENT/SCORING cards + ENGAGE)
 - [x] Graze tutorial yellow SYSTEM ALERT chrome (NEW MECHANIC + HEAT/SCORE accents)
+- [x] Overload Buster banner chrome (stripes + SYSTEM READY bar + FIRE rings)
 
 ## Todo — high impact
 
