@@ -979,6 +979,15 @@ func _run() -> void:
 		printerr("[smoke] flash CD expect 0.5s got=", flash_cd)
 		quit(1)
 		return
+	var skill_border: Color = ch.call("get_skill_outer_border_color", &"plasma")
+	if skill_border.a < 0.08:
+		printerr("[smoke] skill icon outer border missing got=", skill_border)
+		quit(1)
+		return
+	if str(ch.call("get_skill_icon_glyph", &"freeze")) != "❄":
+		printerr("[smoke] freeze skill icon glyph missing got=", ch.call("get_skill_icon_glyph", &"freeze"))
+		quit(1)
+		return
 	print("[smoke] skill CD conic OK plasma=", plasma_cd, " prog=", plasma_prog)
 	var timer_txt := str(ch.get("_timer_label").text) if ch.get("_timer_label") else ""
 	if not timer_txt.begins_with("01:05"):

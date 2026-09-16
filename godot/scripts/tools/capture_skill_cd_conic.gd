@@ -59,7 +59,9 @@ func _run() -> void:
 		"[capture] skill conic plasma=", ch.call("get_skill_cd_text", &"plasma"),
 		" prog=", ch.call("get_skill_progress", &"plasma"),
 		" freeze_ready=", ch.call("is_skill_ready", &"freeze"),
-		" flash=", ch.call("get_skill_cd_text", &"flash")
+		" flash=", ch.call("get_skill_cd_text", &"flash"),
+		" border=", ch.call("get_skill_outer_border_color", &"plasma"),
+		" freeze_icon=", ch.call("get_skill_icon_glyph", &"freeze")
 	)
 	quit(0)
 

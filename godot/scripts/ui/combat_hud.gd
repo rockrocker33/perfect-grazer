@@ -86,6 +86,9 @@ func _animate_skill_ready_pulse(delta: float) -> void:
 		var border := pack.get("ready_border") as Control
 		if border:
 			border.modulate.a = 0.45 + 0.35 * pulse
+		var ready_bg: ColorRect = pack.get("ready_bg")
+		if ready_bg and ready_bg.visible:
+			ready_bg.modulate.a = 0.55 + 0.45 * pulse
 
 
 func set_survival(seconds: float) -> void:
@@ -260,10 +263,16 @@ func set_skill(id: StringName, unlocked: bool, cd_left: float, cd_total: float, 
 		fill.call("set_conic", ratio, ready, 0.5)
 	fill.visible = true
 	ready_border.visible = ready
+	var ready_bg: ColorRect = pack.get("ready_bg")
+	if ready_bg:
+		ready_bg.visible = ready
 	cd_lab.visible = not ready
 	if not ready:
 		cd_lab.text = "%.1fs" % cd_left
 	(pack["label"] as Label).modulate = Color(0.35, 0.95, 1.0) if ready else Color(0.45, 0.45, 0.5)
+	var icon_lab: Label = pack.get("icon")
+	if icon_lab:
+		icon_lab.modulate = Color(0.35, 0.95, 1.0) if ready else Color(0.4, 0.4, 0.45)
 	(pack["key"] as Label).text = key_hint
 	(pack["key"] as Label).modulate = Color(0.55, 0.95, 1.0) if ready else Color(0.55, 0.55, 0.6)
 	_sync_skills_shell()
@@ -298,6 +307,25 @@ func is_skill_ready(id: StringName) -> bool:
 	if not _skill_panels.has(id):
 		return false
 	return bool(_skill_panels[id].get("ready", false))
+
+
+func get_skill_outer_border_color(id: StringName) -> Color:
+	if not _skill_panels.has(id):
+		return Color.BLACK
+	var outer: PanelContainer = _skill_panels[id]["panel"]
+	if outer == null:
+		return Color.BLACK
+	var st := outer.get_theme_stylebox("panel")
+	if st is StyleBoxFlat:
+		return (st as StyleBoxFlat).border_color
+	return Color.BLACK
+
+
+func get_skill_icon_glyph(id: StringName) -> String:
+	if not _skill_panels.has(id):
+		return ""
+	var icon_lab: Label = _skill_panels[id].get("icon")
+	return icon_lab.text if icon_lab else ""
 
 
 func uses_skill_conic_shader(id: StringName) -> bool:
@@ -569,9 +597,9 @@ func _build() -> void:
 	_skills_box.add_theme_constant_override("separation", 8)
 	_skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_skills_shell.add_child(_skills_box)
-	_add_skill(&"freeze", Color(0.45, 0.85, 1.0))
-	_add_skill(&"plasma", Color(1.0, 0.85, 0.25))
-	_add_skill(&"flash", Color(0.55, 0.75, 1.0))
+	_add_skill(&"freeze", Color(0.45, 0.85, 1.0), "❄")
+	_add_skill(&"plasma", Color(1.0, 0.85, 0.25), "◆")
+	_add_skill(&"flash", Color(0.55, 0.75, 1.0), "⚡")
 
 	set_survival(0.0)
 	set_score(0, 0)
@@ -590,27 +618,42 @@ func _chip(col: Color) -> Label:
 	return lab
 
 
-func _add_skill(id: StringName, accent: Color) -> void:
-	var panel := Control.new()
+func _add_skill(id: StringName, accent: Color, icon_glyph: String) -> void:
+	## Phaser SkillIcon: 56×56 black/60 tile, white/10 border, icon + label, conic CD.
+	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(56, 56)
 	panel.clip_contents = true
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var outer_st := StyleBoxFlat.new()
+	outer_st.bg_color = Color(0.0, 0.0, 0.0, 0.6)
+	outer_st.border_color = Color(1.0, 1.0, 1.0, 0.1)
+	outer_st.set_border_width_all(2)
+	outer_st.set_corner_radius_all(6)
+	outer_st.shadow_color = Color(0.0, 0.0, 0.0, 0.5)
+	outer_st.shadow_size = 8
+	panel.add_theme_stylebox_override("panel", outer_st)
 	_skills_box.add_child(panel)
 
-	var bg := ColorRect.new()
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(accent.r * 0.12, accent.g * 0.12, accent.b * 0.12, 0.8)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(bg)
+	var inner := Control.new()
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(inner)
+
+	var ready_bg := ColorRect.new()
+	ready_bg.name = "ReadyPulse"
+	ready_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ready_bg.color = Color(0.05, 0.45, 0.55, 0.2)
+	ready_bg.visible = false
+	ready_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(ready_bg)
 
 	var fill = SkillCdConicScript.new()
 	fill.name = "ConicFill"
 	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill.call("set_conic", 1.0, true, 0.5)
-	panel.add_child(fill)
+	inner.add_child(fill)
 
-	## Phaser ready cyan border (inset glow).
 	var ready_border := Panel.new()
 	ready_border.name = "ReadyFrame"
 	ready_border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -620,49 +663,70 @@ func _add_skill(id: StringName, accent: Color) -> void:
 	frame_sb.border_color = Color(0.25, 0.9, 1.0, 0.55)
 	frame_sb.set_border_width_all(2)
 	frame_sb.set_corner_radius_all(6)
+	frame_sb.shadow_color = Color(0.15, 0.85, 0.95, 0.3)
+	frame_sb.shadow_size = 6
 	ready_border.add_theme_stylebox_override("panel", frame_sb)
 	ready_border.visible = false
-	panel.add_child(ready_border)
+	inner.add_child(ready_border)
+
+	var icon_lab := Label.new()
+	icon_lab.name = "Icon"
+	icon_lab.set_anchors_preset(Control.PRESET_CENTER)
+	icon_lab.offset_left = -20.0
+	icon_lab.offset_right = 20.0
+	icon_lab.offset_top = -22.0
+	icon_lab.offset_bottom = -2.0
+	icon_lab.text = icon_glyph
+	icon_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon_lab.add_theme_font_size_override("font_size", 16)
+	icon_lab.add_theme_color_override("font_color", accent)
+	icon_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(icon_lab)
 
 	var name_lab := Label.new()
 	name_lab.set_anchors_preset(Control.PRESET_CENTER)
 	name_lab.offset_left = -26.0
 	name_lab.offset_right = 26.0
-	name_lab.offset_top = -6.0
-	name_lab.offset_bottom = 14.0
+	name_lab.offset_top = 4.0
+	name_lab.offset_bottom = 18.0
 	name_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lab.add_theme_font_size_override("font_size", 9)
+	name_lab.add_theme_font_size_override("font_size", 8)
 	name_lab.add_theme_color_override("font_color", accent)
 	name_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(name_lab)
+	inner.add_child(name_lab)
 
 	var key_lab := Label.new()
 	key_lab.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	key_lab.offset_top = 2.0
-	key_lab.offset_bottom = 16.0
+	key_lab.offset_top = 1.0
+	key_lab.offset_bottom = 14.0
 	key_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	key_lab.add_theme_font_size_override("font_size", 10)
+	key_lab.add_theme_font_size_override("font_size", 9)
 	key_lab.add_theme_color_override("font_color", Color(0.7, 0.7, 0.75))
 	key_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(key_lab)
+	inner.add_child(key_lab)
 
 	var cd_lab := Label.new()
 	cd_lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cd_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cd_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cd_lab.add_theme_font_size_override("font_size", 12)
+	cd_lab.add_theme_font_size_override("font_size", 11)
 	cd_lab.add_theme_color_override("font_color", Color(1, 1, 1))
+	cd_lab.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	cd_lab.add_theme_constant_override("outline_size", 2)
 	cd_lab.visible = false
 	cd_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(cd_lab)
+	inner.add_child(cd_lab)
 
 	_skill_panels[id] = {
 		"panel": panel,
 		"fill": fill,
 		"cd": cd_lab,
 		"label": name_lab,
+		"icon": icon_lab,
 		"key": key_lab,
 		"ready_border": ready_border,
+		"ready_bg": ready_bg,
 		"progress": 1.0,
 		"ready": true,
 	}
