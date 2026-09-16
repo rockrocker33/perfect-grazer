@@ -2806,6 +2806,34 @@ func _run() -> void:
 		return
 	menu_q.call("clear_neon_z_force")
 	print("[smoke] main menu neon Z OK")
+	# Phaser AchievementsMenu chrome: yellow shell, UNLOCKED badge, CLOSE.
+	lang_mm.call("set_language", "en")
+	var sm_ach: Node = get_root().get_node("SaveManager")
+	sm_ach.call("unlock_achievement", "ACH_FIRST_DEATH")
+	menu_q.call("open_achievements_for_test")
+	await process_frame
+	await process_frame
+	if not bool(menu_q.call("is_achievements_open")):
+		printerr("[smoke] achievements panel did not open")
+		quit(1)
+		return
+	if int(menu_q.call("get_achievement_card_count")) < 1:
+		printerr("[smoke] achievements cards missing")
+		quit(1)
+		return
+	if int(menu_q.call("count_unlocked_badges")) < 1:
+		printerr("[smoke] unlocked badge missing on ACH_FIRST_DEATH")
+		quit(1)
+		return
+	if str(menu_q.call("get_first_unlocked_badge_text")) != "UNLOCKED":
+		printerr("[smoke] badge text expected UNLOCKED got=", menu_q.call("get_first_unlocked_badge_text"))
+		quit(1)
+		return
+	if str(menu_q.call("get_achievements_close_text")) != "CLOSE":
+		printerr("[smoke] achievements close expected CLOSE got=", menu_q.call("get_achievements_close_text"))
+		quit(1)
+		return
+	print("[smoke] achievements menu chrome OK badge=", menu_q.call("get_first_unlocked_badge_text"))
 	# Phaser: START MISSION opens Music Select (vinyl), not combat directly.
 	if bool(menu_q.get("music_btn").visible):
 		printerr("[smoke] MUSIC button should be hidden; START MISSION is vinyl entry")

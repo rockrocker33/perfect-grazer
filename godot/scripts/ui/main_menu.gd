@@ -19,6 +19,7 @@ extends Control
 var _ach_panel: PanelContainer
 var _ach_list: VBoxContainer
 var _ach_title: Label
+var _ach_close: Button
 var _vol_sliders: Dictionary = {}
 var _lang_label: Label
 var _fullscreen_btn: Button
@@ -431,7 +432,7 @@ func _refresh_volume_labels() -> void:
 
 
 func _build_achievements_panel() -> void:
-	# Inject Achievements button into existing settings VBox (before Back).
+	## Phaser AchievementsMenu: yellow-bordered shell, trophy header, cards + UNLOCKED badge, CLOSE.
 	var vbox := $SettingsPanel/VBox as VBoxContainer
 	var back := $SettingsPanel/VBox/BackBtn as Button
 	var ach_btn := Button.new()
@@ -442,32 +443,122 @@ func _build_achievements_panel() -> void:
 	ach_btn.pressed.connect(_on_achievements)
 
 	_ach_panel = PanelContainer.new()
+	_ach_panel.name = "AchievementsPanel"
 	_ach_panel.visible = false
 	_ach_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_ach_panel.offset_left = -220.0
-	_ach_panel.offset_right = 220.0
-	_ach_panel.offset_top = -160.0
-	_ach_panel.offset_bottom = 160.0
+	_ach_panel.offset_left = -340.0
+	_ach_panel.offset_right = 340.0
+	_ach_panel.offset_top = -220.0
+	_ach_panel.offset_bottom = 220.0
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.08, 0.09, 0.12, 0.96)
+	shell.border_color = Color(0.92, 0.72, 0.08)
+	shell.set_border_width_all(2)
+	shell.set_corner_radius_all(10)
+	shell.content_margin_left = 0
+	shell.content_margin_right = 0
+	shell.content_margin_top = 0
+	shell.content_margin_bottom = 0
+	shell.shadow_color = Color(0.92, 0.72, 0.08, 0.22)
+	shell.shadow_size = 18
+	_ach_panel.add_theme_stylebox_override("panel", shell)
 	add_child(_ach_panel)
+
 	var av := VBoxContainer.new()
-	av.add_theme_constant_override("separation", 10)
+	av.name = "VBox"
+	av.add_theme_constant_override("separation", 0)
 	_ach_panel.add_child(av)
-	var title_l := Label.new()
-	title_l.name = "Title"
-	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_l.add_theme_font_size_override("font_size", 20)
-	title_l.text = LanguageManager.t("achievements.menu")
-	av.add_child(title_l)
-	_ach_title = title_l
+
+	var header := PanelContainer.new()
+	header.name = "Header"
+	var header_style := StyleBoxFlat.new()
+	header_style.bg_color = Color(0.08, 0.09, 0.12, 1)
+	header_style.border_color = Color(0.55, 0.4, 0.05, 0.55)
+	header_style.border_width_bottom = 1
+	header_style.content_margin_left = 18
+	header_style.content_margin_right = 18
+	header_style.content_margin_top = 14
+	header_style.content_margin_bottom = 14
+	header.add_theme_stylebox_override("panel", header_style)
+	av.add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 10)
+	header.add_child(header_row)
+	var trophy := Label.new()
+	trophy.text = "★"
+	trophy.add_theme_font_size_override("font_size", 26)
+	trophy.add_theme_color_override("font_color", Color(0.95, 0.75, 0.1))
+	header_row.add_child(trophy)
+	_ach_title = Label.new()
+	_ach_title.name = "Title"
+	_ach_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ach_title.add_theme_font_size_override("font_size", 24)
+	_ach_title.add_theme_color_override("font_color", Color(1.0, 0.72, 0.15))
+	_ach_title.text = LanguageManager.t("achievements.menu")
+	header_row.add_child(_ach_title)
+
+	var body := PanelContainer.new()
+	body.name = "Body"
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var body_style := StyleBoxFlat.new()
+	body_style.bg_color = Color(0.0, 0.0, 0.0, 0.82)
+	body_style.content_margin_left = 18
+	body_style.content_margin_right = 18
+	body_style.content_margin_top = 16
+	body_style.content_margin_bottom = 16
+	body.add_theme_stylebox_override("panel", body_style)
+	av.add_child(body)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(640, 240)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
 	_ach_list = VBoxContainer.new()
-	_ach_list.add_theme_constant_override("separation", 8)
-	av.add_child(_ach_list)
-	var close := Button.new()
-	close.text = LanguageManager.t("menu.back")
-	close.pressed.connect(func():
+	_ach_list.name = "List"
+	_ach_list.add_theme_constant_override("separation", 10)
+	_ach_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_ach_list)
+
+	var footer := PanelContainer.new()
+	footer.name = "Footer"
+	var footer_style := StyleBoxFlat.new()
+	footer_style.bg_color = Color(0.08, 0.09, 0.12, 1)
+	footer_style.border_color = Color(0.55, 0.4, 0.05, 0.55)
+	footer_style.border_width_top = 1
+	footer_style.content_margin_left = 18
+	footer_style.content_margin_right = 18
+	footer_style.content_margin_top = 14
+	footer_style.content_margin_bottom = 14
+	footer.add_theme_stylebox_override("panel", footer_style)
+	av.add_child(footer)
+	var footer_row := HBoxContainer.new()
+	footer_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_child(footer_row)
+	_ach_close = Button.new()
+	_ach_close.name = "CloseBtn"
+	_ach_close.custom_minimum_size = Vector2(180, 40)
+	_ach_close.text = LanguageManager.t("achievements.close")
+	_ach_close.add_theme_color_override("font_color", Color(1, 1, 1))
+	var close_style := StyleBoxFlat.new()
+	close_style.bg_color = Color(0.8, 0.55, 0.05)
+	close_style.set_corner_radius_all(4)
+	close_style.content_margin_left = 16
+	close_style.content_margin_right = 16
+	close_style.content_margin_top = 8
+	close_style.content_margin_bottom = 8
+	close_style.shadow_color = Color(0.9, 0.7, 0.1, 0.35)
+	close_style.shadow_size = 10
+	_ach_close.add_theme_stylebox_override("normal", close_style)
+	var close_hover := close_style.duplicate()
+	close_hover.bg_color = Color(0.92, 0.65, 0.1)
+	_ach_close.add_theme_stylebox_override("hover", close_hover)
+	_ach_close.add_theme_stylebox_override("pressed", close_hover)
+	_ach_close.pressed.connect(func():
+		SfxManager.play_ui_click()
 		_ach_panel.visible = false
 	)
-	av.add_child(close)
+	footer_row.add_child(_ach_close)
+	_wire_hover_sfx([_ach_close])
+
 	# Enlarge settings panel slightly for the new button.
 	settings_panel.offset_top = -140.0
 	settings_panel.offset_bottom = 140.0
@@ -481,24 +572,150 @@ func _refresh_achievements_list() -> void:
 	for entry in SaveManager.list_achievements():
 		var id := str(entry.get("id", ""))
 		var unlocked := SaveManager.has_achievement(id)
-		var row := VBoxContainer.new()
-		var name_l := Label.new()
-		name_l.text = LanguageManager.t(str(entry.get("title_key", id)))
-		name_l.add_theme_color_override("font_color", Color(1, 1, 1) if unlocked else Color(0.45, 0.45, 0.5))
-		name_l.add_theme_font_size_override("font_size", 16)
-		row.add_child(name_l)
-		var desc_l := Label.new()
-		desc_l.text = LanguageManager.t(str(entry.get("desc_key", ""))) if unlocked else LanguageManager.t("achievements.locked")
-		desc_l.add_theme_color_override("font_color", Color(0.7, 0.8, 0.85) if unlocked else Color(0.4, 0.4, 0.45))
-		desc_l.add_theme_font_size_override("font_size", 12)
-		desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(desc_l)
-		_ach_list.add_child(row)
+		_ach_list.add_child(_make_achievement_card(entry, unlocked))
 	if _ach_title:
 		_ach_title.text = LanguageManager.t("achievements.menu")
+	if _ach_close:
+		_ach_close.text = LanguageManager.t("achievements.close")
+
+
+func _make_achievement_card(entry: Dictionary, unlocked: bool) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.set_meta("unlocked", unlocked)
+	card.set_meta("achievement_id", str(entry.get("id", "")))
+	var style := StyleBoxFlat.new()
+	if unlocked:
+		style.bg_color = Color(0.14, 0.16, 0.2, 0.88)
+		style.border_color = Color(0.2, 0.85, 0.95, 0.55)
+		style.shadow_color = Color(0.1, 0.7, 0.85, 0.28)
+		style.shadow_size = 10
+	else:
+		style.bg_color = Color(0.06, 0.07, 0.09, 0.9)
+		style.border_color = Color(0.22, 0.22, 0.25)
+		style.shadow_size = 0
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	card.add_theme_stylebox_override("panel", style)
+	if not unlocked:
+		card.modulate = Color(0.75, 0.75, 0.75, 0.85)
+
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 8)
+	card.add_child(root)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	root.add_child(top)
+
+	var icon_box := PanelContainer.new()
+	icon_box.custom_minimum_size = Vector2(48, 48)
+	var icon_style := StyleBoxFlat.new()
+	icon_style.set_corner_radius_all(4)
+	if unlocked:
+		icon_style.bg_color = Color(0.05, 0.45, 0.55, 0.35)
+	else:
+		icon_style.bg_color = Color(0.12, 0.12, 0.14, 1)
+	icon_box.add_theme_stylebox_override("panel", icon_style)
+	top.add_child(icon_box)
+	var icon_l := Label.new()
+	icon_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon_l.custom_minimum_size = Vector2(48, 48)
+	icon_l.add_theme_font_size_override("font_size", 22)
+	if unlocked:
+		icon_l.text = "★"
+		icon_l.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
+	else:
+		icon_l.text = "■"
+		icon_l.add_theme_color_override("font_color", Color(0.35, 0.35, 0.38))
+	icon_box.add_child(icon_l)
+
+	var text_col := VBoxContainer.new()
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 4)
+	top.add_child(text_col)
+	var name_l := Label.new()
+	name_l.text = LanguageManager.t(str(entry.get("title_key", entry.get("id", ""))))
+	name_l.add_theme_font_size_override("font_size", 16)
+	name_l.add_theme_color_override("font_color", Color(1, 1, 1) if unlocked else Color(0.45, 0.45, 0.5))
+	text_col.add_child(name_l)
+	var desc_l := Label.new()
+	# Phaser always shows description; locked cards are grayscale instead of hiding text.
+	desc_l.text = LanguageManager.t(str(entry.get("desc_key", "")))
+	desc_l.add_theme_font_size_override("font_size", 12)
+	desc_l.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75) if unlocked else Color(0.4, 0.4, 0.45))
+	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_col.add_child(desc_l)
+
+	if unlocked:
+		var badge := PanelContainer.new()
+		badge.name = "UnlockedBadge"
+		var badge_style := StyleBoxFlat.new()
+		badge_style.bg_color = Color(0.02, 0.2, 0.28, 0.65)
+		badge_style.border_color = Color(0.2, 0.85, 0.95, 0.4)
+		badge_style.set_border_width_all(1)
+		badge_style.set_corner_radius_all(3)
+		badge_style.content_margin_left = 6
+		badge_style.content_margin_right = 6
+		badge_style.content_margin_top = 1
+		badge_style.content_margin_bottom = 1
+		badge.add_theme_stylebox_override("panel", badge_style)
+		top.add_child(badge)
+		var badge_l := Label.new()
+		badge_l.name = "Label"
+		badge_l.text = LanguageManager.t("achievements.badge_unlocked")
+		badge_l.add_theme_font_size_override("font_size", 10)
+		badge_l.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+		badge.add_child(badge_l)
+
+	return card
+
+
+func is_achievements_open() -> bool:
+	return _ach_panel != null and _ach_panel.visible
+
+
+func get_achievements_close_text() -> String:
+	return _ach_close.text if _ach_close else ""
+
+
+func get_achievement_card_count() -> int:
+	return _ach_list.get_child_count() if _ach_list else 0
+
+
+func count_unlocked_badges() -> int:
+	if _ach_list == null:
+		return 0
+	var n := 0
+	for c in _ach_list.get_children():
+		# Badge lives in card → VBox → HBox → UnlockedBadge
+		if c.find_child("UnlockedBadge", true, false) != null:
+			n += 1
+	return n
+
+
+func get_first_unlocked_badge_text() -> String:
+	if _ach_list == null:
+		return ""
+	for c in _ach_list.get_children():
+		var badge_l = c.find_child("UnlockedBadge", true, false)
+		if badge_l != null:
+			var lab = badge_l.get_node_or_null("Label")
+			if lab != null:
+				return str(lab.text)
+	return ""
+
+
+func open_achievements_for_test() -> void:
+	_on_achievements()
 
 
 func _on_achievements() -> void:
+	SfxManager.play_ui_click()
 	_refresh_achievements_list()
 	_ach_panel.visible = true
 	settings_panel.visible = false
