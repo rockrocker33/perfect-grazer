@@ -32,6 +32,7 @@ func _run() -> void:
 		"[capture] main menu chrome OK start=", menu.get("start_btn").text,
 		" settings=", menu.get("settings_btn").text,
 		" quit=", menu.get("quit_btn").text,
-		" sub=", menu.call("get_subtitle_text")
+		" sub=", menu.call("get_subtitle_text"),
+		" footer=", menu.call("get_version_footer_text").replace("\n", " | ")
 	)
 	quit(0)

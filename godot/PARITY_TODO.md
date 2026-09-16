@@ -55,6 +55,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Heat level-up SFX (`playHeatLevelUp` / FM C4) on each 100-pt heat segment
 - [x] Main-menu broken-neon Z flicker + electric-spark SFX (Phaser `.broken-neon`)
 - [x] Main-menu START MISSION opens Music Select (Phaser handleStartGame → VINYL)
+- [x] Main-menu version footer (`VER 0.1.0 // ALPHA_BUILD // SYSTEM_ID: ROCKR` + nav hint)
 
 ## Todo — high impact
 

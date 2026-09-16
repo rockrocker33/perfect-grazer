@@ -14,6 +14,7 @@ extends Control
 @onready var neon_z: Label = $Center/VBox/Title/Line2/NeonZ
 @onready var title_er: Label = $Center/VBox/Title/Line2/Er
 @onready var subtitle: Label = $Center/VBox/Subtitle
+@onready var footer: Label = $Footer
 
 var _ach_panel: PanelContainer
 var _ach_list: VBoxContainer
@@ -158,6 +159,13 @@ func get_subtitle_text() -> String:
 	return subtitle.text if subtitle else ""
 
 
+func get_version_footer_text() -> String:
+	return footer.text if footer else ""
+
+
+const VERSION_FOOTER := "VER 0.1.0 // ALPHA_BUILD // SYSTEM_ID: ROCKR\n[ARROWS/WASD] MOVE // [J] CONFIRM // [K] BACK"
+
+
 func _wire_hover_sfx(buttons: Array) -> void:
 	for b in buttons:
 		if b == null:
@@ -176,6 +184,9 @@ func _refresh() -> void:
 	if subtitle:
 		subtitle.text = LanguageManager.t("menu.system_ready")
 		subtitle.add_theme_color_override("font_color", Color(0.2, 0.55, 0.75))
+	# Phaser MainMenu footer is hardcoded EN chrome (not locale keys).
+	if footer:
+		footer.text = VERSION_FOOTER
 	($SettingsPanel/VBox/BackBtn as Button).text = LanguageManager.t("menu.back")
 	if _lang_label:
 		_lang_label.text = LanguageManager.t("settings.language")

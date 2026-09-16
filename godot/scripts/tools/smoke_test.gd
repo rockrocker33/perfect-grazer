@@ -2776,6 +2776,16 @@ func _run() -> void:
 	lang_mm.call("set_language", "en")
 	await process_frame
 	print("[smoke] main menu chrome OK start=", menu_q.get("start_btn").text, " sub=", menu_q.call("get_subtitle_text"))
+	var footer_txt: String = str(menu_q.call("get_version_footer_text"))
+	if footer_txt.find("VER 0.1.0") < 0 or footer_txt.find("ALPHA_BUILD") < 0 or footer_txt.find("SYSTEM_ID: ROCKR") < 0:
+		printerr("[smoke] main menu version footer missing build chrome text=", footer_txt)
+		quit(1)
+		return
+	if footer_txt.find("[J] CONFIRM") < 0 or footer_txt.find("[K] BACK") < 0:
+		printerr("[smoke] main menu version footer missing nav hint text=", footer_txt)
+		quit(1)
+		return
+	print("[smoke] main menu version footer OK")
 	# Phaser broken-neon Z: isolated glyph + flicker off/on force API.
 	if not bool(menu_q.call("has_neon_z")):
 		printerr("[smoke] main menu neon Z missing")
