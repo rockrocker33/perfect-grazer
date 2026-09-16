@@ -3798,8 +3798,12 @@ func _run() -> void:
 		printerr("[smoke] CLOSE LINK text bad got=", smap_data.call("get_close_link_text"))
 		quit(1)
 		return
-	if str(smap_data.get("title").text) != "NEURAL NETWORK":
-		printerr("[smoke] star map title expect NEURAL NETWORK got=", smap_data.get("title").text)
+	if str(smap_data.call("get_title_text")) != "NEURAL NETWORK":
+		printerr("[smoke] star map title expect NEURAL NETWORK got=", smap_data.call("get_title_text"))
+		quit(1)
+		return
+	if int(smap_data.call("get_title_font_size")) != 36:
+		printerr("[smoke] star map title font expect 36 got=", smap_data.call("get_title_font_size"))
 		quit(1)
 		return
 	cur_data["yellow"] = 3
@@ -3810,7 +3814,11 @@ func _run() -> void:
 		printerr("[smoke] yellow should show when > 0")
 		quit(1)
 		return
-	print("[smoke] star-map DATA panel OK blue=42 red_vis yellow_vis close=", smap_data.call("get_close_link_text"))
+	print(
+		"[smoke] star-map DATA panel OK blue=42 red_vis yellow_vis close=",
+		smap_data.call("get_close_link_text"),
+		" title_px=", smap_data.call("get_title_font_size")
+	)
 	lang.call("set_language", "en")
 	var en_hint: String = str(lang.call("t", "starmap.hint"))
 	lang.call("set_language", "zh")

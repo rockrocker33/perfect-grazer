@@ -50,6 +50,7 @@ var _red_count: Label
 
 func _ready() -> void:
 	title.text = LanguageManager.t("starmap.title")
+	_style_title_chrome()
 	back_btn.text = LanguageManager.t("starmap.close")
 	_style_close_link_btn()
 	info.text = LanguageManager.t("starmap.hint")
@@ -77,6 +78,22 @@ func _on_language_changed(_lang: String) -> void:
 	_refresh_currency()
 	_refresh_confirm_chrome()
 	await _build_nodes()
+
+
+func _style_title_chrome() -> void:
+	## Phaser StarMap: text-4xl font-bold text-cyan-400 font-mono.
+	if title == null:
+		return
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", Color(0.133, 0.827, 0.933, 1)) # #22d3ee
+
+
+func get_title_text() -> String:
+	return title.text if title else ""
+
+
+func get_title_font_size() -> int:
+	return title.get_theme_font_size("font_size") if title else 0
 
 
 func _style_close_link_btn() -> void:

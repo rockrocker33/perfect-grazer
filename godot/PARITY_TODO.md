@@ -56,6 +56,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Start overlay SYSTEM READY cyber-title magenta→white→cyan @ 72px (Phaser GameCanvas)
 - [x] Overload BUSTER/FIRE italic gradient titles (Phaser GameHUD charge overlay)
 - [x] Intro tutorial SYSTEM INITIALIZED italic cyan @ 36px (Phaser GameCanvas)
+- [x] Star-map NEURAL NETWORK title cyan-400 @ 36px (Phaser StarMap text-4xl)
 - [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
 - [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 - [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)

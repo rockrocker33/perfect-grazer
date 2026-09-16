@@ -38,7 +38,8 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/screenshots/starmap_data_panel.png")
 	img.save_png("/opt/cursor/artifacts/starmap_data_panel.png")
 	print(
-		"[capture] starmap DATA OK title=", smap.get("title").text,
+		"[capture] starmap DATA OK title=", smap.call("get_title_text"),
+		" title_px=", smap.call("get_title_font_size"),
 		" data=", smap.call("get_data_label_text"),
 		" blue=", smap.call("get_data_blue"),
 		" yel=", smap.call("get_data_yellow_visible"),

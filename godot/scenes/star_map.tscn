@@ -31,8 +31,8 @@ grow_horizontal = 2
 [node name="Title" type="Label" parent="Top"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.7, 0.9, 1, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.133, 0.827, 0.933, 1)
+theme_override_font_sizes/font_size = 36
 text = "NEURAL NETWORK"
 
 [node name="Currency" type="Label" parent="Top"]
