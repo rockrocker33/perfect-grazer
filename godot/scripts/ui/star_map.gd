@@ -79,7 +79,7 @@ func _refresh_confirm_chrome() -> void:
 	var cancel := _confirm_layer.find_child("CancelBtn", true, false) as Button
 	var ok := _confirm_layer.find_child("ConfirmBtn", true, false) as Button
 	if cancel:
-		cancel.text = LanguageManager.t("menu.cancel")
+		cancel.text = LanguageManager.t("settings.cancel")
 	if ok:
 		ok.text = LanguageManager.t("starmap.confirm")
 
@@ -246,7 +246,8 @@ func _build_confirm_modal() -> void:
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
 	var cancel := Button.new()
-	cancel.text = LanguageManager.t("menu.cancel")
+	cancel.name = "CancelBtn"
+	cancel.text = LanguageManager.t("settings.cancel")
 	cancel.custom_minimum_size = Vector2(120, 36)
 	cancel.pressed.connect(_hide_confirm)
 	row.add_child(cancel)

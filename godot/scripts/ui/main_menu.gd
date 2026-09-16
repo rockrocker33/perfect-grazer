@@ -1186,7 +1186,9 @@ func _on_quit() -> void:
 
 func _show_quit_confirm() -> void:
 	## Phaser App ConfirmationModal before window.close / reload.
+	_close_quit_confirms()
 	var dlg := ConfirmationDialog.new()
+	dlg.name = "QuitConfirm"
 	dlg.title = LanguageManager.t("menu.exit_title")
 	dlg.dialog_text = LanguageManager.t("menu.exit_message")
 	dlg.ok_button_text = LanguageManager.t("menu.exit_confirm")
@@ -1203,12 +1205,45 @@ func _show_quit_confirm() -> void:
 
 
 func is_quit_confirm_open() -> bool:
+	return _find_quit_confirm() != null
+
+
+func get_quit_cancel_text() -> String:
+	var dlg := _find_quit_confirm()
+	if dlg == null:
+		return ""
+	return str(dlg.get_cancel_button().text)
+
+
+func get_quit_confirm_text() -> String:
+	var dlg := _find_quit_confirm()
+	if dlg == null:
+		return ""
+	return str(dlg.get_ok_button().text)
+
+
+func _find_quit_confirm() -> ConfirmationDialog:
+	var named := get_node_or_null("QuitConfirm") as ConfirmationDialog
+	if named != null and is_instance_valid(named) and named.visible:
+		return named
 	for c in get_children():
 		if c is ConfirmationDialog and is_instance_valid(c) and (c as Window).visible:
-			# Distinguish from reset dialog by title.
 			if str((c as ConfirmationDialog).title) == LanguageManager.t("menu.exit_title"):
-				return true
-	return false
+				return c as ConfirmationDialog
+	return null
+
+
+func _close_quit_confirms() -> void:
+	var doomed: Array = []
+	for c in get_children():
+		if c is ConfirmationDialog and is_instance_valid(c):
+			var d := c as ConfirmationDialog
+			if d.name == "QuitConfirm" or str(d.title) == LanguageManager.t("menu.exit_title"):
+				doomed.append(d)
+	for d in doomed:
+		(d as Window).hide()
+		remove_child(d)
+		d.free()
 
 
 func open_quit_confirm_for_test() -> void:

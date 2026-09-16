@@ -251,7 +251,7 @@ func _show_delete_confirm() -> void:
 	dlg.title = LanguageManager.t("music.confirm_delete")
 	dlg.dialog_text = LanguageManager.t("music.confirm_delete_msg")
 	dlg.ok_button_text = LanguageManager.t("music.delete")
-	dlg.cancel_button_text = LanguageManager.t("menu.cancel")
+	dlg.cancel_button_text = LanguageManager.t("settings.cancel")
 	add_child(dlg)
 	dlg.confirmed.connect(func():
 		SfxManager.play_ui_click()

@@ -2721,13 +2721,24 @@ func _run() -> void:
 	for _mq in 8:
 		await process_frame
 	var menu_q := current_scene
+	var lang_quit: Node = get_root().get_node("LanguageManager")
+	lang_quit.call("set_language", "en")
+	await process_frame
 	menu_q.call("open_quit_confirm_for_test")
 	await process_frame
 	if not bool(menu_q.call("is_quit_confirm_open")):
 		printerr("[smoke] quit confirm dialog not open")
 		quit(1)
 		return
-	print("[smoke] quit confirm OK")
+	if str(menu_q.call("get_quit_cancel_text")) != "STAY CONNECTED":
+		printerr("[smoke] quit cancel expected STAY CONNECTED got=", menu_q.call("get_quit_cancel_text"))
+		quit(1)
+		return
+	if str(menu_q.call("get_quit_confirm_text")) != "DISCONNECT":
+		printerr("[smoke] quit confirm expected DISCONNECT got=", menu_q.call("get_quit_confirm_text"))
+		quit(1)
+		return
+	print("[smoke] quit confirm OK cancel=", menu_q.call("get_quit_cancel_text"))
 
 	# Main-menu Phaser chrome: START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY.
 	var lang_mm: Node = get_root().get_node("LanguageManager")
@@ -2757,6 +2768,13 @@ func _run() -> void:
 		return
 	if str(menu_q.call("get_subtitle_text")) != "系統就緒":
 		printerr("[smoke] zh subtitle expected 系統就緒 got=", menu_q.call("get_subtitle_text"))
+		quit(1)
+		return
+	# Phaser zh menu.cancel stays 取消 (not stay-connected flavor).
+	menu_q.call("open_quit_confirm_for_test")
+	await process_frame
+	if str(menu_q.call("get_quit_cancel_text")) != "取消":
+		printerr("[smoke] zh quit cancel expected 取消 got=", menu_q.call("get_quit_cancel_text"))
 		quit(1)
 		return
 	lang_mm.call("set_language", "ja")
