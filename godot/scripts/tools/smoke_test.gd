@@ -2714,7 +2714,32 @@ func _run() -> void:
 		printerr("[smoke] controls panel did not open")
 		quit(1)
 		return
-	print("[smoke] controls/fullscreen/gamepad OK")
+	# Phaser ControlsMenu chrome: CONTROLS CONFIGURATION + KEYBOARD/GAMEPAD + CLOSE.
+	var lang_ctrl: Node = get_root().get_node("LanguageManager")
+	lang_ctrl.call("set_language", "en")
+	menu.call("_refresh_controls_labels")
+	await process_frame
+	if str(menu.call("get_controls_title_text")) != "CONTROLS CONFIGURATION":
+		printerr("[smoke] controls title expected CONTROLS CONFIGURATION got=", menu.call("get_controls_title_text"))
+		quit(1)
+		return
+	if str(menu.call("get_controls_keyboard_header")) != "KEYBOARD":
+		printerr("[smoke] controls KEYBOARD header bad got=", menu.call("get_controls_keyboard_header"))
+		quit(1)
+		return
+	if str(menu.call("get_controls_gamepad_header")) != "GAMEPAD":
+		printerr("[smoke] controls GAMEPAD header bad got=", menu.call("get_controls_gamepad_header"))
+		quit(1)
+		return
+	if str(menu.call("get_controls_close_text")) != "CLOSE":
+		printerr("[smoke] controls CLOSE expected CLOSE got=", menu.call("get_controls_close_text"))
+		quit(1)
+		return
+	if str(menu.call("get_controls_note_text")).find("gamepad") < 0 and str(menu.call("get_controls_note_text")).find("Controller") < 0:
+		printerr("[smoke] controls note missing gamepad line got=", menu.call("get_controls_note_text"))
+		quit(1)
+		return
+	print("[smoke] controls/fullscreen/gamepad OK title=", menu.call("get_controls_title_text"))
 
 	# Focus-loss auto-pause + main-menu quit confirm + matrix-rain starfield.
 	var err_misc := change_scene_to_file("res://scenes/game.tscn")

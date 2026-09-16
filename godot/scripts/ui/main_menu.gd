@@ -538,32 +538,98 @@ func _build_display_and_controls() -> void:
 	_controls_panel.name = "ControlsPanel"
 	_controls_panel.visible = false
 	_controls_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_controls_panel.offset_left = -340.0
-	_controls_panel.offset_right = 340.0
-	_controls_panel.offset_top = -240.0
-	_controls_panel.offset_bottom = 240.0
+	_controls_panel.offset_left = -380.0
+	_controls_panel.offset_right = 380.0
+	_controls_panel.offset_top = -280.0
+	_controls_panel.offset_bottom = 280.0
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.08, 0.09, 0.12, 0.97)
+	shell.border_color = Color(0.15, 0.85, 0.95)
+	shell.set_border_width_all(2)
+	shell.set_corner_radius_all(10)
+	shell.content_margin_left = 18
+	shell.content_margin_right = 18
+	shell.content_margin_top = 14
+	shell.content_margin_bottom = 14
+	shell.shadow_color = Color(0.1, 0.7, 0.85, 0.25)
+	shell.shadow_size = 18
+	_controls_panel.add_theme_stylebox_override("panel", shell)
 	add_child(_controls_panel)
+
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 8)
+	cv.name = "VBox"
+	cv.add_theme_constant_override("separation", 12)
 	_controls_panel.add_child(cv)
+
 	var title_l := Label.new()
 	title_l.name = "Title"
 	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_l.add_theme_font_size_override("font_size", 22)
-	title_l.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0))
+	title_l.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
 	title_l.text = LanguageManager.t("controls.title")
 	cv.add_child(title_l)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(640, 320)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cv.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.name = "List"
-	list.add_theme_constant_override("separation", 6)
-	scroll.add_child(list)
+
+	var cols := HBoxContainer.new()
+	cols.name = "Columns"
+	cols.add_theme_constant_override("separation", 28)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cv.add_child(cols)
+
+	var kb_col := VBoxContainer.new()
+	kb_col.name = "KeyboardCol"
+	kb_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kb_col.add_theme_constant_override("separation", 8)
+	cols.add_child(kb_col)
+	var kb_hdr := Label.new()
+	kb_hdr.name = "KeyboardHeader"
+	kb_hdr.add_theme_font_size_override("font_size", 16)
+	kb_hdr.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	kb_col.add_child(kb_hdr)
+	var kb_list := VBoxContainer.new()
+	kb_list.name = "List"
+	kb_list.add_theme_constant_override("separation", 8)
+	kb_col.add_child(kb_list)
+
+	var pad_col := VBoxContainer.new()
+	pad_col.name = "GamepadCol"
+	pad_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad_col.add_theme_constant_override("separation", 8)
+	cols.add_child(pad_col)
+	var pad_hdr := Label.new()
+	pad_hdr.name = "GamepadHeader"
+	pad_hdr.add_theme_font_size_override("font_size", 16)
+	pad_hdr.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	pad_col.add_child(pad_hdr)
+	var pad_list := VBoxContainer.new()
+	pad_list.name = "List"
+	pad_list.add_theme_constant_override("separation", 8)
+	pad_col.add_child(pad_list)
+
+	var note := Label.new()
+	note.name = "Note"
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", Color(0.5, 0.55, 0.6))
+	cv.add_child(note)
+
 	var close := Button.new()
 	close.name = "CloseBtn"
-	close.text = LanguageManager.t("menu.back")
+	close.custom_minimum_size = Vector2(180, 40)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var close_st := StyleBoxFlat.new()
+	close_st.bg_color = Color(0.05, 0.55, 0.65)
+	close_st.border_color = Color(0.25, 0.9, 1.0)
+	close_st.set_border_width_all(1)
+	close_st.set_corner_radius_all(6)
+	close_st.content_margin_left = 20
+	close_st.content_margin_right = 20
+	close_st.content_margin_top = 8
+	close_st.content_margin_bottom = 8
+	close_st.shadow_color = Color(0.1, 0.7, 0.85, 0.35)
+	close_st.shadow_size = 10
+	close.add_theme_stylebox_override("normal", close_st)
+	close.add_theme_color_override("font_color", Color(1, 1, 1))
 	close.pressed.connect(func():
 		SfxManager.play_ui_click()
 		_controls_panel.visible = false
@@ -724,64 +790,119 @@ func is_controls_open() -> bool:
 	return _controls_panel != null and _controls_panel.visible
 
 
+func get_controls_title_text() -> String:
+	if _controls_panel == null:
+		return ""
+	var title_l := _controls_panel.find_child("Title", true, false) as Label
+	return title_l.text if title_l else ""
+
+
+func get_controls_keyboard_header() -> String:
+	if _controls_panel == null:
+		return ""
+	var hdr := _controls_panel.find_child("KeyboardHeader", true, false) as Label
+	return hdr.text if hdr else ""
+
+
+func get_controls_gamepad_header() -> String:
+	if _controls_panel == null:
+		return ""
+	var hdr := _controls_panel.find_child("GamepadHeader", true, false) as Label
+	return hdr.text if hdr else ""
+
+
+func get_controls_close_text() -> String:
+	if _controls_panel == null:
+		return ""
+	var close := _controls_panel.find_child("CloseBtn", true, false) as Button
+	return close.text if close else ""
+
+
+func get_controls_note_text() -> String:
+	if _controls_panel == null:
+		return ""
+	var note := _controls_panel.find_child("Note", true, false) as Label
+	return note.text if note else ""
+
+
 func is_fullscreen_button_present() -> bool:
 	return _fullscreen_btn != null
 
 
+func _make_control_row(action: String, input: String, highlight: bool = false) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	var action_l := Label.new()
+	action_l.text = action
+	action_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_l.add_theme_font_size_override("font_size", 12)
+	action_l.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
+	h.add_child(action_l)
+	var input_l := Label.new()
+	input_l.text = input
+	input_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	input_l.add_theme_font_size_override("font_size", 12)
+	if highlight:
+		input_l.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0))
+	else:
+		input_l.add_theme_color_override("font_color", Color(0.75, 0.78, 0.82))
+	h.add_child(input_l)
+	return h
+
+
 func _refresh_controls_labels() -> void:
+	## Phaser ControlsMenu: KEYBOARD / GAMEPAD columns + CLOSE footer.
 	if _controls_panel == null:
 		return
-	var title_l := _controls_panel.get_node_or_null("VBox/Title") as Label
-	# Structure: Panel > VBox (first child)
 	var cv := _controls_panel.get_child(0) as VBoxContainer
 	if cv == null:
 		return
-	(cv.get_child(0) as Label).text = LanguageManager.t("controls.title")
-	(cv.get_child(2) as Button).text = LanguageManager.t("menu.back")
-	var scroll := cv.get_child(1) as ScrollContainer
-	var list := scroll.get_child(0) as VBoxContainer
-	for c in list.get_children():
-		c.queue_free()
-	var rows := [
-		["controls.move_up", "W / ↑", "LEFT STICK / DPAD"],
-		["controls.move_down", "S / ↓", "LEFT STICK / DPAD"],
-		["controls.move_left", "A / ←", "LEFT STICK / DPAD"],
-		["controls.move_right", "D / →", "LEFT STICK / DPAD"],
-		["controls.plasma", "J", "X"],
-		["controls.flash", "K", "Y"],
-		["controls.freeze", "L", "SELECT / BACK"],
-		["controls.buster", "I", "R3"],
-		["controls.gear", "[ ] / WHEEL", "L1 / R1"],
-		["controls.pause", "ESC", "START / B"],
-		["controls.confirm", "ENTER / SPACE", "A / CROSS"],
-	]
-	for row in rows:
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 8)
-		var action := Label.new()
-		action.text = LanguageManager.t(str(row[0]))
-		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action.add_theme_color_override("font_color", Color(0.7, 0.8, 0.9))
-		h.add_child(action)
-		var kb := Label.new()
-		kb.text = str(row[1])
-		kb.custom_minimum_size = Vector2(150, 0)
-		kb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		kb.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0))
-		h.add_child(kb)
-		var pad := Label.new()
-		pad.text = str(row[2])
-		pad.custom_minimum_size = Vector2(160, 0)
-		pad.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		pad.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
-		h.add_child(pad)
-		list.add_child(h)
-	var note := Label.new()
-	note.text = LanguageManager.t("controls.note")
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_color_override("font_color", Color(0.5, 0.55, 0.6))
-	note.add_theme_font_size_override("font_size", 12)
-	list.add_child(note)
+	var title_l := cv.get_node_or_null("Title") as Label
+	if title_l:
+		title_l.text = LanguageManager.t("controls.title")
+	var kb_hdr := cv.find_child("KeyboardHeader", true, false) as Label
+	if kb_hdr:
+		kb_hdr.text = LanguageManager.t("controls.keyboard")
+	var pad_hdr := cv.find_child("GamepadHeader", true, false) as Label
+	if pad_hdr:
+		pad_hdr.text = LanguageManager.t("controls.gamepad")
+	var note := cv.get_node_or_null("Note") as Label
+	if note:
+		note.text = LanguageManager.t("controls.note")
+	var close := cv.get_node_or_null("CloseBtn") as Button
+	if close:
+		close.text = LanguageManager.t("controls.close")
+
+	var kb_list := cv.find_child("KeyboardCol", true, false)
+	if kb_list:
+		kb_list = kb_list.get_node_or_null("List")
+	var pad_list := cv.find_child("GamepadCol", true, false)
+	if pad_list:
+		pad_list = pad_list.get_node_or_null("List")
+	if kb_list:
+		for c in (kb_list as Node).get_children():
+			c.queue_free()
+		var kb_rows := [
+			[LanguageManager.t("controls.move_up"), "W / UP ARROW", false],
+			[LanguageManager.t("controls.move_down"), "S / DOWN ARROW", false],
+			[LanguageManager.t("controls.move_left"), "A / LEFT ARROW", false],
+			[LanguageManager.t("controls.move_right"), "D / RIGHT ARROW", false],
+			[LanguageManager.t("controls.confirm"), "J / ENTER / SPACE", true],
+			[LanguageManager.t("controls.cancel_back"), "K / ESC", false],
+		]
+		for row in kb_rows:
+			(kb_list as Node).add_child(_make_control_row(str(row[0]), str(row[1]), bool(row[2])))
+	if pad_list:
+		for c in (pad_list as Node).get_children():
+			c.queue_free()
+		var pad_rows := [
+			[LanguageManager.t("controls.move"), "LEFT STICK", false],
+			[LanguageManager.t("controls.precise_move"), "D-PAD", false],
+			[LanguageManager.t("controls.confirm"), "A / CROSS", true],
+			[LanguageManager.t("controls.cancel"), "B / CIRCLE", false],
+		]
+		for row in pad_rows:
+			(pad_list as Node).add_child(_make_control_row(str(row[0]), str(row[1]), bool(row[2])))
 
 
 func _on_reset_pressed() -> void:
