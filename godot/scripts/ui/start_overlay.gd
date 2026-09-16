@@ -170,13 +170,19 @@ func _add_corner(host: Control, cname: String, left: bool, top: bool) -> void:
 	corner_host.add_child(v)
 
 
-func _make_magenta_bar(bname: String) -> ColorRect:
+func _make_magenta_bar(bname: String) -> Control:
+	## Thin magenta dash flanking the press-any hint (Phaser w-12 h-[2px]).
+	var wrap := Control.new()
+	wrap.name = bname
+	wrap.custom_minimum_size = Vector2(48, 2)
+	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bar := ColorRect.new()
-	bar.name = bname
-	bar.custom_minimum_size = Vector2(48, 2)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bar.color = Color(1.0, 0.15, 1.0)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return bar
+	wrap.add_child(bar)
+	return wrap
 
 
 func is_active() -> bool:
