@@ -30,6 +30,9 @@ var _heat_value: Label
 var _heat_status: Label
 var _segments_box: HBoxContainer
 var _segment_fills: Array[ColorRect] = []
+var _segment_slots: Array[Control] = []
+var _segment_frames: Array[PanelContainer] = []
+const HEAT_SEGMENT_SKEW_DEG := -12.0
 var _gear_box: HBoxContainer
 var _gear_bars: Array[ColorRect] = []
 var _gear_shell: PanelContainer
@@ -117,7 +120,7 @@ func set_heat(heat: float, max_heat: float) -> void:
 	_target_heat = clampf(heat, 0.0, _max_heat) if _max_heat > 0.0 else 0.0
 	if _max_heat <= 0.0 or heat <= 0.01:
 		_displayed_heat = 0.0
-		_apply_segments()
+	_apply_segments()
 	_apply_heat_lock_ui()
 	if _max_heat <= 0.0:
 		return
@@ -418,34 +421,91 @@ func _apply_segments() -> void:
 		rect.anchor_right = fill
 		rect.visible = fill > 0.001
 		rect.color = SEG_COLORS[mini(i, SEG_COLORS.size() - 1)]
+		if fill > 0.9:
+			rect.modulate = Color(1.05, 1.05, 1.05, 1.0)
+		else:
+			rect.modulate = Color.WHITE
+
+
+func get_heat_segment_rotation_deg(index: int) -> float:
+	if index < 0 or index >= _segment_slots.size():
+		return 0.0
+	var skewed := _segment_slots[index].get_node_or_null("Skewed") as Control
+	return skewed.rotation_degrees if skewed else 0.0
+
+
+func get_heat_segment_border_color(index: int) -> Color:
+	if index < 0 or index >= _segment_frames.size():
+		return Color.BLACK
+	var st := _segment_frames[index].get_theme_stylebox("panel")
+	if st is StyleBoxFlat:
+		return (st as StyleBoxFlat).border_color
+	return Color.BLACK
 
 
 func _ensure_segments(count: int) -> void:
 	while _segment_fills.size() < count:
 		var slot := Control.new()
 		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slot.custom_minimum_size = Vector2(8, 22)
+		slot.custom_minimum_size = Vector2(12, 28)
 		slot.clip_contents = true
-		var bg := ColorRect.new()
-		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		bg.color = Color(0.08, 0.09, 0.12, 0.85)
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(bg)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var skewed := Control.new()
+		skewed.name = "Skewed"
+		skewed.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		skewed.rotation_degrees = HEAT_SEGMENT_SKEW_DEG
+		skewed.pivot_offset = Vector2(6, 14)
+		skewed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(skewed)
+
+		var frame := PanelContainer.new()
+		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var frame_st := StyleBoxFlat.new()
+		frame_st.bg_color = Color(0.06, 0.07, 0.09, 0.85)
+		frame_st.border_color = Color(0.35, 0.38, 0.42, 0.55)
+		frame_st.set_border_width_all(1)
+		frame_st.set_corner_radius_all(2)
+		frame.add_theme_stylebox_override("panel", frame_st)
+		skewed.add_child(frame)
+
+		var inner := Control.new()
+		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		inner.offset_left = 1.0
+		inner.offset_top = 1.0
+		inner.offset_right = -1.0
+		inner.offset_bottom = -1.0
+		inner.clip_contents = true
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(inner)
+
 		var fill := ColorRect.new()
 		fill.anchor_left = 0.0
 		fill.anchor_top = 0.0
 		fill.anchor_right = 0.0
 		fill.anchor_bottom = 1.0
-		fill.offset_left = 1.0
-		fill.offset_top = 1.0
-		fill.offset_right = -1.0
-		fill.offset_bottom = -1.0
+		fill.offset_left = 0.0
+		fill.offset_top = 0.0
+		fill.offset_right = 0.0
+		fill.offset_bottom = 0.0
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(fill)
+		inner.add_child(fill)
+
+		var gloss := ColorRect.new()
+		gloss.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		gloss.offset_bottom = -10.0
+		gloss.color = Color(1.0, 1.0, 1.0, 0.1)
+		gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(gloss)
+
 		_segments_box.add_child(slot)
 		_segment_fills.append(fill)
+		_segment_slots.append(slot)
+		_segment_frames.append(frame)
 	for i in range(_segment_fills.size()):
-		_segment_fills[i].get_parent().visible = i < count
+		var slot := _segment_slots[i]
+		slot.visible = i < count
 
 
 func _build() -> void:
@@ -538,8 +598,8 @@ func _build() -> void:
 	heat_row.add_child(_heat_value)
 
 	_segments_box = HBoxContainer.new()
-	_segments_box.add_theme_constant_override("separation", 3)
-	_segments_box.custom_minimum_size = Vector2(0, 22)
+	_segments_box.add_theme_constant_override("separation", 4)
+	_segments_box.custom_minimum_size = Vector2(0, 28)
 	_segments_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(_segments_box)
 

@@ -1014,7 +1014,17 @@ func _run() -> void:
 		printerr("[smoke] combat hud segments missing")
 		quit(1)
 		return
-	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size())
+	var seg_rot: float = float(ch.call("get_heat_segment_rotation_deg", 0))
+	if absf(seg_rot - (-12.0)) > 0.5:
+		printerr("[smoke] heat segment skew expect -12 got=", seg_rot)
+		quit(1)
+		return
+	var seg_border: Color = ch.call("get_heat_segment_border_color", 0)
+	if seg_border.a < 0.4:
+		printerr("[smoke] heat segment border missing got=", seg_border)
+		quit(1)
+		return
+	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size(), " skew=", seg_rot)
 	# HUD chrome: SURVIVAL TIME + >>> SYSTEM OVERLOAD <<< / >>> MAXIMUM OVERDRIVE <<<
 	# Keep root paused so live heat sync does not overwrite the staged values.
 	var lang_hud: Node = get_root().get_node("LanguageManager")
