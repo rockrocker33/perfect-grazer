@@ -2953,6 +2953,43 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] achievements menu chrome OK badge=", menu_q.call("get_first_unlocked_badge_text"))
+	# Phaser AchievementToast chrome: yellow left border + UNLOCKED + trophy + title.
+	var toast := AchievementToast.new()
+	toast.name = "SmokeAchievementToast"
+	get_root().add_child(toast)
+	await process_frame
+	lang_mm.call("set_language", "en")
+	toast.call("show_for_test", "ACH_FIRST_DEATH")
+	for _ti in 12:
+		await process_frame
+	if not bool(toast.call("is_toast_visible")):
+		printerr("[smoke] achievement toast not visible")
+		quit(1)
+		return
+	if str(toast.call("get_badge_text")) != "UNLOCKED":
+		printerr("[smoke] toast badge expected UNLOCKED got=", toast.call("get_badge_text"))
+		quit(1)
+		return
+	if str(toast.call("get_title_text")) != "Bon voyage!":
+		printerr("[smoke] toast title expected Bon voyage! got=", toast.call("get_title_text"))
+		quit(1)
+		return
+	var toast_border: Color = toast.call("get_border_color")
+	if toast_border.r < 0.7 or toast_border.g < 0.55 or toast_border.b > 0.25:
+		printerr("[smoke] toast shell should be yellow border got=", toast_border)
+		quit(1)
+		return
+	if int(toast.call("get_left_border_width")) < 3:
+		printerr("[smoke] toast left border too thin got=", toast.call("get_left_border_width"))
+		quit(1)
+		return
+	if not bool(toast.call("has_trophy_icon")):
+		printerr("[smoke] toast trophy icon missing")
+		quit(1)
+		return
+	print("[smoke] achievement toast chrome OK title=", toast.call("get_title_text"))
+	toast.queue_free()
+	await process_frame
 	# Phaser SettingsMenu: SYSTEM SETTINGS title + DISPLAY/AUDIO CONFIG sections.
 	menu_q.call("open_settings_for_test")
 	await process_frame

@@ -67,6 +67,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map DATA panel + CLOSE LINK + NEURAL NETWORK title (Phaser StarMap chrome)
 - [x] Controls CONFIGURATION chrome (KEYBOARD/GAMEPAD columns + CLOSE)
 - [x] Pause yellow shell + gradient PAUSED title (Phaser PauseMenu)
+- [x] Achievement toast yellow left-border chrome (Phaser AchievementToast)
 
 ## Todo — high impact
 
