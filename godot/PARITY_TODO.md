@@ -68,6 +68,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Boss clear-bar border chrome (yellow→orange→red + denser vinyl grooves)
 - [x] Heat gauge skewed segments + gray border/gloss (Phaser GameHUD heat bar)
 - [x] Heat header red/white glow + Ice & Fire on status row (Phaser right HUD)
+- [x] Heat segment horizontal gradients + last-bar pulse (Phaser GameHUD fills)
+- [x] EQ bars spacing 4px + dark track (Phaser MainScene renderEQBars)
 - [x] Forge chrome: [ RETURN ] / INITIATE GENERATION SEQUENCE / SYNTHESIZING / OUTPUT FORMAT
 - [x] Forge cyan glow panel + gradient PROCEDURAL AUDIO FORGE title (Phaser GenerateMusicMenu)
 - [x] Star-map DATA panel + CLOSE LINK + NEURAL NETWORK title (Phaser StarMap chrome)

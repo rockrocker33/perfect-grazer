@@ -521,7 +521,11 @@ func _run() -> void:
 	root.call("_on_boss_damaged", 50.0, &"GRAZE")
 	await process_frame
 	var sc: int = int(hit_fx.call("get_active_count"))
-	print("[smoke] eq pulsed; hit sparks=", sc)
+	if absf(float(eq.call("get_band_gap")) - 4.0) > 0.1:
+		printerr("[smoke] EQ band gap expect 4 got=", eq.call("get_band_gap"))
+		quit(1)
+		return
+	print("[smoke] eq pulsed; hit sparks=", sc, " gap=", eq.call("get_band_gap"))
 	if sc <= 0:
 		printerr("[smoke] hit sparks did not spawn")
 		quit(1)
@@ -1044,7 +1048,20 @@ func _run() -> void:
 		printerr("[smoke] heat segment border missing got=", seg_border)
 		quit(1)
 		return
-	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size(), " skew=", seg_rot)
+	ch.call("set_heat", 650.0, 1000.0)
+	ch.set("_displayed_heat", 650.0)
+	ch.call("_apply_segments")
+	await process_frame
+	if not bool(ch.call("uses_heat_segment_gradient", 0)):
+		printerr("[smoke] heat segment 0 should use gradient fill")
+		quit(1)
+		return
+	var seg0_cols: PackedColorArray = ch.call("get_heat_segment_fill_colors", 0)
+	if seg0_cols.size() < 2 or seg0_cols[0].g < 0.7:
+		printerr("[smoke] heat segment 0 gradient should start yellow got=", seg0_cols)
+		quit(1)
+		return
+	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size(), " skew=", seg_rot, " grad0=", seg0_cols[0])
 	# HUD chrome: SURVIVAL TIME + >>> SYSTEM OVERLOAD <<< / >>> MAXIMUM OVERDRIVE <<<
 	# Keep root paused so live heat sync does not overwrite the staged values.
 	var lang_hud: Node = get_root().get_node("LanguageManager")

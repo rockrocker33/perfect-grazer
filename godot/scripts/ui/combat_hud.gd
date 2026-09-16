@@ -2,6 +2,33 @@ class_name CombatHud
 extends CanvasLayer
 ## Phaser-style combat HUD: survival timer, segmented heat, gear + skill CDs.
 
+const HeatSegmentFillScript := preload("res://scripts/ui/heat_segment_fill.gd")
+
+## Phaser GameHUD per-segment from→to gradient stops (Yellow → Orange → Red → Purple).
+static func _seg_gradient(i: int) -> PackedColorArray:
+	match i:
+		0:
+			return PackedColorArray([Color(0.99, 0.93, 0.35), Color(0.98, 0.88, 0.22)])
+		1:
+			return PackedColorArray([Color(0.98, 0.88, 0.22), Color(0.99, 0.72, 0.35)])
+		2:
+			return PackedColorArray([Color(0.99, 0.72, 0.35), Color(0.98, 0.55, 0.15)])
+		3:
+			return PackedColorArray([Color(0.98, 0.55, 0.15), Color(0.97, 0.4, 0.3)])
+		4:
+			return PackedColorArray([Color(0.97, 0.4, 0.3), Color(0.94, 0.25, 0.25)])
+		5:
+			return PackedColorArray([Color(0.94, 0.25, 0.25), Color(0.88, 0.15, 0.2)])
+		6:
+			return PackedColorArray([Color(0.88, 0.15, 0.2), Color(0.75, 0.1, 0.2)])
+		7:
+			return PackedColorArray([Color(0.75, 0.1, 0.2), Color(0.55, 0.08, 0.25)])
+		8:
+			return PackedColorArray([Color(0.55, 0.08, 0.25), Color(0.5, 0.15, 0.55)])
+		_:
+			return PackedColorArray([Color(0.58, 0.25, 0.75), Color(0.25, 0.05, 0.35)])
+
+
 const SEG_COLORS: Array[Color] = [
 	Color(1.0, 0.95, 0.35),
 	Color(1.0, 0.75, 0.25),
@@ -32,10 +59,11 @@ var _status_row: HBoxContainer
 var _heat_status_pulse := false
 var _ice_status_pulse := false
 var _segments_box: HBoxContainer
-var _segment_fills: Array[ColorRect] = []
+var _segment_fills: Array = [] # HeatSegmentFillScript instances
 var _segment_slots: Array[Control] = []
 var _segment_frames: Array[PanelContainer] = []
 const HEAT_SEGMENT_SKEW_DEG := -12.0
+var _heat_pulse_t := 0.0
 var _gear_box: HBoxContainer
 var _gear_bars: Array[ColorRect] = []
 var _gear_shell: PanelContainer
@@ -67,6 +95,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_heat_pulse_t += delta
 	_animate_heat(delta)
 	_animate_skill_ready_pulse(delta)
 	_animate_status_pulse()
@@ -457,14 +486,34 @@ func _apply_segments() -> void:
 		var start := float(i) * 100.0
 		var raw := (_displayed_heat - start) / 100.0
 		var fill := clampf(raw, 0.0, 1.0)
-		var rect := _segment_fills[i]
-		rect.anchor_right = fill
-		rect.visible = fill > 0.001
-		rect.color = SEG_COLORS[mini(i, SEG_COLORS.size() - 1)]
-		if fill > 0.9:
-			rect.modulate = Color(1.05, 1.05, 1.05, 1.0)
-		else:
-			rect.modulate = Color.WHITE
+		var pair: PackedColorArray = _seg_gradient(i)
+		var from_c: Color = pair[0]
+		var to_c: Color = pair[1]
+		## Last segment pulses like Phaser purple animate-pulse when near full.
+		if i >= 9 and fill > 0.01:
+			var pulse := 0.85 + 0.15 * absf(sin(_heat_pulse_t * 4.0))
+			from_c = from_c * pulse
+			to_c = to_c * pulse
+			from_c.a = 1.0
+			to_c.a = 1.0
+		var fill_node = _segment_fills[i]
+		fill_node.visible = fill > 0.001
+		if fill_node.has_method("set_fill"):
+			fill_node.call("set_fill", fill, from_c, to_c, fill > 0.9)
+
+
+func get_heat_segment_fill_colors(index: int) -> PackedColorArray:
+	if index < 0 or index >= _segment_fills.size():
+		return PackedColorArray()
+	var fill_node = _segment_fills[index]
+	return PackedColorArray([fill_node.color_from, fill_node.color_to])
+
+
+func uses_heat_segment_gradient(index: int) -> bool:
+	if index < 0 or index >= _segment_fills.size():
+		return false
+	var fill_node = _segment_fills[index]
+	return fill_node.has_method("set_fill") and not fill_node.color_from.is_equal_approx(fill_node.color_to)
 
 
 func get_heat_segment_rotation_deg(index: int) -> float:
@@ -520,24 +569,10 @@ func _ensure_segments(count: int) -> void:
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(inner)
 
-		var fill := ColorRect.new()
-		fill.anchor_left = 0.0
-		fill.anchor_top = 0.0
-		fill.anchor_right = 0.0
-		fill.anchor_bottom = 1.0
-		fill.offset_left = 0.0
-		fill.offset_top = 0.0
-		fill.offset_right = 0.0
-		fill.offset_bottom = 0.0
+		var fill = HeatSegmentFillScript.new()
+		fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(fill)
-
-		var gloss := ColorRect.new()
-		gloss.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		gloss.offset_bottom = -10.0
-		gloss.color = Color(1.0, 1.0, 1.0, 0.1)
-		gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(gloss)
 
 		_segments_box.add_child(slot)
 		_segment_fills.append(fill)

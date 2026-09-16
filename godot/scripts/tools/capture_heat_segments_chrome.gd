@@ -39,6 +39,8 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/heat_segments_chrome.png")
 	print(
 		"[capture] heat segments OK skew=", hud.call("get_heat_segment_rotation_deg", 0),
-		" border=", hud.call("get_heat_segment_border_color", 0)
+		" border=", hud.call("get_heat_segment_border_color", 0),
+		" grad=", hud.call("uses_heat_segment_gradient", 0),
+		" cols=", hud.call("get_heat_segment_fill_colors", 0)
 	)
 	quit(0)

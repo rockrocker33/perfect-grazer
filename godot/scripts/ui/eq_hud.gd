@@ -47,7 +47,7 @@ func _draw() -> void:
 	if s.x < 8.0 or s.y < 8.0:
 		return
 	var bar_w := 10.0
-	var gap := 6.0
+	var gap := 4.0
 	var max_h := 60.0
 	var start_x := s.x - 40.0 - (bar_w + gap) * 4.0
 	var base_y := s.y - 40.0
@@ -55,5 +55,19 @@ func _draw() -> void:
 		var h := maxf(2.0, _current[i] * max_h)
 		var x := start_x + float(i) * (bar_w + gap)
 		var y := base_y - h
-		draw_rect(Rect2(x, y, bar_w, h), Color(0.0, 1.0, 0.53, 0.85))
+		# Dark track behind bar (subtle chrome).
+		draw_rect(Rect2(x, base_y - max_h, bar_w, max_h), Color(0.05, 0.08, 0.07, 0.35))
+		draw_rect(Rect2(x, y, bar_w, h), Color(0.0, 1.0, 0.53, 0.8))
 		draw_rect(Rect2(x, y - 2.0, bar_w, 2.0), Color(1, 1, 1, 1))
+
+
+func get_band_gap() -> float:
+	return 4.0
+
+
+func get_band_width() -> float:
+	return 10.0
+
+
+func get_current_heights() -> PackedFloat32Array:
+	return _current.duplicate()
