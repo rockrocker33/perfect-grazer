@@ -919,6 +919,10 @@ func _run() -> void:
 		printerr("[smoke] start title expected SYSTEM READY got=", start2.call("get_title_text"))
 		quit(1)
 		return
+	if int(start2.call("get_title_font_size")) != 72:
+		printerr("[smoke] start title font expect 72 got=", start2.call("get_title_font_size"))
+		quit(1)
+		return
 	if str(start2.call("get_target_label_text")) != "TARGET SCORE:":
 		printerr("[smoke] start target label bad got=", start2.call("get_target_label_text"))
 		quit(1)
@@ -944,7 +948,7 @@ func _run() -> void:
 		printerr("[smoke] start overlay scanlines missing")
 		quit(1)
 		return
-	print("[smoke] start overlay chrome OK title=", start2.call("get_title_text"), " target=", start2.call("get_target_value_text"))
+	print("[smoke] start overlay chrome OK title=", start2.call("get_title_text"), " title_px=72 target=", start2.call("get_target_value_text"))
 	print("[smoke] start overlay active")
 	start2.emit_signal("started")
 	root.call("_on_run_started")

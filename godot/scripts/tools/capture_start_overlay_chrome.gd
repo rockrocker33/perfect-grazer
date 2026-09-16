@@ -41,6 +41,7 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/start_overlay_chrome.png")
 	print(
 		"[capture] start overlay chrome OK title=", start.call("get_title_text"),
+		" title_px=", start.call("get_title_font_size"),
 		" target=", start.call("get_target_label_text"), " ", start.call("get_target_value_text"),
 		" hint=", start.call("get_hint_text")
 	)
