@@ -2853,13 +2853,23 @@ func _run() -> void:
 		printerr("[smoke] audio header expected AUDIO CONFIG got=", menu_q.call("get_audio_config_text"))
 		quit(1)
 		return
-	if menu_q.get("fullscreen_btn") == null or not bool(menu_q.get("_fullscreen_btn").visible):
+	if menu_q.get("_fullscreen_btn") == null or not bool(menu_q.get("_fullscreen_btn").visible):
 		printerr("[smoke] fullscreen should sit under DISPLAY CONFIG")
 		quit(1)
 		return
 	var vol_master = menu_q.get_node_or_null("SettingsPanel/VBox/VolRow_master")
 	if vol_master == null:
 		printerr("[smoke] volume rows missing under AUDIO CONFIG")
+		quit(1)
+		return
+	# DISPLAY header should precede fullscreen; AUDIO header precede master volume.
+	var vbox_set = menu_q.get_node("SettingsPanel/VBox")
+	var disp_i: int = menu_q.get("_display_header").get_index()
+	var fs_i: int = menu_q.get("_fullscreen_btn").get_index()
+	var aud_i: int = menu_q.get("_audio_header").get_index()
+	var vol_i: int = vol_master.get_index()
+	if not (disp_i < fs_i and aud_i < vol_i and fs_i < aud_i):
+		printerr("[smoke] settings section order bad disp=", disp_i, " fs=", fs_i, " aud=", aud_i, " vol=", vol_i)
 		quit(1)
 		return
 	lang_mm.call("set_language", "zh")
