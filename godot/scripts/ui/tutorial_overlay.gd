@@ -206,7 +206,8 @@ func _build_simple_block() -> void:
 	_simple_block.add_child(_alert_row)
 	_alert_label = Label.new()
 	_alert_label.name = "Alert"
-	_alert_label.add_theme_font_size_override("font_size", 26)
+	## Phaser: text-3xl font-black (graze yellow / star-map cyan titles).
+	_alert_label.add_theme_font_size_override("font_size", 30)
 	_alert_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.2))
 	_alert_row.add_child(_alert_label)
 	var badge := PanelContainer.new()
@@ -224,7 +225,8 @@ func _build_simple_block() -> void:
 	_alert_row.add_child(badge)
 	_tag_badge = Label.new()
 	_tag_badge.name = "Tag"
-	_tag_badge.add_theme_font_size_override("font_size", 11)
+	## Phaser: text-xs.
+	_tag_badge.add_theme_font_size_override("font_size", 12)
 	_tag_badge.add_theme_color_override("font_color", Color(0.95, 0.8, 0.2))
 	badge.add_child(_tag_badge)
 
@@ -441,7 +443,17 @@ func get_title_text() -> String:
 
 
 func get_title_font_size() -> int:
-	return _title.get_theme_font_size("normal_font_size") if _title else 0
+	if _intro_block != null and _intro_block.visible:
+		return _title.get_theme_font_size("normal_font_size") if _title else 0
+	return get_alert_font_size()
+
+
+func get_alert_font_size() -> int:
+	return _alert_label.get_theme_font_size("font_size") if _alert_label else 0
+
+
+func get_tag_font_size() -> int:
+	return _tag_badge.get_theme_font_size("font_size") if _tag_badge else 0
 
 
 func get_cta_text() -> String:

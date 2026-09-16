@@ -38,7 +38,9 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/tutorial_graze_chrome.png")
 	print(
 		"[capture] graze tutorial chrome OK alert=", tut.call("get_alert_text"),
+		" title_px=", tut.call("get_alert_font_size"),
 		" tag=", tut.call("get_tag_text"),
+		" tag_px=", tut.call("get_tag_font_size"),
 		" cta=", tut.call("get_cta_text"),
 		" body=", tut.call("get_rich_body_text")
 	)

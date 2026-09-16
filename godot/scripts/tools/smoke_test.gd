@@ -773,8 +773,16 @@ func _run() -> void:
 		printerr("[smoke] graze alert expected SYSTEM ALERT got=", tut2.call("get_alert_text"))
 		quit(1)
 		return
+	if int(tut2.call("get_alert_font_size")) != 30:
+		printerr("[smoke] graze alert font expect 30 got=", tut2.call("get_alert_font_size"))
+		quit(1)
+		return
 	if str(tut2.call("get_tag_text")) != "NEW MECHANIC":
 		printerr("[smoke] graze tag expected NEW MECHANIC got=", tut2.call("get_tag_text"))
+		quit(1)
+		return
+	if int(tut2.call("get_tag_font_size")) != 12:
+		printerr("[smoke] graze tag font expect 12 got=", tut2.call("get_tag_font_size"))
 		quit(1)
 		return
 	if str(tut2.call("get_cta_text")) != "ACKNOWLEDGE":
@@ -791,7 +799,12 @@ func _run() -> void:
 		printerr("[smoke] graze shell should be yellow got=", graze_border)
 		quit(1)
 		return
-	print("[smoke] graze tutorial chrome OK alert=", tut2.call("get_alert_text"), " tag=", tut2.call("get_tag_text"))
+	print(
+		"[smoke] graze tutorial chrome OK alert=", tut2.call("get_alert_text"),
+		" title_px=", tut2.call("get_alert_font_size"),
+		" tag=", tut2.call("get_tag_text"),
+		" tag_px=", tut2.call("get_tag_font_size")
+	)
 	tut2.call("hide_overlay")
 	tut2.emit_signal("dismissed", &"intro")
 	# Simulate dismiss path used by overlay.
