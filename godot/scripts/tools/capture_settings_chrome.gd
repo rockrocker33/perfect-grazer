@@ -30,6 +30,7 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/settings_chrome.png")
 	print(
 		"[capture] settings chrome OK title=", menu.call("get_settings_title_text"),
+		" title_px=", menu.call("get_settings_title_font_size"),
 		" display=", menu.call("get_display_config_text"),
 		" audio=", menu.call("get_audio_config_text")
 	)

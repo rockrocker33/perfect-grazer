@@ -33,6 +33,7 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/controls_configuration.png")
 	print(
 		"[capture] controls chrome OK title=", menu.call("get_controls_title_text"),
+		" title_px=", menu.call("get_controls_title_font_size"),
 		" kb=", menu.call("get_controls_keyboard_header"),
 		" pad=", menu.call("get_controls_gamepad_header"),
 		" close=", menu.call("get_controls_close_text")
