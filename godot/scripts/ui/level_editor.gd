@@ -545,6 +545,7 @@ func set_pattern_start_for_test(pattern_id: String, start_sec: float) -> void:
 	_rate_spin.value = maxf(0.0, start_sec)
 	_updating_sched_ui = false
 	_on_rate_apply()
+	_refresh_save_gate()
 
 
 func _reload_tracks() -> void:
