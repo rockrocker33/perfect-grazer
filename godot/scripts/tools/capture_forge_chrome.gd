@@ -28,6 +28,8 @@ func _run() -> void:
 	print(
 		"[capture] forge chrome OK return=", forge.call("get_return_text"),
 		" gen=", forge.call("get_generate_text"),
+		" title=", forge.call("get_title_display"),
+		" title_px=", forge.call("get_title_font_size"),
 		" hint=", forge.call("get_hint_text"),
 		" nav=", forge.call("get_nav_text")
 	)

@@ -3639,7 +3639,14 @@ func _run() -> void:
 		printerr("[smoke] forge gradient title missing got=", forge_title)
 		quit(1)
 		return
-	print("[smoke] forge visual chrome OK border=", forge_border, " title=", forge_title)
+	if int(forge_ui.call("get_title_font_size")) != 36:
+		printerr("[smoke] forge title font expect 36 got=", forge_ui.call("get_title_font_size"))
+		quit(1)
+		return
+	print(
+		"[smoke] forge visual chrome OK border=", forge_border,
+		" title=", forge_title, " title_px=", forge_ui.call("get_title_font_size")
+	)
 	forge_ui.call("set_busy_chrome_for_test", true)
 	await process_frame
 	if str(forge_ui.call("get_generate_text")) != "SYNTHESIZING...":

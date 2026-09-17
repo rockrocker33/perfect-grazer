@@ -77,6 +77,7 @@ func _setup_visual_chrome() -> void:
 	_title_rich.fit_content = true
 	_title_rich.scroll_active = false
 	_title_rich.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_rich.add_theme_font_size_override("normal_font_size", 36)
 	_title_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title_i := title.get_index()
 	vbox.add_child(_title_rich)
@@ -134,14 +135,15 @@ func _style_gen_button(disabled: bool) -> void:
 
 
 func _title_bbcode(raw: String) -> String:
+	## Phaser GenerateMusicMenu: text-4xl font-black italic cyan-400 → magenta-500.
 	if raw == "PROCEDURAL AUDIO FORGE":
 		return (
-			"[center][font_size=32][b][i]"
+			"[center][font_size=36][b][i]"
 			+ "[color=#22d3ee]PROCEDURAL[/color]"
-			+ "[color=#e879f9] AUDIO FORGE[/color]"
+			+ "[color=#d946ef] AUDIO FORGE[/color]"
 			+ "[/i][/b][/font_size][/center]"
 		)
-	return "[center][font_size=28][b][color=#22d3ee]%s[/color][/b][/font_size][/center]" % raw
+	return "[center][font_size=32][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size][/center]" % raw
 
 
 func _relocate_return_btn() -> void:
@@ -219,6 +221,10 @@ func get_title_display() -> String:
 	if _title_rich:
 		return _title_rich.get_parsed_text()
 	return title.text if title else ""
+
+
+func get_title_font_size() -> int:
+	return _title_rich.get_theme_font_size("normal_font_size") if _title_rich else 0
 
 
 func get_panel_border_color() -> Color:

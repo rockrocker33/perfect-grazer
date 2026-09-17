@@ -59,6 +59,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map NEURAL NETWORK title cyan-400 @ 36px (Phaser StarMap text-4xl)
 - [x] Music loading ANALYZING AUDIO @ 24px + wait 14px / LOAD 12px (Phaser GameCanvas)
 - [x] Tutorial alert titles text-3xl @ 30px + NEW MECHANIC tag 12px (Phaser GameCanvas / StarMap)
+- [x] Forge PROCEDURAL AUDIO FORGE italic cyan→magenta @ 36px (Phaser GenerateMusicMenu text-4xl)
 - [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
 - [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 - [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)
