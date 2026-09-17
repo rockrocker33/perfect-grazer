@@ -4369,9 +4369,9 @@ func _run() -> void:
 	# Phaser accent menu rows: cyan/fuchsia/gray/red borders + trailing icons.
 	menu_q.call("focus_menu_row_for_test", "start")
 	await process_frame
-	var start_border: Color = menu_q.call("get_menu_row_border_color", "start")
-	if start_border.b < 0.7 or start_border.r > 0.35:
-		printerr("[smoke] start row expect cyan border got=", start_border)
+	var menu_start_border: Color = menu_q.call("get_menu_row_border_color", "start")
+	if menu_start_border.b < 0.7 or menu_start_border.r > 0.35:
+		printerr("[smoke] start row expect cyan border got=", menu_start_border)
 		quit(1)
 		return
 	if str(menu_q.call("get_menu_row_text", "start")).find("▶") < 0:
@@ -4409,7 +4409,7 @@ func _run() -> void:
 		quit(1)
 		return
 	print(
-		"[smoke] main menu accent rows OK start=", start_border,
+		"[smoke] main menu accent rows OK start=", menu_start_border,
 		" design=", design_border, " quit=", quit_row_border
 	)
 	var footer_txt: String = str(menu_q.call("get_version_footer_text"))
