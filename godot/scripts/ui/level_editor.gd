@@ -212,10 +212,10 @@ func _setup_editor_chrome() -> void:
 	shell.border_color = Color(0.18, 0.22, 0.28)
 	shell.set_border_width_all(1)
 	shell.set_corner_radius_all(0)
-	shell.content_margin_left = 0
-	shell.content_margin_right = 0
+	shell.content_margin_left = 18
+	shell.content_margin_right = 18
 	shell.content_margin_top = 0
-	shell.content_margin_bottom = 12
+	shell.content_margin_bottom = 16
 	panel.add_theme_stylebox_override("panel", shell)
 
 	var vbox := $Panel/VBox as VBoxContainer
@@ -595,26 +595,16 @@ func _show_discard_confirm() -> void:
 		true
 	)
 	add_child(dlg)
-	dlg.confirmed.connect(_on_discard_confirmed)
-	dlg.canceled.connect(_on_discard_canceled)
+	dlg.confirmed.connect(func():
+		var idx := _pending_track_idx
+		_pending_track_idx = -1
+		if idx >= 0:
+			_load_track(idx)
+	)
+	dlg.canceled.connect(func():
+		_pending_track_idx = -1
+	)
 	dlg.popup_centered()
-
-
-func _on_discard_confirmed() -> void:
-	var idx := _pending_track_idx
-	_pending_track_idx = -1
-	var dlg := get_node_or_null("DiscardConfirm")
-	if dlg:
-		dlg.queue_free()
-	if idx >= 0:
-		_load_track(idx)
-
-
-func _on_discard_canceled() -> void:
-	_pending_track_idx = -1
-	var dlg := get_node_or_null("DiscardConfirm")
-	if dlg:
-		dlg.queue_free()
 
 
 func _load_track(idx: int) -> void:
