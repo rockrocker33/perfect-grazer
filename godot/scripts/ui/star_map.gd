@@ -47,6 +47,17 @@ var _yellow_count: Label
 var _red_row: HBoxContainer
 var _red_count: Label
 
+## Phaser StarMap isEditing chrome (PLAY / EDITING MODE + design overlays).
+var _is_editing := false
+var _mode_btn: Button
+var _save_json_btn: Button
+var _enable_design_btn: Button
+var _exit_design_btn: Button
+var _save_config_btn: Button
+var _design_banner: Label
+var _map_frame: Panel
+var _last_export_path := ""
+
 
 func _ready() -> void:
 	title.text = LanguageManager.t("starmap.title")
@@ -66,6 +77,7 @@ func _ready() -> void:
 	_tutorial.dismissed.connect(_on_tutorial_dismissed)
 	_build_confirm_modal()
 	_build_data_panel()
+	_build_editing_chrome()
 	_refresh_currency()
 	await _build_nodes()
 	_maybe_show_tutorials()
@@ -221,6 +233,285 @@ func get_close_link_text() -> String:
 
 func is_data_panel_present() -> bool:
 	return _data_panel != null and _data_panel.visible
+
+
+func is_editing() -> bool:
+	return _is_editing
+
+
+func get_mode_toggle_text() -> String:
+	return _mode_btn.text if _mode_btn else ""
+
+
+func get_design_banner_text() -> String:
+	return _design_banner.text if _design_banner else ""
+
+
+func is_design_banner_visible() -> bool:
+	return _design_banner != null and _design_banner.visible
+
+
+func is_enable_design_visible() -> bool:
+	return _enable_design_btn != null and _enable_design_btn.visible
+
+
+func is_exit_design_visible() -> bool:
+	return _exit_design_btn != null and _exit_design_btn.visible
+
+
+func is_save_config_visible() -> bool:
+	return _save_config_btn != null and _save_config_btn.visible
+
+
+func is_save_json_visible() -> bool:
+	return _save_json_btn != null and _save_json_btn.visible
+
+
+func get_map_frame_border_color() -> Color:
+	if _map_frame == null:
+		return Color.BLACK
+	var st := _map_frame.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color.BLACK
+
+
+func get_last_export_path() -> String:
+	return _last_export_path
+
+
+func set_editing_for_test(on: bool) -> void:
+	_set_editing(on)
+
+
+func toggle_editing_for_test() -> void:
+	_set_editing(not _is_editing)
+
+
+func _build_editing_chrome() -> void:
+	## Phaser: PLAY MODE / EDITING MODE header toggle + SAVE JSON + map overlays.
+	_mode_btn = Button.new()
+	_mode_btn.name = "ModeToggle"
+	_mode_btn.focus_mode = Control.FOCUS_NONE
+	_mode_btn.custom_minimum_size = Vector2(148, 36)
+	_mode_btn.pressed.connect(func(): _set_editing(not _is_editing))
+	var top := get_node_or_null("Top") as HBoxContainer
+	if top:
+		top.add_child(_mode_btn)
+	else:
+		add_child(_mode_btn)
+
+	_save_json_btn = Button.new()
+	_save_json_btn.name = "SaveJsonBtn"
+	_save_json_btn.focus_mode = Control.FOCUS_NONE
+	_save_json_btn.text = "SAVE JSON"
+	_save_json_btn.custom_minimum_size = Vector2(120, 36)
+	_save_json_btn.pressed.connect(_export_config_json)
+	var sj := StyleBoxFlat.new()
+	sj.bg_color = Color(0.15, 0.35, 0.85)
+	sj.border_color = Color(0.38, 0.55, 1.0)
+	sj.set_border_width_all(1)
+	sj.set_corner_radius_all(6)
+	sj.content_margin_left = 12
+	sj.content_margin_right = 12
+	sj.content_margin_top = 6
+	sj.content_margin_bottom = 6
+	_save_json_btn.add_theme_stylebox_override("normal", sj)
+	_save_json_btn.add_theme_color_override("font_color", Color.WHITE)
+	if top:
+		top.add_child(_save_json_btn)
+	else:
+		add_child(_save_json_btn)
+
+	_map_frame = Panel.new()
+	_map_frame.name = "MapFrame"
+	_map_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_map_frame.offset_left = map_area.offset_left
+	_map_frame.offset_top = map_area.offset_top
+	_map_frame.offset_right = map_area.offset_right
+	_map_frame.offset_bottom = map_area.offset_bottom
+	add_child(_map_frame)
+
+	_enable_design_btn = Button.new()
+	_enable_design_btn.name = "EnableDesignBtn"
+	_enable_design_btn.focus_mode = Control.FOCUS_NONE
+	_enable_design_btn.text = "ENABLE DESIGN MODE"
+	_enable_design_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_enable_design_btn.offset_left = 56.0
+	_enable_design_btn.offset_top = 96.0
+	_enable_design_btn.offset_right = 240.0
+	_enable_design_btn.offset_bottom = 128.0
+	var en := StyleBoxFlat.new()
+	en.bg_color = Color(0.79, 0.55, 0.05)
+	en.border_color = Color(0.98, 0.8, 0.15)
+	en.set_border_width_all(1)
+	en.set_corner_radius_all(6)
+	en.content_margin_left = 10
+	en.content_margin_right = 10
+	en.content_margin_top = 6
+	en.content_margin_bottom = 6
+	en.shadow_color = Color(0.92, 0.7, 0.05, 0.45)
+	en.shadow_size = 8
+	_enable_design_btn.add_theme_stylebox_override("normal", en)
+	_enable_design_btn.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
+	_enable_design_btn.add_theme_font_size_override("font_size", 12)
+	_enable_design_btn.pressed.connect(func(): _set_editing(true))
+	add_child(_enable_design_btn)
+
+	_design_banner = Label.new()
+	_design_banner.name = "DesignBanner"
+	_design_banner.text = "DESIGN MODE ACTIVE"
+	_design_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_design_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_design_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_design_banner.offset_left = -140.0
+	_design_banner.offset_right = 140.0
+	_design_banner.offset_top = 136.0
+	_design_banner.offset_bottom = 168.0
+	_design_banner.add_theme_font_size_override("font_size", 16)
+	_design_banner.add_theme_color_override("font_color", Color.WHITE)
+	var ban_bg := Panel.new()
+	ban_bg.name = "DesignBannerBg"
+	ban_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ban_bg.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	ban_bg.offset_left = -150.0
+	ban_bg.offset_right = 150.0
+	ban_bg.offset_top = 132.0
+	ban_bg.offset_bottom = 172.0
+	var ban_st := StyleBoxFlat.new()
+	ban_st.bg_color = Color(0.85, 0.1, 0.12, 0.92)
+	ban_st.border_color = Color.WHITE
+	ban_st.set_border_width_all(2)
+	ban_st.set_corner_radius_all(6)
+	ban_bg.add_theme_stylebox_override("panel", ban_st)
+	add_child(ban_bg)
+	add_child(_design_banner)
+	_design_banner.set_meta("bg", ban_bg)
+
+	_exit_design_btn = Button.new()
+	_exit_design_btn.name = "ExitDesignBtn"
+	_exit_design_btn.focus_mode = Control.FOCUS_NONE
+	_exit_design_btn.text = "EXIT DESIGN"
+	_exit_design_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_exit_design_btn.offset_left = -280.0
+	_exit_design_btn.offset_right = -156.0
+	_exit_design_btn.offset_top = 96.0
+	_exit_design_btn.offset_bottom = 128.0
+	var ex := StyleBoxFlat.new()
+	ex.bg_color = Color(0.75, 0.12, 0.16)
+	ex.border_color = Color(0.95, 0.35, 0.4)
+	ex.set_border_width_all(2)
+	ex.set_corner_radius_all(6)
+	ex.content_margin_left = 10
+	ex.content_margin_right = 10
+	ex.content_margin_top = 6
+	ex.content_margin_bottom = 6
+	_exit_design_btn.add_theme_stylebox_override("normal", ex)
+	_exit_design_btn.add_theme_color_override("font_color", Color.WHITE)
+	_exit_design_btn.pressed.connect(func(): _set_editing(false))
+	add_child(_exit_design_btn)
+
+	_save_config_btn = Button.new()
+	_save_config_btn.name = "SaveConfigBtn"
+	_save_config_btn.focus_mode = Control.FOCUS_NONE
+	_save_config_btn.text = "SAVE CONFIG"
+	_save_config_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_save_config_btn.offset_left = -148.0
+	_save_config_btn.offset_right = -56.0
+	_save_config_btn.offset_top = 96.0
+	_save_config_btn.offset_bottom = 128.0
+	var sc := StyleBoxFlat.new()
+	sc.bg_color = Color(0.12, 0.55, 0.28)
+	sc.border_color = Color(0.35, 0.9, 0.5)
+	sc.set_border_width_all(2)
+	sc.set_corner_radius_all(6)
+	sc.content_margin_left = 10
+	sc.content_margin_right = 10
+	sc.content_margin_top = 6
+	sc.content_margin_bottom = 6
+	_save_config_btn.add_theme_stylebox_override("normal", sc)
+	_save_config_btn.add_theme_color_override("font_color", Color.WHITE)
+	_save_config_btn.pressed.connect(_export_config_json)
+	add_child(_save_config_btn)
+
+	_apply_mode_chrome()
+
+
+func _set_editing(on: bool) -> void:
+	if _is_editing == on:
+		_apply_mode_chrome()
+		return
+	_is_editing = on
+	SfxManager.play_ui_click()
+	if _is_editing:
+		_hide_confirm()
+	_apply_mode_chrome()
+	# Rebuild so grid / edge style / unlocked buttons refresh.
+	_preserve_camera = true
+	await _build_nodes()
+
+
+func _apply_mode_chrome() -> void:
+	if _mode_btn:
+		_mode_btn.text = "EDITING MODE" if _is_editing else "PLAY MODE"
+		var st := StyleBoxFlat.new()
+		if _is_editing:
+			st.bg_color = Color(0.79, 0.45, 0.05)
+			st.border_color = Color(0.98, 0.8, 0.15)
+			_mode_btn.add_theme_color_override("font_color", Color.WHITE)
+		else:
+			st.bg_color = Color(0.12, 0.14, 0.18)
+			st.border_color = Color(0.35, 0.38, 0.42)
+			_mode_btn.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(6)
+		st.content_margin_left = 12
+		st.content_margin_right = 12
+		st.content_margin_top = 6
+		st.content_margin_bottom = 6
+		_mode_btn.add_theme_stylebox_override("normal", st)
+	if _save_json_btn:
+		_save_json_btn.visible = _is_editing
+	if _enable_design_btn:
+		_enable_design_btn.visible = not _is_editing
+	if _exit_design_btn:
+		_exit_design_btn.visible = _is_editing
+	if _save_config_btn:
+		_save_config_btn.visible = _is_editing
+	if _design_banner:
+		_design_banner.visible = _is_editing
+		var bg = _design_banner.get_meta("bg", null)
+		if bg is CanvasItem:
+			(bg as CanvasItem).visible = _is_editing
+	if _map_frame:
+		var frame := StyleBoxFlat.new()
+		frame.bg_color = Color(0, 0, 0, 0)
+		frame.set_corner_radius_all(12)
+		frame.set_border_width_all(2)
+		if _is_editing:
+			frame.border_color = Color(0.92, 0.7, 0.08, 0.55)
+		else:
+			frame.border_color = Color(0.05, 0.35, 0.42, 0.85)
+		_map_frame.add_theme_stylebox_override("panel", frame)
+
+
+func _export_config_json() -> void:
+	## Phaser handleSaveConfig / SAVE JSON — write star-map-config.json to user://.
+	SfxManager.play_ui_click()
+	var src := StarMapCatalog.CONFIG_PATH
+	if not FileAccess.file_exists(src):
+		info.text = "EXPORT FAILED"
+		return
+	var raw := FileAccess.get_file_as_string(src)
+	var out_path := "user://star-map-config.json"
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	if f == null:
+		info.text = "EXPORT FAILED"
+		return
+	f.store_string(raw)
+	f.close()
+	_last_export_path = out_path
+	info.text = "SAVED  %s" % out_path
+	SfxManager.play_unlock()
 
 
 func _node_title(n: Dictionary) -> String:
@@ -527,11 +818,20 @@ func _build_nodes() -> void:
 	_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_area.add_child(_world)
 
+	if _is_editing:
+		var grid := _EditGrid.new()
+		grid.name = "EditGrid"
+		grid.position = Vector2(-WORLD_SIZE.x, -WORLD_SIZE.y)
+		grid.size = WORLD_SIZE * 3.0
+		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_world.add_child(grid)
+
 	_edges = _EdgesScript.new()
 	_edges.name = "Edges"
 	_edges.position = Vector2.ZERO
 	_edges.size = WORLD_SIZE
 	_edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edges.set_edit_mode(_is_editing)
 	_world.add_child(_edges)
 
 	var centers: Dictionary = {} # id -> Vector2
@@ -714,7 +1014,8 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
 	_restyle_node_button(btn, id, _selected_node_id == id)
 	_apply_node_modulate(btn, id, _selected_node_id == id)
-	if not met:
+	# Phaser design mode: all nodes remain interactive for linking/drag.
+	if not met and not _is_editing:
 		btn.disabled = true
 
 	var captured: Dictionary = n
@@ -790,6 +1091,10 @@ func _on_node(n: Dictionary) -> void:
 		return
 	var id := str(n.get("id", ""))
 	_set_selected_node(id)
+	if _is_editing:
+		# Phaser design mode: select for link/edit (drag/link land in later slices).
+		info.text = "EDIT  %s" % id
+		return
 	var cur := str(n.get("currency", "blue"))
 	var max_lv := int(n.get("max", 1))
 	var lvl := SaveManager.get_node_level(id)
@@ -871,3 +1176,19 @@ func _on_back() -> void:
 	else:
 		GameState.clear_settlement_return()
 		get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+class _EditGrid extends Control:
+	## Phaser design-mode grid (50px, low opacity).
+
+	func _draw() -> void:
+		var step := 50.0
+		var col := Color(0.27, 0.27, 0.27, 0.35)
+		var x := 0.0
+		while x <= size.x:
+			draw_line(Vector2(x, 0), Vector2(x, size.y), col, 1.0)
+			x += step
+		var y := 0.0
+		while y <= size.y:
+			draw_line(Vector2(0, y), Vector2(size.x, y), col, 1.0)
+			y += step

@@ -2394,6 +2394,80 @@ func _run() -> void:
 		return
 	print("[smoke] star-map yellow focus chrome OK id=Grazer border=", focus_border)
 
+	# Phaser StarMap EDITING MODE chrome (toggle + yellow shell + SAVE).
+	if str(smap2.call("get_mode_toggle_text")) != "PLAY MODE":
+		printerr("[smoke] default mode toggle expect PLAY MODE got=", smap2.call("get_mode_toggle_text"))
+		quit(1)
+		return
+	if not bool(smap2.call("is_enable_design_visible")):
+		printerr("[smoke] ENABLE DESIGN MODE should show in play mode")
+		quit(1)
+		return
+	if bool(smap2.call("is_editing")):
+		printerr("[smoke] star-map should start in play mode")
+		quit(1)
+		return
+	var play_border: Color = smap2.call("get_map_frame_border_color")
+	if play_border.b < 0.3:
+		printerr("[smoke] play map frame expect cyan-ish border got=", play_border)
+		quit(1)
+		return
+	smap2.call("set_editing_for_test", true)
+	for _ed in 12:
+		await process_frame
+	if not bool(smap2.call("is_editing")):
+		printerr("[smoke] editing mode not active")
+		quit(1)
+		return
+	if str(smap2.call("get_mode_toggle_text")) != "EDITING MODE":
+		printerr("[smoke] mode toggle expect EDITING MODE got=", smap2.call("get_mode_toggle_text"))
+		quit(1)
+		return
+	if not bool(smap2.call("is_design_banner_visible")):
+		printerr("[smoke] DESIGN MODE ACTIVE banner missing")
+		quit(1)
+		return
+	if str(smap2.call("get_design_banner_text")) != "DESIGN MODE ACTIVE":
+		printerr("[smoke] banner text bad got=", smap2.call("get_design_banner_text"))
+		quit(1)
+		return
+	if not bool(smap2.call("is_exit_design_visible")) or not bool(smap2.call("is_save_config_visible")):
+		printerr("[smoke] EXIT/SAVE CONFIG should show in editing")
+		quit(1)
+		return
+	if not bool(smap2.call("is_save_json_visible")):
+		printerr("[smoke] SAVE JSON should show in editing")
+		quit(1)
+		return
+	if bool(smap2.call("is_enable_design_visible")):
+		printerr("[smoke] ENABLE DESIGN should hide while editing")
+		quit(1)
+		return
+	var edit_border: Color = smap2.call("get_map_frame_border_color")
+	if edit_border.r < 0.7 or edit_border.g < 0.5 or edit_border.b > 0.35:
+		printerr("[smoke] edit map frame expect yellow border got=", edit_border)
+		quit(1)
+		return
+	smap2.call("_export_config_json")
+	await process_frame
+	var edit_export_path := str(smap2.call("get_last_export_path"))
+	if edit_export_path.find("star-map-config.json") < 0:
+		printerr("[smoke] export path bad got=", edit_export_path)
+		quit(1)
+		return
+	if not FileAccess.file_exists(edit_export_path):
+		printerr("[smoke] exported config missing at ", edit_export_path)
+		quit(1)
+		return
+	smap2.call("set_editing_for_test", false)
+	for _ed2 in 12:
+		await process_frame
+	if bool(smap2.call("is_editing")):
+		printerr("[smoke] editing mode should clear")
+		quit(1)
+		return
+	print("[smoke] star-map EDITING MODE chrome OK border=", edit_border, " export=", edit_export_path)
+
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
 	sm.call("unlock_node", "plasma_duration", 0)
@@ -3724,16 +3798,16 @@ func _run() -> void:
 		printerr("[smoke] editor export button missing")
 		quit(1)
 		return
-	var export_path := str(editor.call("export_for_test"))
-	if export_path.find("level-config-%s.json" % tid) < 0:
-		printerr("[smoke] editor export path bad got=", export_path)
+	var editor_export_path := str(editor.call("export_for_test"))
+	if editor_export_path.find("level-config-%s.json" % tid) < 0:
+		printerr("[smoke] editor export path bad got=", editor_export_path)
 		quit(1)
 		return
-	if not FileAccess.file_exists(export_path):
-		printerr("[smoke] editor export file missing path=", export_path)
+	if not FileAccess.file_exists(editor_export_path):
+		printerr("[smoke] editor export file missing path=", editor_export_path)
 		quit(1)
 		return
-	print("[smoke] level editor chrome OK header=", hdr, " export=", export_path)
+	print("[smoke] level editor chrome OK header=", hdr, " export=", editor_export_path)
 	editor.call("apply_clear_score_for_test", 7777)
 	editor.call("save_for_test")
 	await process_frame
