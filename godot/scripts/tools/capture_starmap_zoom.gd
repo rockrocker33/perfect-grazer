@@ -10,14 +10,12 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts/screenshots")
 	var lang: Node = get_root().get_node("LanguageManager")
 	lang.call("set_language", "en")
-	var sm: Node = get_root().get_node("SaveManager")
-	sm.call("add_currency", "blue", 50)
 	var err := change_scene_to_file("res://scenes/star_map.tscn")
 	if err != OK:
 		printerr("[capture] star map load failed")
 		quit(1)
 		return
-	for _i in 20:
+	for _i in 24:
 		await process_frame
 	var smap := current_scene
 	if smap == null or not smap.has_method("has_zoom_chrome"):
@@ -28,9 +26,8 @@ func _run() -> void:
 		printerr("[capture] zoom chrome missing")
 		quit(1)
 		return
-	# Nudge zoom so chrome is exercised visually.
 	smap.call("zoom_step", 0.2)
-	for _j in 6:
+	for _j in 8:
 		await process_frame
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/starmap_zoom_chrome.png")
