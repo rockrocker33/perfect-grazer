@@ -47,6 +47,9 @@ func _run() -> void:
 	if smap.has_method("zoom_by"):
 		smap.call("zoom_by", 1.4)
 	smap.call("select_node_for_test", focus_id)
+	# Hide tip so level dots under the node stay visible in the shot.
+	if smap.has_method("hide_node_tip_for_test"):
+		smap.call("hide_node_tip_for_test")
 	for _j in 8:
 		await process_frame
 	if not bool(smap.call("has_level_dots", focus_id)):
@@ -60,6 +63,8 @@ func _run() -> void:
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/starmap_level_dots.png")
 	img.save_png("/opt/cursor/artifacts/starmap_level_dots.png")
+	# Also write demo with unique name for walkthrough immutability.
+	img.save_png("/opt/cursor/artifacts/starmap_level_dots_play.png")
 	print(
 		"[capture] level dots OK n=", smap.call("count_level_dot_nodes"),
 		" filled=", smap.call("get_level_dots_filled", focus_id),
