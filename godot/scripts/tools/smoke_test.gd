@@ -2028,6 +2028,34 @@ func _run() -> void:
 		printerr("[smoke] yellow row missing in gains '", gains_txt, "'")
 		quit(1)
 		return
+	# Phaser Triangle/Square/Pentagon currency glyphs on conversion rows.
+	if not bool(sett_g.call("has_conversion_panel")):
+		printerr("[smoke] conversion panel missing")
+		quit(1)
+		return
+	var conv_border: Color = sett_g.call("get_conversion_panel_border_color")
+	if conv_border.b < 0.5:
+		printerr("[smoke] conversion panel expect blue-ish border got=", conv_border)
+		quit(1)
+		return
+	var gains_n: int = int(sett_g.call("count_gains_rows"))
+	if gains_n < 2:
+		printerr("[smoke] expect yellow+blue gains rows got=", gains_n)
+		quit(1)
+		return
+	# Order: yellow then blue (red unlocked=false in fixture).
+	if str(sett_g.call("get_gains_row_glyph", 0)) != "■":
+		printerr("[smoke] yellow gains glyph expect ■ got=", sett_g.call("get_gains_row_glyph", 0))
+		quit(1)
+		return
+	if str(sett_g.call("get_gains_row_glyph", 1)) != "▲":
+		printerr("[smoke] blue gains glyph expect ▲ got=", sett_g.call("get_gains_row_glyph", 1))
+		quit(1)
+		return
+	if gains_txt.find("▲") < 0 or gains_txt.find("■") < 0:
+		printerr("[smoke] gains text missing currency glyphs got=", gains_txt)
+		quit(1)
+		return
 	if not bool(sett_g.call("is_upgrade_sub_visible")):
 		printerr("[smoke] upgrade SPEND RESOURCES subtitle hidden")
 		quit(1)

@@ -32,6 +32,8 @@ var _manual_exit := false
 var _cleared_run := false
 var _splits: Label
 var _gains: Label
+var _gains_box: VBoxContainer
+var _conv_panel: PanelContainer
 var _conv_title: Label
 var _conv_status: Label
 var _upgrade_sub: Label
@@ -184,19 +186,45 @@ func _ready() -> void:
 	_splits.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(_splits)
 
+	# Phaser SCORE CONVERSION panel: blue-950/20 + blue-500/20 border + glyph rows.
+	_conv_panel = PanelContainer.new()
+	_conv_panel.name = "ConversionPanel"
+	var conv_shell := StyleBoxFlat.new()
+	conv_shell.bg_color = Color(0.05, 0.12, 0.28, 0.22) # blue-950/20
+	conv_shell.border_color = Color(0.23, 0.51, 0.96, 0.25) # blue-500/20
+	conv_shell.set_border_width_all(1)
+	conv_shell.set_corner_radius_all(12)
+	conv_shell.content_margin_left = 16
+	conv_shell.content_margin_right = 16
+	conv_shell.content_margin_top = 12
+	conv_shell.content_margin_bottom = 12
+	_conv_panel.add_theme_stylebox_override("panel", conv_shell)
+	v.add_child(_conv_panel)
+	var conv_v := VBoxContainer.new()
+	conv_v.add_theme_constant_override("separation", 8)
+	_conv_panel.add_child(conv_v)
+
+	var conv_head := HBoxContainer.new()
+	conv_head.add_theme_constant_override("separation", 8)
+	conv_v.add_child(conv_head)
 	_conv_title = Label.new()
-	_conv_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_conv_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_conv_title.add_theme_font_size_override("font_size", 12)
-	_conv_title.add_theme_color_override("font_color", Color(0.45, 0.75, 1.0))
-	v.add_child(_conv_title)
-
+	_conv_title.add_theme_color_override("font_color", Color(0.55, 0.78, 1.0)) # blue-300
+	conv_head.add_child(_conv_title)
 	_conv_status = Label.new()
-	_conv_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_conv_status.add_theme_font_size_override("font_size", 11)
+	_conv_status.add_theme_font_size_override("font_size", 10)
 	_conv_status.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
-	v.add_child(_conv_status)
+	conv_head.add_child(_conv_status)
 
+	_gains_box = VBoxContainer.new()
+	_gains_box.name = "GainsBox"
+	_gains_box.add_theme_constant_override("separation", 6)
+	conv_v.add_child(_gains_box)
+
+	# Legacy joined text for smoke / get_gains_text (hidden).
 	_gains = Label.new()
+	_gains.visible = false
 	_gains.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gains.add_theme_font_size_override("font_size", 14)
 	_gains.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
@@ -704,11 +732,78 @@ func _apply_status_badge() -> void:
 	_status_badge.modulate = Color.WHITE
 
 
+func _currency_glyph(cur: String) -> String:
+	## Match star-map / Phaser Triangle·Square·Pentagon.
+	match cur:
+		"blue":
+			return "▲"
+		"yellow":
+			return "■"
+		"red":
+			return "⬢"
+		_:
+			return "●"
+
+
+func _clear_gains_rows() -> void:
+	if _gains_box == null:
+		return
+	while _gains_box.get_child_count() > 0:
+		var c: Node = _gains_box.get_child(0)
+		_gains_box.remove_child(c)
+		c.free()
+
+
+func _add_gains_row(cur: String, label: String, rate: int, amount: int, amount_px: int) -> void:
+	if _gains_box == null:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_gains_box.add_child(row)
+	var glyph := Label.new()
+	glyph.text = _currency_glyph(cur)
+	glyph.add_theme_font_size_override("font_size", 18 if cur == "blue" else 16)
+	match cur:
+		"yellow":
+			glyph.add_theme_color_override("font_color", Color(0.95, 0.8, 0.2))
+		"red":
+			glyph.add_theme_color_override("font_color", Color(0.95, 0.4, 0.4))
+		_:
+			glyph.add_theme_color_override("font_color", Color(0.2, 0.85, 0.95)) # cyan-400
+	row.add_child(glyph)
+	var name_l := Label.new()
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.text = "%s (%d:1)" % [label, rate]
+	name_l.add_theme_font_size_override("font_size", 12 if cur == "blue" else 11)
+	match cur:
+		"yellow":
+			name_l.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+		"red":
+			name_l.add_theme_color_override("font_color", Color(0.95, 0.45, 0.45))
+		_:
+			name_l.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95, 0.75))
+	row.add_child(name_l)
+	var amt := Label.new()
+	amt.text = str(amount)
+	amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	amt.add_theme_font_size_override("font_size", amount_px)
+	match cur:
+		"yellow":
+			amt.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+		"red":
+			amt.add_theme_color_override("font_color", Color(1.0, 0.5, 0.5))
+		_:
+			amt.add_theme_color_override("font_color", Color(0.35, 0.95, 1.0))
+	row.add_child(amt)
+
+
 func _refresh_conversion(res_p: float) -> void:
-	## Phaser SettlementScreen SCORE CONVERSION panel.
+	## Phaser SettlementScreen SCORE CONVERSION cascade panel.
 	if _conv_title:
 		_conv_title.text = LanguageManager.t("settlement.score_conversion")
 		_conv_title.visible = _data_unlocked
+	if _conv_panel:
+		_conv_panel.visible = _data_unlocked
 	if _conv_status:
 		if not _data_unlocked:
 			_conv_status.visible = false
@@ -725,6 +820,7 @@ func _refresh_conversion(res_p: float) -> void:
 			_conv_status.visible = true
 			_conv_status.text = LanguageManager.t("settlement.phase_resource")
 			_conv_status.add_theme_color_override("font_color", Color(0.55, 0.65, 0.75))
+	_clear_gains_rows()
 	if not _data_unlocked:
 		_gains.text = LanguageManager.t("settlement.gains") + "  —"
 		return
@@ -733,10 +829,13 @@ func _refresh_conversion(res_p: float) -> void:
 	var r := int(floor(float(_final_red) * res_p))
 	var lines: PackedStringArray = []
 	if _red_unlocked:
-		lines.append("%s (%d:1)  +%d" % [LanguageManager.t("settlement.red_data"), int(_red_rate), r])
+		_add_gains_row("red", LanguageManager.t("settlement.red_data"), int(_red_rate), r, 18)
+		lines.append("%s %s (%d:1)  +%d" % [_currency_glyph("red"), LanguageManager.t("settlement.red_data"), int(_red_rate), r])
 	if _yellow_unlocked:
-		lines.append("%s (%d:1)  +%d" % [LanguageManager.t("settlement.yellow_data"), int(_yellow_rate), y])
-	lines.append("%s (%d:1)  +%d" % [LanguageManager.t("settlement.blue_data"), int(_blue_rate), b])
+		_add_gains_row("yellow", LanguageManager.t("settlement.yellow_data"), int(_yellow_rate), y, 18)
+		lines.append("%s %s (%d:1)  +%d" % [_currency_glyph("yellow"), LanguageManager.t("settlement.yellow_data"), int(_yellow_rate), y])
+	_add_gains_row("blue", LanguageManager.t("settlement.blue_data"), int(_blue_rate), b, 28)
+	lines.append("%s %s (%d:1)  +%d" % [_currency_glyph("blue"), LanguageManager.t("settlement.blue_data"), int(_blue_rate), b])
 	_gains.text = "\n".join(lines)
 
 
@@ -750,6 +849,33 @@ func get_conversion_status_text() -> String:
 
 func get_gains_text() -> String:
 	return _gains.text if _gains else ""
+
+
+func has_conversion_panel() -> bool:
+	return _conv_panel != null and is_instance_valid(_conv_panel) and _conv_panel.visible
+
+
+func get_conversion_panel_border_color() -> Color:
+	if _conv_panel == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = _conv_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func count_gains_rows() -> int:
+	if _gains_box == null:
+		return 0
+	return _gains_box.get_child_count()
+
+
+func get_gains_row_glyph(index: int) -> String:
+	if _gains_box == null or index < 0 or index >= _gains_box.get_child_count():
+		return ""
+	var row := _gains_box.get_child(index) as HBoxContainer
+	if row == null or row.get_child_count() < 1:
+		return ""
+	var glyph := row.get_child(0) as Label
+	return glyph.text if glyph else ""
 
 
 func get_upgrade_sub_text() -> String:

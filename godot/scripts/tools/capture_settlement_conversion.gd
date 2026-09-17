@@ -99,7 +99,18 @@ func _run() -> void:
 		sett.call("get_conversion_status_text"),
 		" gains=",
 		sett.call("get_gains_text"),
+		" rows=",
+		sett.call("count_gains_rows") if sett.has_method("count_gains_rows") else -1,
+		" glyph0=",
+		sett.call("get_gains_row_glyph", 0) if sett.has_method("get_gains_row_glyph") else "",
 		" sub=",
 		sett.call("get_upgrade_sub_text")
 	)
+	# Also EN demo artifact for walkthrough.
+	lang.call("set_language", "en")
+	sett.call("_refresh_conversion", 1.0)
+	await process_frame
+	var img_en: Image = get_root().get_viewport().get_texture().get_image()
+	img_en.save_png("/opt/cursor/artifacts/settlement_conversion_glyphs_demo.png")
+	img_en.save_png("/opt/cursor/artifacts/screenshots/settlement_conversion_glyphs_demo.png")
 	quit(0)
