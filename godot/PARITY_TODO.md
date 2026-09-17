@@ -129,6 +129,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map richer getNodeIcon glyphs (id/type map)
 - [x] Settlement SCORE CONVERSION currency glyphs (▲/■/⬢)
 - [x] Star-map EDIT NODE modal (design double-click green shell)
+- [x] Star-map circular icon-only nodes (Phaser w-16 h-16 discs)
 
 ## Todo — high impact
 
@@ -176,6 +177,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map richer getNodeIcon glyphs (Phaser id/type → ❄/✦/^^^/▣/…)
 - [x] Settlement SCORE CONVERSION currency glyphs (Phaser Triangle/Square/Pentagon rows)
 - [x] Star-map EDIT NODE modal (Phaser design double-click cost/currency editor)
+- [x] Star-map circular icon-only nodes (Phaser w-16 h-16 rounded-full discs)
 
 ## Todo — low / tools
 

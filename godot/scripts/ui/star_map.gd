@@ -4,7 +4,9 @@ extends Control
 
 
 const WORLD_SIZE := Vector2(2200, 1500)
-const NODE_SIZE := Vector2(136, 64)
+## Phaser StarMap node disc: w-16 h-16 rounded-full (icon-only).
+const NODE_SIZE := Vector2(64, 64)
+const NODE_RADIUS := 32
 const ZOOM_MIN := 0.45
 const ZOOM_MAX := 2.25
 const _EdgesScript = preload("res://scripts/ui/star_map_edges.gd")
@@ -2196,8 +2198,10 @@ func _build_nodes() -> void:
 			id_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			id_tag.add_theme_font_size_override("font_size", 10)
 			id_tag.add_theme_color_override("font_color", Color(0.98, 0.85, 0.35))
-			id_tag.position = Vector2(0, -18)
-			id_tag.size = Vector2(NODE_SIZE.x, 16)
+			id_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			## Phaser edit id chip sits above the disc (-top-8).
+			id_tag.position = Vector2(-36, -22)
+			id_tag.size = Vector2(NODE_SIZE.x + 72, 16)
 			btn.add_child(id_tag)
 
 	var pairs: Array = []
@@ -2403,7 +2407,7 @@ func _apply_focus_chrome(node_id: String) -> void:
 	_focus_glow.z_index = -1
 	var glow_style := StyleBoxFlat.new()
 	glow_style.bg_color = Color(0.98, 0.8, 0.15, 0.22)
-	glow_style.set_corner_radius_all(14)
+	glow_style.set_corner_radius_all(NODE_RADIUS + 10)
 	glow_style.shadow_color = Color(0.98, 0.8, 0.15, 0.45)
 	glow_style.shadow_size = 14
 	_focus_glow.add_theme_stylebox_override("panel", glow_style)
@@ -2443,11 +2447,12 @@ func _restyle_node_button(btn: Button, id: String, focused: bool) -> void:
 	var lvl: int = SaveManager.get_node_level(id)
 	var at_cap := unlocked and max_lv > 0 and lvl >= max_lv
 	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	## Phaser w-16 h-16 rounded-full disc.
+	style.set_corner_radius_all(NODE_RADIUS)
+	style.content_margin_left = 0
+	style.content_margin_right = 0
+	style.content_margin_top = 0
+	style.content_margin_bottom = 0
 	style.set_border_width_all(2)
 	if focused:
 		## Phaser play-mode selectedNodeId: yellow-400 + glow (also used in edit selection).
@@ -2509,6 +2514,23 @@ func get_node_border_color(node_id: String) -> Color:
 		return Color(0, 0, 0, 0)
 	var st: StyleBoxFlat = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_node_disc_size() -> Vector2:
+	return NODE_SIZE
+
+
+func get_node_corner_radius(node_id: String) -> int:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return -1
+	var st: StyleBoxFlat = btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return int(st.corner_radius_top_left) if st else -1
+
+
+func get_node_button_text(node_id: String) -> String:
+	var btn: Button = _node_btns.get(node_id) as Button
+	return btn.text if btn else ""
 
 
 func is_node_chrome_maxed(node_id: String) -> bool:
@@ -2782,7 +2804,8 @@ func _refresh_unlock_ring(btn: Button, id: String) -> void:
 	var unlocked := SaveManager.is_node_unlocked(id)
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0, 0, 0, 0)
-	st.set_corner_radius_all(14)
+	## Outer ring for circular discs (Phaser inset-[-8px] rounded-full).
+	st.set_corner_radius_all(NODE_RADIUS + 8)
 	st.set_border_width_all(3)
 	if _is_editing:
 		st.border_color = Color(0.92, 0.7, 0.08, 0.95)
@@ -2844,10 +2867,9 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.clip_contents = false
 	btn.custom_minimum_size = NODE_SIZE
 	btn.size = NODE_SIZE
-	var lvl: int = SaveManager.get_node_level(id)
-	var max_lv: int = int(n.get("max", 1))
-	btn.text = "%s  %s\nLv %d/%d" % [_node_icon_glyph(n), _node_title(n), lvl, max_lv]
-	btn.add_theme_font_size_override("font_size", 12)
+	## Phaser: icon-only disc; title/Lv live in the hover tip.
+	btn.text = _node_icon_glyph(n)
+	btn.add_theme_font_size_override("font_size", 22)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
 	_attach_unlock_ring(btn, n)
@@ -2879,13 +2901,7 @@ func get_node_icon_glyph(node_id: String) -> String:
 	var btn: Button = _node_btns.get(node_id) as Button
 	if btn == null:
 		return ""
-	# Button text is "GLYPH  Title\nLv …"
-	var t := btn.text
-	var sp := t.find("  ")
-	if sp > 0:
-		return t.substr(0, sp)
-	var nl := t.find("\n")
-	return t.substr(0, nl) if nl > 0 else t
+	return btn.text.strip_edges()
 
 
 func catalog_icon_glyph(node_id: String) -> String:
@@ -2896,7 +2912,7 @@ func uses_lock_glyph(node_id: String) -> bool:
 	var btn: Button = _node_btns.get(node_id) as Button
 	if btn == null:
 		return false
-	return btn.text.begins_with("⊠")
+	return btn.text.strip_edges() == "⊠"
 
 
 func count_lock_glyphs() -> int:

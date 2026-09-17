@@ -2597,6 +2597,33 @@ func _run() -> void:
 		return
 	print("[smoke] star-map icon glyphs OK grazer=✦ freeze=❄ thunder=^^^")
 
+	# Phaser circular icon-only discs (w-16 h-16 rounded-full).
+	var disc_sz: Vector2 = smap2.call("get_node_disc_size")
+	if disc_sz != Vector2(64, 64):
+		printerr("[smoke] node disc size expect 64x64 got=", disc_sz)
+		quit(1)
+		return
+	var disc_r: int = int(smap2.call("get_node_corner_radius", "Grazer"))
+	if disc_r < 30:
+		printerr("[smoke] node corner radius expect ~32 (circle) got=", disc_r)
+		quit(1)
+		return
+	var grazer_txt := str(smap2.call("get_node_button_text", "Grazer"))
+	if grazer_txt.find("Lv") >= 0 or grazer_txt.find("\n") >= 0:
+		printerr("[smoke] circular nodes should be icon-only got=", grazer_txt)
+		quit(1)
+		return
+	if grazer_txt.strip_edges() != "✦":
+		printerr("[smoke] Grazer disc text expect ✦ got=", grazer_txt)
+		quit(1)
+		return
+	var locked_txt := str(smap2.call("get_node_button_text", "plasma_score_3"))
+	if locked_txt.strip_edges() != "⊠" and not bool(smap2.call("is_node_chrome_unlocked", "plasma_score_3")):
+		printerr("[smoke] locked disc expect ⊠ got=", locked_txt)
+		quit(1)
+		return
+	print("[smoke] star-map circular discs OK size=", disc_sz, " r=", disc_r, " glyph=", grazer_txt)
+
 	# Phaser play-mode node hover tip: title / MAXED|Cost / Lv.
 	if not bool(smap2.call("has_node_tip")):
 		printerr("[smoke] star-map node tip missing")
