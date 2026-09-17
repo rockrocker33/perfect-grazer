@@ -11,7 +11,7 @@ func _run() -> void:
 	var sm: Node = get_root().get_node("SaveManager")
 	sm.call("mark_tutorial_seen", "introSeen")
 	sm.call("mark_tutorial_seen", "grazeSeen")
-	sm.call("unlock_node", "plasma_unlock")
+	sm.call("unlock_node", "burst_unlock")
 	sm.call("unlock_node", "flash_unlock")
 	sm.call("unlock_node", "unlock_beat_flash")
 	var err := change_scene_to_file("res://scenes/game.tscn")

@@ -19,7 +19,7 @@ func _run() -> void:
 	unlocked["data_extractor"] = 1
 	unlocked["Grazer"] = 1
 	unlocked["heat_1"] = 1
-	unlocked["plasma_unlock"] = 1
+	unlocked["burst_unlock"] = 1
 	sm.set("starmap_unlocked", unlocked)
 
 	var err := change_scene_to_file("res://scenes/star_map.tscn")

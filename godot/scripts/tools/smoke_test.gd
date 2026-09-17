@@ -535,7 +535,7 @@ func _run() -> void:
 		print("[smoke] bands=", mc.call("get_bands"))
 
 	# Skill VFX + Flash Combo banner / dash.
-	sm.unlock_node("plasma_unlock")
+	sm.unlock_node("burst_unlock")
 	sm.unlock_node("flash_unlock")
 	sm.unlock_node("unlock_beat_flash")
 	heat.set_heat(500.0)
@@ -1040,7 +1040,7 @@ func _run() -> void:
 	sm.call("unlock_node", "unlock_gear")
 	sm.call("unlock_node", "unlock_gear_1")
 	sm.call("unlock_node", "unlock_gear_4")
-	sm.call("unlock_node", "plasma_unlock")
+	sm.call("unlock_node", "burst_unlock")
 	sm.call("unlock_node", "freeze_unlock")
 	sm.call("unlock_node", "flash_unlock")
 	ch.call("set_gear", 4, 1, 4, true)
@@ -2303,8 +2303,12 @@ func _run() -> void:
 
 	# Star-map visual graph: edges + pan/zoom + flash_score catalog nodes.
 	var edge_n: int = int(smap2.call("get_edge_count"))
-	if edge_n < 40:
-		printerr("[smoke] expected many star-map edges got ", edge_n)
+	if edge_n < 100:
+		printerr("[smoke] expected Phaser-scale star-map edges got ", edge_n)
+		quit(1)
+		return
+	if int(StarMapCatalog.node_count()) != 123:
+		printerr("[smoke] star-map catalog expect 123 nodes got=", StarMapCatalog.node_count())
 		quit(1)
 		return
 	var cat_edges: Array = StarMapCatalog.edges()
@@ -2312,11 +2316,11 @@ func _run() -> void:
 		printerr("[smoke] edge draw count mismatch catalog=", cat_edges.size(), " drawn=", edge_n)
 		quit(1)
 		return
-	if StarMapCatalog.by_id("flash_score").is_empty() or StarMapCatalog.by_id("flash_score_2").is_empty():
+	if StarMapCatalog.by_id("flash_score_1").is_empty() or StarMapCatalog.by_id("flash_score_2").is_empty():
 		printerr("[smoke] flash_score catalog nodes missing")
 		quit(1)
 		return
-	if StarMapCatalog.branch_of("plasma_unlock") != "offense":
+	if StarMapCatalog.branch_of("burst_unlock") != "offense":
 		printerr("[smoke] plasma branch expected offense")
 		quit(1)
 		return
@@ -2335,7 +2339,7 @@ func _run() -> void:
 		quit(1)
 		return
 	smap2.call("zoom_by", 0.5)
-	print("[smoke] star map visual graph OK edges=", edge_n, " zoom=", sm_zoom1)
+	print("[smoke] star map visual graph OK edges=", edge_n, " nodes=", StarMapCatalog.node_count(), " zoom=", sm_zoom1)
 
 	# Play-mode yellow focus chrome (Phaser selectedNodeId border-yellow-400 + pulse glow).
 	smap2.call("select_node_for_test", "data_extractor")
@@ -2413,7 +2417,7 @@ func _run() -> void:
 	var tut_pe = root.get("_tutorial")
 	if tut_pe:
 		tut_pe.call("hide_overlay")
-	sm.call("unlock_node", "plasma_unlock")
+	sm.call("unlock_node", "burst_unlock")
 	heat.call("set_heat", 500.0)
 	root.set("_plasma_cd", 0.0)
 	root.call("_cast_plasma")
@@ -2559,7 +2563,7 @@ func _run() -> void:
 	print("[smoke] heat level-up SFX OK count=", hl_after)
 	# Casting skills should also bump counts via game_root hooks.
 	var plasma_before: int = int(sfx.call("get_play_count", &"plasma"))
-	sm.call("unlock_node", "plasma_unlock")
+	sm.call("unlock_node", "burst_unlock")
 	heat.call("set_heat", 500.0)
 	root.set("_plasma_cd", 0.0)
 	root.set("_waiting_for_start", false)

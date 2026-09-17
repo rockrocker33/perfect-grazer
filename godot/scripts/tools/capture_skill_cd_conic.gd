@@ -13,7 +13,7 @@ func _run() -> void:
 	lang.call("set_language", "en")
 	sm.call("mark_tutorial_seen", "introSeen")
 	sm.call("mark_tutorial_seen", "grazeSeen")
-	sm.call("unlock_node", "plasma_unlock")
+	sm.call("unlock_node", "burst_unlock")
 	sm.call("unlock_node", "freeze_unlock")
 	sm.call("unlock_node", "flash_unlock")
 

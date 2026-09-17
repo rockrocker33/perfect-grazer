@@ -848,7 +848,11 @@ func _after_unlock(node_id: String, first_unlock: bool) -> void:
 			_tutorial.show_system(&"heat")
 		"plasma_unlock":
 			_tutorial.show_system(&"plasma")
+		"burst_unlock":
+			_tutorial.show_system(&"plasma")
 		"plasma_transfer":
+			_tutorial.show_system(&"transfer")
+		"plasma_unlock_transfer":
 			_tutorial.show_system(&"transfer")
 		"flash_unlock":
 			_tutorial.show_system(&"flash")

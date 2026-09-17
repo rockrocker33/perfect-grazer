@@ -61,6 +61,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Tutorial alert titles text-3xl @ 30px + NEW MECHANIC tag 12px (Phaser GameCanvas / StarMap)
 - [x] Forge PROCEDURAL AUDIO FORGE italic cyan→magenta @ 36px (Phaser GenerateMusicMenu text-4xl)
 - [x] Star-map DATA label text-lg @ 18px + resource counts text-xl @ 20px (Phaser StarMap)
+- [x] Star-map catalog full Phaser JSON (123 nodes / 123 edges) + StatsHelper type/prefix summing
 - [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
 - [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
 - [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)

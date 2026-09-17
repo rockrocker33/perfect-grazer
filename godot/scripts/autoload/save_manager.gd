@@ -23,8 +23,8 @@ const RESOLUTIONS := [
 var starmap_unlocked: Dictionary = {
 	"data_extractor": 1,
 	"Grazer": 1,
-	"plasma_unlock": 1,
-	"plasma_transfer": 1,
+	"burst_unlock": 1,
+	"plasma_unlock_transfer": 1,
 	"graze_1": 0,
 	"heat_1": 0,
 }
@@ -79,10 +79,50 @@ func load_save() -> void:
 	# Phaser star-map-config ships Grazer unlocked; keep gate but default on for playability.
 	if int(starmap_unlocked.get("Grazer", 0)) <= 0 and not starmap_unlocked.has("Grazer"):
 		starmap_unlocked["Grazer"] = 1
-	if int(starmap_unlocked.get("plasma_unlock", 0)) <= 0:
-		starmap_unlocked["plasma_unlock"] = 1
-	if int(starmap_unlocked.get("plasma_transfer", 0)) <= 0:
-		starmap_unlocked["plasma_transfer"] = 1
+	_migrate_starmap_aliases()
+	if int(starmap_unlocked.get("burst_unlock", 0)) <= 0:
+		starmap_unlocked["burst_unlock"] = 1
+	if int(starmap_unlocked.get("plasma_unlock_transfer", 0)) <= 0:
+		starmap_unlocked["plasma_unlock_transfer"] = 1
+
+
+func _migrate_starmap_aliases() -> void:
+	## Compact Godot IDs → Phaser catalog IDs.
+	var aliases := {
+		"plasma_unlock": "burst_unlock",
+		"plasma_transfer": "plasma_unlock_transfer",
+		"plasma_score": "plasma_score_1",
+		"flash_score": "flash_score_1",
+		"graze_range": "graze_range_2",
+		"graze_heat": "graze_heat_1",
+		"graze_score": "graze_score_1",
+		"score_rate": "score_rate_1",
+		"size_reduction": "size_reduction_1",
+		"heat_decay": "heat_decay_2",
+		"heat_capacity": "heat_capacity_1",
+		"heat_multiplier": "heat_multiplier_1",
+		"heat_maintain": "heat_maintain_1",
+		"extraction_efficiency": "extraction_efficiency_1",
+		"extraction_efficiency_yellow": "extraction_efficiency_yellow_1",
+		"extraction_efficiency_red": "extraction_efficiency_red_1",
+		"plasma_radius": "plasma_radius_1",
+		"plasma_cost": "plasma_cost_1",
+		"plasma_duration": "plasma_duration_1",
+		"plasma_cooldown": "plasma_cooldown_1",
+		"flash_cost": "flash_cost_1",
+		"flash_duration": "flash_duration_1",
+		"freeze_slow": "freeze_slow_1",
+		"freeze_duration": "freeze_duration_1",
+		"freeze_cooldown": "freeze_cooldown_1",
+		"freeze_heat": "freeze_heat_1",
+		"overload_multiplier": "overload_multiplier_1",
+		"overload_dampener": "overload_dampener_1",
+	}
+	for old_id in aliases.keys():
+		var new_id: String = aliases[old_id]
+		var old_lv := int(starmap_unlocked.get(old_id, 0))
+		if old_lv > 0 and int(starmap_unlocked.get(new_id, 0)) <= 0:
+			starmap_unlocked[new_id] = old_lv
 
 
 func save() -> void:
@@ -100,17 +140,64 @@ func save() -> void:
 		file.store_string(JSON.stringify(payload, "\t"))
 
 
+func unlock_node(id: String, level: int = 1) -> void:
+	var resolved := _resolve_starmap_id(id)
+	starmap_unlocked[resolved] = level
+	# Keep legacy compact key writable for older smoke helpers.
+	if resolved != id:
+		starmap_unlocked[id] = level
+	save()
+
+
+func _resolve_starmap_id(id: String) -> String:
+	var aliases := {
+		"plasma_unlock": "burst_unlock",
+		"plasma_transfer": "plasma_unlock_transfer",
+		"plasma_score": "plasma_score_1",
+		"flash_score": "flash_score_1",
+		"graze_range": "graze_range_2",
+		"graze_heat": "graze_heat_1",
+		"graze_score": "graze_score_1",
+		"score_rate": "score_rate_1",
+		"size_reduction": "size_reduction_1",
+		"heat_decay": "heat_decay_2",
+		"heat_capacity": "heat_capacity_1",
+		"heat_multiplier": "heat_multiplier_1",
+		"heat_maintain": "heat_maintain_1",
+		"extraction_efficiency": "extraction_efficiency_1",
+		"extraction_efficiency_yellow": "extraction_efficiency_yellow_1",
+		"extraction_efficiency_red": "extraction_efficiency_red_1",
+		"plasma_radius": "plasma_radius_1",
+		"plasma_cost": "plasma_cost_1",
+		"plasma_duration": "plasma_duration_1",
+		"plasma_cooldown": "plasma_cooldown_1",
+		"flash_cost": "flash_cost_1",
+		"flash_duration": "flash_duration_1",
+		"freeze_slow": "freeze_slow_1",
+		"freeze_duration": "freeze_duration_1",
+		"freeze_cooldown": "freeze_cooldown_1",
+		"freeze_heat": "freeze_heat_1",
+		"overload_multiplier": "overload_multiplier_1",
+		"overload_dampener": "overload_dampener_1",
+	}
+	return str(aliases.get(id, id))
+
+
 func is_node_unlocked(id: String) -> bool:
-	return int(starmap_unlocked.get(id, 0)) > 0
+	if int(starmap_unlocked.get(id, 0)) > 0:
+		return true
+	var resolved := _resolve_starmap_id(id)
+	return resolved != id and int(starmap_unlocked.get(resolved, 0)) > 0
 
 
 func get_node_level(id: String) -> int:
-	return int(starmap_unlocked.get(id, 0))
-
-
-func unlock_node(id: String, level: int = 1) -> void:
-	starmap_unlocked[id] = level
-	save()
+	var lv := int(starmap_unlocked.get(id, 0))
+	if lv > 0:
+		return lv
+	var resolved := _resolve_starmap_id(id)
+	if resolved != id:
+		return int(starmap_unlocked.get(resolved, 0))
+	return 0
 
 
 func _apply_audio() -> void:
@@ -299,8 +386,8 @@ func reset_progress() -> void:
 	starmap_unlocked = {
 		"data_extractor": 1,
 		"Grazer": 1,
-		"plasma_unlock": 1,
-		"plasma_transfer": 1,
+		"burst_unlock": 1,
+		"plasma_unlock_transfer": 1,
 		"graze_1": 0,
 		"heat_1": 0,
 	}

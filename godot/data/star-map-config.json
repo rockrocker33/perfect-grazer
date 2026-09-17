@@ -1,0 +1,2105 @@
+{
+  "nodes": [
+    {
+      "id": "data_extractor",
+      "type": "start",
+      "x": 0,
+      "y": 0,
+      "label": "Data Extractor",
+      "description": "Unlock Blue Data Collection",
+      "cost": 0,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "data_extractor_yellow",
+      "type": "passive_mechanic",
+      "x": 375,
+      "y": 875,
+      "label": "Adv. Data Extractor",
+      "description": "Unlock Yellow Data",
+      "cost": 2000,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "data_extractor_red",
+      "type": "passive_mechanic",
+      "x": -500,
+      "y": 375,
+      "label": "Exp. Data Extractor",
+      "description": "Unlock Red Data",
+      "cost": 100,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "extraction_efficiency_yellow_1",
+      "type": "stat_extraction_efficiency_yellow",
+      "x": 0,
+      "y": 375,
+      "label": "Gold Optimization I",
+      "description": "Yel Rate -10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 2,
+      "maxLevel": 3
+    },
+    {
+      "id": "extraction_efficiency_yellow_2",
+      "type": "stat_extraction_efficiency_yellow",
+      "x": -375,
+      "y": 250,
+      "label": "Gold Optimization II",
+      "description": "Yel Rate -10%",
+      "cost": 30,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "extraction_efficiency_red_1",
+      "type": "stat_extraction_efficiency_red",
+      "x": -500,
+      "y": 1000,
+      "label": "Crimson Optimization I",
+      "description": "Red Rate -10%",
+      "cost": 10,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "extraction_efficiency_red_2",
+      "type": "stat_extraction_efficiency_red",
+      "x": 0,
+      "y": 1000,
+      "label": "Crimson Optimization II",
+      "description": "Red Rate -10%",
+      "cost": 75,
+      "currencyType": "red",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "extraction_efficiency_1",
+      "type": "stat_extraction_efficiency",
+      "x": 500,
+      "y": 250,
+      "label": "Optimization I",
+      "description": "Rate -10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 3,
+      "maxLevel": 3
+    },
+    {
+      "id": "extraction_efficiency_2",
+      "type": "stat_extraction_efficiency",
+      "x": 500,
+      "y": 750,
+      "label": "Optimization II",
+      "description": "Rate -10%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 3,
+      "maxLevel": 3
+    },
+    {
+      "id": "freeze_slow_1",
+      "type": "stat_freeze_slow",
+      "x": 375,
+      "y": 500,
+      "label": "Absolute Zero I",
+      "description": "Freeze Slow +10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_slow_2",
+      "type": "stat_freeze_slow",
+      "x": -125,
+      "y": 0,
+      "label": "Absolute Zero II",
+      "description": "Freeze Slow +10%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_slow_3",
+      "type": "stat_freeze_slow",
+      "x": -250,
+      "y": 625,
+      "label": "Absolute Zero III",
+      "description": "Freeze Slow +10%",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_duration_1",
+      "type": "stat_freeze_duration",
+      "x": 375,
+      "y": 625,
+      "label": "Deep Freeze I",
+      "description": "Time +1s / CD +1s",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_duration_2",
+      "type": "stat_freeze_duration",
+      "x": -125,
+      "y": 125,
+      "label": "Deep Freeze II",
+      "description": "Time +1s / CD +1s",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_duration_3",
+      "type": "stat_freeze_duration",
+      "x": -375,
+      "y": 625,
+      "label": "Deep Freeze III",
+      "description": "Time +1s / CD +1s",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_cooldown_1",
+      "type": "stat_freeze_cooldown",
+      "x": -250,
+      "y": 125,
+      "label": "Rapid Cool I",
+      "description": "Cooldown -1s (Min 3s)",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_cooldown_2",
+      "type": "stat_freeze_cooldown",
+      "x": -125,
+      "y": 250,
+      "label": "Rapid Cool II",
+      "description": "Cooldown -1s (Min 3s)",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_cooldown_3",
+      "type": "stat_freeze_cooldown",
+      "x": -125,
+      "y": 500,
+      "label": "Rapid Cool III",
+      "description": "Cooldown -1s (Min 3s)",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_heat_1",
+      "type": "stat_freeze_heat",
+      "x": 500,
+      "y": 375,
+      "label": "Efficiency I",
+      "description": "Freeze Cost -10",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_heat_2",
+      "type": "stat_freeze_heat",
+      "x": -250,
+      "y": 0,
+      "label": "Efficiency II",
+      "description": "Freeze Cost -10",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "freeze_heat_3",
+      "type": "stat_freeze_heat",
+      "x": -250,
+      "y": 500,
+      "label": "Efficiency III",
+      "description": "Freeze Cost -10",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_duration_1",
+      "type": "stat_flash_duration",
+      "x": -625,
+      "y": 0,
+      "label": "Phase Shift I",
+      "description": "Invuln Time +100ms",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_safety",
+      "type": "stat_flash_safety",
+      "x": 125,
+      "y": 1125,
+      "label": "Flash Safety",
+      "description": "Safety Offset +100ms",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "flash_duration_2",
+      "type": "stat_flash_duration",
+      "x": -500,
+      "y": 1125,
+      "label": "Phase Shift II",
+      "description": "Invuln Time +100ms",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_duration_3",
+      "type": "stat_flash_duration",
+      "x": 0,
+      "y": 1125,
+      "label": "Phase Shift III",
+      "description": "Invuln Time +100ms",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_cost_1",
+      "type": "stat_flash_cost",
+      "x": 625,
+      "y": 500,
+      "label": "Warp Drive I",
+      "description": "Flash Cost -5",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_cost_2",
+      "type": "stat_flash_cost",
+      "x": -500,
+      "y": 0,
+      "label": "Warp Drive II",
+      "description": "Flash Cost -5",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_cost_3",
+      "type": "stat_flash_cost",
+      "x": -625,
+      "y": 1125,
+      "label": "Warp Drive III",
+      "description": "Flash Cost -5",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_duplicate",
+      "type": "stat_plasma_duplicate",
+      "x": 0,
+      "y": 250,
+      "label": "Duplicate Transform",
+      "description": "Double Orb Chance +20%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 3,
+      "maxLevel": 5
+    },
+    {
+      "id": "plasma_duplicate_2",
+      "type": "stat_plasma_duplicate",
+      "x": -625,
+      "y": 500,
+      "label": "Duplicate Transform II",
+      "description": "Triple Orb Chance +20%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "plasma_score_1",
+      "type": "stat_plasma_score",
+      "x": 0,
+      "y": 125,
+      "label": "Plasma Score I",
+      "description": "Orb Score +500",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 3
+    },
+    {
+      "id": "plasma_score_2",
+      "type": "stat_plasma_score",
+      "x": -625,
+      "y": 625,
+      "label": "Plasma Score II",
+      "description": "Orb Score +2500",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "plasma_score_3",
+      "type": "stat_plasma_score",
+      "x": -125,
+      "y": 875,
+      "label": "Plasma Score III",
+      "description": "Orb Score +5000",
+      "cost": 2500,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "plasma_gem",
+      "type": "stat_plasma_gem",
+      "x": -125,
+      "y": 625,
+      "label": "Gem Conversion",
+      "description": "Orb -> Gem (50k) Chance +5%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "plasma_radius_1",
+      "type": "stat_plasma_radius",
+      "x": 500,
+      "y": 500,
+      "label": "Wide Beam I",
+      "description": "Plasma Radius +25",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_radius_2",
+      "type": "stat_plasma_radius",
+      "x": 250,
+      "y": 1125,
+      "label": "Wide Beam II",
+      "description": "Plasma Radius +50",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_radius_3",
+      "type": "stat_plasma_radius",
+      "x": -625,
+      "y": 250,
+      "label": "Wide Beam III",
+      "description": "Plasma Radius +50",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_duration_1",
+      "type": "stat_plasma_duration",
+      "x": 500,
+      "y": 1125,
+      "label": "Lingering Field I",
+      "description": "Plasma Time +250ms",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_duration_2",
+      "type": "stat_plasma_duration",
+      "x": -625,
+      "y": 375,
+      "label": "Lingering Field II",
+      "description": "Plasma Time +250ms",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_duration_3",
+      "type": "stat_plasma_duration",
+      "x": -125,
+      "y": 750,
+      "label": "Lingering Field III",
+      "description": "Plasma Time +250ms",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_cost_1",
+      "type": "stat_plasma_cost",
+      "x": 500,
+      "y": 625,
+      "label": "Efficient Core I",
+      "description": "Plasma Cost -10",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_cost_2",
+      "type": "stat_plasma_cost",
+      "x": 375,
+      "y": 1125,
+      "label": "Efficient Core II",
+      "description": "Plasma Cost -10",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_cost_3",
+      "type": "stat_plasma_cost",
+      "x": -250,
+      "y": 875,
+      "label": "Efficient Core III",
+      "description": "Plasma Cost -10",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_unlock_transfer",
+      "type": "plasma_transfer",
+      "x": 250,
+      "y": 1000,
+      "label": "ENERGY CONVERSION",
+      "description": "Plasma converts bullets into Gold Orbs",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "Grazer",
+      "type": "passive_mechanic",
+      "x": 125,
+      "y": 0,
+      "label": "GRAZER",
+      "description": "Unlock Graze System",
+      "cost": 0,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "heat_1",
+      "type": "stat_heat_decay",
+      "x": 375,
+      "y": 125,
+      "label": "Provide HEAT I",
+      "description": "Heat Decay +10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "graze_1",
+      "type": "stat_graze_range",
+      "x": 250,
+      "y": 500,
+      "label": "Sensors I",
+      "description": "Graze Range +5",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "heat_unlock",
+      "type": "passive_mechanic",
+      "x": 250,
+      "y": 0,
+      "label": "HEAT",
+      "description": "Unlock Heat System",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "burst_unlock",
+      "type": "passive_mechanic",
+      "x": 250,
+      "y": 250,
+      "label": "PLASMA",
+      "description": "Unlock PLASMA System",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_cooldown_1",
+      "type": "stat_plasma_cooldown",
+      "x": 250,
+      "y": 1250,
+      "label": "Plasma Recoil I",
+      "description": "Cooldown -1s",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "plasma_cooldown_2",
+      "type": "stat_plasma_cooldown",
+      "x": 250,
+      "y": 1375,
+      "label": "Plasma Recoil II",
+      "description": "Cooldown -1s",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "size_reduction_1",
+      "type": "stat_size_reduction",
+      "x": 625,
+      "y": 375,
+      "label": "Compact Frame",
+      "description": "Size -15% / Hitbox 7px",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1,
+      "scalingCost": false
+    },
+    {
+      "id": "flash_unlock",
+      "type": "passive_mechanic",
+      "x": 375,
+      "y": 0,
+      "label": "FLASH",
+      "description": "Unlock FLASH System",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_window",
+      "type": "stat_flash_window",
+      "x": -375,
+      "y": 0,
+      "label": "Combo Window",
+      "description": "Window +0.1s",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "flash_window_2",
+      "type": "stat_flash_window",
+      "x": -625,
+      "y": 875,
+      "label": "Combo Window II",
+      "description": "Window +0.2s",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "flash_discount_1",
+      "type": "stat_flash_discount",
+      "x": -500,
+      "y": 125,
+      "label": "Efficiency I",
+      "description": "Combo Cost -0.5%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "flash_discount_2",
+      "type": "stat_flash_discount",
+      "x": -625,
+      "y": 1000,
+      "label": "Efficiency II",
+      "description": "Combo Cost -0.5%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "meteor_shower_1",
+      "type": "stat_meteor_shower",
+      "x": 375,
+      "y": -375,
+      "label": "Meteor Shower I",
+      "description": "3 Meteors Chance +10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 4
+    },
+    {
+      "id": "meteor_shower_2",
+      "type": "stat_meteor_shower",
+      "x": 375,
+      "y": -500,
+      "label": "Meteor Shower II",
+      "description": "4 Meteors Chance +10%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "freeze_unlock",
+      "type": "passive_mechanic",
+      "x": 375,
+      "y": 375,
+      "label": "FREEZE",
+      "description": "Unlock FREEZE System",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "unlock_gear",
+      "type": "passive_mechanic",
+      "x": 250,
+      "y": 125,
+      "label": "GEAR",
+      "description": "Unlock Manual Gear Shifting (Gear 2-3)",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "unlock_gear_1",
+      "type": "stat_speed",
+      "x": 125,
+      "y": 125,
+      "label": "Low Gear",
+      "description": "Unlock Gear 1 (Precision)",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "unlock_gear_4",
+      "type": "stat_speed",
+      "x": 625,
+      "y": 625,
+      "label": "High Gear I",
+      "description": "Unlock Gear 4 (Speed)",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "unlock_gear_5",
+      "type": "stat_speed",
+      "x": 625,
+      "y": 1000,
+      "label": "High Gear II",
+      "description": "Unlock Gear 5 (Overdrive)",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "graze_score_1",
+      "type": "stat_graze_score",
+      "x": 625,
+      "y": 0,
+      "label": "Data Miner",
+      "description": "Graze Score +50",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 5,
+      "maxLevel": 5,
+      "scalingCost": false
+    },
+    {
+      "id": "score_rate_1",
+      "type": "stat_score_rate",
+      "x": 500,
+      "y": 0,
+      "label": "Survivor",
+      "description": "Survival Score +5/0.1s",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 5,
+      "maxLevel": 5,
+      "scalingCost": false
+    },
+    {
+      "id": "graze_heat_1",
+      "type": "stat_graze_heat",
+      "x": 625,
+      "y": 125,
+      "label": "Thermal Syphon",
+      "description": "Graze Heat +5",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1,
+      "scalingCost": false
+    },
+    {
+      "id": "heat_capacity_1",
+      "type": "stat_heat_capacity",
+      "x": 375,
+      "y": 250,
+      "label": "Heat Sink I",
+      "description": "Max Heat +100%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 2,
+      "maxLevel": 2,
+      "scalingCost": false
+    },
+    {
+      "id": "heat_capacity_2",
+      "type": "stat_heat_capacity",
+      "x": 375,
+      "y": 1000,
+      "label": "Heat Sink II",
+      "description": "Max Heat +100%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 3,
+      "maxLevel": 3,
+      "scalingCost": false
+    },
+    {
+      "id": "heat_capacity_3",
+      "type": "stat_heat_capacity",
+      "x": -500,
+      "y": 250,
+      "label": "Heat Sink III",
+      "description": "Max Heat +100%",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 3,
+      "maxLevel": 3,
+      "scalingCost": false
+    },
+    {
+      "id": "overload_unlock",
+      "type": "passive_mechanic",
+      "x": 125,
+      "y": 1000,
+      "label": "Overload System",
+      "description": "Unlock Overload Zone (900-1000%)",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1,
+      "scalingCost": false
+    },
+    {
+      "id": "heat_maintain_1",
+      "type": "stat_heat_maintain",
+      "x": 625,
+      "y": 250,
+      "label": "Stabilizer I",
+      "description": "Heat Hold +0.5s",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1,
+      "scalingCost": false
+    },
+    {
+      "id": "heat_multiplier_1",
+      "type": "stat_heat_multiplier",
+      "x": 500,
+      "y": 125,
+      "label": "Score Booster",
+      "description": "Multiplier Gain +10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 5,
+      "maxLevel": 4,
+      "scalingCost": false
+    },
+    {
+      "id": "unlock_ice_fire",
+      "type": "passive_mechanic",
+      "x": -125,
+      "y": 375,
+      "label": "ICE & FIRE",
+      "description": "Graze Heat Bonus while Frozen (+50%)",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "ice_fire_heat_1",
+      "type": "stat_ice_fire_heat",
+      "x": -375,
+      "y": 500,
+      "label": "Thermal Syphon I",
+      "description": "Ice Fire Heat +10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "ice_fire_heat_2",
+      "type": "stat_ice_fire_heat",
+      "x": -125,
+      "y": 1125,
+      "label": "Thermal Syphon II",
+      "description": "Ice Fire Heat +10%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "ice_fire_score_1",
+      "type": "stat_ice_fire_score",
+      "x": -375,
+      "y": 375,
+      "label": "Frost Bytes I",
+      "description": "Ice Fire Score +0.2x",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "ice_fire_score_2",
+      "type": "stat_ice_fire_score",
+      "x": -250,
+      "y": 1125,
+      "label": "Frost Bytes II",
+      "description": "Ice Fire Score +0.4x",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "unlock_beat_flash",
+      "type": "passive_mechanic",
+      "x": -375,
+      "y": 125,
+      "label": "FLASH COMBO",
+      "description": "Unlock Flash Combo",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": true,
+      "level": 1,
+      "maxLevel": 1
+    },
+    {
+      "id": "graze_score_2",
+      "type": "stat_graze_score",
+      "x": 500,
+      "y": 1000,
+      "label": "Data Miner II",
+      "description": "Graze Score +100",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "graze_score_3",
+      "type": "stat_graze_score",
+      "x": 125,
+      "y": 625,
+      "label": "Data Miner III",
+      "description": "Graze Score +500",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "graze_score_4",
+      "type": "stat_graze_score",
+      "x": -250,
+      "y": 750,
+      "label": "Data Miner IV",
+      "description": "Graze Score +1000",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "graze_score_5",
+      "type": "stat_graze_score",
+      "x": 0,
+      "y": 875,
+      "label": "Data Miner V",
+      "description": "Graze Score +5000",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "graze_heat_2",
+      "type": "stat_graze_heat",
+      "x": 500,
+      "y": 875,
+      "label": "Syphon II",
+      "description": "Graze Heat +5",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "graze_heat_3",
+      "type": "stat_graze_heat",
+      "x": 250,
+      "y": 625,
+      "label": "Syphon III",
+      "description": "Graze Heat +5",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "graze_heat_4",
+      "type": "stat_graze_heat",
+      "x": -500,
+      "y": 500,
+      "label": "Syphon IV",
+      "description": "Graze Heat +5",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "graze_heat_5",
+      "type": "stat_graze_heat",
+      "x": -375,
+      "y": 1125,
+      "label": "Syphon V",
+      "description": "Graze Heat +5",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_decay_2",
+      "type": "stat_heat_decay",
+      "x": 250,
+      "y": 875,
+      "label": "Heat Guard II",
+      "description": "Heat Decay -1/s",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_decay_3",
+      "type": "stat_heat_decay",
+      "x": -250,
+      "y": 375,
+      "label": "Heat Guard III",
+      "description": "Heat Decay -1/s",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_decay_4",
+      "type": "stat_heat_decay",
+      "x": -375,
+      "y": 750,
+      "label": "Heat Guard IV",
+      "description": "Heat Decay -1/s",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_decay_5",
+      "type": "stat_heat_decay",
+      "x": -125,
+      "y": 1000,
+      "label": "Heat Guard V",
+      "description": "Heat Decay -1/s",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_maintain_2",
+      "type": "stat_heat_maintain",
+      "x": 250,
+      "y": 750,
+      "label": "Stabilizer II",
+      "description": "Heat Hold +0.5s",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_maintain_3",
+      "type": "stat_heat_maintain",
+      "x": 125,
+      "y": 500,
+      "label": "Stabilizer III",
+      "description": "Heat Hold +0.5s",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_maintain_4",
+      "type": "stat_heat_maintain",
+      "x": -375,
+      "y": 875,
+      "label": "Stabilizer IV",
+      "description": "Heat Hold +0.5s",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "heat_maintain_5",
+      "type": "stat_heat_maintain",
+      "x": -375,
+      "y": 1000,
+      "label": "Stabilizer V",
+      "description": "Heat Hold +0.5s",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "graze_range_2",
+      "type": "stat_graze_range",
+      "x": 125,
+      "y": 250,
+      "label": "Sensors II",
+      "description": "Graze Range +5",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "graze_range_3",
+      "type": "stat_graze_range",
+      "x": -500,
+      "y": 750,
+      "label": "Sensors III",
+      "description": "Graze Range +5",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "size_reduction_2",
+      "type": "stat_size_reduction",
+      "x": 625,
+      "y": 875,
+      "label": "Compact Frame II",
+      "description": "Size -10% / Hitbox -1",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "size_reduction_3",
+      "type": "stat_size_reduction",
+      "x": 625,
+      "y": 1125,
+      "label": "Compact Frame III",
+      "description": "Size -10% / Hitbox -1",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 1,
+      "maxLevel": 1,
+      "unlocked": true
+    },
+    {
+      "id": "score_rate_2",
+      "type": "stat_score_rate",
+      "x": 250,
+      "y": 375,
+      "label": "Survivor II",
+      "description": "Sec Score +10",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "score_rate_3",
+      "type": "stat_score_rate",
+      "x": 375,
+      "y": 750,
+      "label": "Survivor III",
+      "description": "Sec Score +50",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "score_rate_4",
+      "type": "stat_score_rate",
+      "x": -250,
+      "y": 250,
+      "label": "Survivor IV",
+      "description": "Sec Score +100",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "score_rate_5",
+      "type": "stat_score_rate",
+      "x": -500,
+      "y": 625,
+      "label": "Survivor V",
+      "description": "Sec Score +500",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "overload_multiplier_1",
+      "type": "stat_heat_multiplier",
+      "x": 125,
+      "y": 750,
+      "label": "Overload Mult I",
+      "description": "Overload Mult +50%",
+      "cost": 50,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "overload_multiplier_2",
+      "type": "stat_heat_multiplier",
+      "x": 0,
+      "y": 750,
+      "label": "Overload Mult II",
+      "description": "Overload Mult +50%",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "overload_dampener_1",
+      "type": "stat_heat_dampener",
+      "x": 125,
+      "y": 875,
+      "label": "Dampener I",
+      "description": "Overload Heat Gain -10%",
+      "cost": 50,
+      "currencyType": "blue",
+      "level": 3,
+      "maxLevel": 3,
+      "unlocked": true
+    },
+    {
+      "id": "overload_dampener_2",
+      "type": "stat_heat_dampener",
+      "x": 0,
+      "y": 625,
+      "label": "Dampener II",
+      "description": "Overload Heat Gain -10%",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 3,
+      "maxLevel": 3,
+      "unlocked": true
+    },
+    {
+      "id": "heat_multiplier_2",
+      "type": "stat_heat_multiplier",
+      "x": 625,
+      "y": 750,
+      "label": "Score Booster II",
+      "description": "Multiplier Gain +10%",
+      "cost": 250,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "heat_multiplier_3",
+      "type": "stat_heat_multiplier",
+      "x": 125,
+      "y": 375,
+      "label": "Score Booster III",
+      "description": "Multiplier Gain +10%",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "heat_multiplier_4",
+      "type": "stat_heat_multiplier",
+      "x": -500,
+      "y": 875,
+      "label": "Score Booster IV",
+      "description": "Multiplier Gain +10%",
+      "cost": 1000,
+      "currencyType": "blue",
+      "level": 5,
+      "maxLevel": 5,
+      "unlocked": true
+    },
+    {
+      "id": "heat_multiplier_5",
+      "type": "stat_heat_multiplier",
+      "x": -250,
+      "y": 1000,
+      "label": "Score Booster V",
+      "description": "Multiplier Gain +10%",
+      "cost": 5000,
+      "currencyType": "blue",
+      "level": 10,
+      "maxLevel": 10,
+      "unlocked": true
+    },
+    {
+      "id": "flash_meteor",
+      "type": "passive_mechanic",
+      "x": 375,
+      "y": -250,
+      "label": "Flash Meteor",
+      "description": "Flash ends with meteor burst.",
+      "cost": 500,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "flash_meteor_multiplier",
+      "type": "stat_flash_meteor_multi",
+      "x": 375,
+      "y": -375,
+      "label": "Meteor Yield I",
+      "description": "Meteor Base Score Multiplier +0.5x",
+      "cost": 80,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 3
+    },
+    {
+      "id": "time_thunder",
+      "type": "passive_mechanic",
+      "x": 500,
+      "y": -250,
+      "label": "Time Thunder",
+      "description": "Survival score becomes lightning",
+      "cost": 1000,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "time_thunder_chance",
+      "type": "stat_time_thunder_chance",
+      "x": 625,
+      "y": -250,
+      "label": "Thunder Chance",
+      "description": "Trigger Chance +5%",
+      "cost": 200,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "time_thunder_multiplier",
+      "type": "stat_time_thunder_multi",
+      "x": 500,
+      "y": -375,
+      "label": "Thunder Yield",
+      "description": "Score Multiplier +0.5x",
+      "cost": 200,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "overload_buster",
+      "type": "passive_mechanic",
+      "x": -125,
+      "y": 1250,
+      "label": "Overload Buster",
+      "description": "Unlock Mega Laser at 1000%",
+      "cost": 1500,
+      "currencyType": "red",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "energy_recovery",
+      "type": "stat_energy_recovery",
+      "x": -125,
+      "y": 1375,
+      "label": "Energy Recovery",
+      "description": "Recover Heat post-laser",
+      "cost": 300,
+      "currencyType": "yellow",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "thunderstorm_unlock",
+      "type": "thunderstorm_unlock",
+      "x": 750,
+      "y": 250,
+      "label": "THUNDERSTORM",
+      "description": "Triggers red lightning strikes constantly during survival.",
+      "cost": 500,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 1
+    },
+    {
+      "id": "thunder_chance_1",
+      "type": "stat_thunder_chance",
+      "x": 750,
+      "y": 375,
+      "label": "Storm Probability",
+      "description": "Thunderstorm Chance +5%",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 4
+    },
+    {
+      "id": "thunder_count_1",
+      "type": "stat_thunder_count",
+      "x": 750,
+      "y": 500,
+      "label": "Storm Intensity",
+      "description": "Thunderstorm Bolts +1",
+      "cost": 300,
+      "currencyType": "blue",
+      "unlocked": false,
+      "level": 0,
+      "maxLevel": 5
+    },
+    {
+      "id": "flash_score_1",
+      "type": "stat_flash_score",
+      "x": -625,
+      "y": 125,
+      "label": "Flash Score I",
+      "description": "Combo Score +2%",
+      "cost": 50,
+      "currencyType": "blue",
+      "unlocked": false,
+      "maxLevel": 5
+    },
+    {
+      "id": "flash_score_2",
+      "type": "stat_flash_score",
+      "x": -625,
+      "y": 750,
+      "label": "Flash Score II",
+      "description": "Combo Score +2%",
+      "cost": 250,
+      "currencyType": "blue",
+      "unlocked": false,
+      "maxLevel": 4
+    }
+  ],
+  "edges": [
+    {
+      "from": "burst_unlock",
+      "to": "plasma_unlock_transfer"
+    },
+    {
+      "from": "data_extractor",
+      "to": "Grazer"
+    },
+    {
+      "from": "Grazer",
+      "to": "heat_unlock"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "flash_unlock"
+    },
+    {
+      "from": "heat_unlock",
+      "to": "unlock_gear"
+    },
+    {
+      "from": "flash_unlock",
+      "to": "score_rate_1"
+    },
+    {
+      "from": "score_rate_1",
+      "to": "graze_score_1"
+    },
+    {
+      "from": "unlock_gear",
+      "to": "unlock_gear_1"
+    },
+    {
+      "from": "unlock_gear",
+      "to": "heat_1"
+    },
+    {
+      "from": "heat_1",
+      "to": "heat_multiplier_1"
+    },
+    {
+      "from": "heat_maintain_1",
+      "to": "size_reduction_1"
+    },
+    {
+      "from": "heat_1",
+      "to": "heat_capacity_1"
+    },
+    {
+      "from": "heat_capacity_1",
+      "to": "burst_unlock"
+    },
+    {
+      "from": "size_reduction_1",
+      "to": "flash_cost_1"
+    },
+    {
+      "from": "burst_unlock",
+      "to": "score_rate_2"
+    },
+    {
+      "from": "heat_multiplier_1",
+      "to": "graze_heat_1"
+    },
+    {
+      "from": "score_rate_2",
+      "to": "freeze_unlock"
+    },
+    {
+      "from": "freeze_unlock",
+      "to": "freeze_heat_1"
+    },
+    {
+      "from": "flash_cost_1",
+      "to": "unlock_gear_4"
+    },
+    {
+      "from": "unlock_gear_4",
+      "to": "heat_multiplier_2"
+    },
+    {
+      "from": "score_rate_2",
+      "to": "graze_1"
+    },
+    {
+      "from": "heat_multiplier_2",
+      "to": "size_reduction_2"
+    },
+    {
+      "from": "size_reduction_2",
+      "to": "unlock_gear_5"
+    },
+    {
+      "from": "heat_capacity_1",
+      "to": "extraction_efficiency_1"
+    },
+    {
+      "from": "extraction_efficiency_1",
+      "to": "heat_maintain_1"
+    },
+    {
+      "from": "plasma_cost_1",
+      "to": "plasma_radius_1"
+    },
+    {
+      "from": "graze_heat_2",
+      "to": "graze_score_2"
+    },
+    {
+      "from": "data_extractor_yellow",
+      "to": "heat_capacity_2"
+    },
+    {
+      "from": "heat_capacity_2",
+      "to": "plasma_unlock_transfer"
+    },
+    {
+      "from": "plasma_unlock_transfer",
+      "to": "plasma_radius_2"
+    },
+    {
+      "from": "plasma_radius_2",
+      "to": "plasma_cost_2"
+    },
+    {
+      "from": "heat_decay_2",
+      "to": "heat_maintain_2"
+    },
+    {
+      "from": "heat_maintain_3",
+      "to": "heat_multiplier_3"
+    },
+    {
+      "from": "heat_multiplier_3",
+      "to": "graze_range_2"
+    },
+    {
+      "from": "graze_range_2",
+      "to": "plasma_duplicate"
+    },
+    {
+      "from": "plasma_duplicate",
+      "to": "plasma_score_1"
+    },
+    {
+      "from": "heat_multiplier_2",
+      "to": "extraction_efficiency_2"
+    },
+    {
+      "from": "extraction_efficiency_2",
+      "to": "plasma_cost_1"
+    },
+    {
+      "from": "extraction_efficiency_2",
+      "to": "score_rate_3"
+    },
+    {
+      "from": "extraction_efficiency_2",
+      "to": "graze_heat_2"
+    },
+    {
+      "from": "score_rate_3",
+      "to": "freeze_duration_1"
+    },
+    {
+      "from": "freeze_duration_1",
+      "to": "freeze_slow_1"
+    },
+    {
+      "from": "freeze_duration_2",
+      "to": "freeze_slow_2"
+    },
+    {
+      "from": "unlock_beat_flash",
+      "to": "flash_window"
+    },
+    {
+      "from": "flash_window",
+      "to": "flash_cost_2"
+    },
+    {
+      "from": "flash_cost_2",
+      "to": "flash_duration_1"
+    },
+    {
+      "from": "unlock_beat_flash",
+      "to": "flash_discount_1"
+    },
+    {
+      "from": "flash_discount_1",
+      "to": "flash_score_1"
+    },
+    {
+      "from": "heat_capacity_3",
+      "to": "plasma_radius_3"
+    },
+    {
+      "from": "plasma_radius_3",
+      "to": "plasma_duration_2"
+    },
+    {
+      "from": "plasma_duration_2",
+      "to": "plasma_duplicate_2"
+    },
+    {
+      "from": "plasma_duplicate_2",
+      "to": "plasma_score_2"
+    },
+    {
+      "from": "heat_capacity_3",
+      "to": "data_extractor_red"
+    },
+    {
+      "from": "data_extractor_red",
+      "to": "graze_heat_4"
+    },
+    {
+      "from": "ice_fire_score_1",
+      "to": "ice_fire_heat_1"
+    },
+    {
+      "from": "ice_fire_heat_1",
+      "to": "freeze_duration_3"
+    },
+    {
+      "from": "freeze_duration_3",
+      "to": "freeze_slow_3"
+    },
+    {
+      "from": "freeze_slow_3",
+      "to": "freeze_heat_3"
+    },
+    {
+      "from": "freeze_heat_3",
+      "to": "freeze_cooldown_3"
+    },
+    {
+      "from": "graze_heat_4",
+      "to": "score_rate_5"
+    },
+    {
+      "from": "heat_maintain_4",
+      "to": "heat_multiplier_4"
+    },
+    {
+      "from": "heat_multiplier_4",
+      "to": "extraction_efficiency_red_1"
+    },
+    {
+      "from": "extraction_efficiency_red_1",
+      "to": "flash_duration_2"
+    },
+    {
+      "from": "flash_duration_2",
+      "to": "flash_cost_3"
+    },
+    {
+      "from": "flash_cost_3",
+      "to": "flash_discount_2"
+    },
+    {
+      "from": "flash_duration_2",
+      "to": "graze_heat_5"
+    },
+    {
+      "from": "graze_heat_5",
+      "to": "heat_maintain_5"
+    },
+    {
+      "from": "heat_maintain_5",
+      "to": "heat_multiplier_5"
+    },
+    {
+      "from": "heat_multiplier_5",
+      "to": "plasma_cost_3"
+    },
+    {
+      "from": "plasma_cost_3",
+      "to": "plasma_score_3"
+    },
+    {
+      "from": "plasma_score_3",
+      "to": "plasma_duration_3"
+    },
+    {
+      "from": "plasma_cost_2",
+      "to": "plasma_duration_1"
+    },
+    {
+      "from": "plasma_duration_1",
+      "to": "size_reduction_3"
+    },
+    {
+      "from": "data_extractor_red",
+      "to": "ice_fire_score_1"
+    },
+    {
+      "from": "data_extractor_yellow",
+      "to": "heat_decay_2"
+    },
+    {
+      "from": "score_rate_3",
+      "to": "data_extractor_yellow"
+    },
+    {
+      "from": "heat_maintain_2",
+      "to": "graze_heat_3"
+    },
+    {
+      "from": "graze_heat_3",
+      "to": "graze_score_3"
+    },
+    {
+      "from": "graze_score_3",
+      "to": "heat_maintain_3"
+    },
+    {
+      "from": "heat_multiplier_3",
+      "to": "extraction_efficiency_yellow_1"
+    },
+    {
+      "from": "freeze_duration_2",
+      "to": "freeze_cooldown_1"
+    },
+    {
+      "from": "freeze_cooldown_1",
+      "to": "freeze_heat_2"
+    },
+    {
+      "from": "extraction_efficiency_yellow_1",
+      "to": "unlock_ice_fire"
+    },
+    {
+      "from": "unlock_ice_fire",
+      "to": "freeze_cooldown_2"
+    },
+    {
+      "from": "freeze_cooldown_2",
+      "to": "freeze_duration_2"
+    },
+    {
+      "from": "unlock_ice_fire",
+      "to": "heat_decay_3"
+    },
+    {
+      "from": "heat_decay_3",
+      "to": "score_rate_4"
+    },
+    {
+      "from": "score_rate_4",
+      "to": "extraction_efficiency_yellow_2"
+    },
+    {
+      "from": "extraction_efficiency_yellow_2",
+      "to": "unlock_beat_flash"
+    },
+    {
+      "from": "extraction_efficiency_yellow_2",
+      "to": "heat_capacity_3"
+    },
+    {
+      "from": "graze_range_3",
+      "to": "heat_decay_4"
+    },
+    {
+      "from": "heat_decay_4",
+      "to": "heat_maintain_4"
+    },
+    {
+      "from": "heat_multiplier_5",
+      "to": "heat_decay_5"
+    },
+    {
+      "from": "heat_decay_5",
+      "to": "extraction_efficiency_red_2"
+    },
+    {
+      "from": "extraction_efficiency_red_2",
+      "to": "overload_unlock"
+    },
+    {
+      "from": "overload_unlock",
+      "to": "overload_dampener_1"
+    },
+    {
+      "from": "overload_dampener_1",
+      "to": "overload_multiplier_1"
+    },
+    {
+      "from": "overload_multiplier_1",
+      "to": "overload_multiplier_2"
+    },
+    {
+      "from": "overload_multiplier_2",
+      "to": "overload_dampener_2"
+    },
+    {
+      "from": "ice_fire_heat_2",
+      "to": "ice_fire_score_2"
+    },
+    {
+      "from": "flash_discount_2",
+      "to": "flash_window_2"
+    },
+    {
+      "from": "flash_window_2",
+      "to": "flash_score_2"
+    },
+    {
+      "from": "heat_decay_4",
+      "to": "graze_score_4"
+    },
+    {
+      "from": "score_rate_5",
+      "to": "graze_range_3"
+    },
+    {
+      "from": "plasma_duration_3",
+      "to": "plasma_gem"
+    },
+    {
+      "from": "extraction_efficiency_red_2",
+      "to": "flash_duration_3"
+    },
+    {
+      "from": "flash_duration_3",
+      "to": "flash_safety"
+    },
+    {
+      "from": "heat_decay_5",
+      "to": "ice_fire_heat_2"
+    },
+    {
+      "from": "extraction_efficiency_red_2",
+      "to": "graze_score_5"
+    },
+    {
+      "from": "flash_unlock",
+      "to": "flash_meteor"
+    },
+    {
+      "from": "flash_meteor",
+      "to": "flash_meteor_multiplier"
+    },
+    {
+      "from": "score_rate_1",
+      "to": "time_thunder"
+    },
+    {
+      "from": "time_thunder",
+      "to": "time_thunder_chance"
+    },
+    {
+      "from": "time_thunder",
+      "to": "time_thunder_multiplier"
+    },
+    {
+      "from": "overload_unlock",
+      "to": "overload_buster"
+    },
+    {
+      "from": "overload_buster",
+      "to": "energy_recovery"
+    },
+    {
+      "from": "burst_unlock",
+      "to": "thunderstorm_unlock"
+    },
+    {
+      "from": "thunderstorm_unlock",
+      "to": "thunder_chance_1"
+    },
+    {
+      "from": "thunderstorm_unlock",
+      "to": "thunder_count_1"
+    },
+    {
+      "from": "burst_unlock",
+      "to": "plasma_cooldown_1"
+    },
+    {
+      "from": "plasma_cooldown_1",
+      "to": "plasma_cooldown_2"
+    },
+    {
+      "from": "flash_meteor",
+      "to": "meteor_shower_1"
+    },
+    {
+      "from": "meteor_shower_1",
+      "to": "meteor_shower_2"
+    }
+  ]
+}
