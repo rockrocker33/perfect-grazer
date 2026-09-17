@@ -2506,6 +2506,46 @@ func _run() -> void:
 		return
 	print("[smoke] star-map unlock rings OK n=", ring_n, " grazer=", grazer_ring)
 
+	# Phaser getNodeIcon type modifiers (clock/plus/chevrons-up).
+	var mod_n: int = int(smap2.call("count_type_modifiers"))
+	if mod_n < 30:
+		printerr("[smoke] expect many type modifiers got=", mod_n)
+		quit(1)
+		return
+	if str(smap2.call("get_type_modifier_kind", "freeze_duration_1")) != "clock":
+		printerr("[smoke] freeze_duration_1 expect clock got=", smap2.call("get_type_modifier_kind", "freeze_duration_1"))
+		quit(1)
+		return
+	if str(smap2.call("get_type_modifier_kind", "freeze_cooldown_1")) != "clock":
+		printerr("[smoke] freeze_cooldown_1 expect clock")
+		quit(1)
+		return
+	if str(smap2.call("get_type_modifier_kind", "plasma_score_1")) != "plus":
+		printerr("[smoke] plasma_score_1 expect plus got=", smap2.call("get_type_modifier_kind", "plasma_score_1"))
+		quit(1)
+		return
+	if str(smap2.call("get_type_modifier_kind", "plasma_radius_1")) != "up":
+		printerr("[smoke] plasma_radius_1 expect up got=", smap2.call("get_type_modifier_kind", "plasma_radius_1"))
+		quit(1)
+		return
+	if str(smap2.call("get_type_modifier_kind", "heat_multiplier_1")) != "up":
+		printerr("[smoke] heat_multiplier_1 expect up")
+		quit(1)
+		return
+	if bool(smap2.call("has_type_modifier", "data_extractor")):
+		printerr("[smoke] data_extractor should NOT have type modifier")
+		quit(1)
+		return
+	if bool(smap2.call("has_type_modifier", "Grazer")):
+		printerr("[smoke] Grazer should NOT have type modifier")
+		quit(1)
+		return
+	if str(smap2.call("get_type_modifier_glyph", "plasma_score_1")) != "+":
+		printerr("[smoke] plus glyph expect + got=", smap2.call("get_type_modifier_glyph", "plasma_score_1"))
+		quit(1)
+		return
+	print("[smoke] star-map type modifiers OK n=", mod_n)
+
 	# Phaser StarMap EDITING MODE chrome (toggle + yellow shell + SAVE).
 	if str(smap2.call("get_mode_toggle_text")) != "PLAY MODE":
 		printerr("[smoke] default mode toggle expect PLAY MODE got=", smap2.call("get_mode_toggle_text"))

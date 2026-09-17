@@ -1838,6 +1838,114 @@ func _is_unlock_node(n: Dictionary) -> bool:
 	return false
 
 
+func _type_modifier_kind(n: Dictionary) -> String:
+	## Phaser getNodeIcon modifier from node.type keywords.
+	## clock = duration/cooldown/time; plus = score; up = radius/size/multi.
+	var typ := str(n.get("type", "")).to_lower()
+	if typ.find("duration") >= 0 or typ.find("cooldown") >= 0 or typ.find("time") >= 0:
+		return "clock"
+	if typ.find("score") >= 0:
+		return "plus"
+	if typ.find("radius") >= 0 or typ.find("size") >= 0 or typ.find("multi") >= 0:
+		return "up"
+	return ""
+
+
+func _type_modifier_glyph(kind: String) -> String:
+	match kind:
+		"clock":
+			return "◷"
+		"plus":
+			return "+"
+		"up":
+			return "⇈"
+		_:
+			return ""
+
+
+func _attach_type_modifier(btn: Button, n: Dictionary) -> void:
+	## Phaser corner badge: yellow glyph on black/80 disc (clock/plus/chevrons-up).
+	if btn == null:
+		return
+	var kind := _type_modifier_kind(n)
+	var existing := btn.get_node_or_null("TypeMod") as Panel
+	if kind == "":
+		if existing:
+			existing.queue_free()
+		return
+	btn.clip_contents = false
+	var large := kind == "up"
+	var side := 18.0 if large else 16.0
+	var inset := 2.0 if large else 3.0
+	var badge: Panel = existing
+	if badge == null:
+		badge = Panel.new()
+		badge.name = "TypeMod"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.z_index = 10
+		btn.add_child(badge)
+		var lbl := Label.new()
+		lbl.name = "Glyph"
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lbl.add_theme_color_override("font_color", Color(0.99, 0.88, 0.2)) # yellow-300
+		badge.add_child(lbl)
+	badge.position = Vector2(NODE_SIZE.x - side - inset, inset)
+	badge.size = Vector2(side, side)
+	badge.set_meta("mod_kind", kind)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0.8)
+	st.set_corner_radius_all(int(side * 0.5))
+	st.set_border_width_all(1)
+	st.border_color = Color(0.92, 0.7, 0.08, 0.8) # yellow-500/80
+	st.shadow_color = Color(0, 0, 0, 1)
+	st.shadow_size = 3
+	badge.add_theme_stylebox_override("panel", st)
+	var glyph := badge.get_node_or_null("Glyph") as Label
+	if glyph:
+		glyph.text = _type_modifier_glyph(kind)
+		glyph.add_theme_font_size_override("font_size", 12 if large else 10)
+	badge.visible = true
+
+
+func has_type_modifier(node_id: String) -> bool:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return false
+	return btn.get_node_or_null("TypeMod") != null
+
+
+func get_type_modifier_kind(node_id: String) -> String:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return ""
+	var badge := btn.get_node_or_null("TypeMod") as Panel
+	if badge == null:
+		return ""
+	return str(badge.get_meta("mod_kind", ""))
+
+
+func get_type_modifier_glyph(node_id: String) -> String:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return ""
+	var badge := btn.get_node_or_null("TypeMod") as Panel
+	if badge == null:
+		return ""
+	var glyph := badge.get_node_or_null("Glyph") as Label
+	return glyph.text if glyph else ""
+
+
+func count_type_modifiers() -> int:
+	var n := 0
+	for id in _node_btns.keys():
+		if has_type_modifier(str(id)):
+			n += 1
+	return n
+
+
 func _attach_unlock_ring(btn: Button, n: Dictionary) -> void:
 	if btn == null or not _is_unlock_node(n):
 		return
@@ -1932,6 +2040,7 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
 	_attach_unlock_ring(btn, n)
+	_attach_type_modifier(btn, n)
 	_restyle_node_button(btn, id, _selected_node_id == id)
 	_apply_node_modulate(btn, id, _selected_node_id == id)
 	# Phaser design mode: all nodes remain interactive for linking/drag.

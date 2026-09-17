@@ -119,6 +119,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map play-mode node hover tip (MAXED / Cost / Lv card)
 - [x] Star-map unlock double-circle rings (Phaser getNodeIcon isUnlock)
 - [x] Star-map design cursor dashed ring + MOVING tip on cursor (Phaser)
+- [x] Star-map type modifier badges (clock/plus/up from node.type)
 
 ## Todo — high impact
 
@@ -156,6 +157,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map node hover tip (Phaser MAXED / Cost / Lv card)
 - [x] Star-map unlock double-circle rings (system unlock nodes)
 - [x] Star-map design cursor (dashed ring + cursor-attached MOVING/POS tip)
+- [x] Star-map type modifier badges (Phaser getNodeIcon clock/plus/chevrons-up)
 
 ## Todo — low / tools
 
