@@ -3077,6 +3077,144 @@ func _run() -> void:
 		return
 	print("[smoke] star-map edit prereq badges OK count=", badge_n, " level=", smap2.call("get_prereq_level", "data_extractor", "Grazer"))
 
+	# Phaser EDIT NODE modal (design double-click): green shell + cost/currency + export.
+	smap2.call("set_editing_for_test", true)
+	for _en0 in 10:
+		await process_frame
+	if bool(smap2.call("is_edit_node_open")):
+		printerr("[smoke] EDIT NODE should start closed")
+		quit(1)
+		return
+	# Play-mode gate: open_edit_node_for_test requires editing.
+	smap2.call("set_editing_for_test", false)
+	await process_frame
+	if bool(smap2.call("open_edit_node_for_test", "flash_safety")):
+		printerr("[smoke] EDIT NODE must refuse outside design mode")
+		quit(1)
+		return
+	smap2.call("set_editing_for_test", true)
+	for _en1 in 8:
+		await process_frame
+	if not bool(smap2.call("open_edit_node_for_test", "flash_safety")):
+		printerr("[smoke] EDIT NODE open failed for flash_safety")
+		quit(1)
+		return
+	for _en2 in 6:
+		await process_frame
+	if not bool(smap2.call("is_edit_node_open")):
+		printerr("[smoke] EDIT NODE should be open")
+		quit(1)
+		return
+	if str(smap2.call("get_edit_node_id")) != "flash_safety":
+		printerr("[smoke] EDIT NODE id expect flash_safety got=", smap2.call("get_edit_node_id"))
+		quit(1)
+		return
+	var edit_title := str(smap2.call("get_edit_node_title"))
+	if edit_title.find("EDIT NODE:") < 0 or edit_title.find("flash_safety") < 0:
+		printerr("[smoke] EDIT NODE title bad got=", edit_title)
+		quit(1)
+		return
+	var en_border: Color = smap2.call("get_edit_panel_border_color")
+	if en_border.g < 0.7 or en_border.r > 0.35:
+		printerr("[smoke] EDIT NODE border expect green-500 got=", en_border)
+		quit(1)
+		return
+	var base_cost := float(smap2.call("get_edit_cost_value"))
+	if base_cost < 1.0:
+		printerr("[smoke] EDIT NODE cost should load catalog got=", base_cost)
+		quit(1)
+		return
+	if str(smap2.call("get_edit_currency")) != "blue":
+		printerr("[smoke] flash_safety currency expect blue got=", smap2.call("get_edit_currency"))
+		quit(1)
+		return
+	# Multi-level Lv buttons (flash_safety maxLevel=3).
+	smap2.call("select_edit_level_for_test", 1)
+	await process_frame
+	if int(smap2.call("get_edit_level")) != 1:
+		printerr("[smoke] EDIT NODE level expect 1 got=", smap2.call("get_edit_level"))
+		quit(1)
+		return
+	var lv_hint := str(smap2.call("get_edit_level_hint"))
+	if lv_hint.find("Level 2") < 0:
+		printerr("[smoke] EDIT NODE level hint bad got=", lv_hint)
+		quit(1)
+		return
+	smap2.call("select_edit_level_for_test", 0)
+	await process_frame
+	smap2.call("set_edit_cost_for_test", 777.0)
+	smap2.call("set_edit_currency_for_test", "yellow")
+	await process_frame
+	if str(smap2.call("get_edit_currency")) != "yellow":
+		printerr("[smoke] EDIT NODE currency set failed")
+		quit(1)
+		return
+	smap2.call("save_edit_node_for_test")
+	for _en3 in 6:
+		await process_frame
+	if bool(smap2.call("is_edit_node_open")):
+		printerr("[smoke] EDIT NODE should close after SAVE")
+		quit(1)
+		return
+	if int(smap2.call("get_local_edit_cost", "flash_safety")) != 777:
+		printerr("[smoke] local edit cost expect 777 got=", smap2.call("get_local_edit_cost", "flash_safety"))
+		quit(1)
+		return
+	if str(smap2.call("get_local_edit_currency", "flash_safety")) != "yellow":
+		printerr("[smoke] local edit currency expect yellow")
+		quit(1)
+		return
+	smap2.call("select_node_for_test", "flash_safety")
+	await process_frame
+	var insp_cost := str(smap2.call("get_inspector_cost_text"))
+	if insp_cost.find("777") < 0 or insp_cost.find("■") < 0:
+		printerr("[smoke] inspector cost should show edited 777 ■ got=", insp_cost)
+		quit(1)
+		return
+	if str(smap2.call("get_inspector_hint_text")).find("Double-click") < 0:
+		printerr("[smoke] inspector hint expect Double-click got=", smap2.call("get_inspector_hint_text"))
+		quit(1)
+		return
+	smap2.call("_export_config_json")
+	await process_frame
+	var en_export := str(smap2.call("get_last_export_path"))
+	var en_raw := FileAccess.get_file_as_string(en_export)
+	var en_data: Variant = JSON.parse_string(en_raw)
+	if typeof(en_data) != TYPE_DICTIONARY:
+		printerr("[smoke] EDIT NODE export JSON invalid")
+		quit(1)
+		return
+	var found_edit := false
+	for en in (en_data as Dictionary).get("nodes", []):
+		if str(en.get("id", "")) != "flash_safety":
+			continue
+		if int(en.get("cost", -1)) == 777 and str(en.get("currencyType", "")) == "yellow":
+			found_edit = true
+		break
+	if not found_edit:
+		printerr("[smoke] export flash_safety should include cost=777 currencyType=yellow")
+		quit(1)
+		return
+	# CANCEL path.
+	if not bool(smap2.call("open_edit_node_for_test", "heat_1")):
+		printerr("[smoke] EDIT NODE reopen heat_1 failed")
+		quit(1)
+		return
+	await process_frame
+	smap2.call("hide_edit_node_for_test")
+	await process_frame
+	if bool(smap2.call("is_edit_node_open")):
+		printerr("[smoke] EDIT NODE CANCEL should close")
+		quit(1)
+		return
+	smap2.call("set_editing_for_test", false)
+	for _en4 in 8:
+		await process_frame
+	print(
+		"[smoke] star-map EDIT NODE modal OK title=", edit_title,
+		" border=", en_border, " cost=", smap2.call("get_local_edit_cost", "flash_safety")
+	)
+
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
 	sm.call("unlock_node", "plasma_duration", 0)

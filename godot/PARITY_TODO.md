@@ -128,6 +128,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map unlocked/maxed cyan node chrome (play mode)
 - [x] Star-map richer getNodeIcon glyphs (id/type map)
 - [x] Settlement SCORE CONVERSION currency glyphs (▲/■/⬢)
+- [x] Star-map EDIT NODE modal (design double-click green shell)
 
 ## Todo — high impact
 
@@ -174,6 +175,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map unlocked/maxed cyan node chrome (Phaser cyan-400 borders + pulse)
 - [x] Star-map richer getNodeIcon glyphs (Phaser id/type → ❄/✦/^^^/▣/…)
 - [x] Settlement SCORE CONVERSION currency glyphs (Phaser Triangle/Square/Pentagon rows)
+- [x] Star-map EDIT NODE modal (Phaser design double-click cost/currency editor)
 
 ## Todo — low / tools
 

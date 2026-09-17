@@ -81,6 +81,23 @@ var _inspector: PanelContainer
 var _inspector_node_lbl: Label
 var _inspector_max_lbl: Label
 var _inspector_hint_lbl: Label
+var _inspector_cost_lbl: Label
+## Phaser EDIT NODE modal (design double-click).
+var _local_edits: Dictionary = {} # id -> {cost, currency, levelCosts}
+var _edit_layer: CanvasLayer
+var _edit_open := false
+var _edit_node_id := ""
+var _edit_level := 0
+var _edit_title: Label
+var _edit_cost_spin: SpinBox
+var _edit_level_row: HBoxContainer
+var _edit_level_hint: Label
+var _edit_cur_blue: Button
+var _edit_cur_yellow: Button
+var _edit_cur_red: Button
+var _edit_currency := "blue"
+var _dbl_click_id := ""
+var _dbl_click_msec := 0
 ## Phaser StarMap bottom-right zoom chrome (+/− + [R]/[E] hints).
 var _zoom_chrome: HBoxContainer
 var _zoom_in_btn: Button
@@ -113,6 +130,7 @@ func _ready() -> void:
 	add_child(_tutorial)
 	_tutorial.dismissed.connect(_on_tutorial_dismissed)
 	_build_confirm_modal()
+	_build_edit_node_modal()
 	_build_data_panel()
 	_build_editing_chrome()
 	_build_zoom_chrome()
@@ -515,19 +533,20 @@ func _show_node_tip(n: Dictionary) -> void:
 	if id == "" or not _node_btns.has(id):
 		_hide_node_tip()
 		return
+	var eff := _effective_node(n)
 	_tip_node_id = id
-	_tip_title.text = _node_title(n)
-	_tip_desc.text = _node_desc(n)
+	_tip_title.text = _node_title(eff)
+	_tip_desc.text = _node_desc(eff)
 	var lvl := SaveManager.get_node_level(id)
-	var max_lv := int(n.get("max", 1))
+	var max_lv := int(eff.get("max", 1))
 	_tip_level.text = "Lv %d/%d" % [lvl, max_lv]
 	var is_maxed := lvl >= max_lv
 	if is_maxed:
 		_tip_cost.text = str(LanguageManager.t("starmap.maxed"))
 		_tip_cost.add_theme_color_override("font_color", Color(0.3, 0.9, 0.45))
 	else:
-		var cost := _next_cost(n, lvl)
-		var cur := str(n.get("currency", "blue"))
+		var cost := _next_cost(eff, lvl)
+		var cur := str(eff.get("currency", "blue"))
 		_tip_cost.text = "%s %d %s" % [LanguageManager.t("starmap.cost_label"), cost, _currency_glyph(cur)]
 		var afford := int(SaveManager.currency.get(cur, 0)) >= cost
 		_tip_cost.add_theme_color_override("font_color", Color(0.95, 0.8, 0.2) if afford else Color(0.95, 0.35, 0.35))
@@ -649,6 +668,26 @@ func get_inspector_node_text() -> String:
 
 func get_inspector_max_text() -> String:
 	return _inspector_max_lbl.text if _inspector_max_lbl else ""
+
+
+func get_inspector_cost_text() -> String:
+	return _inspector_cost_lbl.text if _inspector_cost_lbl else ""
+
+
+func get_inspector_hint_text() -> String:
+	return _inspector_hint_lbl.text if _inspector_hint_lbl else ""
+
+
+func select_edit_level_for_test(idx: int) -> void:
+	_select_edit_level(idx)
+
+
+func get_edit_level() -> int:
+	return _edit_level
+
+
+func get_edit_level_hint() -> String:
+	return _edit_level_hint.text if _edit_level_hint else ""
 
 
 func link_nodes_for_test(from_id: String, to_id: String) -> void:
@@ -935,8 +974,12 @@ func _build_editing_chrome() -> void:
 	_inspector_max_lbl.add_theme_font_size_override("font_size", 12)
 	_inspector_max_lbl.add_theme_color_override("font_color", Color(0.85, 0.88, 0.92))
 	insp_v.add_child(_inspector_max_lbl)
+	_inspector_cost_lbl = Label.new()
+	_inspector_cost_lbl.add_theme_font_size_override("font_size", 12)
+	_inspector_cost_lbl.add_theme_color_override("font_color", Color(0.75, 0.8, 0.88))
+	insp_v.add_child(_inspector_cost_lbl)
 	_inspector_hint_lbl = Label.new()
-	_inspector_hint_lbl.text = "Edit properties in code/JSON"
+	_inspector_hint_lbl.text = "Double-click node to edit"
 	_inspector_hint_lbl.add_theme_font_size_override("font_size", 11)
 	_inspector_hint_lbl.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
 	insp_v.add_child(_inspector_hint_lbl)
@@ -1105,8 +1148,30 @@ func _refresh_inspector() -> void:
 	if not show:
 		return
 	_inspector_node_lbl.text = "Node: %s" % _selected_node_id
-	var n: Dictionary = StarMapCatalog.by_id(_selected_node_id)
+	var n: Dictionary = _effective_node(StarMapCatalog.by_id(_selected_node_id))
 	_inspector_max_lbl.text = "Max Level: %d" % int(n.get("max", 1))
+	if _inspector_cost_lbl:
+		_inspector_cost_lbl.text = "Cost: %d  %s" % [int(n.get("cost", 0)), _currency_glyph(str(n.get("currency", "blue")))]
+	if _inspector_hint_lbl:
+		_inspector_hint_lbl.text = "Double-click node to edit"
+
+
+func _effective_node(n: Dictionary) -> Dictionary:
+	## Merge design-mode local edits (cost / currency / levelCosts) onto catalog node.
+	if n.is_empty():
+		return n
+	var id := str(n.get("id", ""))
+	if id == "" or not _local_edits.has(id):
+		return n
+	var out := n.duplicate(true)
+	var ed: Dictionary = _local_edits[id]
+	if ed.has("cost"):
+		out["cost"] = int(ed["cost"])
+	if ed.has("currency"):
+		out["currency"] = str(ed["currency"])
+	if ed.has("levelCosts"):
+		out["levelCosts"] = (ed["levelCosts"] as Array).duplicate()
+	return out
 
 
 func _export_config_json() -> void:
@@ -1146,6 +1211,14 @@ func _export_config_json() -> void:
 			nd["prerequisites"] = prereq_by_to[nid]
 		elif nd.has("prerequisites"):
 			nd.erase("prerequisites")
+		if _local_edits.has(nid):
+			var ed: Dictionary = _local_edits[nid]
+			if ed.has("cost"):
+				nd["cost"] = int(ed["cost"])
+			if ed.has("currency"):
+				nd["currencyType"] = str(ed["currency"])
+			if ed.has("levelCosts"):
+				nd["levelCosts"] = (ed["levelCosts"] as Array).duplicate()
 		nodes_out[i] = nd
 	data["nodes"] = nodes_out
 	var edge_out: Array = []
@@ -1209,7 +1282,14 @@ func zoom_by(factor: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	## Phaser: confirm modal A/D + J; else R zoom in / E zoom out.
+	## Phaser: confirm/edit modals first; else R zoom in / E zoom out.
+	if _edit_open:
+		if event is InputEventKey and event.pressed and not event.echo:
+			var k := event as InputEventKey
+			if k.keycode == KEY_ESCAPE or k.keycode == KEY_K:
+				_hide_edit_node_modal()
+				get_viewport().set_input_as_handled()
+		return
 	if _confirm_open:
 		if _handle_confirm_input(event):
 			get_viewport().set_input_as_handled()
@@ -1645,6 +1725,348 @@ func _on_confirm_upgrade() -> void:
 	var n: Dictionary = _confirm_pending.duplicate(true)
 	_hide_confirm()
 	await _apply_unlock(n)
+
+
+func _build_edit_node_modal() -> void:
+	## Phaser EDIT NODE modal (green shell) opened by design-mode double-click.
+	_edit_layer = CanvasLayer.new()
+	_edit_layer.layer = 35
+	_edit_layer.visible = false
+	add_child(_edit_layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	_edit_layer.add_child(root)
+	var dim := ColorRect.new()
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0, 0, 0, 0.9)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.name = "EditNodePanel"
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -210.0
+	panel.offset_right = 210.0
+	panel.offset_top = -200.0
+	panel.offset_bottom = 200.0
+	var pst := StyleBoxFlat.new()
+	pst.bg_color = Color(0.12, 0.14, 0.18, 0.98) # gray-800
+	pst.border_color = Color(0.13, 0.83, 0.4) # green-500
+	pst.set_border_width_all(2)
+	pst.set_corner_radius_all(8)
+	pst.shadow_color = Color(0.1, 0.6, 0.3, 0.25)
+	pst.shadow_size = 16
+	pst.content_margin_left = 20
+	pst.content_margin_right = 20
+	pst.content_margin_top = 16
+	pst.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel", pst)
+	root.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	_edit_title = Label.new()
+	_edit_title.name = "EditNodeTitle"
+	_edit_title.add_theme_font_size_override("font_size", 18)
+	_edit_title.add_theme_color_override("font_color", Color(0.3, 0.95, 0.55)) # green-400
+	v.add_child(_edit_title)
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color(0.35, 0.38, 0.42)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(rule)
+	var lv_lbl := Label.new()
+	lv_lbl.text = "Editing Cost for Level:"
+	lv_lbl.add_theme_font_size_override("font_size", 11)
+	lv_lbl.add_theme_color_override("font_color", Color(0.6, 0.64, 0.7))
+	v.add_child(lv_lbl)
+	_edit_level_row = HBoxContainer.new()
+	_edit_level_row.name = "EditLevelRow"
+	_edit_level_row.add_theme_constant_override("separation", 4)
+	v.add_child(_edit_level_row)
+	_edit_level_hint = Label.new()
+	_edit_level_hint.add_theme_font_size_override("font_size", 10)
+	_edit_level_hint.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	v.add_child(_edit_level_hint)
+	var cost_lbl := Label.new()
+	cost_lbl.text = "Cost Amount"
+	cost_lbl.add_theme_font_size_override("font_size", 11)
+	cost_lbl.add_theme_color_override("font_color", Color(0.6, 0.64, 0.7))
+	v.add_child(cost_lbl)
+	_edit_cost_spin = SpinBox.new()
+	_edit_cost_spin.name = "EditCostSpin"
+	_edit_cost_spin.min_value = 0
+	_edit_cost_spin.max_value = 999999
+	_edit_cost_spin.step = 1
+	_edit_cost_spin.custom_minimum_size = Vector2(0, 32)
+	v.add_child(_edit_cost_spin)
+	var cur_lbl := Label.new()
+	cur_lbl.text = "Currency Type"
+	cur_lbl.add_theme_font_size_override("font_size", 11)
+	cur_lbl.add_theme_color_override("font_color", Color(0.6, 0.64, 0.7))
+	v.add_child(cur_lbl)
+	var cur_row := HBoxContainer.new()
+	cur_row.add_theme_constant_override("separation", 8)
+	v.add_child(cur_row)
+	_edit_cur_blue = _make_edit_currency_btn("▲ Blue", "blue")
+	_edit_cur_yellow = _make_edit_currency_btn("■ Yellow", "yellow")
+	_edit_cur_red = _make_edit_currency_btn("⬢ Red", "red")
+	cur_row.add_child(_edit_cur_blue)
+	cur_row.add_child(_edit_cur_yellow)
+	cur_row.add_child(_edit_cur_red)
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 12)
+	v.add_child(btn_row)
+	var cancel := Button.new()
+	cancel.name = "EditCancelBtn"
+	cancel.text = "CANCEL"
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel.custom_minimum_size = Vector2(0, 36)
+	cancel.pressed.connect(_hide_edit_node_modal)
+	btn_row.add_child(cancel)
+	var save := Button.new()
+	save.name = "EditSaveBtn"
+	save.text = "SAVE"
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save.custom_minimum_size = Vector2(0, 36)
+	save.pressed.connect(_save_edit_node_modal)
+	btn_row.add_child(save)
+
+
+func _make_edit_currency_btn(label: String, cur: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = label
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, 32)
+	b.pressed.connect(func(): _set_edit_currency(cur))
+	return b
+
+
+func _set_edit_currency(cur: String) -> void:
+	_edit_currency = cur
+	_refresh_edit_currency_btns()
+	SfxManager.play_ui_hover()
+
+
+func _refresh_edit_currency_btns() -> void:
+	_style_edit_currency_btn(_edit_cur_blue, _edit_currency == "blue", Color(0.2, 0.45, 0.9))
+	_style_edit_currency_btn(_edit_cur_yellow, _edit_currency == "yellow", Color(0.85, 0.7, 0.1))
+	_style_edit_currency_btn(_edit_cur_red, _edit_currency == "red", Color(0.85, 0.25, 0.25))
+
+
+func _style_edit_currency_btn(btn: Button, on: bool, accent: Color) -> void:
+	if btn == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(6)
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	if on:
+		st.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)
+		st.border_color = accent
+		st.set_border_width_all(1)
+		btn.add_theme_color_override("font_color", Color.WHITE)
+	else:
+		st.bg_color = Color(0.07, 0.08, 0.1, 0.95)
+		st.border_color = Color(0.28, 0.32, 0.38)
+		st.set_border_width_all(1)
+		btn.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	btn.add_theme_stylebox_override("normal", st)
+	btn.add_theme_stylebox_override("hover", st)
+	btn.add_theme_stylebox_override("pressed", st)
+
+
+func _rebuild_edit_level_btns(max_lv: int) -> void:
+	if _edit_level_row == null:
+		return
+	for c in _edit_level_row.get_children():
+		_edit_level_row.remove_child(c)
+		c.free()
+	_edit_level_row.visible = max_lv > 1
+	if max_lv <= 1:
+		return
+	for i in max_lv:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = "Lv%d" % (i + 1)
+		b.custom_minimum_size = Vector2(36, 32)
+		var idx := i
+		b.pressed.connect(func(): _select_edit_level(idx))
+		_edit_level_row.add_child(b)
+	_refresh_edit_level_btns()
+
+
+func _select_edit_level(idx: int) -> void:
+	_commit_edit_cost_to_buffer()
+	_edit_level = idx
+	_load_edit_cost_from_buffer()
+	_refresh_edit_level_btns()
+	if _edit_level_hint:
+		_edit_level_hint.text = "Cost to reach Level %d from Level %d" % [_edit_level + 1, _edit_level]
+	SfxManager.play_ui_hover()
+
+
+func _refresh_edit_level_btns() -> void:
+	if _edit_level_row == null:
+		return
+	for i in _edit_level_row.get_child_count():
+		var b := _edit_level_row.get_child(i) as Button
+		if b == null:
+			continue
+		var on := i == _edit_level
+		var st := StyleBoxFlat.new()
+		st.set_corner_radius_all(4)
+		if on:
+			st.bg_color = Color(0.05, 0.45, 0.55)
+			st.border_color = Color(0.13, 0.83, 0.93)
+			st.set_border_width_all(1)
+			b.add_theme_color_override("font_color", Color.WHITE)
+		else:
+			st.bg_color = Color(0.2, 0.22, 0.26)
+			st.border_color = Color(0.35, 0.38, 0.42)
+			st.set_border_width_all(1)
+			b.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+		b.add_theme_stylebox_override("normal", st)
+		b.add_theme_stylebox_override("hover", st)
+		b.add_theme_stylebox_override("pressed", st)
+
+
+func _commit_edit_cost_to_buffer() -> void:
+	if _edit_node_id == "" or _edit_cost_spin == null:
+		return
+	if not _local_edits.has(_edit_node_id):
+		_local_edits[_edit_node_id] = {}
+	var ed: Dictionary = _local_edits[_edit_node_id]
+	var costs: Array = ed.get("levelCosts", []).duplicate()
+	while costs.size() <= _edit_level:
+		costs.append(null)
+	costs[_edit_level] = int(_edit_cost_spin.value)
+	ed["levelCosts"] = costs
+	if _edit_level == 0:
+		ed["cost"] = int(_edit_cost_spin.value)
+	ed["currency"] = _edit_currency
+	_local_edits[_edit_node_id] = ed
+
+
+func _load_edit_cost_from_buffer() -> void:
+	if _edit_cost_spin == null or _edit_node_id == "":
+		return
+	var n := _effective_node(StarMapCatalog.by_id(_edit_node_id))
+	var costs = n.get("levelCosts", [])
+	var val := int(n.get("cost", 0))
+	if costs is Array and _edit_level < costs.size() and costs[_edit_level] != null:
+		val = int(costs[_edit_level])
+	elif _edit_level > 0:
+		val = int(n.get("cost", 0)) * (_edit_level + 1)
+	_edit_cost_spin.value = val
+
+
+func open_edit_node_for_test(node_id: String) -> bool:
+	return _open_edit_node_modal(node_id)
+
+
+func _open_edit_node_modal(node_id: String) -> bool:
+	if not _is_editing or node_id == "":
+		return false
+	var base: Dictionary = StarMapCatalog.by_id(node_id)
+	if base.is_empty():
+		return false
+	_edit_node_id = node_id
+	_edit_level = 0
+	var n := _effective_node(base)
+	_edit_currency = str(n.get("currency", "blue"))
+	if _edit_title:
+		_edit_title.text = "EDIT NODE: %s" % node_id
+	_rebuild_edit_level_btns(int(n.get("max", 1)))
+	_load_edit_cost_from_buffer()
+	_refresh_edit_currency_btns()
+	if _edit_level_hint:
+		_edit_level_hint.text = "Cost to reach Level 1 from Level 0"
+		_edit_level_hint.visible = int(n.get("max", 1)) > 1
+	_edit_open = true
+	_edit_layer.visible = true
+	_set_selected_node(node_id)
+	SfxManager.play_ui_click()
+	return true
+
+
+func _hide_edit_node_modal() -> void:
+	_edit_open = false
+	_edit_node_id = ""
+	if _edit_layer:
+		_edit_layer.visible = false
+	SfxManager.play_ui_click()
+
+
+func _save_edit_node_modal() -> void:
+	if _edit_node_id == "":
+		_hide_edit_node_modal()
+		return
+	_commit_edit_cost_to_buffer()
+	_refresh_inspector()
+	info.text = "NODE EDITED  %s" % _edit_node_id
+	_hide_edit_node_modal()
+	SfxManager.play_unlock()
+
+
+func is_edit_node_open() -> bool:
+	return _edit_open
+
+
+func get_edit_node_id() -> String:
+	return _edit_node_id
+
+
+func get_edit_node_title() -> String:
+	return _edit_title.text if _edit_title else ""
+
+
+func get_edit_cost_value() -> float:
+	return _edit_cost_spin.value if _edit_cost_spin else 0.0
+
+
+func set_edit_cost_for_test(v: float) -> void:
+	if _edit_cost_spin:
+		_edit_cost_spin.value = v
+
+
+func get_edit_currency() -> String:
+	return _edit_currency
+
+
+func set_edit_currency_for_test(cur: String) -> void:
+	_set_edit_currency(cur)
+
+
+func save_edit_node_for_test() -> void:
+	_save_edit_node_modal()
+
+
+func hide_edit_node_for_test() -> void:
+	_hide_edit_node_modal()
+
+
+func get_local_edit_cost(node_id: String) -> int:
+	if not _local_edits.has(node_id):
+		return -1
+	return int((_local_edits[node_id] as Dictionary).get("cost", -1))
+
+
+func get_local_edit_currency(node_id: String) -> String:
+	if not _local_edits.has(node_id):
+		return ""
+	return str((_local_edits[node_id] as Dictionary).get("currency", ""))
+
+
+func get_edit_panel_border_color() -> Color:
+	if _edit_layer == null:
+		return Color(0, 0, 0, 0)
+	var panel := _edit_layer.find_child("EditNodePanel", true, false) as PanelContainer
+	if panel == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = panel.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
 
 
 func _process(delta: float) -> void:
@@ -2611,7 +3033,11 @@ func _on_hover(n: Dictionary) -> void:
 
 
 func _next_cost(n: Dictionary, current_level: int) -> int:
-	var base := int(n.get("cost", 0))
+	var eff := _effective_node(n)
+	var costs = eff.get("levelCosts", [])
+	if costs is Array and current_level < costs.size() and costs[current_level] != null:
+		return int(costs[current_level])
+	var base := int(eff.get("cost", 0))
 	if base <= 0:
 		return 0
 	# Mild scaling for multi-level nodes.
@@ -2621,39 +3047,49 @@ func _next_cost(n: Dictionary, current_level: int) -> int:
 func _on_node(n: Dictionary) -> void:
 	if _tutorial != null and _tutorial.is_active():
 		return
-	if _confirm_open:
+	if _confirm_open or _edit_open:
 		return
 	var id := str(n.get("id", ""))
 	if _is_editing:
 		# Phaser: mouse-up after drag should not link; plain click toggles link.
+		# Double-click opens EDIT NODE modal.
 		var dragged := _did_node_drag
 		_drag_node_id = ""
 		_did_node_drag = false
 		_refresh_moving_hud()
 		if dragged:
 			return
+		var now := Time.get_ticks_msec()
+		if id == _dbl_click_id and now - _dbl_click_msec < 400:
+			_dbl_click_id = ""
+			_dbl_click_msec = 0
+			_open_edit_node_modal(id)
+			return
+		_dbl_click_id = id
+		_dbl_click_msec = now
 		_toggle_or_select_edit_link(id)
 		return
 	_set_selected_node(id)
-	var cur := str(n.get("currency", "blue"))
-	var max_lv := int(n.get("max", 1))
+	var eff := _effective_node(n)
+	var cur := str(eff.get("currency", "blue"))
+	var max_lv := int(eff.get("max", 1))
 	var lvl := SaveManager.get_node_level(id)
-	if not _reqs_met(n):
+	if not _reqs_met(eff):
 		info.text = LanguageManager.t("starmap.req_not_met")
 		return
 	if lvl >= max_lv:
-		info.text = LanguageManager.t("starmap.already_maxed") % _node_title(n)
+		info.text = LanguageManager.t("starmap.already_maxed") % _node_title(eff)
 		return
-	var cost := _next_cost(n, lvl)
+	var cost := _next_cost(eff, lvl)
 	# Free nodes unlock immediately; paid nodes ask for confirmation (Phaser confirmNode).
 	if cost <= 0:
-		await _apply_unlock(n)
+		await _apply_unlock(eff)
 		return
 	var have := int(SaveManager.currency.get(cur, 0))
 	if have < cost:
 		info.text = LanguageManager.t("starmap.not_enough") % [cur, have, cost]
 		return
-	_show_confirm(n, cost)
+	_show_confirm(eff, cost)
 
 
 func _apply_unlock(n: Dictionary) -> void:
