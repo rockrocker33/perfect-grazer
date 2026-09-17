@@ -106,6 +106,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map EDITING MODE node drag + MOVING HUD + export positions
 - [x] Star-map EDITING MODE prereq badges (edge reqLevel 0..10)
 - [x] Level editor pattern `-1` disable + START(s) / ON checkbox
+- [x] Level editor ADD/DELETE difficulty stages
 
 ## Todo — high impact
 
@@ -130,7 +131,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
 - [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
 - [x] Level editor pattern enable/`-1` disable + START(s) label (Phaser PatternConfigPanel)
-- [ ] Level editor CRUD depth (ADD/DELETE stage, tracks sidebar)
+- [x] Level editor ADD/DELETE difficulty stages (+ ADD STAGE / DELETE)
+- [ ] Level editor tracks sidebar
 - [ ] MP3/OGG auto BPM on import (Phaser decode; Godot still WAV-only → 120 default)
 
 ## Todo — low / tools

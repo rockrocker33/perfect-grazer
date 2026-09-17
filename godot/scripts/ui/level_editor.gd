@@ -34,11 +34,14 @@ var _last_export_path: String = ""
 ## Phaser PatternConfigPanel: checkbox enable + START(s).
 var _pattern_enable: CheckButton
 var _updating_sched_ui := false
+var _btn_add_stage: Button
+var _btn_del_stage: Button
 
 
 func _ready() -> void:
 	_setup_editor_chrome()
 	_setup_pattern_enable_chrome()
+	_setup_stage_crud_chrome()
 	_localize()
 	_btn_save.pressed.connect(_on_save)
 	_btn_reset.pressed.connect(_on_reset)
@@ -69,6 +72,67 @@ func _setup_pattern_enable_chrome() -> void:
 	_rate_spin.allow_greater = false
 	_rate_spin.allow_lesser = false
 	_pattern_enable.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+
+
+func _setup_stage_crud_chrome() -> void:
+	## Phaser DifficultyCurve: + ADD STAGE / DELETE on selected row.
+	var edit := $Panel/VBox/StageEdit as HBoxContainer
+	_btn_del_stage = Button.new()
+	_btn_del_stage.name = "DeleteStageBtn"
+	_btn_del_stage.focus_mode = Control.FOCUS_NONE
+	_btn_del_stage.text = "DELETE"
+	_btn_del_stage.pressed.connect(_on_stage_delete)
+	edit.add_child(_btn_del_stage)
+	_style_danger_btn(_btn_del_stage)
+
+	_btn_add_stage = Button.new()
+	_btn_add_stage.name = "AddStageBtn"
+	_btn_add_stage.focus_mode = Control.FOCUS_NONE
+	_btn_add_stage.text = "+ ADD STAGE"
+	_btn_add_stage.pressed.connect(_on_stage_add)
+	var vbox := $Panel/VBox as VBoxContainer
+	var stage_edit_idx := edit.get_index()
+	vbox.add_child(_btn_add_stage)
+	vbox.move_child(_btn_add_stage, stage_edit_idx + 1)
+	_style_dashed_add_btn(_btn_add_stage)
+	_btn_del_stage.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_btn_add_stage.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+
+
+func _style_danger_btn(btn: Button) -> void:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.12, 0.04, 0.05, 0.9)
+	st.border_color = Color(0.85, 0.25, 0.28)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	btn.add_theme_stylebox_override("normal", st)
+	btn.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	btn.add_theme_font_size_override("font_size", 12)
+
+
+func _style_dashed_add_btn(btn: Button) -> void:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.06, 0.08, 0.6)
+	st.border_color = Color(0.35, 0.4, 0.45)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.border_color = Color(0.2, 0.75, 0.85)
+	hover.bg_color = Color(0.05, 0.18, 0.22, 0.35)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
+	btn.add_theme_color_override("font_hover_color", Color(0.25, 0.85, 0.95))
+	btn.add_theme_font_size_override("font_size", 13)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _setup_editor_chrome() -> void:
@@ -199,6 +263,10 @@ func _localize() -> void:
 	$Panel/VBox/StageEdit/StageTimeLabel.text = str(LanguageManager.t("editor.stage_time"))
 	$Panel/VBox/StageEdit/StageCapLabel.text = str(LanguageManager.t("editor.stage_cap"))
 	_stage_apply.text = str(LanguageManager.t("editor.apply"))
+	if _btn_del_stage:
+		_btn_del_stage.text = str(LanguageManager.t("editor.delete_stage"))
+	if _btn_add_stage:
+		_btn_add_stage.text = str(LanguageManager.t("editor.add_stage"))
 	$Panel/VBox/RampRow/RampLabel.text = str(LanguageManager.t("editor.endless"))
 	_btn_save.text = str(LanguageManager.t("editor.save"))
 	_btn_reset.text = str(LanguageManager.t("editor.reset"))
@@ -449,9 +517,61 @@ func _on_stage_apply() -> void:
 	if i < 0 or i >= stages.size():
 		return
 	stages[i] = {"time": float(_stage_time.value), "rate_cap": int(_stage_cap.value)}
+	_sort_stages(stages)
 	_cfg["difficulty_stages"] = stages
 	_refresh_stages_list()
-	_stages.select(i)
+	# Reselect by matching time/cap after sort.
+	_select_stage_matching(float(_stage_time.value), int(_stage_cap.value))
+	SfxManager.play_ui_click()
+
+
+func _sort_stages(stages: Array) -> void:
+	stages.sort_custom(func(a, b): return float(a.get("time", 0)) < float(b.get("time", 0)))
+
+
+func _select_stage_matching(time_s: float, cap: int) -> void:
+	var stages: Array = _cfg.get("difficulty_stages", [])
+	for i in stages.size():
+		var s: Dictionary = stages[i]
+		if absf(float(s.get("time", 0)) - time_s) < 0.01 and int(s.get("rate_cap", 0)) == cap:
+			_stages.select(i)
+			_on_stage_selected(i)
+			return
+
+
+func _on_stage_add() -> void:
+	## Phaser addStage: lastTime+10, rateCap 20.
+	var stages: Array = _cfg.get("difficulty_stages", []).duplicate(true)
+	var last_time := 0.0
+	if not stages.is_empty():
+		var last: Dictionary = stages[stages.size() - 1]
+		last_time = float(last.get("time", 0))
+	stages.append({"time": last_time + 10.0, "rate_cap": 20})
+	_sort_stages(stages)
+	_cfg["difficulty_stages"] = stages
+	_refresh_stages_list()
+	_select_stage_matching(last_time + 10.0, 20)
+	SfxManager.play_ui_click()
+
+
+func _on_stage_delete() -> void:
+	var idx := _stages.get_selected_items()
+	if idx.is_empty():
+		return
+	var i: int = idx[0]
+	var stages: Array = _cfg.get("difficulty_stages", []).duplicate(true)
+	if i < 0 or i >= stages.size():
+		return
+	if stages.size() <= 1:
+		_status.text = "Need at least one stage"
+		return
+	stages.remove_at(i)
+	_cfg["difficulty_stages"] = stages
+	_refresh_stages_list()
+	var sel := mini(i, stages.size() - 1)
+	if sel >= 0:
+		_stages.select(sel)
+		_on_stage_selected(sel)
 	SfxManager.play_ui_click()
 
 
@@ -532,3 +652,45 @@ func save_for_test() -> void:
 
 func current_track_id() -> String:
 	return _current_id
+
+
+func get_add_stage_text() -> String:
+	return _btn_add_stage.text if _btn_add_stage else ""
+
+
+func get_delete_stage_text() -> String:
+	return _btn_del_stage.text if _btn_del_stage else ""
+
+
+func get_stage_count() -> int:
+	var stages: Array = _cfg.get("difficulty_stages", [])
+	return stages.size()
+
+
+func get_stage_time_at(idx: int) -> float:
+	var stages: Array = _cfg.get("difficulty_stages", [])
+	if idx < 0 or idx >= stages.size():
+		return -1.0
+	return float(stages[idx].get("time", 0))
+
+
+func get_stage_cap_at(idx: int) -> int:
+	var stages: Array = _cfg.get("difficulty_stages", [])
+	if idx < 0 or idx >= stages.size():
+		return -1
+	return int(stages[idx].get("rate_cap", 0))
+
+
+func add_stage_for_test() -> void:
+	_on_stage_add()
+
+
+func delete_selected_stage_for_test() -> void:
+	_on_stage_delete()
+
+
+func select_stage_for_test(idx: int) -> void:
+	if idx < 0 or idx >= _stages.item_count:
+		return
+	_stages.select(idx)
+	_on_stage_selected(idx)

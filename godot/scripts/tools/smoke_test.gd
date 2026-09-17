@@ -4054,6 +4054,50 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] editor pattern enable/-1 OK label=", editor.call("get_start_label_text"), " homing=", editor.call("get_pattern_start", "HOMING"))
+	# Phaser DifficultyCurve: + ADD STAGE / DELETE.
+	if str(editor.call("get_add_stage_text")) != "+ ADD STAGE":
+		printerr("[smoke] add stage CTA bad got=", editor.call("get_add_stage_text"))
+		quit(1)
+		return
+	if str(editor.call("get_delete_stage_text")) != "DELETE":
+		printerr("[smoke] delete stage CTA bad got=", editor.call("get_delete_stage_text"))
+		quit(1)
+		return
+	var stages_lbl := editor.get_node_or_null("Panel/VBox/StagesLabel") as Label
+	if stages_lbl == null or stages_lbl.text != "DIFFICULTY CURVE":
+		printerr("[smoke] stages header expect DIFFICULTY CURVE got=", stages_lbl.text if stages_lbl else null)
+		quit(1)
+		return
+	var stage_n0: int = int(editor.call("get_stage_count"))
+	if stage_n0 < 1:
+		printerr("[smoke] expect default stages")
+		quit(1)
+		return
+	var last_t0: float = float(editor.call("get_stage_time_at", stage_n0 - 1))
+	editor.call("add_stage_for_test")
+	await process_frame
+	var stage_n1: int = int(editor.call("get_stage_count"))
+	if stage_n1 != stage_n0 + 1:
+		printerr("[smoke] add stage expect count+1 got=", stage_n1, " from=", stage_n0)
+		quit(1)
+		return
+	var added_t: float = float(editor.call("get_stage_time_at", stage_n1 - 1))
+	if absf(added_t - (last_t0 + 10.0)) > 0.01:
+		printerr("[smoke] add stage time expect last+10 got=", added_t, " last=", last_t0)
+		quit(1)
+		return
+	if int(editor.call("get_stage_cap_at", stage_n1 - 1)) != 20:
+		printerr("[smoke] add stage cap expect 20 got=", editor.call("get_stage_cap_at", stage_n1 - 1))
+		quit(1)
+		return
+	editor.call("select_stage_for_test", stage_n1 - 1)
+	editor.call("delete_selected_stage_for_test")
+	await process_frame
+	if int(editor.call("get_stage_count")) != stage_n0:
+		printerr("[smoke] delete stage should restore count got=", editor.call("get_stage_count"))
+		quit(1)
+		return
+	print("[smoke] editor ADD/DELETE stage OK n=", stage_n0, " add_t=", added_t)
 	editor.call("apply_clear_score_for_test", 7777)
 	editor.call("save_for_test")
 	await process_frame
