@@ -112,6 +112,7 @@ func _ready() -> void:
 
 	($HUD/Root/HeatBar as ProgressBar).max_value = heat.get_max_heat()
 	# Legacy debug heat/skills/score replaced by CombatHud (keep nodes for boss).
+	# Phaser GameHUD has no EventLabel / bottom Hint strip — hide both.
 	($HUD/Root/ScoreLabel as CanvasItem).visible = false
 	($HUD/Root/ScoreValue as CanvasItem).visible = false
 	($HUD/Root/HeatLabel as CanvasItem).visible = false
@@ -122,6 +123,8 @@ func _ready() -> void:
 	($HUD/Root/BossLabel as CanvasItem).visible = false
 	($HUD/Root/BossBar as CanvasItem).visible = false
 	($HUD/Root/BossValue as CanvasItem).visible = false
+	($HUD/Root/EventLabel as CanvasItem).visible = false
+	($HUD/Root/Hint as CanvasItem).visible = false
 	pause_layer.visible = false
 	game_over_layer.visible = false
 	for b in [
@@ -393,12 +396,11 @@ func _on_audio(kind: StringName, intensity: float) -> void:
 		_spawns_this_sec = 0
 	var cap := director.get_rate_cap(_survival)
 	if _spawns_this_sec >= cap:
-		($HUD/Root/EventLabel as Label).text = "%s  %.2f  CAP%d" % [String(kind), intensity, cap]
+		# Phaser: rate-cap is console-only; no on-HUD event debug string.
 		return
 	var vp := get_viewport().get_visible_rect().size
 	var spawned := director.handle_event(kind, maxf(intensity, _intensity), _survival, bullet_pool, vp, get_tree(), laser_pool, player)
 	_spawns_this_sec += spawned
-	($HUD/Root/EventLabel as Label).text = "%s  %.2f  %d/%d" % [String(kind), intensity, _spawns_this_sec, cap]
 
 
 func _on_graze(pos: Vector2) -> void:

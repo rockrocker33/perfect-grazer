@@ -100,10 +100,11 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Graze tutorial yellow SYSTEM ALERT chrome (NEW MECHANIC + HEAT/SCORE accents)
 - [x] Overload Buster banner chrome (stripes + SYSTEM READY bar + FIRE rings)
 - [x] Music loading ANALYZING AUDIO overlay (Phaser GameCanvas musicLoading)
+- [x] Combat HUD: hide legacy EventLabel + Hint (Phaser GameHUD has neither)
 
 ## Todo — high impact
 
-(none — pick next from medium / tools)
+- [ ] Star-map EDITING MODE (PLAY/EDIT toggle, drag, link, inspector, SAVE JSON)
 
 ## Todo — medium
 
@@ -120,6 +121,8 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select delete confirm modal
 - [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
 - [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
+- [ ] Level editor CRUD depth (pattern enable `-1`, ADD/DELETE stage, START(s), tracks sidebar)
+- [ ] MP3/OGG auto BPM on import (Phaser decode; Godot still WAV-only → 120 default)
 
 ## Todo — low / tools
 

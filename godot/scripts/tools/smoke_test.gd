@@ -1122,6 +1122,18 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] combat hud OK timer=", timer_txt, " segs=", segs.size(), " skew=", seg_rot, " grad0=", seg0_cols[0])
+	# Phaser GameHUD: no EventLabel spectrum debug or bottom Hint strip.
+	var event_lbl := root.get_node_or_null("HUD/Root/EventLabel") as CanvasItem
+	var hint_lbl := root.get_node_or_null("HUD/Root/Hint") as CanvasItem
+	if event_lbl != null and event_lbl.visible:
+		printerr("[smoke] EventLabel should be hidden (Phaser has no on-HUD event debug)")
+		quit(1)
+		return
+	if hint_lbl != null and hint_lbl.visible:
+		printerr("[smoke] Hint strip should be hidden (Phaser has no combat controls hint)")
+		quit(1)
+		return
+	print("[smoke] legacy EventLabel/Hint hidden OK")
 	# HUD chrome: SURVIVAL TIME + >>> SYSTEM OVERLOAD <<< / >>> MAXIMUM OVERDRIVE <<<
 	# Keep root paused so live heat sync does not overwrite the staged values.
 	var lang_hud: Node = get_root().get_node("LanguageManager")
