@@ -2076,6 +2076,94 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement SCORE CONVERSION OK title=", conv_title)
+	# Phaser SettlementScreen primary CTAs: NEXT cyan card + UPGRADE purple + score scale.
+	var up_bg: Color = sett_g.call("get_upgrade_bg_color")
+	if up_bg.r < 0.3 or up_bg.b < 0.7:
+		printerr("[smoke] upgrade CTA expect purple/indigo bg got=", up_bg)
+		quit(1)
+		return
+	var up_txt := str(sett_g.call("get_upgrade_text"))
+	if up_txt.find("⬆") < 0 or up_txt.to_upper().find("UPGRADE") < 0:
+		printerr("[smoke] upgrade CTA text expect ⬆ UPGRADE got=", up_txt)
+		quit(1)
+		return
+	if not bool(sett_g.get("_next_btn").visible):
+		printerr("[smoke] NEXT TRACK should show for cleared+next fixture")
+		quit(1)
+		return
+	var next_border: Color = sett_g.call("get_next_track_border_color")
+	if next_border.b < 0.5 or next_border.g < 0.4:
+		printerr("[smoke] NEXT TRACK border expect cyan got=", next_border)
+		quit(1)
+		return
+	var next_txt := str(sett_g.call("get_next_track_text"))
+	if next_txt.find("▶") < 0:
+		printerr("[smoke] NEXT TRACK text expect ▶ play glyph got=", next_txt)
+		quit(1)
+		return
+	var total_px: int = int(sett_g.call("get_total_font_size"))
+	if total_px < 48:
+		printerr("[smoke] total score font expect >=48 (Phaser text-5xl+) got=", total_px)
+		quit(1)
+		return
+	# Digit-length scale: >10 digits → 48, >8 → 60, else 72.
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 1,
+		"survival": 10.0,
+		"score": 12345678901, # 11 digits
+		"blue": 1,
+		"yellow": 0,
+		"red": 0,
+		"data_unlocked": true,
+		"next_track_id": "across_city",
+		"next_track_title": "02. ACROSS THE CITY",
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	if int(sett_g.call("get_total_font_size")) != 48:
+		printerr("[smoke] 11-digit score expect font 48 got=", sett_g.call("get_total_font_size"))
+		quit(1)
+		return
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 1,
+		"survival": 10.0,
+		"score": 123456789, # 9 digits
+		"blue": 1,
+		"yellow": 0,
+		"red": 0,
+		"data_unlocked": true,
+		"next_track_id": "across_city",
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	if int(sett_g.call("get_total_font_size")) != 60:
+		printerr("[smoke] 9-digit score expect font 60 got=", sett_g.call("get_total_font_size"))
+		quit(1)
+		return
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 1,
+		"survival": 10.0,
+		"score": 8888,
+		"blue": 1,
+		"yellow": 0,
+		"red": 0,
+		"data_unlocked": true,
+		"next_track_id": "across_city",
+		"next_track_title": "02. ACROSS THE CITY",
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	if int(sett_g.call("get_total_font_size")) != 72:
+		printerr("[smoke] short score expect font 72 got=", sett_g.call("get_total_font_size"))
+		quit(1)
+		return
+	print(
+		"[smoke] settlement CTA chrome OK upgrade=", up_bg,
+		" next=", next_border, " total_px=", sett_g.call("get_total_font_size")
+	)
 	# Phaser SCORE BREAKDOWN: categorized Survival / Graze / Weapons + % share.
 	var lang_bd: Node = get_root().get_node("LanguageManager")
 	lang_bd.call("set_language", "en")

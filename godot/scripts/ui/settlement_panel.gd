@@ -159,9 +159,10 @@ func _ready() -> void:
 	v.add_child(total_row)
 
 	_total = Label.new()
+	_total.name = "TotalScore"
 	_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_total.add_theme_font_size_override("font_size", 22)
-	_total.add_theme_color_override("font_color", Color(0.3, 1.0, 1.0))
+	_total.add_theme_font_size_override("font_size", 72)
+	_total.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 	total_row.add_child(_total)
 
 	_badge_score = _make_new_badge()
@@ -231,12 +232,18 @@ func _ready() -> void:
 	v.add_child(_gains)
 
 	_next_btn = Button.new()
+	_next_btn.name = "NextTrackBtn"
 	_next_btn.visible = false
+	_next_btn.focus_mode = Control.FOCUS_NONE
+	_next_btn.custom_minimum_size = Vector2(320, 72)
 	_next_btn.text = LanguageManager.t("settlement.next_track")
 	_next_btn.pressed.connect(_on_next_pressed)
 	v.add_child(_next_btn)
 
 	_upgrade = Button.new()
+	_upgrade.name = "UpgradeBtn"
+	_upgrade.focus_mode = Control.FOCUS_NONE
+	_upgrade.custom_minimum_size = Vector2(320, 88)
 	_upgrade.text = LanguageManager.t("settlement.upgrade")
 	_upgrade.pressed.connect(func():
 		if not _actions_enabled():
@@ -249,9 +256,10 @@ func _ready() -> void:
 	v.add_child(_upgrade)
 
 	_upgrade_sub = Label.new()
+	_upgrade_sub.name = "UpgradeSub"
 	_upgrade_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_upgrade_sub.add_theme_font_size_override("font_size", 10)
-	_upgrade_sub.add_theme_color_override("font_color", Color(0.7, 0.65, 0.95))
+	_upgrade_sub.add_theme_font_size_override("font_size", 11)
+	_upgrade_sub.add_theme_color_override("font_color", Color(0.78, 0.72, 0.98)) # indigo-200
 	_upgrade_sub.visible = false
 	v.add_child(_upgrade_sub)
 
@@ -280,6 +288,7 @@ func _ready() -> void:
 	v.add_child(_menu)
 	for b in [_next_btn, _upgrade, _retry, _menu]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_style_settlement_ctas(false)
 
 	_tutorial = TutorialOverlay.new()
 	add_child(_tutorial)
@@ -404,12 +413,12 @@ func show_result(data: Dictionary) -> void:
 	_record.visible = false
 	_refresh_new_badges()
 
-	_upgrade.text = LanguageManager.t("settlement.upgrade")
+	_upgrade.text = "⬆  %s" % LanguageManager.t("settlement.upgrade")
 	if _upgrade_sub:
 		_upgrade_sub.text = LanguageManager.t("settlement.spend_resources")
 	_retry.text = LanguageManager.t("settlement.retry")
 	_menu.text = LanguageManager.t("settlement.abort")
-	_next_btn.text = LanguageManager.t("settlement.next_track")
+	_next_btn.text = "%s  ▶" % LanguageManager.t("settlement.next_track")
 	_blue_rate = float(data.get("blue_rate", 100.0))
 	_yellow_rate = float(data.get("yellow_rate", 10000.0))
 	_red_rate = float(data.get("red_rate", 1000000.0))
@@ -421,8 +430,9 @@ func show_result(data: Dictionary) -> void:
 	if _next_track_id != "":
 		var next_title := str(data.get("next_track_title", ""))
 		if next_title != "":
-			_next_btn.text = "%s  ·  %s" % [LanguageManager.t("settlement.next_track"), next_title]
+			_next_btn.text = "%s  ▶  ·  %s" % [LanguageManager.t("settlement.next_track"), next_title]
 	_next_btn.visible = _cleared_run and not _manual_exit and _next_track_id != ""
+	_style_settlement_ctas(false)
 
 	_elapsed = 0.0
 	_tick_accum = 0.0
@@ -560,10 +570,139 @@ func _finish_animation() -> void:
 
 func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
 	_time.text = "%s  %s" % [LanguageManager.t("settlement.survival"), _fmt_time(_final_survival * time_p)]
-	_total.text = "%s  %d" % [LanguageManager.t("settlement.total"), int(floor(float(_final_score) * score_p))]
+	var score_i := int(floor(float(_final_score) * score_p))
+	_total.text = "%s  %d" % [LanguageManager.t("settlement.total"), score_i]
+	_refresh_total_score_chrome(score_i)
 	_splits.text = _build_breakdown_text(score_p)
 	_refresh_conversion(res_p)
 	_refresh_new_badges()
+
+
+func _refresh_total_score_chrome(score_i: int) -> void:
+	## Phaser: text-7xl / text-6xl / text-5xl by digit length of displayTotalScore.
+	if _total == null:
+		return
+	var digits := str(absi(score_i)).length()
+	var px := 72
+	if digits > 10:
+		px = 48
+	elif digits > 8:
+		px = 60
+	_total.add_theme_font_size_override("font_size", px)
+	_total.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+
+
+func _style_settlement_ctas(enabled: bool) -> void:
+	## Phaser SettlementScreen primary CTAs: NEXT cyan card + UPGRADE purple→indigo.
+	_style_next_track_btn()
+	_style_upgrade_btn(enabled)
+	if _upgrade_sub:
+		_upgrade_sub.add_theme_color_override(
+			"font_color",
+			Color(0.85, 0.82, 1.0) if enabled else Color(0.45, 0.45, 0.5)
+		)
+
+
+func _style_next_track_btn() -> void:
+	if _next_btn == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.06, 0.28, 0.35, 0.35) # cyan-900/30
+	st.border_color = Color(0.02, 0.71, 0.83, 0.55) # cyan-500/50
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(12) # rounded-xl
+	st.content_margin_left = 24
+	st.content_margin_right = 24
+	st.content_margin_top = 18
+	st.content_margin_bottom = 18
+	st.shadow_color = Color(0.02, 0.71, 0.83, 0.2)
+	st.shadow_size = 10
+	_next_btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.08, 0.35, 0.42, 0.55) # cyan-800/50
+	hover.border_color = Color(0.13, 0.83, 0.93) # cyan-400
+	_next_btn.add_theme_stylebox_override("hover", hover)
+	_next_btn.add_theme_stylebox_override("pressed", hover)
+	var dis := st.duplicate() as StyleBoxFlat
+	dis.bg_color = Color(0.08, 0.1, 0.12, 0.6)
+	dis.border_color = Color(0.25, 0.28, 0.32, 0.5)
+	dis.shadow_size = 0
+	_next_btn.add_theme_stylebox_override("disabled", dis)
+	_next_btn.add_theme_font_size_override("font_size", 22)
+	_next_btn.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93)) # cyan-400
+	_next_btn.add_theme_color_override("font_hover_color", Color(0.4, 0.95, 1.0))
+	_next_btn.add_theme_color_override("font_disabled_color", Color(0.4, 0.45, 0.5))
+
+
+func _style_upgrade_btn(enabled: bool) -> void:
+	if _upgrade == null:
+		return
+	var st := StyleBoxFlat.new()
+	if enabled:
+		## Approx purple-600 → indigo-600 mid fill.
+		st.bg_color = Color(0.45, 0.22, 0.90, 0.98)
+		st.border_color = Color(0.65, 0.45, 1.0, 0.85)
+		st.shadow_color = Color(0.45, 0.2, 0.9, 0.45)
+		st.shadow_size = 14
+	else:
+		## Phaser: bg-gray-800 scale-90 opacity-50 grayscale.
+		st.bg_color = Color(0.12, 0.14, 0.18, 0.95)
+		st.border_color = Color(0.28, 0.3, 0.34)
+		st.shadow_size = 0
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(12)
+	st.content_margin_left = 24
+	st.content_margin_right = 24
+	st.content_margin_top = 18
+	st.content_margin_bottom = 18
+	_upgrade.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	if enabled:
+		hover.bg_color = Color(0.55, 0.28, 0.95, 0.98) # purple-500-ish
+		hover.border_color = Color(0.75, 0.55, 1.0)
+	_upgrade.add_theme_stylebox_override("hover", hover)
+	_upgrade.add_theme_stylebox_override("pressed", hover)
+	var dis := st.duplicate() as StyleBoxFlat
+	dis.bg_color = Color(0.12, 0.14, 0.18, 0.95)
+	dis.border_color = Color(0.28, 0.3, 0.34)
+	dis.shadow_size = 0
+	_upgrade.add_theme_stylebox_override("disabled", dis)
+	_upgrade.add_theme_font_size_override("font_size", 28)
+	_upgrade.add_theme_color_override("font_color", Color.WHITE)
+	_upgrade.add_theme_color_override("font_hover_color", Color.WHITE)
+	_upgrade.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.52))
+
+
+func get_upgrade_bg_color() -> Color:
+	if _upgrade == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = _upgrade.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_next_track_border_color() -> Color:
+	if _next_btn == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = _next_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_next_track_text() -> String:
+	return _next_btn.text if _next_btn else ""
+
+
+func get_upgrade_text() -> String:
+	return _upgrade.text if _upgrade else ""
+
+
+func get_total_font_size() -> int:
+	if _total == null:
+		return 0
+	return int(_total.get_theme_font_size("font_size"))
+
+
+func get_total_text() -> String:
+	return _total.text if _total else ""
 
 
 func _split_disp(key: String, score_p: float) -> int:
@@ -891,12 +1030,13 @@ func _set_actions_enabled(on: bool) -> void:
 	_retry.disabled = not on
 	_menu.disabled = not on
 	_next_btn.disabled = not on
-	_upgrade.modulate.a = 1.0 if on else 0.45
+	_upgrade.modulate.a = 1.0 if on else 0.55
 	_retry.modulate.a = 1.0 if on else 0.45
 	_menu.modulate.a = 1.0 if on else 0.45
 	_next_btn.modulate.a = 1.0 if on else 0.45
 	if _upgrade_sub:
 		_upgrade_sub.visible = on
+	_style_settlement_ctas(on)
 
 
 func _actions_enabled() -> bool:
