@@ -29,9 +29,10 @@ func _run() -> void:
 	img.save_png("/opt/cursor/artifacts/screenshots/level_editor_bullet_patterns.png")
 	img.save_png("/opt/cursor/artifacts/level_editor_bullet_patterns.png")
 	print(
-		"[capture] BULLET PATTERNS OK header=", editor.get_node("Panel/VBox/ScheduleLabel").text,
+		"[capture] BULLET PATTERNS OK header=", editor.call("get_schedule_header_text"),
 		" rows=", editor.call("get_pattern_row_count"),
 		" cat0=", editor.call("get_pattern_category_at", 0),
-		" list_hidden=", editor.call("is_schedule_list_hidden")
+		" list_hidden=", editor.call("is_schedule_list_hidden"),
+		" checkbox=", editor.call("is_pattern_enable_checkbox", "HOMING")
 	)
 	quit(0)
