@@ -10,6 +10,12 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts/screenshots")
 	var lang: Node = get_root().get_node("LanguageManager")
 	lang.call("set_language", "en")
+	var sm: Node = get_root().get_node("SaveManager")
+	var tuts: Dictionary = sm.get("tutorials")
+	tuts["dataIntroSeen"] = true
+	tuts["starMapGuideSeen"] = true
+	tuts["settlementGuideSeen"] = true
+	sm.set("tutorials", tuts)
 	var err := change_scene_to_file("res://scenes/star_map.tscn")
 	if err != OK:
 		printerr("[capture] star map load failed")
@@ -22,6 +28,9 @@ func _run() -> void:
 		printerr("[capture] no zoom chrome helpers")
 		quit(1)
 		return
+	var tut = smap.get("_tutorial")
+	if tut != null and tut.has_method("is_active") and bool(tut.call("is_active")):
+		tut.call("hide_overlay")
 	if not bool(smap.call("has_zoom_chrome")):
 		printerr("[capture] zoom chrome missing")
 		quit(1)
