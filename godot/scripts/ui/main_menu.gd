@@ -483,17 +483,10 @@ func _refresh() -> void:
 		_lang_label.text = LanguageManager.t("settings.language")
 	else:
 		($SettingsPanel/VBox/Label as Label).text = LanguageManager.t("settings.language")
-	var ach_btn := get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
-	if ach_btn:
-		ach_btn.text = LanguageManager.t("achievements.menu")
-	var reset_btn := get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
-	if reset_btn:
-		reset_btn.text = LanguageManager.t("settings.reset")
+	_refresh_settings_action_labels()
 	_refresh_volume_labels()
 	_refresh_fullscreen_label()
 	_refresh_resolution_labels()
-	if _controls_btn:
-		_controls_btn.text = LanguageManager.t("settings.controls")
 	if _settings_title:
 		_settings_title.text = _settings_title_bbcode(LanguageManager.t("settings.title"))
 	if _display_header:
@@ -611,6 +604,107 @@ func _finalize_settings_chrome() -> void:
 	settings_panel.offset_right = 240.0
 	settings_panel.offset_top = -380.0
 	settings_panel.offset_bottom = 380.0
+	_setup_settings_action_row_chrome()
+
+
+func _setup_settings_action_row_chrome() -> void:
+	## Phaser SettingsMenu: ACHIEVEMENTS yellow / CONTROLS cyan / RESET red bordered rows.
+	_refresh_settings_action_labels()
+	_style_settings_action_btn(
+		get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button,
+		Color(0.92, 0.72, 0.12, 0.55), # yellow-500/50
+		Color(0.45, 0.32, 0.04, 0.12), # yellow-900/10
+		Color(0.92, 0.72, 0.12) # yellow-500
+	)
+	_style_settings_action_btn(
+		_controls_btn,
+		Color(0.03, 0.65, 0.72), # cyan-600
+		Color(0.05, 0.35, 0.45, 0.22), # cyan-900/20
+		Color(0.13, 0.83, 0.93) # cyan-400
+	)
+	_style_settings_action_btn(
+		get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button,
+		Color(0.86, 0.15, 0.15), # red-600
+		Color(0.45, 0.08, 0.08, 0.12), # red-900/10
+		Color(0.94, 0.27, 0.27) # red-500
+	)
+
+
+func _style_settings_action_btn(btn: Button, border: Color, bg: Color, font: Color) -> void:
+	if btn == null:
+		return
+	btn.custom_minimum_size = Vector2(0, 44)
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg
+	st.border_color = border
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(bg.r, bg.g, bg.b, minf(bg.a + 0.18, 0.55))
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_color_override("font_color", font)
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
+
+
+func _refresh_settings_action_labels() -> void:
+	var ach_btn := get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
+	if ach_btn:
+		ach_btn.text = "★  %s" % LanguageManager.t("achievements.menu")
+	if _controls_btn:
+		_controls_btn.text = "▣  %s" % LanguageManager.t("settings.controls")
+	var reset_btn := get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	if reset_btn:
+		reset_btn.text = "⌫  %s" % LanguageManager.t("settings.reset")
+
+
+func get_settings_action_border_color(which: String) -> Color:
+	var btn: Button = null
+	match which:
+		"achievements":
+			btn = get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
+		"controls":
+			btn = _controls_btn
+		"reset":
+			btn = get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_settings_action_font_color(which: String) -> Color:
+	var btn: Button = null
+	match which:
+		"achievements":
+			btn = get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
+		"controls":
+			btn = _controls_btn
+		"reset":
+			btn = get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	return btn.get_theme_color("font_color")
+
+
+func get_settings_action_text(which: String) -> String:
+	var btn: Button = null
+	match which:
+		"achievements":
+			btn = get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
+		"controls":
+			btn = _controls_btn
+		"reset":
+			btn = get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	return btn.text if btn else ""
 
 
 func is_settings_open() -> bool:

@@ -4538,6 +4538,43 @@ func _run() -> void:
 		printerr("[smoke] audio header expected AUDIO CONFIG got=", menu_q.call("get_audio_config_text"))
 		quit(1)
 		return
+	# Phaser SettingsMenu action rows: yellow ACHIEVEMENTS / cyan CONTROLS / red RESET.
+	var ach_border: Color = menu_q.call("get_settings_action_border_color", "achievements")
+	if ach_border.r < 0.7 or ach_border.g < 0.5:
+		printerr("[smoke] achievements row expect yellow border got=", ach_border)
+		quit(1)
+		return
+	if str(menu_q.call("get_settings_action_text", "achievements")).find("★") < 0:
+		printerr("[smoke] achievements row expect ★ got=", menu_q.call("get_settings_action_text", "achievements"))
+		quit(1)
+		return
+	var ctrl_border: Color = menu_q.call("get_settings_action_border_color", "controls")
+	if ctrl_border.b < 0.55:
+		printerr("[smoke] controls row expect cyan border got=", ctrl_border)
+		quit(1)
+		return
+	if str(menu_q.call("get_settings_action_text", "controls")).find("▣") < 0:
+		printerr("[smoke] controls row expect ▣ got=", menu_q.call("get_settings_action_text", "controls"))
+		quit(1)
+		return
+	var reset_border: Color = menu_q.call("get_settings_action_border_color", "reset")
+	if reset_border.r < 0.7 or reset_border.g > 0.4:
+		printerr("[smoke] reset row expect red border got=", reset_border)
+		quit(1)
+		return
+	if str(menu_q.call("get_settings_action_text", "reset")).find("⌫") < 0:
+		printerr("[smoke] reset row expect ⌫ got=", menu_q.call("get_settings_action_text", "reset"))
+		quit(1)
+		return
+	var reset_fc: Color = menu_q.call("get_settings_action_font_color", "reset")
+	if reset_fc.r < 0.7:
+		printerr("[smoke] reset row expect red font got=", reset_fc)
+		quit(1)
+		return
+	print(
+		"[smoke] settings action rows OK ach=", ach_border,
+		" ctrl=", ctrl_border, " reset=", reset_border
+	)
 	if menu_q.get("_fullscreen_btn") == null or not bool(menu_q.get("_fullscreen_btn").visible):
 		printerr("[smoke] fullscreen should sit under DISPLAY CONFIG")
 		quit(1)
