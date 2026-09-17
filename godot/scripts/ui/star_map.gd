@@ -154,7 +154,8 @@ func _build_data_panel() -> void:
 
 	_data_label = Label.new()
 	_data_label.name = "DataTitle"
-	_data_label.add_theme_font_size_override("font_size", 16)
+	## Phaser StarMap: text-lg font-bold font-mono tracking-widest white.
+	_data_label.add_theme_font_size_override("font_size", 18)
 	_data_label.add_theme_color_override("font_color", Color(1, 1, 1))
 	row.add_child(_data_label)
 
@@ -177,7 +178,8 @@ func _make_resource_row(node_name: String, color: Color, glyph: String) -> HBoxC
 	box.add_theme_constant_override("separation", 6)
 	var count := Label.new()
 	count.name = "Count"
-	count.add_theme_font_size_override("font_size", 18)
+	## Phaser resource counts: text-xl font-mono.
+	count.add_theme_font_size_override("font_size", 20)
 	count.add_theme_color_override("font_color", color)
 	box.add_child(count)
 	var icon := Label.new()
@@ -191,6 +193,14 @@ func _make_resource_row(node_name: String, color: Color, glyph: String) -> HBoxC
 
 func get_data_label_text() -> String:
 	return _data_label.text if _data_label else ""
+
+
+func get_data_label_font_size() -> int:
+	return _data_label.get_theme_font_size("font_size") if _data_label else 0
+
+
+func get_data_count_font_size() -> int:
+	return _blue_count.get_theme_font_size("font_size") if _blue_count else 0
 
 
 func get_data_blue() -> int:
