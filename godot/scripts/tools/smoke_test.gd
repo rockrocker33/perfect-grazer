@@ -4098,6 +4098,62 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] editor ADD/DELETE stage OK n=", stage_n0, " add_t=", added_t)
+	# Phaser TrackSelector left rail + discard-unsaved confirm.
+	if not bool(editor.call("has_tracks_sidebar")):
+		printerr("[smoke] editor tracks sidebar missing")
+		quit(1)
+		return
+	if str(editor.call("get_tracks_sidebar_title")) != "TRACKS":
+		printerr("[smoke] TRACKS header bad got=", editor.call("get_tracks_sidebar_title"))
+		quit(1)
+		return
+	if not bool(editor.call("is_track_row_hidden")):
+		printerr("[smoke] TrackRow OptionButton should be hidden")
+		quit(1)
+		return
+	var side_n: int = int(editor.call("get_sidebar_track_count"))
+	if side_n < 2:
+		printerr("[smoke] expect >=2 tracks in sidebar got=", side_n)
+		quit(1)
+		return
+	editor.call("apply_clear_score_for_test", 4242)
+	await process_frame
+	if not bool(editor.call("has_unsaved_changes_for_test")):
+		printerr("[smoke] expect unsaved after clear score edit")
+		quit(1)
+		return
+	editor.call("select_track_for_test", 1)
+	await process_frame
+	if not bool(editor.call("has_discard_confirm")):
+		printerr("[smoke] discard confirm missing on dirty track switch")
+		quit(1)
+		return
+	if not bool(editor.call("cancel_discard_for_test")):
+		printerr("[smoke] cancel discard failed")
+		quit(1)
+		return
+	await process_frame
+	if str(editor.call("current_track_id")) != tid:
+		printerr("[smoke] cancel discard should keep track=", tid, " got=", editor.call("current_track_id"))
+		quit(1)
+		return
+	editor.call("select_track_for_test", 1)
+	await process_frame
+	if not bool(editor.call("confirm_discard_for_test")):
+		printerr("[smoke] confirm discard failed")
+		quit(1)
+		return
+	await process_frame
+	var tid2 := str(editor.call("current_track_id"))
+	if tid2 == "" or tid2 == tid:
+		printerr("[smoke] discard should switch track from=", tid, " got=", tid2)
+		quit(1)
+		return
+	print("[smoke] editor TRACKS sidebar OK n=", side_n, " switched=", tid, "→", tid2)
+	# Switch back for remaining save test (discard wiped in-memory edits).
+	editor.call("select_track_by_id_for_test", tid)
+	await process_frame
+	editor.call("set_pattern_start_for_test", "HOMING", 12.5)
 	editor.call("apply_clear_score_for_test", 7777)
 	editor.call("save_for_test")
 	await process_frame

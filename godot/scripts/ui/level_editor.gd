@@ -24,6 +24,7 @@ extends Control
 
 var _tracks: Array = []
 var _current_id: String = ""
+var _current_idx: int = -1
 var _cfg: Dictionary = {}
 var _sched_keys: Array = []
 var _title_prefix: Label
@@ -36,10 +37,18 @@ var _pattern_enable: CheckButton
 var _updating_sched_ui := false
 var _btn_add_stage: Button
 var _btn_del_stage: Button
+## Phaser TrackSelector left rail (~1/4) + unsaved discard confirm.
+var _tracks_sidebar: PanelContainer
+var _tracks_header: Label
+var _tracks_list: VBoxContainer
+var _track_btns: Array = []
+var _baseline_json: String = ""
+var _pending_track_idx: int = -1
 
 
 func _ready() -> void:
 	_setup_editor_chrome()
+	_setup_tracks_sidebar()
 	_setup_pattern_enable_chrome()
 	_setup_stage_crud_chrome()
 	_localize()
@@ -49,7 +58,6 @@ func _ready() -> void:
 	_btn_export.pressed.connect(_on_export)
 	_rate_apply.pressed.connect(_on_rate_apply)
 	_stage_apply.pressed.connect(_on_stage_apply)
-	_track_option.item_selected.connect(_on_track_selected)
 	_schedule.item_selected.connect(_on_schedule_selected)
 	_stages.item_selected.connect(_on_stage_selected)
 	for b in [_btn_save, _btn_reset, _btn_back, _btn_export, _rate_apply, _stage_apply]:
@@ -135,18 +143,75 @@ func _style_dashed_add_btn(btn: Button) -> void:
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
+func _setup_tracks_sidebar() -> void:
+	## Phaser TrackSelector: w-1/4 left rail, TRACKS header, title+desc buttons.
+	var track_row := $Panel/VBox/TrackRow as Control
+	if track_row:
+		track_row.visible = false
+
+	var panel := $Panel as PanelContainer
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.anchor_left = 0.25
+	panel.offset_left = 0.0
+	panel.offset_top = 0.0
+	panel.offset_right = 0.0
+	panel.offset_bottom = 0.0
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+	_tracks_sidebar = PanelContainer.new()
+	_tracks_sidebar.name = "TracksSidebar"
+	_tracks_sidebar.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_tracks_sidebar.anchor_right = 0.25
+	_tracks_sidebar.offset_left = 0.0
+	_tracks_sidebar.offset_right = 0.0
+	_tracks_sidebar.offset_top = 0.0
+	_tracks_sidebar.offset_bottom = 0.0
+	var side_shell := StyleBoxFlat.new()
+	side_shell.bg_color = Color(0.04, 0.045, 0.06, 0.98)
+	side_shell.border_color = Color(0.12, 0.14, 0.18)
+	side_shell.border_width_right = 1
+	side_shell.content_margin_left = 16
+	side_shell.content_margin_right = 16
+	side_shell.content_margin_top = 16
+	side_shell.content_margin_bottom = 16
+	_tracks_sidebar.add_theme_stylebox_override("panel", side_shell)
+	add_child(_tracks_sidebar)
+	move_child(_tracks_sidebar, mini(1, get_child_count() - 1))
+
+	var side_v := VBoxContainer.new()
+	side_v.name = "SideVBox"
+	side_v.add_theme_constant_override("separation", 12)
+	_tracks_sidebar.add_child(side_v)
+
+	_tracks_header = Label.new()
+	_tracks_header.name = "TracksHeader"
+	_tracks_header.add_theme_font_size_override("font_size", 20)
+	_tracks_header.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	side_v.add_child(_tracks_header)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "TracksScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_v.add_child(scroll)
+
+	_tracks_list = VBoxContainer.new()
+	_tracks_list.name = "TracksList"
+	_tracks_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tracks_list.add_theme_constant_override("separation", 8)
+	scroll.add_child(_tracks_list)
+
+
 func _setup_editor_chrome() -> void:
 	## Phaser LevelEditorScreen: dark shell, LEVEL DESIGN // id, accent CTAs.
 	var panel := $Panel as PanelContainer
-	panel.offset_left = -460.0
-	panel.offset_right = 460.0
-	panel.offset_top = -340.0
-	panel.offset_bottom = 340.0
 	var shell := StyleBoxFlat.new()
 	shell.bg_color = Color(0.06, 0.07, 0.1, 0.96)
 	shell.border_color = Color(0.18, 0.22, 0.28)
 	shell.set_border_width_all(1)
-	shell.set_corner_radius_all(4)
+	shell.set_corner_radius_all(0)
 	shell.content_margin_left = 0
 	shell.content_margin_right = 0
 	shell.content_margin_top = 0
@@ -251,6 +316,8 @@ func _localize() -> void:
 	_refresh_header_title()
 	if _settings_header:
 		_settings_header.text = str(LanguageManager.t("editor.settings"))
+	if _tracks_header:
+		_tracks_header.text = str(LanguageManager.t("editor.tracks"))
 	$Panel/VBox/TrackRow/TrackLabel.text = str(LanguageManager.t("editor.track"))
 	$Panel/VBox/ClearRow/ClearLabel.text = str(LanguageManager.t("editor.clear_score"))
 	$Panel/VBox/StarsRow/StarsLabel.text = str(LanguageManager.t("editor.stars"))
@@ -272,6 +339,7 @@ func _localize() -> void:
 	_btn_reset.text = str(LanguageManager.t("editor.reset"))
 	_btn_export.text = str(LanguageManager.t("editor.export"))
 	_btn_back.text = str(LanguageManager.t("editor.exit"))
+	_rebuild_tracks_sidebar()
 
 
 func _refresh_header_title() -> void:
@@ -379,6 +447,7 @@ func _reload_tracks() -> void:
 	var music := get_node_or_null("/root/MusicController")
 	if music == null:
 		_status.text = "MusicController missing"
+		_rebuild_tracks_sidebar()
 		return
 	var list: Array = music.call("get_tracks")
 	for t in list:
@@ -386,27 +455,191 @@ func _reload_tracks() -> void:
 			continue
 		_tracks.append(t)
 		_track_option.add_item("%s [%s]" % [str(t.get("title", "?")), str(t.get("id", ""))])
+	_rebuild_tracks_sidebar()
 	if _tracks.is_empty():
 		_status.text = str(LanguageManager.t("editor.no_tracks"))
+		_current_idx = -1
+		_current_id = ""
 		_refresh_header_title()
 		return
-	_track_option.select(0)
-	_on_track_selected(0)
+	_load_track(0)
 
 
-func _on_track_selected(idx: int) -> void:
+func _rebuild_tracks_sidebar() -> void:
+	if _tracks_list == null:
+		return
+	for c in _tracks_list.get_children():
+		c.queue_free()
+	_track_btns.clear()
+	for i in _tracks.size():
+		var t: Dictionary = _tracks[i]
+		var row := PanelContainer.new()
+		row.name = "TrackBtn_%d" % i
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.gui_input.connect(_on_track_row_gui.bind(i))
+		row.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+
+		var inner := VBoxContainer.new()
+		inner.add_theme_constant_override("separation", 2)
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(inner)
+
+		var title_l := Label.new()
+		title_l.name = "Title"
+		title_l.text = str(t.get("title", t.get("id", "?")))
+		title_l.add_theme_font_size_override("font_size", 13)
+		title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(title_l)
+
+		var desc := str(t.get("desc", ""))
+		if desc == "":
+			var typ := str(t.get("type", "builtin"))
+			if typ == "import":
+				desc = str(LanguageManager.t("editor.imported_track"))
+			else:
+				desc = str(LanguageManager.t("editor.system_track"))
+		var desc_l := Label.new()
+		desc_l.name = "Desc"
+		desc_l.text = desc
+		desc_l.add_theme_font_size_override("font_size", 11)
+		desc_l.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+		desc_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(desc_l)
+
+		_tracks_list.add_child(row)
+		_track_btns.append(row)
+	_refresh_sidebar_selection()
+
+
+func _on_track_row_gui(event: InputEvent, idx: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		SfxManager.play_ui_click()
+		_request_select_track(idx)
+
+
+func _style_track_btn(row: Control, selected: bool) -> void:
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(0)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	st.set_border_width_all(1)
+	if selected:
+		st.bg_color = Color(0.05, 0.22, 0.28, 0.55)
+		st.border_color = Color(0.25, 0.9, 1.0)
+	else:
+		st.bg_color = Color(0.04, 0.05, 0.07, 0.6)
+		st.border_color = Color(0.12, 0.14, 0.18)
+	if row is PanelContainer:
+		(row as PanelContainer).add_theme_stylebox_override("panel", st)
+	var title_l := row.get_node_or_null("VBoxContainer/Title") as Label
+	# Inner VBox has no fixed name — find Title child.
+	if title_l == null:
+		for c in row.get_children():
+			var t2 := c.get_node_or_null("Title") as Label
+			if t2:
+				title_l = t2
+				break
+	if title_l:
+		title_l.add_theme_color_override(
+			"font_color",
+			Color(0.95, 0.97, 1.0) if selected else Color(0.82, 0.85, 0.88)
+		)
+
+
+func _refresh_sidebar_selection() -> void:
+	for i in _track_btns.size():
+		var row: Control = _track_btns[i]
+		if not is_instance_valid(row):
+			continue
+		_style_track_btn(row, i == _current_idx)
+
+
+func _request_select_track(idx: int) -> void:
+	if idx < 0 or idx >= _tracks.size():
+		return
+	if idx == _current_idx:
+		return
+	if _has_unsaved_changes():
+		_pending_track_idx = idx
+		_show_discard_confirm()
+		return
+	_load_track(idx)
+
+
+func _has_unsaved_changes() -> bool:
+	if _current_id == "" or _baseline_json == "":
+		return false
+	return JSON.stringify(_collect_cfg()) != _baseline_json
+
+
+func _capture_baseline() -> void:
+	_baseline_json = JSON.stringify(_collect_cfg())
+
+
+func _show_discard_confirm() -> void:
+	## Phaser: confirm("Discard unsaved changes?")
+	var existing := get_node_or_null("DiscardConfirm")
+	if existing:
+		existing.queue_free()
+	var dlg := ConfirmationModal.new()
+	dlg.name = "DiscardConfirm"
+	dlg.process_mode = Node.PROCESS_MODE_ALWAYS
+	dlg.configure(
+		str(LanguageManager.t("editor.discard_title")),
+		str(LanguageManager.t("editor.discard_msg")),
+		str(LanguageManager.t("editor.discard_confirm")),
+		str(LanguageManager.t("settings.cancel")),
+		true
+	)
+	add_child(dlg)
+	dlg.confirmed.connect(_on_discard_confirmed)
+	dlg.canceled.connect(_on_discard_canceled)
+	dlg.popup_centered()
+
+
+func _on_discard_confirmed() -> void:
+	var idx := _pending_track_idx
+	_pending_track_idx = -1
+	var dlg := get_node_or_null("DiscardConfirm")
+	if dlg:
+		dlg.queue_free()
+	if idx >= 0:
+		_load_track(idx)
+
+
+func _on_discard_canceled() -> void:
+	_pending_track_idx = -1
+	var dlg := get_node_or_null("DiscardConfirm")
+	if dlg:
+		dlg.queue_free()
+
+
+func _load_track(idx: int) -> void:
 	if idx < 0 or idx >= _tracks.size():
 		return
 	var t: Dictionary = _tracks[idx]
+	_current_idx = idx
 	_current_id = str(t.get("id", ""))
+	if _track_option.item_count > idx:
+		_track_option.select(idx)
 	var save := get_node_or_null("/root/SaveManager")
 	if save:
 		_cfg = save.call("get_merged_level_config", _current_id)
 	else:
 		_cfg = LevelConfig.defaults()
 	_populate_fields()
+	_capture_baseline()
 	_refresh_header_title()
+	_refresh_sidebar_selection()
 	_status.text = ""
+
+
+func _on_track_selected(idx: int) -> void:
+	## Legacy OptionButton path (hidden); route through unsaved guard.
+	_request_select_track(idx)
 
 
 func _populate_fields() -> void:
@@ -595,6 +828,7 @@ func _on_save() -> void:
 	if save == null:
 		return
 	save.call("set_level_config", _current_id, _collect_cfg())
+	_capture_baseline()
 	_status.text = str(LanguageManager.t("editor.saved"))
 	SfxManager.play_power_up()
 
@@ -607,6 +841,7 @@ func _on_reset() -> void:
 		save.call("clear_level_config", _current_id)
 	_cfg = LevelConfig.defaults()
 	_populate_fields()
+	_capture_baseline()
 	_status.text = str(LanguageManager.t("editor.reset_done"))
 	SfxManager.play_ui_click()
 
@@ -694,3 +929,65 @@ func select_stage_for_test(idx: int) -> void:
 		return
 	_stages.select(idx)
 	_on_stage_selected(idx)
+
+
+func has_tracks_sidebar() -> bool:
+	return _tracks_sidebar != null and is_instance_valid(_tracks_sidebar) and _tracks_sidebar.visible
+
+
+func get_tracks_sidebar_title() -> String:
+	return _tracks_header.text if _tracks_header else ""
+
+
+func get_sidebar_track_count() -> int:
+	return _track_btns.size()
+
+
+func get_sidebar_track_title_at(idx: int) -> String:
+	if idx < 0 or idx >= _tracks.size():
+		return ""
+	return str(_tracks[idx].get("title", ""))
+
+
+func is_track_row_hidden() -> bool:
+	var row := $Panel/VBox/TrackRow as Control
+	return row == null or not row.visible
+
+
+func has_unsaved_changes_for_test() -> bool:
+	return _has_unsaved_changes()
+
+
+func select_track_for_test(idx: int) -> void:
+	_request_select_track(idx)
+
+
+func select_track_by_id_for_test(track_id: String) -> bool:
+	for i in _tracks.size():
+		if str(_tracks[i].get("id", "")) == track_id:
+			_request_select_track(i)
+			return true
+	return false
+
+
+func confirm_discard_for_test() -> bool:
+	var dlg := get_node_or_null("DiscardConfirm") as ConfirmationModal
+	if dlg == null:
+		return false
+	dlg.select_confirm_for_test()
+	dlg.activate_selection_for_test()
+	return true
+
+
+func cancel_discard_for_test() -> bool:
+	var dlg := get_node_or_null("DiscardConfirm") as ConfirmationModal
+	if dlg == null:
+		return false
+	dlg.select_cancel_for_test()
+	dlg.activate_selection_for_test()
+	return true
+
+
+func has_discard_confirm() -> bool:
+	var dlg := get_node_or_null("DiscardConfirm")
+	return dlg != null and is_instance_valid(dlg) and (dlg as CanvasItem).visible
