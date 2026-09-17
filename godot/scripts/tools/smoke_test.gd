@@ -2561,7 +2561,9 @@ func _run() -> void:
 		quit(1)
 		return
 	# heat_1 is typically still locked at this point in smoke.
-	if not bool(smap2.call("uses_lock_glyph", "heat_1")) and not SaveManager.is_node_unlocked("heat_1"):
+	var sm_lock: Node = get_root().get_node("SaveManager")
+	var heat1_unlocked := bool(sm_lock.call("is_node_unlocked", "heat_1")) if sm_lock else false
+	if not bool(smap2.call("uses_lock_glyph", "heat_1")) and not heat1_unlocked:
 		printerr("[smoke] locked heat_1 should use lock glyph")
 		quit(1)
 		return
