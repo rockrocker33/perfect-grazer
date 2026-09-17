@@ -4601,6 +4601,47 @@ func _run() -> void:
 		"[smoke] settings action rows OK ach=", ach_border,
 		" ctrl=", ctrl_border, " reset=", reset_border
 	)
+	# Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle.
+	lang_mm.call("set_language", "en")
+	await process_frame
+	menu_q.call("_refresh_lang_pill_chrome")
+	await process_frame
+	var en_bg: Color = menu_q.call("get_lang_pill_bg_color", "en")
+	var en_border: Color = menu_q.call("get_lang_pill_border_color", "en")
+	if en_bg.g < 0.5 or en_bg.b < 0.6 or en_bg.r > 0.2:
+		printerr("[smoke] EN lang pill expect cyan-600 bg got=", en_bg)
+		quit(1)
+		return
+	if en_border.b < 0.7:
+		printerr("[smoke] EN lang pill expect cyan-400 border got=", en_border)
+		quit(1)
+		return
+	var zh_idle: Color = menu_q.call("get_lang_pill_bg_color", "zh")
+	if zh_idle.r > 0.25 or zh_idle.g > 0.3:
+		printerr("[smoke] ZH idle expect gray-800 bg got=", zh_idle)
+		quit(1)
+		return
+	lang_mm.call("set_language", "zh")
+	await process_frame
+	menu_q.call("_refresh_lang_pill_chrome")
+	await process_frame
+	var zh_bg: Color = menu_q.call("get_lang_pill_bg_color", "zh")
+	var en_idle: Color = menu_q.call("get_lang_pill_bg_color", "en")
+	if zh_bg.g < 0.5 or zh_bg.b < 0.6:
+		printerr("[smoke] ZH selected expect cyan bg got=", zh_bg)
+		quit(1)
+		return
+	if en_idle.r > 0.25 or en_idle.g > 0.3:
+		printerr("[smoke] EN idle after ZH select expect gray got=", en_idle)
+		quit(1)
+		return
+	lang_mm.call("set_language", "en")
+	await process_frame
+	menu_q.call("_refresh_lang_pill_chrome")
+	print(
+		"[smoke] settings lang pills OK en_bg=", en_bg,
+		" zh_selected=", zh_bg, " en_idle=", en_idle
+	)
 	if menu_q.get("_fullscreen_btn") == null or not bool(menu_q.get("_fullscreen_btn").visible):
 		printerr("[smoke] fullscreen should sit under DISPLAY CONFIG")
 		quit(1)

@@ -484,6 +484,7 @@ func _refresh() -> void:
 	else:
 		($SettingsPanel/VBox/Label as Label).text = LanguageManager.t("settings.language")
 	_refresh_settings_action_labels()
+	_refresh_lang_pill_chrome()
 	_refresh_volume_labels()
 	_refresh_fullscreen_label()
 	_refresh_resolution_labels()
@@ -605,6 +606,116 @@ func _finalize_settings_chrome() -> void:
 	settings_panel.offset_top = -380.0
 	settings_panel.offset_bottom = 380.0
 	_setup_settings_action_row_chrome()
+	_refresh_lang_pill_chrome()
+
+
+func _lang_pill_buttons() -> Array:
+	return [
+		$SettingsPanel/VBox/LangRow/En,
+		$SettingsPanel/VBox/LangRow/Zh,
+		$SettingsPanel/VBox/LangRow/Ja,
+	]
+
+
+func _lang_code_for_btn(btn: Button) -> String:
+	if btn == null:
+		return ""
+	match btn.name:
+		"En":
+			return "en"
+		"Zh":
+			return "zh"
+		"Ja":
+			return "ja"
+	return ""
+
+
+func _refresh_lang_pill_chrome() -> void:
+	## Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle.
+	for b in _lang_pill_buttons():
+		var btn := b as Button
+		if btn == null:
+			continue
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 36)
+		var selected: bool = (_lang_code_for_btn(btn) == LanguageManager.current_lang)
+		var st := StyleBoxFlat.new()
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(4)
+		st.content_margin_left = 8
+		st.content_margin_right = 8
+		st.content_margin_top = 6
+		st.content_margin_bottom = 6
+		if selected:
+			st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
+			st.border_color = Color(0.13, 0.83, 0.93) # cyan-400
+			st.shadow_color = Color(0.024, 0.71, 0.83, 0.5)
+			st.shadow_size = 8
+			btn.add_theme_color_override("font_color", Color(1, 1, 1))
+			btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+			btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+			btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
+		else:
+			st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
+			st.border_color = Color(0.22, 0.25, 0.29) # gray-700
+			st.shadow_size = 0
+			btn.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
+			btn.add_theme_color_override("font_hover_color", Color(0.85, 0.88, 0.92))
+			btn.add_theme_color_override("font_pressed_color", Color(0.85, 0.88, 0.92))
+			btn.add_theme_color_override("font_focus_color", Color(0.85, 0.88, 0.92))
+		btn.add_theme_stylebox_override("normal", st)
+		var hover := st.duplicate() as StyleBoxFlat
+		if selected:
+			hover.bg_color = Color(0.02, 0.71, 0.83) # cyan-500-ish
+		else:
+			hover.bg_color = Color(0.22, 0.25, 0.29) # gray-700
+		btn.add_theme_stylebox_override("hover", hover)
+		btn.add_theme_stylebox_override("pressed", hover)
+		btn.add_theme_stylebox_override("focus", hover)
+
+
+func get_lang_pill_border_color(code: String) -> Color:
+	var btn: Button = null
+	match code:
+		"en":
+			btn = $SettingsPanel/VBox/LangRow/En as Button
+		"zh":
+			btn = $SettingsPanel/VBox/LangRow/Zh as Button
+		"ja":
+			btn = $SettingsPanel/VBox/LangRow/Ja as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_lang_pill_bg_color(code: String) -> Color:
+	var btn: Button = null
+	match code:
+		"en":
+			btn = $SettingsPanel/VBox/LangRow/En as Button
+		"zh":
+			btn = $SettingsPanel/VBox/LangRow/Zh as Button
+		"ja":
+			btn = $SettingsPanel/VBox/LangRow/Ja as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_lang_pill_font_color(code: String) -> Color:
+	var btn: Button = null
+	match code:
+		"en":
+			btn = $SettingsPanel/VBox/LangRow/En as Button
+		"zh":
+			btn = $SettingsPanel/VBox/LangRow/Zh as Button
+		"ja":
+			btn = $SettingsPanel/VBox/LangRow/Ja as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	return btn.get_theme_color("font_color")
 
 
 func _setup_settings_action_row_chrome() -> void:
