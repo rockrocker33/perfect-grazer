@@ -134,6 +134,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select START MISSION cyan pill CTA (rounded-full + ▶)
 - [x] Settlement secondary RETRY/ABORT CTA chrome (gray border + muted abort)
 - [x] Music-select corner BACK/IMPORT chips + DEFAULT_TRACK type badge
+- [x] Main-menu accent menu-row chrome (cyan/fuchsia/gray/red + icons)
 
 ## Todo — high impact
 
@@ -186,6 +187,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select START MISSION cyan pill CTA (Phaser bg-cyan-600 rounded-full + Play)
 - [x] Settlement secondary RETRY/ABORT CTA chrome (Phaser gray bordered retry + muted abort + divider)
 - [x] Music-select corner BACK/IMPORT chips + type badge (Phaser red/green corners + cyan DEFAULT_TRACK)
+- [x] Main-menu accent menu-row chrome (Phaser cyan/fuchsia/gray/red borders + trailing icons)
 
 ## Todo — low / tools
 

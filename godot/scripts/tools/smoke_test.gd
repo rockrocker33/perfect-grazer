@@ -4316,15 +4316,15 @@ func _run() -> void:
 	var lang_mm: Node = get_root().get_node("LanguageManager")
 	lang_mm.call("set_language", "en")
 	await process_frame
-	if str(menu_q.get("start_btn").text) != "START MISSION":
+	if str(menu_q.get("start_btn").text).find("START MISSION") < 0:
 		printerr("[smoke] menu.start expected START MISSION got=", menu_q.get("start_btn").text)
 		quit(1)
 		return
-	if str(menu_q.get("settings_btn").text) != "SYSTEM SETTINGS":
+	if str(menu_q.get("settings_btn").text).find("SYSTEM SETTINGS") < 0:
 		printerr("[smoke] menu.settings expected SYSTEM SETTINGS got=", menu_q.get("settings_btn").text)
 		quit(1)
 		return
-	if str(menu_q.get("quit_btn").text) != "TERMINATE":
+	if str(menu_q.get("quit_btn").text).find("TERMINATE") < 0:
 		printerr("[smoke] menu.quit expected TERMINATE got=", menu_q.get("quit_btn").text)
 		quit(1)
 		return
@@ -4334,7 +4334,7 @@ func _run() -> void:
 		return
 	lang_mm.call("set_language", "zh")
 	await process_frame
-	if str(menu_q.get("start_btn").text) != "開始任務":
+	if str(menu_q.get("start_btn").text).find("開始任務") < 0:
 		printerr("[smoke] zh menu.start expected 開始任務 got=", menu_q.get("start_btn").text)
 		quit(1)
 		return
@@ -4351,11 +4351,11 @@ func _run() -> void:
 		return
 	lang_mm.call("set_language", "ja")
 	await process_frame
-	if str(menu_q.get("start_btn").text) != "ミッション開始":
+	if str(menu_q.get("start_btn").text).find("ミッション開始") < 0:
 		printerr("[smoke] ja menu.start expected ミッション開始 got=", menu_q.get("start_btn").text)
 		quit(1)
 		return
-	if str(menu_q.get("settings_btn").text) != "システム設定":
+	if str(menu_q.get("settings_btn").text).find("システム設定") < 0:
 		printerr("[smoke] ja menu.settings bad got=", menu_q.get("settings_btn").text)
 		quit(1)
 		return
@@ -4366,6 +4366,52 @@ func _run() -> void:
 	lang_mm.call("set_language", "en")
 	await process_frame
 	print("[smoke] main menu chrome OK start=", menu_q.get("start_btn").text, " sub=", menu_q.call("get_subtitle_text"))
+	# Phaser accent menu rows: cyan/fuchsia/gray/red borders + trailing icons.
+	menu_q.call("focus_menu_row_for_test", "start")
+	await process_frame
+	var start_border: Color = menu_q.call("get_menu_row_border_color", "start")
+	if start_border.b < 0.7 or start_border.r > 0.35:
+		printerr("[smoke] start row expect cyan border got=", start_border)
+		quit(1)
+		return
+	if str(menu_q.call("get_menu_row_text", "start")).find("▶") < 0:
+		printerr("[smoke] start row expect ▶ icon got=", menu_q.call("get_menu_row_text", "start"))
+		quit(1)
+		return
+	menu_q.call("set_design_mode_for_test", &"EDITOR")
+	menu_q.call("focus_menu_row_for_test", "design")
+	await process_frame
+	var design_border: Color = menu_q.call("get_menu_row_border_color", "design")
+	if design_border.r < 0.7 or design_border.b < 0.7:
+		printerr("[smoke] design EDITOR row expect fuchsia border got=", design_border)
+		quit(1)
+		return
+	if str(menu_q.call("get_menu_row_text", "design")).find("✎") < 0:
+		printerr("[smoke] design EDITOR expect ✎ got=", menu_q.call("get_menu_row_text", "design"))
+		quit(1)
+		return
+	menu_q.call("set_design_mode_for_test", &"STARMAP")
+	menu_q.call("focus_menu_row_for_test", "design")
+	await process_frame
+	if str(menu_q.call("get_menu_row_text", "design")).find("▦") < 0:
+		printerr("[smoke] design STARMAP expect ▦ got=", menu_q.call("get_menu_row_text", "design"))
+		quit(1)
+		return
+	menu_q.call("focus_menu_row_for_test", "quit")
+	await process_frame
+	var quit_row_border: Color = menu_q.call("get_menu_row_border_color", "quit")
+	if quit_row_border.r < 0.7 or quit_row_border.g > 0.4:
+		printerr("[smoke] quit row expect red border got=", quit_row_border)
+		quit(1)
+		return
+	if str(menu_q.call("get_menu_row_text", "quit")).find("✕") < 0:
+		printerr("[smoke] quit row expect ✕ got=", menu_q.call("get_menu_row_text", "quit"))
+		quit(1)
+		return
+	print(
+		"[smoke] main menu accent rows OK start=", start_border,
+		" design=", design_border, " quit=", quit_row_border
+	)
 	var footer_txt: String = str(menu_q.call("get_version_footer_text"))
 	if footer_txt.find("VER 0.1.0") < 0 or footer_txt.find("ALPHA_BUILD") < 0 or footer_txt.find("SYSTEM_ID: ROCKR") < 0:
 		printerr("[smoke] main menu version footer missing build chrome text=", footer_txt)

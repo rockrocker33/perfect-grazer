@@ -55,6 +55,7 @@ func _ready() -> void:
 	if starmap_btn:
 		starmap_btn.visible = false
 	_setup_design_slot()
+	_setup_menu_row_chrome()
 	_build_volume_controls()
 	_build_display_and_controls()
 	_build_achievements_panel()
@@ -108,10 +109,12 @@ func _refresh_design_slot_label() -> void:
 		return
 	var key := "menu.level_design" if _design_mode == &"EDITOR" else "menu.starmap"
 	var label := LanguageManager.t(key)
+	var icon := _menu_row_icon(editor_btn)
 	if _design_focused:
-		editor_btn.text = "◀  %s  ▶" % label
+		editor_btn.text = "◀  %s  ▶  %s" % [label, icon]
 	else:
-		editor_btn.text = label
+		editor_btn.text = "%s  %s" % [label, icon]
+	_style_all_menu_rows(get_viewport().gui_get_focus_owner() as Button if is_inside_tree() else null)
 
 
 func _toggle_design_mode() -> void:
@@ -146,6 +149,179 @@ func toggle_design_mode_for_test() -> void:
 func set_design_mode_for_test(mode: StringName) -> void:
 	_design_mode = mode
 	_refresh_design_slot_label()
+
+
+func _setup_menu_row_chrome() -> void:
+	## Phaser MainMenu rows: accent borders + trailing icons + selected bg-white/10.
+	var vbox := start_btn.get_parent() as VBoxContainer if start_btn else null
+	if vbox:
+		# Phaser order: Start → Design → Settings → Quit (+ Godot forge kept).
+		if editor_btn and settings_btn:
+			vbox.move_child(editor_btn, settings_btn.get_index())
+	for b in [start_btn, editor_btn, settings_btn, forge_btn, quit_btn]:
+		if b == null:
+			continue
+		b.focus_mode = Control.FOCUS_ALL
+		b.custom_minimum_size = Vector2(320, 48)
+		b.focus_entered.connect(_on_menu_row_focus.bind(b))
+		b.focus_exited.connect(_on_menu_row_blur.bind(b))
+		b.mouse_entered.connect(_on_menu_row_focus.bind(b))
+		b.mouse_exited.connect(_on_menu_row_mouse_exit.bind(b))
+	_refresh_menu_row_labels()
+	_style_all_menu_rows(null)
+
+
+func _on_menu_row_focus(btn: Button) -> void:
+	_style_all_menu_rows(btn)
+
+
+func _on_menu_row_blur(btn: Button) -> void:
+	if btn == editor_btn:
+		# Design slot keeps focus chrome via _design_focused until mouse/focus leave.
+		pass
+	_style_all_menu_rows(get_viewport().gui_get_focus_owner() as Button)
+
+
+func _on_menu_row_mouse_exit(btn: Button) -> void:
+	if btn.has_focus():
+		return
+	_style_all_menu_rows(get_viewport().gui_get_focus_owner() as Button)
+
+
+func _menu_row_accent(btn: Button) -> Color:
+	if btn == start_btn:
+		return Color(0.13, 0.83, 0.93) # cyan-400
+	if btn == editor_btn:
+		return Color(0.91, 0.25, 0.98) if _design_mode == &"EDITOR" else Color(0.75, 0.4, 0.98) # fuchsia / purple
+	if btn == settings_btn:
+		return Color(0.61, 0.64, 0.69) # gray-400
+	if btn == forge_btn:
+		return Color(0.2, 0.75, 0.85)
+	if btn == quit_btn:
+		return Color(0.94, 0.27, 0.27) # red-500
+	return Color(0.35, 0.38, 0.42)
+
+
+func _menu_row_icon(btn: Button) -> String:
+	if btn == start_btn:
+		return "▶"
+	if btn == editor_btn:
+		return "✎" if _design_mode == &"EDITOR" else "▦"
+	if btn == settings_btn:
+		return "⚙"
+	if btn == forge_btn:
+		return "♫"
+	if btn == quit_btn:
+		return "✕"
+	return ""
+
+
+func _refresh_menu_row_labels() -> void:
+	if start_btn:
+		start_btn.text = "%s  %s" % [LanguageManager.t("menu.start"), _menu_row_icon(start_btn)]
+	if settings_btn:
+		settings_btn.text = "%s  %s" % [LanguageManager.t("menu.settings"), _menu_row_icon(settings_btn)]
+	if forge_btn:
+		forge_btn.text = "%s  %s" % [LanguageManager.t("menu.forge"), _menu_row_icon(forge_btn)]
+	if quit_btn:
+		quit_btn.text = "%s  %s" % [LanguageManager.t("menu.quit"), _menu_row_icon(quit_btn)]
+	_refresh_design_slot_label()
+
+
+func _style_all_menu_rows(selected: Button) -> void:
+	for b in [start_btn, editor_btn, settings_btn, forge_btn, quit_btn]:
+		if b == null or not b.visible:
+			continue
+		var on := b == selected or (b == editor_btn and _design_focused)
+		_style_menu_row(b, _menu_row_accent(b), on)
+
+
+func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
+	if btn == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(0)
+	st.content_margin_left = 22
+	st.content_margin_right = 22
+	st.content_margin_top = 12
+	st.content_margin_bottom = 12
+	if selected:
+		## Phaser: scale-105 translate-x-2 bg-white/10 + accent border/text.
+		st.bg_color = Color(1, 1, 1, 0.1)
+		st.border_color = accent
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.modulate = Color(1.05, 1.05, 1.05, 1.0)
+	else:
+		st.bg_color = Color(0, 0, 0, 0.5)
+		st.border_color = Color(0.12, 0.14, 0.18) # gray-800
+		btn.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+		btn.modulate = Color.WHITE
+	btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(accent.r * 0.25, accent.g * 0.25, accent.b * 0.25, 0.45)
+	hover.border_color = accent
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_font_size_override("font_size", 16)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_focus_color", Color.WHITE)
+	# Trailing icon hint via font color on selected stays white; accent lives in border.
+
+
+func get_menu_row_border_color(which: String) -> Color:
+	var btn: Button = null
+	match which:
+		"start":
+			btn = start_btn
+		"design":
+			btn = editor_btn
+		"settings":
+			btn = settings_btn
+		"forge":
+			btn = forge_btn
+		"quit":
+			btn = quit_btn
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_menu_row_text(which: String) -> String:
+	match which:
+		"start":
+			return start_btn.text if start_btn else ""
+		"design":
+			return editor_btn.text if editor_btn else ""
+		"settings":
+			return settings_btn.text if settings_btn else ""
+		"forge":
+			return forge_btn.text if forge_btn else ""
+		"quit":
+			return quit_btn.text if quit_btn else ""
+	return ""
+
+
+func focus_menu_row_for_test(which: String) -> void:
+	var btn: Button = null
+	match which:
+		"start":
+			btn = start_btn
+		"design":
+			btn = editor_btn
+			_design_focused = true
+			_refresh_design_slot_label()
+		"settings":
+			btn = settings_btn
+		"forge":
+			btn = forge_btn
+		"quit":
+			btn = quit_btn
+	if btn:
+		btn.grab_focus()
+		_style_all_menu_rows(btn)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -287,13 +463,11 @@ func _wire_hover_sfx(buttons: Array) -> void:
 
 
 func _refresh() -> void:
-	start_btn.text = LanguageManager.t("menu.start")
-	music_btn.text = LanguageManager.t("menu.music")
-	starmap_btn.text = LanguageManager.t("menu.starmap")
-	settings_btn.text = LanguageManager.t("menu.settings")
-	_refresh_design_slot_label()
-	forge_btn.text = LanguageManager.t("menu.forge")
-	quit_btn.text = LanguageManager.t("menu.quit")
+	if music_btn:
+		music_btn.text = LanguageManager.t("menu.music")
+	if starmap_btn:
+		starmap_btn.text = LanguageManager.t("menu.starmap")
+	_refresh_menu_row_labels()
 	if subtitle:
 		subtitle.text = LanguageManager.t("menu.system_ready")
 		subtitle.add_theme_color_override("font_color", Color(0.2, 0.55, 0.75))
@@ -330,6 +504,7 @@ func _refresh() -> void:
 		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
 	_refresh_achievements_list()
 	_refresh_controls_labels()
+	_style_all_menu_rows(get_viewport().gui_get_focus_owner() as Button if is_inside_tree() else null)
 
 
 func _settings_title_bbcode(raw: String) -> String:
