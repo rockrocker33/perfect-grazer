@@ -1652,6 +1652,23 @@ func _process(delta: float) -> void:
 	if _pulse_btn != null and is_instance_valid(_pulse_btn):
 		var a := 0.55 + 0.45 * sin(_pulse_t * 6.0)
 		_pulse_btn.modulate = Color(1.0, 0.95, 0.35, 1.0) * Color(1, 1, 1, a)
+	# Phaser animate-pulse-slow on unlocked non-maxed play-mode nodes.
+	if not _is_editing:
+		var pulse_a := 0.72 + 0.28 * (0.5 + 0.5 * sin(_pulse_t * 2.2))
+		for id in _node_btns.keys():
+			var b: Button = _node_btns[id] as Button
+			if b == null or not is_instance_valid(b):
+				continue
+			if _selected_node_id != "" and str(id) == _selected_node_id:
+				continue
+			if b == _pulse_btn:
+				continue
+			if bool(b.get_meta("chrome_unlocked", false)) and not bool(b.get_meta("chrome_maxed", false)):
+				b.modulate = Color(1, 1, 1, pulse_a)
+			elif bool(b.get_meta("chrome_unlocked", false)):
+				b.modulate = Color.WHITE
+			else:
+				b.modulate = Color(0.6, 0.6, 0.6, 0.85)
 	# Phaser play-mode focus: pulsing yellow/20 inset glow behind selected node.
 	if _focus_glow != null and is_instance_valid(_focus_glow) and _selected_node_id != "":
 		var ga := 0.28 + 0.32 * (0.5 + 0.5 * sin(_pulse_t * 3.0))
@@ -1983,32 +2000,27 @@ func _apply_focus_chrome(node_id: String) -> void:
 
 func _apply_node_modulate(btn: Button, id: String, focused: bool) -> void:
 	## Focus needs untinted modulate so yellow-400 reads correctly (Phaser does not multiply).
+	## Play-mode unlocked nodes stay near-white; locked stay dim (Phaser opacity-60).
 	if focused:
 		btn.modulate = Color.WHITE
 		return
-	var n: Dictionary = StarMapCatalog.by_id(id)
-	var max_lv: int = int(n.get("max", 1))
-	var lvl: int = SaveManager.get_node_level(id)
-	var met := _reqs_met(n) if not n.is_empty() else false
-	var at_cap := lvl >= max_lv and max_lv > 0
-	if at_cap:
-		btn.modulate = Color(0.55, 1.0, 0.82)
-	elif lvl > 0:
-		btn.modulate = Color(0.70, 0.95, 1.0)
-	elif met:
-		btn.modulate = Color(0.85, 0.88, 0.95)
+	if _is_editing:
+		btn.modulate = Color.WHITE
+		return
+	var unlocked := SaveManager.is_node_unlocked(id)
+	if unlocked:
+		btn.modulate = Color.WHITE
 	else:
-		btn.modulate = Color(0.45, 0.45, 0.50)
+		btn.modulate = Color(0.6, 0.6, 0.6, 0.85)
 
 
 func _restyle_node_button(btn: Button, id: String, focused: bool) -> void:
 	var n: Dictionary = StarMapCatalog.by_id(id)
-	var branch := StarMapCatalog.branch_of(id)
-	var accent := StarMapCatalog.branch_color(branch)
-	if n.is_empty():
-		accent = Color(0.45, 0.55, 0.7)
+	var unlocked := SaveManager.is_node_unlocked(id)
+	var max_lv: int = int(n.get("max", 1))
+	var lvl: int = SaveManager.get_node_level(id)
+	var at_cap := unlocked and max_lv > 0 and lvl >= max_lv
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.04, 0.06, 0.10, 0.92)
 	style.set_corner_radius_all(8)
 	style.content_margin_left = 8
 	style.content_margin_right = 8
@@ -2016,21 +2028,45 @@ func _restyle_node_button(btn: Button, id: String, focused: bool) -> void:
 	style.content_margin_bottom = 6
 	style.set_border_width_all(2)
 	if focused:
+		## Phaser play-mode selectedNodeId: yellow-400 + glow (also used in edit selection).
 		style.border_color = Color(0.98, 0.8, 0.15)
 		style.shadow_color = Color(0.98, 0.8, 0.15, 0.5)
 		style.shadow_size = 12
-		style.bg_color = Color(0.12, 0.10, 0.02, 0.94)
+		style.bg_color = Color(0.12, 0.10, 0.02, 0.94) if not _is_editing else Color(0.45, 0.35, 0.05, 0.85)
+	elif _is_editing:
+		## Phaser edit: bg-gray-800 border-gray-600.
+		style.bg_color = Color(0.12, 0.14, 0.18, 0.95)
+		style.border_color = Color(0.35, 0.38, 0.42)
+		style.shadow_size = 0
+	elif unlocked:
+		## Phaser: maxed cyan-900/80 + cyan-400; else cyan-900/40 + cyan-400/50.
+		if at_cap:
+			style.bg_color = Color(0.05, 0.28, 0.35, 0.85)
+			style.border_color = Color(0.13, 0.83, 0.93) # cyan-400
+			style.shadow_color = Color(0.13, 0.83, 0.93, 0.25)
+			style.shadow_size = 6
+		else:
+			style.bg_color = Color(0.05, 0.28, 0.35, 0.45)
+			style.border_color = Color(0.13, 0.83, 0.93, 0.55)
+			style.shadow_size = 0
 	else:
-		style.border_color = accent
+		## Phaser locked: bg-gray-800 border-gray-600 opacity-60.
+		style.bg_color = Color(0.12, 0.14, 0.18, 0.95)
+		style.border_color = Color(0.35, 0.38, 0.42)
 		style.shadow_size = 0
 	btn.add_theme_stylebox_override("normal", style)
 	var hover := style.duplicate() as StyleBoxFlat
 	if focused:
 		hover.bg_color = Color(0.16, 0.14, 0.04, 0.96)
 		hover.border_color = Color(1.0, 0.88, 0.25)
+	elif _is_editing:
+		hover.border_color = Color(0.79, 0.55, 0.05) # yellow-600 hover
+	elif unlocked:
+		hover.border_color = Color(0.2, 0.9, 1.0)
+		hover.bg_color = Color(0.06, 0.32, 0.4, 0.7)
 	else:
-		hover.bg_color = Color(0.08, 0.12, 0.18, 0.96)
-		hover.border_color = accent.lightened(0.25)
+		hover.bg_color = Color(0.16, 0.18, 0.22, 0.98)
+		hover.border_color = Color(0.45, 0.48, 0.52)
 	btn.add_theme_stylebox_override("hover", hover)
 	var pressed := style.duplicate() as StyleBoxFlat
 	pressed.bg_color = Color(0.10, 0.16, 0.22, 0.98) if not focused else Color(0.18, 0.15, 0.05, 0.98)
@@ -2041,6 +2077,30 @@ func _restyle_node_button(btn: Button, id: String, focused: bool) -> void:
 	disabled.shadow_size = 0
 	btn.add_theme_stylebox_override("disabled", disabled)
 	_refresh_unlock_ring(btn, id)
+	btn.set_meta("chrome_unlocked", unlocked)
+	btn.set_meta("chrome_maxed", at_cap)
+
+
+func get_node_border_color(node_id: String) -> Color:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func is_node_chrome_maxed(node_id: String) -> bool:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return false
+	return bool(btn.get_meta("chrome_maxed", false))
+
+
+func is_node_chrome_unlocked(node_id: String) -> bool:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return false
+	return bool(btn.get_meta("chrome_unlocked", false))
 
 
 func _is_unlock_node(n: Dictionary) -> bool:
@@ -2348,7 +2408,8 @@ func _sync_process() -> void:
 	var need := (_pulse_btn != null and is_instance_valid(_pulse_btn)) \
 		or (_selected_node_id != "" and _focus_glow != null and is_instance_valid(_focus_glow)) \
 		or (_is_editing and _design_cursor != null and _design_cursor.visible) \
-		or (_node_tip != null and _node_tip.visible)
+		or (_node_tip != null and _node_tip.visible) \
+		or (not _is_editing and _node_btns.size() > 0)
 	set_process(need)
 
 

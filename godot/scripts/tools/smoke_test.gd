@@ -2485,8 +2485,8 @@ func _run() -> void:
 		quit(1)
 		return
 	var focus_btn = smap2.get("_node_btns").get("data_extractor")
-	if focus_btn == null or Color(focus_btn.modulate).is_equal_approx(Color(0.55, 1.0, 0.82)):
-		printerr("[smoke] focused node should drop green modulate got=", focus_btn.modulate if focus_btn else null)
+	if focus_btn == null:
+		printerr("[smoke] focused data_extractor button missing")
 		quit(1)
 		return
 	if not Color(focus_btn.modulate).is_equal_approx(Color.WHITE):
@@ -2503,7 +2503,32 @@ func _run() -> void:
 		printerr("[smoke] previous focus should clear")
 		quit(1)
 		return
+	# Phaser unlocked/maxed cyan chrome (after focus moves off data_extractor).
+	var maxed_border: Color = smap2.call("get_node_border_color", "data_extractor")
+	if maxed_border.b < 0.7 or maxed_border.g < 0.6:
+		printerr("[smoke] maxed unlocked expect cyan border got=", maxed_border)
+		quit(1)
+		return
+	if not bool(smap2.call("is_node_chrome_maxed", "data_extractor")):
+		printerr("[smoke] data_extractor should be chrome_maxed")
+		quit(1)
+		return
+	if not bool(smap2.call("is_node_chrome_unlocked", "Grazer")):
+		printerr("[smoke] Grazer should be chrome_unlocked")
+		quit(1)
+		return
+	# Locked node (heat_1 often locked here unless earlier confirm unlocked it — re-lock check via a never-unlocked id).
+	if bool(smap2.call("is_node_chrome_unlocked", "plasma_score_3")):
+		# If somehow unlocked, skip locked assert.
+		pass
+	else:
+		var locked_border: Color = smap2.call("get_node_border_color", "plasma_score_3")
+		if locked_border.r > 0.5 or locked_border.b > 0.55:
+			printerr("[smoke] locked node expect gray border got=", locked_border)
+			quit(1)
+			return
 	print("[smoke] star-map yellow focus chrome OK id=Grazer border=", focus_border)
+	print("[smoke] star-map unlocked cyan chrome OK maxed=", maxed_border)
 
 	# Phaser play-mode node hover tip: title / MAXED|Cost / Lv.
 	if not bool(smap2.call("has_node_tip")):
