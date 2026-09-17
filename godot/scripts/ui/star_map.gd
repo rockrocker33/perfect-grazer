@@ -2035,7 +2035,7 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.size = NODE_SIZE
 	var lvl: int = SaveManager.get_node_level(id)
 	var max_lv: int = int(n.get("max", 1))
-	btn.text = "%s  %s\nLv %d/%d" % [StarMapCatalog.icon_glyph(id), _node_title(n), lvl, max_lv]
+	btn.text = "%s  %s\nLv %d/%d" % [_node_icon_glyph(n), _node_title(n), lvl, max_lv]
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
@@ -2053,6 +2053,29 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.mouse_entered.connect(_on_hover.bind(captured))
 	btn.mouse_exited.connect(_on_hover_exit)
 	return btn
+
+
+func _node_icon_glyph(n: Dictionary) -> String:
+	## Phaser getNodeIcon: locked (not purchased) play-mode nodes show Lock.
+	var id := str(n.get("id", ""))
+	if not _is_editing and not SaveManager.is_node_unlocked(id):
+		return "⊠"
+	return StarMapCatalog.icon_glyph(id)
+
+
+func uses_lock_glyph(node_id: String) -> bool:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return false
+	return btn.text.begins_with("⊠")
+
+
+func count_lock_glyphs() -> int:
+	var n := 0
+	for id in _node_btns.keys():
+		if uses_lock_glyph(str(id)):
+			n += 1
+	return n
 
 
 func _on_node_button_down(node_id: String) -> void:

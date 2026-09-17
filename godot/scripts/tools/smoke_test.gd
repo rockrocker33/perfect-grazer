@@ -2546,6 +2546,31 @@ func _run() -> void:
 		return
 	print("[smoke] star-map type modifiers OK n=", mod_n)
 
+	# Phaser getNodeIcon Lock glyph for unpurchased play-mode nodes.
+	var lock_n: int = int(smap2.call("count_lock_glyphs"))
+	if lock_n < 50:
+		printerr("[smoke] expect many lock glyphs got=", lock_n)
+		quit(1)
+		return
+	if bool(smap2.call("uses_lock_glyph", "Grazer")):
+		printerr("[smoke] unlocked Grazer should NOT use lock glyph")
+		quit(1)
+		return
+	if bool(smap2.call("uses_lock_glyph", "data_extractor")):
+		printerr("[smoke] unlocked data_extractor should NOT use lock glyph")
+		quit(1)
+		return
+	# heat_1 is typically still locked at this point in smoke.
+	if not bool(smap2.call("uses_lock_glyph", "heat_1")) and not SaveManager.is_node_unlocked("heat_1"):
+		printerr("[smoke] locked heat_1 should use lock glyph")
+		quit(1)
+		return
+	if bool(smap2.call("is_editing")):
+		printerr("[smoke] should still be play mode before edit chrome")
+		quit(1)
+		return
+	print("[smoke] star-map lock glyphs OK n=", lock_n)
+
 	# Phaser StarMap EDITING MODE chrome (toggle + yellow shell + SAVE).
 	if str(smap2.call("get_mode_toggle_text")) != "PLAY MODE":
 		printerr("[smoke] default mode toggle expect PLAY MODE got=", smap2.call("get_mode_toggle_text"))
@@ -4276,6 +4301,10 @@ func _run() -> void:
 		return
 	if not bool(editor.call("select_pattern_for_test", "HOMING")):
 		printerr("[smoke] editor could not select HOMING")
+		quit(1)
+		return
+	if not bool(editor.call("is_pattern_enable_checkbox", "HOMING")):
+		printerr("[smoke] HOMING enable should be CheckBox (Phaser checkbox)")
 		quit(1)
 		return
 	editor.call("set_pattern_enabled_for_test", "HOMING", false)

@@ -181,7 +181,7 @@ func _make_pattern_cell(pid: String) -> Control:
 	row.add_theme_constant_override("separation", 8)
 	cell.add_child(row)
 
-	var enable := CheckButton.new()
+	var enable := CheckBox.new()
 	enable.name = "Enable"
 	enable.focus_mode = Control.FOCUS_NONE
 	enable.text = ""
@@ -852,7 +852,7 @@ func get_pattern_start(pattern_id: String) -> float:
 
 func is_pattern_enable_checked() -> bool:
 	if _selected_pattern_id != "" and _pattern_widgets.has(_selected_pattern_id):
-		var en: CheckButton = _pattern_widgets[_selected_pattern_id].get("enable")
+		var en: CheckBox = _pattern_widgets[_selected_pattern_id].get("enable")
 		return en != null and en.button_pressed
 	return false
 
@@ -900,8 +900,16 @@ func get_pattern_category_at(idx: int) -> String:
 func is_pattern_cell_enabled(pattern_id: String) -> bool:
 	if not _pattern_widgets.has(pattern_id):
 		return false
-	var en: CheckButton = _pattern_widgets[pattern_id].get("enable")
+	var en: CheckBox = _pattern_widgets[pattern_id].get("enable")
 	return en != null and en.button_pressed
+
+
+func is_pattern_enable_checkbox(pattern_id: String) -> bool:
+	## Phaser PatternConfigPanel uses <input type="checkbox">, not a toggle switch.
+	if not _pattern_widgets.has(pattern_id):
+		return false
+	var en = _pattern_widgets[pattern_id].get("enable")
+	return en is CheckBox and not (en is CheckButton)
 
 
 func is_schedule_list_hidden() -> bool:
@@ -1181,7 +1189,7 @@ func _sync_pattern_widgets_from_cfg() -> void:
 		var w: Dictionary = _pattern_widgets[pid]
 		var start := float(sched.get(pid, -1.0))
 		var on := start >= 0.0
-		var enable: CheckButton = w.get("enable")
+		var enable: CheckBox = w.get("enable")
 		var spin: SpinBox = w.get("start")
 		var wrap: Control = w.get("start_wrap")
 		if enable:
@@ -1221,7 +1229,7 @@ func _set_pattern_enabled(pid: String, on: bool) -> void:
 func _set_pattern_start(pid: String, start_sec: float) -> void:
 	var sched: Dictionary = _cfg.get("pattern_schedule", {}).duplicate(true)
 	var w: Dictionary = _pattern_widgets.get(pid, {})
-	var enable: CheckButton = w.get("enable")
+	var enable: CheckBox = w.get("enable")
 	if enable != null and not enable.button_pressed:
 		sched[pid] = -1.0
 	else:
