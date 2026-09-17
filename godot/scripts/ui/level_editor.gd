@@ -24,6 +24,19 @@ extends Control
 @onready var _btn_reset: Button = $Panel/VBox/Buttons/ResetBtn
 @onready var _btn_back: Button = $Panel/VBox/Buttons/BackBtn
 
+## Phaser PatternConfigPanel: paired Basic|Advanced rows.
+const PATTERN_ROWS: Array = [
+	{"basic": "BASIC", "adv": "HOMING", "cat": "editor.pattern_cat_spread"},
+	{"basic": "RAIN", "adv": "CHAOTIC_RAIN", "cat": "editor.pattern_cat_rain"},
+	{"basic": "LASER", "adv": "CROSSFIRE", "cat": "editor.pattern_cat_crossfire"},
+	{"basic": "MANDALA", "adv": "SPIRAL", "cat": "editor.pattern_cat_floral"},
+	{"basic": "SWEEP", "adv": "CROSS_SWEEP", "cat": "editor.pattern_cat_sweep"},
+	{"basic": "LOTUS", "adv": "DNA", "cat": "editor.pattern_cat_artistic"},
+	{"basic": "PRISM", "adv": "GALAXY", "cat": "editor.pattern_cat_epic"},
+	{"basic": "WAVE", "adv": "RING", "cat": "editor.pattern_cat_special"},
+	{"basic": "BOUNCE", "adv": "SNIPER", "cat": "editor.pattern_cat_unique"},
+]
+
 var _tracks: Array = []
 var _current_id: String = ""
 var _current_idx: int = -1
@@ -34,8 +47,11 @@ var _title_track: Label
 var _btn_export: Button
 var _settings_header: Label
 var _last_export_path: String = ""
-## Phaser PatternConfigPanel: checkbox enable + START(s).
-var _pattern_enable: CheckButton
+## Phaser PatternConfigPanel widgets (pid → {enable, start, start_wrap, start_lbl}).
+var _pattern_panel: VBoxContainer
+var _pattern_scroll: ScrollContainer
+var _pattern_widgets: Dictionary = {}
+var _selected_pattern_id: String = ""
 var _updating_sched_ui := false
 var _btn_add_stage: Button
 var _btn_del_stage: Button
@@ -58,7 +74,7 @@ var _save_accent := Color(0.2, 0.85, 1.0)
 func _ready() -> void:
 	_setup_editor_chrome()
 	_setup_tracks_sidebar()
-	_setup_pattern_enable_chrome()
+	_setup_pattern_panel()
 	_setup_stage_crud_chrome()
 	_setup_death_mode_chrome()
 	_localize()
@@ -66,32 +82,133 @@ func _ready() -> void:
 	_btn_reset.pressed.connect(_on_reset)
 	_btn_back.pressed.connect(_on_back)
 	_btn_export.pressed.connect(_on_export)
-	_rate_apply.pressed.connect(_on_rate_apply)
 	_stage_apply.pressed.connect(_on_stage_apply)
-	_schedule.item_selected.connect(_on_schedule_selected)
 	_stages.item_selected.connect(_on_stage_selected)
-	for spin in [_clear_spin, _bronze, _silver, _gold, _ramp_start, _ramp_rate, _rate_spin, _stage_time, _stage_cap]:
+	for spin in [_clear_spin, _bronze, _silver, _gold, _ramp_start, _ramp_rate, _stage_time, _stage_cap]:
 		spin.value_changed.connect(func(_v): _refresh_save_gate())
-	for b in [_btn_save, _btn_reset, _btn_back, _btn_export, _rate_apply, _stage_apply]:
+	for b in [_btn_save, _btn_reset, _btn_back, _btn_export, _stage_apply]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_reload_tracks()
 
 
-func _setup_pattern_enable_chrome() -> void:
-	## Phaser: checkbox + START(s) field; -1 disables pattern.
-	var edit := $Panel/VBox/ScheduleEdit as HBoxContainer
-	_pattern_enable = CheckButton.new()
-	_pattern_enable.name = "PatternEnable"
-	_pattern_enable.text = "ON"
-	_pattern_enable.focus_mode = Control.FOCUS_NONE
-	_pattern_enable.button_pressed = true
-	_pattern_enable.toggled.connect(_on_pattern_enable_toggled)
-	edit.add_child(_pattern_enable)
-	edit.move_child(_pattern_enable, 0)
-	_rate_spin.min_value = 0.0
-	_rate_spin.allow_greater = false
-	_rate_spin.allow_lesser = false
-	_pattern_enable.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+func _setup_pattern_panel() -> void:
+	## Phaser PatternConfigPanel: category rows with Basic|Advanced cells.
+	var list := $Panel/VBox/ScheduleList as Control
+	var edit := $Panel/VBox/ScheduleEdit as Control
+	if list:
+		list.visible = false
+	if edit:
+		edit.visible = false
+
+	var vbox := $Panel/VBox as VBoxContainer
+	var sched_lbl := $Panel/VBox/ScheduleLabel as Control
+	_pattern_scroll = ScrollContainer.new()
+	_pattern_scroll.name = "PatternScroll"
+	_pattern_scroll.custom_minimum_size = Vector2(0, 260)
+	_pattern_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pattern_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pattern_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(_pattern_scroll)
+	vbox.move_child(_pattern_scroll, sched_lbl.get_index() + 1)
+
+	_pattern_panel = VBoxContainer.new()
+	_pattern_panel.name = "PatternPanel"
+	_pattern_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pattern_panel.add_theme_constant_override("separation", 10)
+	_pattern_scroll.add_child(_pattern_panel)
+	_rebuild_pattern_panel()
+
+
+func _rebuild_pattern_panel() -> void:
+	if _pattern_panel == null:
+		return
+	for c in _pattern_panel.get_children():
+		c.queue_free()
+	_pattern_widgets.clear()
+	for row in PATTERN_ROWS:
+		var cat_key := str(row.get("cat", ""))
+		var block := VBoxContainer.new()
+		block.add_theme_constant_override("separation", 4)
+		_pattern_panel.add_child(block)
+
+		var cat := Label.new()
+		cat.name = "CatLabel"
+		cat.set_meta("cat_key", cat_key)
+		cat.add_theme_font_size_override("font_size", 11)
+		cat.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+		cat.text = str(LanguageManager.t(cat_key))
+		block.add_child(cat)
+
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 12)
+		pair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		block.add_child(pair)
+		pair.add_child(_make_pattern_cell(str(row.get("basic", ""))))
+		pair.add_child(_make_pattern_cell(str(row.get("adv", ""))))
+
+
+func _make_pattern_cell(pid: String) -> Control:
+	var cell := PanelContainer.new()
+	cell.name = "Pattern_%s" % pid
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.0, 0.0, 0.0, 0.5)
+	shell.border_color = Color(0.12, 0.14, 0.18)
+	shell.set_border_width_all(1)
+	shell.content_margin_left = 10
+	shell.content_margin_right = 10
+	shell.content_margin_top = 8
+	shell.content_margin_bottom = 8
+	cell.add_theme_stylebox_override("panel", shell)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	cell.add_child(row)
+
+	var enable := CheckButton.new()
+	enable.name = "Enable"
+	enable.focus_mode = Control.FOCUS_NONE
+	enable.text = ""
+	enable.toggled.connect(_on_pattern_cell_toggled.bind(pid))
+	enable.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	row.add_child(enable)
+
+	var name_l := Label.new()
+	name_l.name = "Pid"
+	name_l.text = pid
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.add_theme_font_size_override("font_size", 12)
+	row.add_child(name_l)
+
+	var start_wrap := HBoxContainer.new()
+	start_wrap.name = "StartWrap"
+	start_wrap.add_theme_constant_override("separation", 4)
+	row.add_child(start_wrap)
+
+	var start_lbl := Label.new()
+	start_lbl.name = "StartLabel"
+	start_lbl.add_theme_font_size_override("font_size", 11)
+	start_lbl.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	start_lbl.text = str(LanguageManager.t("editor.start_s"))
+	start_wrap.add_child(start_lbl)
+
+	var start := SpinBox.new()
+	start.name = "StartSpin"
+	start.min_value = 0.0
+	start.max_value = 600.0
+	start.step = 0.5
+	start.custom_minimum_size = Vector2(72, 0)
+	start.value_changed.connect(_on_pattern_cell_start_changed.bind(pid))
+	start_wrap.add_child(start)
+
+	_pattern_widgets[pid] = {
+		"enable": enable,
+		"start": start,
+		"start_wrap": start_wrap,
+		"start_lbl": start_lbl,
+		"cell": cell,
+	}
+	return cell
 
 
 func _setup_stage_crud_chrome() -> void:
@@ -418,10 +535,6 @@ func _localize() -> void:
 	$Panel/VBox/ClearRow/ClearLabel.text = str(LanguageManager.t("editor.clear_score"))
 	$Panel/VBox/StarsRow/StarsLabel.text = str(LanguageManager.t("editor.stars"))
 	$Panel/VBox/ScheduleLabel.text = str(LanguageManager.t("editor.schedule"))
-	$Panel/VBox/ScheduleEdit/RateLabel.text = str(LanguageManager.t("editor.start_s"))
-	_rate_apply.text = str(LanguageManager.t("editor.apply"))
-	if _pattern_enable:
-		_pattern_enable.text = str(LanguageManager.t("editor.pattern_on"))
 	$Panel/VBox/StagesLabel.text = str(LanguageManager.t("editor.stages"))
 	$Panel/VBox/StageEdit/StageTimeLabel.text = str(LanguageManager.t("editor.stage_time"))
 	$Panel/VBox/StageEdit/StageCapLabel.text = str(LanguageManager.t("editor.stage_cap"))
@@ -430,6 +543,7 @@ func _localize() -> void:
 		_btn_del_stage.text = str(LanguageManager.t("editor.delete_stage"))
 	if _btn_add_stage:
 		_btn_add_stage.text = str(LanguageManager.t("editor.add_stage"))
+	_refresh_pattern_panel_labels()
 	if _death_title:
 		_death_title.text = str(LanguageManager.t("editor.endless"))
 	if _death_help:
@@ -490,14 +604,19 @@ func has_export_button() -> bool:
 
 
 func get_start_label_text() -> String:
-	var lbl := $Panel/VBox/ScheduleEdit/RateLabel as Label
-	return lbl.text if lbl else ""
+	## Phaser PatternConfigPanel START(s) label (any cell).
+	for pid in _pattern_widgets.keys():
+		var w: Dictionary = _pattern_widgets[pid]
+		var lbl: Label = w.get("start_lbl")
+		if lbl:
+			return lbl.text
+	return str(LanguageManager.t("editor.start_s"))
 
 
 func get_schedule_item_text(idx: int) -> String:
-	if _schedule == null or idx < 0 or idx >= _schedule.item_count:
+	if idx < 0 or idx >= _sched_keys.size():
 		return ""
-	return _schedule.get_item_text(idx)
+	return find_schedule_item_text(str(_sched_keys[idx]))
 
 
 func get_pattern_start(pattern_id: String) -> float:
@@ -506,46 +625,62 @@ func get_pattern_start(pattern_id: String) -> float:
 
 
 func is_pattern_enable_checked() -> bool:
-	return _pattern_enable != null and _pattern_enable.button_pressed
-
-
-func select_pattern_for_test(pattern_id: String) -> bool:
-	for i in _sched_keys.size():
-		if str(_sched_keys[i]) == pattern_id:
-			_schedule.select(i)
-			_on_schedule_selected(i)
-			return true
+	if _selected_pattern_id != "" and _pattern_widgets.has(_selected_pattern_id):
+		var en: CheckButton = _pattern_widgets[_selected_pattern_id].get("enable")
+		return en != null and en.button_pressed
 	return false
 
 
+func select_pattern_for_test(pattern_id: String) -> bool:
+	if not _pattern_widgets.has(pattern_id):
+		return false
+	_selected_pattern_id = pattern_id
+	return true
+
+
 func find_schedule_item_text(pattern_id: String) -> String:
-	for i in _sched_keys.size():
-		if str(_sched_keys[i]) == pattern_id:
-			return get_schedule_item_text(i)
-	return ""
+	var start := get_pattern_start(pattern_id)
+	var val_txt := "OFF" if start < 0.0 else str(start)
+	return "%s  →  %s" % [pattern_id, val_txt]
 
 
 func set_pattern_enabled_for_test(pattern_id: String, on: bool) -> void:
 	if not select_pattern_for_test(pattern_id):
 		return
-	if _pattern_enable:
-		# Setting button_pressed emits toggled → _on_pattern_enable_toggled.
-		_pattern_enable.button_pressed = on
-	else:
-		_on_pattern_enable_toggled(on)
+	_set_pattern_enabled(pattern_id, on)
 
 
 func set_pattern_start_for_test(pattern_id: String, start_sec: float) -> void:
 	if not select_pattern_for_test(pattern_id):
 		return
-	_updating_sched_ui = true
-	if _pattern_enable:
-		_pattern_enable.button_pressed = start_sec >= 0.0
-	_rate_spin.editable = start_sec >= 0.0
-	_rate_spin.value = maxf(0.0, start_sec)
-	_updating_sched_ui = false
-	_on_rate_apply()
+	_set_pattern_start(pattern_id, start_sec)
 	_refresh_save_gate()
+
+
+func has_pattern_panel() -> bool:
+	return _pattern_panel != null and is_instance_valid(_pattern_panel)
+
+
+func get_pattern_row_count() -> int:
+	return PATTERN_ROWS.size()
+
+
+func get_pattern_category_at(idx: int) -> String:
+	if idx < 0 or idx >= PATTERN_ROWS.size():
+		return ""
+	return str(LanguageManager.t(str(PATTERN_ROWS[idx].get("cat", ""))))
+
+
+func is_pattern_cell_enabled(pattern_id: String) -> bool:
+	if not _pattern_widgets.has(pattern_id):
+		return false
+	var en: CheckButton = _pattern_widgets[pattern_id].get("enable")
+	return en != null and en.button_pressed
+
+
+func is_schedule_list_hidden() -> bool:
+	var list := $Panel/VBox/ScheduleList as Control
+	return list == null or not list.visible
 
 
 func _reload_tracks() -> void:
@@ -753,16 +888,84 @@ func _populate_fields() -> void:
 
 
 func _refresh_schedule_list() -> void:
-	_schedule.clear()
 	_sched_keys.clear()
 	var sched: Dictionary = _cfg.get("pattern_schedule", {})
 	var keys: Array = sched.keys()
 	keys.sort()
 	for k in keys:
 		_sched_keys.append(str(k))
-		var start := float(sched[k])
-		var val_txt := "OFF" if start < 0.0 else str(start)
-		_schedule.add_item("%s  →  %s" % [str(k), val_txt])
+	_sync_pattern_widgets_from_cfg()
+
+
+func _refresh_pattern_panel_labels() -> void:
+	if _pattern_panel == null:
+		return
+	for block in _pattern_panel.get_children():
+		for child in block.get_children():
+			if child is Label and child.has_meta("cat_key"):
+				(child as Label).text = str(LanguageManager.t(str(child.get_meta("cat_key"))))
+	for pid in _pattern_widgets.keys():
+		var w: Dictionary = _pattern_widgets[pid]
+		var lbl: Label = w.get("start_lbl")
+		if lbl:
+			lbl.text = str(LanguageManager.t("editor.start_s"))
+
+
+func _sync_pattern_widgets_from_cfg() -> void:
+	_updating_sched_ui = true
+	var sched: Dictionary = _cfg.get("pattern_schedule", {})
+	for pid in _pattern_widgets.keys():
+		var w: Dictionary = _pattern_widgets[pid]
+		var start := float(sched.get(pid, -1.0))
+		var on := start >= 0.0
+		var enable: CheckButton = w.get("enable")
+		var spin: SpinBox = w.get("start")
+		var wrap: Control = w.get("start_wrap")
+		if enable:
+			enable.button_pressed = on
+		if spin:
+			spin.value = maxf(0.0, start)
+		if wrap:
+			wrap.visible = on
+	_updating_sched_ui = false
+
+
+func _on_pattern_cell_toggled(on: bool, pid: String) -> void:
+	if _updating_sched_ui:
+		return
+	_set_pattern_enabled(pid, on)
+	SfxManager.play_ui_click()
+
+
+func _on_pattern_cell_start_changed(value: float, pid: String) -> void:
+	if _updating_sched_ui:
+		return
+	_set_pattern_start(pid, value)
+
+
+func _set_pattern_enabled(pid: String, on: bool) -> void:
+	var sched: Dictionary = _cfg.get("pattern_schedule", {}).duplicate(true)
+	if on:
+		var cur := float(sched.get(pid, 0.0))
+		sched[pid] = cur if cur >= 0.0 else 0.0
+	else:
+		sched[pid] = -1.0
+	_cfg["pattern_schedule"] = sched
+	_sync_pattern_widgets_from_cfg()
+	_refresh_save_gate()
+
+
+func _set_pattern_start(pid: String, start_sec: float) -> void:
+	var sched: Dictionary = _cfg.get("pattern_schedule", {}).duplicate(true)
+	var w: Dictionary = _pattern_widgets.get(pid, {})
+	var enable: CheckButton = w.get("enable")
+	if enable != null and not enable.button_pressed:
+		sched[pid] = -1.0
+	else:
+		sched[pid] = maxf(0.0, start_sec)
+	_cfg["pattern_schedule"] = sched
+	_sync_pattern_widgets_from_cfg()
+	_refresh_save_gate()
 
 
 func _refresh_stages_list() -> void:
@@ -772,64 +975,6 @@ func _refresh_stages_list() -> void:
 		if typeof(s) != TYPE_DICTIONARY:
 			continue
 		_stages.add_item("t=%s  cap=%s" % [str(s.get("time", 0)), str(s.get("rate_cap", 1))])
-
-
-func _on_schedule_selected(idx: int) -> void:
-	if idx < 0 or idx >= _sched_keys.size():
-		return
-	var key := str(_sched_keys[idx])
-	var sched: Dictionary = _cfg.get("pattern_schedule", {})
-	var start := float(sched.get(key, 0.0))
-	_updating_sched_ui = true
-	if _pattern_enable:
-		_pattern_enable.button_pressed = start >= 0.0
-	_rate_spin.editable = start >= 0.0
-	_rate_spin.value = maxf(0.0, start)
-	_updating_sched_ui = false
-
-
-func _on_pattern_enable_toggled(on: bool) -> void:
-	if _updating_sched_ui:
-		return
-	var idx := _schedule.get_selected_items()
-	if idx.is_empty():
-		return
-	var i: int = idx[0]
-	if i < 0 or i >= _sched_keys.size():
-		return
-	var key := str(_sched_keys[i])
-	var sched: Dictionary = _cfg.get("pattern_schedule", {}).duplicate(true)
-	if on:
-		sched[key] = float(_rate_spin.value) if float(_rate_spin.value) >= 0.0 else 0.0
-	else:
-		sched[key] = -1.0
-	_cfg["pattern_schedule"] = sched
-	_rate_spin.editable = on
-	_refresh_schedule_list()
-	_schedule.select(i)
-	_refresh_save_gate()
-	SfxManager.play_ui_click()
-
-
-func _on_rate_apply() -> void:
-	var idx := _schedule.get_selected_items()
-	if idx.is_empty():
-		return
-	var i: int = idx[0]
-	if i < 0 or i >= _sched_keys.size():
-		return
-	var key := str(_sched_keys[i])
-	var sched: Dictionary = _cfg.get("pattern_schedule", {}).duplicate(true)
-	# Phaser: disabled stays -1; enabled writes START(s).
-	if _pattern_enable != null and not _pattern_enable.button_pressed:
-		sched[key] = -1.0
-	else:
-		sched[key] = float(_rate_spin.value)
-	_cfg["pattern_schedule"] = sched
-	_refresh_schedule_list()
-	_schedule.select(i)
-	_refresh_save_gate()
-	SfxManager.play_ui_click()
 
 
 func _on_stage_selected(idx: int) -> void:

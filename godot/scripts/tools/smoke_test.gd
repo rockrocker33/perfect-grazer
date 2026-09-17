@@ -4061,8 +4061,28 @@ func _run() -> void:
 		return
 	print("[smoke] level editor chrome OK header=", hdr, " export=", editor_export_path)
 	# Phaser PatternConfigPanel: START(s) label + checkbox disable (-1).
-	if str(editor.call("get_start_label_text")) != "START(s)":
+	if str(editor.call("get_start_label_text")) != "START(s):":
 		printerr("[smoke] editor START(s) label bad got=", editor.call("get_start_label_text"))
+		quit(1)
+		return
+	if str(editor.get_node("Panel/VBox/ScheduleLabel").text) != "BULLET PATTERNS":
+		printerr("[smoke] BULLET PATTERNS header bad got=", editor.get_node("Panel/VBox/ScheduleLabel").text)
+		quit(1)
+		return
+	if not bool(editor.call("has_pattern_panel")):
+		printerr("[smoke] pattern panel missing")
+		quit(1)
+		return
+	if not bool(editor.call("is_schedule_list_hidden")):
+		printerr("[smoke] ScheduleList should be hidden")
+		quit(1)
+		return
+	if int(editor.call("get_pattern_row_count")) != 9:
+		printerr("[smoke] expect 9 pattern rows got=", editor.call("get_pattern_row_count"))
+		quit(1)
+		return
+	if str(editor.call("get_pattern_category_at", 0)) != "SPREAD":
+		printerr("[smoke] first category expect SPREAD got=", editor.call("get_pattern_category_at", 0))
 		quit(1)
 		return
 	if not bool(editor.call("select_pattern_for_test", "HOMING")):
@@ -4080,6 +4100,10 @@ func _run() -> void:
 		printerr("[smoke] schedule list expect HOMING → OFF got=", off_txt)
 		quit(1)
 		return
+	if bool(editor.call("is_pattern_cell_enabled", "HOMING")):
+		printerr("[smoke] HOMING cell should be unchecked")
+		quit(1)
+		return
 	editor.call("set_pattern_enabled_for_test", "HOMING", true)
 	editor.call("set_pattern_start_for_test", "HOMING", 12.5)
 	await process_frame
@@ -4087,7 +4111,7 @@ func _run() -> void:
 		printerr("[smoke] re-enable HOMING start expect 12.5 got=", editor.call("get_pattern_start", "HOMING"))
 		quit(1)
 		return
-	print("[smoke] editor pattern enable/-1 OK label=", editor.call("get_start_label_text"), " homing=", editor.call("get_pattern_start", "HOMING"))
+	print("[smoke] editor pattern panel OK label=", editor.call("get_start_label_text"), " homing=", editor.call("get_pattern_start", "HOMING"), " rows=", editor.call("get_pattern_row_count"))
 	# Phaser DifficultyCurve: + ADD STAGE / DELETE.
 	if str(editor.call("get_add_stage_text")) != "+ ADD STAGE":
 		printerr("[smoke] add stage CTA bad got=", editor.call("get_add_stage_text"))
