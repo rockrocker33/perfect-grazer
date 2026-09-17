@@ -101,15 +101,17 @@ func _ready() -> void:
 	_root.add_child(_skip_hint)
 
 	var panel := PanelContainer.new()
+	panel.name = "SettlementPanel"
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -230
-	panel.offset_right = 230
-	panel.offset_top = -300
-	panel.offset_bottom = 300
+	## Tall enough for breakdown + conversion + NEXT/UPGRADE CTAs.
+	panel.offset_left = -260
+	panel.offset_right = 260
+	panel.offset_top = -360
+	panel.offset_bottom = 360
 	_root.add_child(panel)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 6)
 	panel.add_child(v)
 
 	_title = RichTextLabel.new()
@@ -235,7 +237,7 @@ func _ready() -> void:
 	_next_btn.name = "NextTrackBtn"
 	_next_btn.visible = false
 	_next_btn.focus_mode = Control.FOCUS_NONE
-	_next_btn.custom_minimum_size = Vector2(320, 72)
+	_next_btn.custom_minimum_size = Vector2(320, 64)
 	_next_btn.text = LanguageManager.t("settlement.next_track")
 	_next_btn.pressed.connect(_on_next_pressed)
 	v.add_child(_next_btn)
@@ -243,7 +245,7 @@ func _ready() -> void:
 	_upgrade = Button.new()
 	_upgrade.name = "UpgradeBtn"
 	_upgrade.focus_mode = Control.FOCUS_NONE
-	_upgrade.custom_minimum_size = Vector2(320, 88)
+	_upgrade.custom_minimum_size = Vector2(320, 76)
 	_upgrade.text = LanguageManager.t("settlement.upgrade")
 	_upgrade.pressed.connect(func():
 		if not _actions_enabled():
