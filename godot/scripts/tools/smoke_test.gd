@@ -3054,6 +3054,18 @@ func _run() -> void:
 		printerr("[smoke] BPM detect expected ~120 got ", bpm_click)
 		quit(1)
 		return
+	# Phaser decodeAudioData path: MP3/OGG imports must auto-detect BPM (not hardcode 120).
+	_ensure_smoke_compressed_clicks()
+	var bpm_mp3: float = float(bpm_script.from_file("/tmp/smoke_audio/120bpm_click.mp3"))
+	if absf(bpm_mp3 - 120.0) > 12.0:
+		printerr("[smoke] MP3 BPM detect expected ~120 got ", bpm_mp3)
+		quit(1)
+		return
+	var bpm_ogg: float = float(bpm_script.from_file("/tmp/smoke_audio/120bpm_click.ogg"))
+	if absf(bpm_ogg - 120.0) > 12.0:
+		printerr("[smoke] OGG BPM detect expected ~120 got ", bpm_ogg)
+		quit(1)
+		return
 	var music_imp: Node = get_root().get_node("MusicController")
 	# Wipe prior imports from earlier runs.
 	for old_t in music_imp.call("get_imported_tracks"):
@@ -3072,10 +3084,32 @@ func _run() -> void:
 		printerr("[smoke] imported BPM wrong ", imported.get("bpm"))
 		quit(1)
 		return
+	var imported_mp3: Dictionary = music_imp.call("import_file", "/tmp/smoke_audio/120bpm_click.mp3", "Smoke Click MP3")
+	if imported_mp3.is_empty():
+		printerr("[smoke] MP3 import returned empty")
+		quit(1)
+		return
+	if absf(float(imported_mp3.get("bpm", 0)) - 120.0) > 12.0:
+		printerr("[smoke] imported MP3 BPM wrong ", imported_mp3.get("bpm"))
+		quit(1)
+		return
+	var imported_ogg: Dictionary = music_imp.call("import_file", "/tmp/smoke_audio/120bpm_click.ogg", "Smoke Click OGG")
+	if imported_ogg.is_empty():
+		printerr("[smoke] OGG import returned empty")
+		quit(1)
+		return
+	if absf(float(imported_ogg.get("bpm", 0)) - 120.0) > 12.0:
+		printerr("[smoke] imported OGG BPM wrong ", imported_ogg.get("bpm"))
+		quit(1)
+		return
+	# Keep library size sane for carousel: remove mp3/ogg fixtures, leave wav import.
+	music_imp.call("remove_imported", str(imported_mp3.get("id", "")))
+	music_imp.call("remove_imported", str(imported_ogg.get("id", "")))
 	if int(music_imp.call("get_tracks").size()) != before_n + 1:
 		printerr("[smoke] track list did not grow after import")
 		quit(1)
 		return
+	print("[smoke] MP3/OGG auto BPM OK wav=", bpm_click, " mp3=", bpm_mp3, " ogg=", bpm_ogg)
 	var err_ms := change_scene_to_file("res://scenes/music_select.tscn")
 	if err_ms != OK:
 		printerr("[smoke] music select load failed")
@@ -4533,3 +4567,24 @@ func _run() -> void:
 
 	print("[smoke] OK")
 	quit(0)
+
+
+func _ensure_smoke_compressed_clicks() -> void:
+	## Encode WAV click → MP3/OGG for Phaser-parity import BPM coverage.
+	DirAccess.make_dir_recursive_absolute("/tmp/smoke_audio")
+	var wav := "/tmp/smoke_audio/120bpm_click.wav"
+	if not FileAccess.file_exists(wav):
+		printerr("[smoke] missing fixture ", wav)
+		return
+	for pair in [
+		["/tmp/smoke_audio/120bpm_click.mp3", ["-y", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "4", "/tmp/smoke_audio/120bpm_click.mp3"]],
+		["/tmp/smoke_audio/120bpm_click.ogg", ["-y", "-i", wav, "-c:a", "libvorbis", "-q:a", "4", "/tmp/smoke_audio/120bpm_click.ogg"]],
+	]:
+		var out_path: String = pair[0]
+		if FileAccess.file_exists(out_path):
+			continue
+		var args: Array = pair[1]
+		var output: Array = []
+		var code := OS.execute("ffmpeg", PackedStringArray(args), output, true, true)
+		if code != 0:
+			printerr("[smoke] ffmpeg encode failed for ", out_path, " code=", code)

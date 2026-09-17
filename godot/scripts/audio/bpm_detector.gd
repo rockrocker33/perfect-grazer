@@ -1,6 +1,21 @@
 class_name BpmDetector
 extends RefCounted
-## Lightweight offline BPM estimate (Phaser MusicManager.analyzeBPM parity for WAV).
+## Lightweight offline BPM estimate (Phaser MusicManager.analyzeBPM).
+## WAV: parse PCM directly. MP3/OGG: decode via ffmpeg → mono s16le (fallback 120).
+
+
+static func from_file(path: String) -> float:
+	## Entry point for any supported import format (wav/mp3/ogg).
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return 120.0
+	var ext := path.get_extension().to_lower()
+	match ext:
+		"wav":
+			return from_wav_file(path)
+		"mp3", "ogg", "oga":
+			return from_compressed_file(path)
+		_:
+			return 120.0
 
 
 static func from_wav_file(path: String) -> float:
@@ -52,6 +67,44 @@ static func from_wav_bytes(bytes: PackedByteArray) -> float:
 	var pcm := bytes.slice(data_offset)
 	var bytes_per := int(bits / 8) * maxi(channels, 1)
 	return _estimate(pcm, sample_rate, channels, bytes_per, bits <= 8)
+
+
+static func from_compressed_file(path: String) -> float:
+	## Phaser decodeAudioData parity: expand MP3/OGG to PCM, then peak-interval BPM.
+	var abs_in := _absolute_path(path)
+	if abs_in.is_empty() or not FileAccess.file_exists(abs_in):
+		return 120.0
+	if OS.execute("ffmpeg", ["-version"], [], true, true) != 0:
+		push_warning("BpmDetector: ffmpeg missing; MP3/OGG BPM defaults to 120")
+		return 120.0
+	var sample_rate := 22050.0
+	var abs_out := "/tmp/_godot_bpm_%d_%d.s16" % [Time.get_ticks_msec(), randi()]
+	var args: PackedStringArray = PackedStringArray([
+		"-y",
+		"-i", abs_in,
+		"-f", "s16le",
+		"-ac", "1",
+		"-ar", str(int(sample_rate)),
+		"-t", "45",
+		"-loglevel", "error",
+		abs_out,
+	])
+	var output: Array = []
+	var code := OS.execute("ffmpeg", args, output, true, true)
+	if code != 0 or not FileAccess.file_exists(abs_out):
+		push_warning("BpmDetector: ffmpeg decode failed for %s" % path)
+		return 120.0
+	var pcm := FileAccess.get_file_as_bytes(abs_out)
+	DirAccess.remove_absolute(abs_out)
+	if pcm.is_empty():
+		return 120.0
+	return _estimate(pcm, sample_rate, 1, 2, false)
+
+
+static func _absolute_path(path: String) -> String:
+	if path.begins_with("user://") or path.begins_with("res://"):
+		return ProjectSettings.globalize_path(path)
+	return path
 
 
 static func _estimate(pcm: PackedByteArray, sample_rate: float, channels: int, bytes_per: int, is_8bit: bool) -> float:

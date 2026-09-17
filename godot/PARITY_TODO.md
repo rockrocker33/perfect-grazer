@@ -133,7 +133,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor pattern enable/`-1` disable + START(s) label (Phaser PatternConfigPanel)
 - [x] Level editor ADD/DELETE difficulty stages (+ ADD STAGE / DELETE)
 - [x] Level editor tracks sidebar (Phaser TrackSelector left rail + discard confirm)
-- [ ] MP3/OGG auto BPM on import (Phaser decode; Godot still WAV-only → 120 default)
+- [x] MP3/OGG auto BPM on import (ffmpeg decode → analyzeBPM; WAV unchanged)
 
 ## Todo — low / tools
 

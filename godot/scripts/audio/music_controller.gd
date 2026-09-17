@@ -100,7 +100,8 @@ func is_imported(track_id: String) -> bool:
 
 
 func import_file(abs_path: String, title_override: String = "") -> Dictionary:
-	## Copy an absolute file into user://music and register it. Detects BPM for WAV.
+	## Copy an absolute file into user://music and register it.
+	## BPM: WAV/MP3/OGG via BpmDetector (Phaser decodeAudioData + analyzeBPM).
 	if abs_path.is_empty() or not FileAccess.file_exists(abs_path):
 		return {}
 	var ext := abs_path.get_extension().to_lower()
@@ -120,9 +121,7 @@ func import_file(abs_path: String, title_override: String = "") -> Dictionary:
 		if out == null:
 			return {}
 		out.store_buffer(bytes)
-	var bpm_est := 120.0
-	if ext == "wav":
-		bpm_est = _BpmDetector.from_wav_file(dest)
+	var bpm_est := _BpmDetector.from_file(dest)
 	var entry := {
 		"id": id,
 		"title": title_override if title_override != "" else base,
