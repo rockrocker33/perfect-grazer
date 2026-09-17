@@ -4087,12 +4087,28 @@ func _run() -> void:
 		printerr("[smoke] editor body scroll missing")
 		quit(1)
 		return
+	if not bool(editor.call("has_editor_pad")):
+		printerr("[smoke] editor body pad missing")
+		quit(1)
+		return
+	if not bool(editor.call("has_section_rules")):
+		printerr("[smoke] section header underlines missing")
+		quit(1)
+		return
+	if int(editor.call("get_schedule_header_font_size")) < 16:
+		printerr("[smoke] BULLET PATTERNS header font expect >=16 got=", editor.call("get_schedule_header_font_size"))
+		quit(1)
+		return
 	if str(editor.call("get_settings_header_text")) != "LEVEL SETTINGS":
 		printerr("[smoke] editor LEVEL SETTINGS bad got=", editor.call("get_settings_header_text"))
 		quit(1)
 		return
 	if not bool(editor.call("has_level_settings_panel")):
 		printerr("[smoke] LEVEL SETTINGS panel missing")
+		quit(1)
+		return
+	if str(editor.call("get_clear_score_label_text")) != "CLEAR SCORE:":
+		printerr("[smoke] CLEAR SCORE label bad got=", editor.call("get_clear_score_label_text"))
 		quit(1)
 		return
 	if str(editor.call("get_clear_help_text")) != "Score required to unlock Next Track":

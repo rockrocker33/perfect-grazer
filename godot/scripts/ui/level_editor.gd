@@ -50,7 +50,9 @@ var _settings_panel: PanelContainer
 var _clear_help: Label
 var _editor_scroll: ScrollContainer
 var _editor_body: VBoxContainer
+var _editor_pad: MarginContainer
 var _header_bar: PanelContainer
+var _section_rules: Array = [] # ColorRect underlines under section headers
 var _last_export_path: String = ""
 ## Phaser PatternConfigPanel widgets (pid → {enable, start, start_wrap, start_lbl}).
 var _pattern_panel: VBoxContainer
@@ -587,7 +589,7 @@ func _setup_editor_chrome() -> void:
 
 
 func _wrap_editor_body_scroll() -> void:
-	## Phaser: fixed header + scrollable editor body (overflow-y-auto).
+	## Phaser: fixed header + scrollable editor body (overflow-y-auto p-8).
 	var vbox := $Panel/VBox as VBoxContainer
 	_editor_scroll = ScrollContainer.new()
 	_editor_scroll.name = "EditorScroll"
@@ -599,11 +601,20 @@ func _wrap_editor_body_scroll() -> void:
 	if _header_bar:
 		vbox.move_child(_editor_scroll, _header_bar.get_index() + 1)
 
+	_editor_pad = MarginContainer.new()
+	_editor_pad.name = "EditorPad"
+	_editor_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_editor_pad.add_theme_constant_override("margin_left", 24)
+	_editor_pad.add_theme_constant_override("margin_right", 24)
+	_editor_pad.add_theme_constant_override("margin_top", 20)
+	_editor_pad.add_theme_constant_override("margin_bottom", 28)
+	_editor_scroll.add_child(_editor_pad)
+
 	_editor_body = VBoxContainer.new()
 	_editor_body.name = "EditorBody"
 	_editor_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_editor_body.add_theme_constant_override("separation", 12)
-	_editor_scroll.add_child(_editor_body)
+	_editor_body.add_theme_constant_override("separation", 18)
+	_editor_pad.add_child(_editor_body)
 
 	var to_move: Array = []
 	for c in vbox.get_children():
@@ -613,6 +624,42 @@ func _wrap_editor_body_scroll() -> void:
 	for c in to_move:
 		vbox.remove_child(c)
 		_editor_body.add_child(c)
+
+	# Phaser section headers: cyan title + border-b underline.
+	_style_section_header(_find_in_editor("ScheduleLabel") as Label)
+	_style_section_header(_find_in_editor("StagesLabel") as Label)
+	if _settings_header:
+		_settings_header.add_theme_font_size_override("font_size", 16)
+		_settings_header.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+
+	# Status is feedback-only (Phaser has no status strip); keep subtle.
+	if _status:
+		_status.add_theme_font_size_override("font_size", 11)
+		_status.add_theme_color_override("font_color", Color(0.45, 0.7, 0.55))
+
+
+func _style_section_header(lbl: Label) -> void:
+	if lbl == null:
+		return
+	lbl.add_theme_font_size_override("font_size", 16)
+	lbl.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	var parent := lbl.get_parent()
+	if parent == null:
+		return
+	# Avoid duplicate rules on re-entry.
+	var next_i := lbl.get_index() + 1
+	if next_i < parent.get_child_count():
+		var nxt := parent.get_child(next_i)
+		if nxt is ColorRect and str(nxt.name).begins_with("SectionRule"):
+			return
+	var rule := ColorRect.new()
+	rule.name = "SectionRule_%s" % lbl.name
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color(0.12, 0.14, 0.18)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(rule)
+	parent.move_child(rule, lbl.get_index() + 1)
+	_section_rules.append(rule)
 
 
 func _style_cta(btn: Button, accent: Color, bordered: bool) -> void:
@@ -760,6 +807,11 @@ func get_clear_help_text() -> String:
 	return _clear_help.text if _clear_help else ""
 
 
+func get_clear_score_label_text() -> String:
+	var clear_lbl := _clear_spin.get_parent().get_node_or_null("ClearLabel") as Label
+	return clear_lbl.text if clear_lbl else ""
+
+
 func has_level_settings_panel() -> bool:
 	return _settings_panel != null and is_instance_valid(_settings_panel) and _settings_panel.visible
 
@@ -871,6 +923,27 @@ func has_header_ctas() -> bool:
 
 func has_editor_scroll() -> bool:
 	return _editor_scroll != null and is_instance_valid(_editor_scroll) and _editor_body != null
+
+
+func has_editor_pad() -> bool:
+	return _editor_pad != null and is_instance_valid(_editor_pad)
+
+
+func has_section_rules() -> bool:
+	## Phaser border-b under BULLET PATTERNS / DIFFICULTY CURVE (+ LEVEL SETTINGS rule).
+	var n := 0
+	for r in _section_rules:
+		if r != null and is_instance_valid(r):
+			n += 1
+	var settings_rule := _settings_panel.get_node_or_null("SettingsVBox/SettingsRule") if _settings_panel else null
+	return n >= 2 and settings_rule != null
+
+
+func get_schedule_header_font_size() -> int:
+	var lbl := _find_in_editor("ScheduleLabel") as Label
+	if lbl == null:
+		return 0
+	return int(lbl.get_theme_font_size("font_size"))
 
 
 func _reload_tracks() -> void:
