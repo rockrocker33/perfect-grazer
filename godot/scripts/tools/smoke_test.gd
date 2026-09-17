@@ -4607,13 +4607,13 @@ func _run() -> void:
 	menu_q.call("_refresh_lang_pill_chrome")
 	await process_frame
 	var en_bg: Color = menu_q.call("get_lang_pill_bg_color", "en")
-	var en_border: Color = menu_q.call("get_lang_pill_border_color", "en")
+	var lang_en_border: Color = menu_q.call("get_lang_pill_border_color", "en")
 	if en_bg.g < 0.5 or en_bg.b < 0.6 or en_bg.r > 0.2:
 		printerr("[smoke] EN lang pill expect cyan-600 bg got=", en_bg)
 		quit(1)
 		return
-	if en_border.b < 0.7:
-		printerr("[smoke] EN lang pill expect cyan-400 border got=", en_border)
+	if lang_en_border.b < 0.7:
+		printerr("[smoke] EN lang pill expect cyan-400 border got=", lang_en_border)
 		quit(1)
 		return
 	var zh_idle: Color = menu_q.call("get_lang_pill_bg_color", "zh")
