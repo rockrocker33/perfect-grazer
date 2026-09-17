@@ -136,6 +136,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select corner BACK/IMPORT chips + DEFAULT_TRACK type badge
 - [x] Main-menu accent menu-row chrome (cyan/fuchsia/gray/red + icons)
 - [x] Settings ACHIEVEMENTS/CONTROLS/RESET action-row chrome (yellow/cyan/red)
+- [x] Music-select HIGH SCORE stats pill (rounded-full cyan shell)
 
 ## Todo — high impact
 
@@ -190,6 +191,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select corner BACK/IMPORT chips + type badge (Phaser red/green corners + cyan DEFAULT_TRACK)
 - [x] Main-menu accent menu-row chrome (Phaser cyan/fuchsia/gray/red borders + trailing icons)
 - [x] Settings ACHIEVEMENTS/CONTROLS/RESET action-row chrome (Phaser yellow/cyan/red bordered rows)
+- [x] Music-select HIGH SCORE stats pill (Phaser rounded-full cyan shell + CLEAR!/FAILED)
 
 ## Todo — low / tools
 

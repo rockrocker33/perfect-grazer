@@ -3855,11 +3855,37 @@ func _run() -> void:
 		quit(1)
 		return
 	var hs_label: String = str(lang_ms.call("t", "music.high_score"))
-	var score_lbl: Label = msel.get_node_or_null("Center/Card/VBox/Score")
-	if score_lbl == null or str(score_lbl.text).find(hs_label) < 0:
-		printerr("[smoke] high score chrome missing label")
+	if str(msel.call("get_high_score_caption")).find(hs_label) < 0:
+		printerr("[smoke] high score caption missing got=", msel.call("get_high_score_caption"))
 		quit(1)
 		return
+	var score_txt0: String = str(msel.call("get_score_text"))
+	if score_txt0.find("5,000") < 0 and score_txt0.find("5000") < 0:
+		printerr("[smoke] high score value missing got=", score_txt0)
+		quit(1)
+		return
+	if not bool(msel.call("has_stats_pill")):
+		printerr("[smoke] music stats pill missing")
+		quit(1)
+		return
+	var pill_r: int = int(msel.call("get_stats_pill_corner_radius"))
+	if pill_r < 20:
+		printerr("[smoke] stats pill expect rounded-full got r=", pill_r)
+		quit(1)
+		return
+	var pill_b: Color = msel.call("get_stats_pill_border_color")
+	if pill_b.b < 0.25:
+		printerr("[smoke] stats pill expect cyan-ish border got=", pill_b)
+		quit(1)
+		return
+	if not bool(msel.call("has_stats_divider")):
+		printerr("[smoke] stats pill divider missing")
+		quit(1)
+		return
+	print(
+		"[smoke] music stats pill OK r=", pill_r, " border=", pill_b,
+		" caption=", msel.call("get_high_score_caption"), " score=", score_txt0
+	)
 	print("[smoke] music CLEAR/FAILED status OK id=", clear_id)
 	# Delete confirm modal (Phaser ConfirmationModal) before remove.
 	lang_ms.call("set_language", "en")

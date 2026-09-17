@@ -27,6 +27,9 @@ var _track_title_rich: RichTextLabel
 var _type_badge: PanelContainer
 var _type_badge_lbl: Label
 var _meta_row: HBoxContainer
+var _stats_pill: PanelContainer
+var _hs_caption: Label
+var _stats_divider: ColorRect
 
 const _ACCENTS: Array[Color] = [
 	Color(0.15, 0.75, 0.95),
@@ -61,6 +64,7 @@ func _ready() -> void:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_setup_corner_chrome()
 	_setup_type_badge()
+	_setup_stats_pill()
 	_style_play_cta()
 	_style_delete_cta()
 	_vinyl = VinylDisc.new()
@@ -224,6 +228,110 @@ func get_type_badge_border_color() -> Color:
 
 func is_type_badge_visible() -> bool:
 	return _type_badge != null and _type_badge.visible
+
+
+func _setup_stats_pill() -> void:
+	## Phaser MusicSelectMenu: rounded-full cyan stats pill (HIGH SCORE | CLEAR!/FAILED).
+	if card_score == null or card_status == null:
+		return
+	var vbox := card_score.get_parent() as VBoxContainer
+	if vbox == null:
+		return
+	_stats_pill = PanelContainer.new()
+	_stats_pill.name = "StatsPill"
+	var pst := StyleBoxFlat.new()
+	pst.bg_color = Color(0, 0, 0, 0.5) # black/50
+	pst.border_color = Color(0.06, 0.28, 0.35, 0.55) # cyan-900/50
+	pst.set_border_width_all(1)
+	pst.set_corner_radius_all(999) # rounded-full
+	pst.content_margin_left = 24
+	pst.content_margin_right = 24
+	pst.content_margin_top = 8
+	pst.content_margin_bottom = 8
+	_stats_pill.add_theme_stylebox_override("panel", pst)
+	var row := HBoxContainer.new()
+	row.name = "StatsRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 28)
+	_stats_pill.add_child(row)
+
+	var score_col := VBoxContainer.new()
+	score_col.name = "ScoreCol"
+	score_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	score_col.add_theme_constant_override("separation", 2)
+	_hs_caption = Label.new()
+	_hs_caption.name = "HighScoreCaption"
+	_hs_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hs_caption.add_theme_font_size_override("font_size", 10)
+	_hs_caption.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+	score_col.add_child(_hs_caption)
+
+	var status_idx := card_status.get_index()
+	vbox.remove_child(card_status)
+	vbox.remove_child(card_score)
+	vbox.add_child(_stats_pill)
+	vbox.move_child(_stats_pill, status_idx)
+
+	card_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_score.add_theme_font_size_override("font_size", 20)
+	card_score.add_theme_color_override("font_color", Color(0.02, 0.71, 0.83)) # cyan-500
+	score_col.add_child(card_score)
+	row.add_child(score_col)
+
+	_stats_divider = ColorRect.new()
+	_stats_divider.name = "StatsDivider"
+	_stats_divider.custom_minimum_size = Vector2(1, 36)
+	_stats_divider.color = Color(0.06, 0.28, 0.35, 0.55) # cyan-900/50
+	_stats_divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_stats_divider)
+
+	var status_col := VBoxContainer.new()
+	status_col.name = "StatusCol"
+	status_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	card_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	card_status.add_theme_font_size_override("font_size", 20)
+	status_col.add_child(card_status)
+	row.add_child(status_col)
+	_refresh_stats_pill_labels()
+
+
+func _refresh_stats_pill_labels() -> void:
+	if _hs_caption:
+		_hs_caption.text = LanguageManager.t("music.high_score")
+
+
+func get_stats_pill_border_color() -> Color:
+	if _stats_pill == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = _stats_pill.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_stats_pill_corner_radius() -> int:
+	if _stats_pill == null:
+		return 0
+	var st: StyleBoxFlat = _stats_pill.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.corner_radius_top_left if st else 0
+
+
+func get_stats_pill_bg_color() -> Color:
+	if _stats_pill == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = _stats_pill.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func has_stats_pill() -> bool:
+	return _stats_pill != null and is_instance_valid(_stats_pill)
+
+
+func get_high_score_caption() -> String:
+	return _hs_caption.text if _hs_caption else ""
+
+
+func has_stats_divider() -> bool:
+	return _stats_divider != null and is_instance_valid(_stats_divider)
 
 
 func _style_play_cta() -> void:
@@ -490,6 +598,10 @@ func _refresh_card() -> void:
 			_type_badge.visible = false
 		card_status.text = ""
 		card_score.text = ""
+		if _hs_caption:
+			_hs_caption.text = ""
+		if _stats_pill:
+			_stats_pill.visible = false
 		play_btn.disabled = true
 		delete_btn.visible = false
 		_refresh_hint()
@@ -519,6 +631,7 @@ func _refresh_card() -> void:
 	var stars := int(sc.get("stars", 0))
 	var cleared := bool(sc.get("cleared", false))
 	# Phaser MusicSelectMenu: CLEAR! vs FAILED badge.
+	_refresh_stats_pill_labels()
 	if cleared:
 		card_status.text = LanguageManager.t("music.clear")
 		card_status.add_theme_color_override("font_color", _CLEAR_COLOR)
@@ -531,13 +644,32 @@ func _refresh_card() -> void:
 	if stars <= 0 and surv > 0.0:
 		var cfg := SaveManager.get_merged_level_config(id)
 		stars = LevelStars.count_for_survival(surv, cfg.get("star_thresholds", {}))
-	var star_txt := LevelStars.glyphs(stars) if stars > 0 or hs > 0 else ""
+	## Phaser pill: bold score number; keep MAX SURVIVAL for Godot chrome coverage.
 	if hs > 0 or surv > 0.0:
-		card_score.text = "%s  %s %d · %s %.0fs" % [star_txt, LanguageManager.t("music.high_score"), hs, LanguageManager.t("music.max_survival"), surv]
+		var hs_txt := _format_score_number(hs)
+		if surv > 0.0:
+			card_score.text = "%s\n%s %.0fs" % [hs_txt, LanguageManager.t("music.max_survival"), surv]
+		else:
+			card_score.text = hs_txt
 	else:
 		card_score.text = LanguageManager.t("music.no_score")
+	if _stats_pill:
+		_stats_pill.visible = true
 	delete_btn.visible = (kind == "import")
 	_refresh_hint()
+
+
+func _format_score_number(n: int) -> String:
+	## Phaser toLocaleString()-ish thousands separators.
+	var s := str(n)
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		if count > 0 and count % 3 == 0:
+			out = "," + out
+		out = s[i] + out
+		count += 1
+	return out
 
 
 func _on_prev() -> void:
