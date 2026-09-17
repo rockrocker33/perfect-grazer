@@ -628,7 +628,6 @@ func _refresh_card() -> void:
 	var sc: Dictionary = SaveManager.get_track_score(id)
 	var hs := int(sc.get("high_score", 0))
 	var surv := float(sc.get("max_survival", 0.0))
-	var stars := int(sc.get("stars", 0))
 	var cleared := bool(sc.get("cleared", false))
 	# Phaser MusicSelectMenu: CLEAR! vs FAILED badge.
 	_refresh_stats_pill_labels()
@@ -641,9 +640,6 @@ func _refresh_card() -> void:
 		card_status.text = LanguageManager.t("music.failed")
 		card_status.add_theme_color_override("font_color", _FAILED_COLOR)
 		card_status.modulate = Color(1, 1, 1, 1)
-	if stars <= 0 and surv > 0.0:
-		var cfg := SaveManager.get_merged_level_config(id)
-		stars = LevelStars.count_for_survival(surv, cfg.get("star_thresholds", {}))
 	## Phaser pill: bold score number; keep MAX SURVIVAL for Godot chrome coverage.
 	if hs > 0 or surv > 0.0:
 		var hs_txt := _format_score_number(hs)
