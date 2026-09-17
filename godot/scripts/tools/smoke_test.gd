@@ -2067,11 +2067,13 @@ func _run() -> void:
 		return
 	var retry_lbl = sett_g.get("_retry")
 	var menu_lbl = sett_g.get("_menu")
-	if retry_lbl == null or str(retry_lbl.text) != str(lang_conv.call("t", "settlement.retry")):
+	var retry_want: String = str(lang_conv.call("t", "settlement.retry"))
+	var abort_want: String = str(lang_conv.call("t", "settlement.abort"))
+	if retry_lbl == null or str(retry_lbl.text).find(retry_want) < 0:
 		printerr("[smoke] retry label bad ", retry_lbl.text if retry_lbl else "?")
 		quit(1)
 		return
-	if menu_lbl == null or str(menu_lbl.text) != str(lang_conv.call("t", "settlement.abort")):
+	if menu_lbl == null or str(menu_lbl.text).find(abort_want) < 0:
 		printerr("[smoke] abort label bad ", menu_lbl.text if menu_lbl else "?")
 		quit(1)
 		return
@@ -2164,6 +2166,32 @@ func _run() -> void:
 		"[smoke] settlement CTA chrome OK upgrade=", up_bg,
 		" next=", next_border, " total_px=", sett_g.call("get_total_font_size")
 	)
+	# Phaser secondary RETRY / ABORT chrome + divider.
+	if not bool(sett_g.call("has_cta_divider")):
+		printerr("[smoke] settlement CTA divider missing")
+		quit(1)
+		return
+	var retry_border: Color = sett_g.call("get_retry_border_color")
+	if retry_border.r < 0.2 or retry_border.r > 0.4:
+		printerr("[smoke] retry border expect gray-700 got=", retry_border)
+		quit(1)
+		return
+	var retry_txt := str(sett_g.call("get_retry_text"))
+	if retry_txt.find("↻") < 0 or retry_txt.find("RETRY") < 0:
+		printerr("[smoke] retry text expect ↻ RETRY got=", retry_txt)
+		quit(1)
+		return
+	var abort_fc: Color = sett_g.call("get_abort_font_color")
+	if abort_fc.r > 0.55 or abort_fc.g > 0.55:
+		printerr("[smoke] abort font expect muted gray-600 got=", abort_fc)
+		quit(1)
+		return
+	var abort_txt := str(sett_g.call("get_abort_text"))
+	if abort_txt.find("⌂") < 0 or abort_txt.find("ABORT") < 0:
+		printerr("[smoke] abort text expect ⌂ ABORT got=", abort_txt)
+		quit(1)
+		return
+	print("[smoke] settlement secondary CTA chrome OK retry=", retry_border, " abort=", abort_fc)
 	# Phaser SCORE BREAKDOWN: categorized Survival / Graze / Weapons + % share.
 	var lang_bd: Node = get_root().get_node("LanguageManager")
 	lang_bd.call("set_language", "en")

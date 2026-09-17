@@ -132,6 +132,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map circular icon-only nodes (Phaser w-16 h-16 discs)
 - [x] Settlement primary CTA chrome (NEXT cyan + UPGRADE purple + score scale)
 - [x] Music-select START MISSION cyan pill CTA (rounded-full + ▶)
+- [x] Settlement secondary RETRY/ABORT CTA chrome (gray border + muted abort)
 
 ## Todo — high impact
 
@@ -182,6 +183,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map circular icon-only nodes (Phaser w-16 h-16 rounded-full discs)
 - [x] Settlement primary CTA chrome (Phaser NEXT cyan card + UPGRADE purple→indigo + score text-7xl scale)
 - [x] Music-select START MISSION cyan pill CTA (Phaser bg-cyan-600 rounded-full + Play)
+- [x] Settlement secondary RETRY/ABORT CTA chrome (Phaser gray bordered retry + muted abort + divider)
 
 ## Todo — low / tools
 

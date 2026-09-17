@@ -37,6 +37,7 @@ var _conv_panel: PanelContainer
 var _conv_title: Label
 var _conv_status: Label
 var _upgrade_sub: Label
+var _cta_divider: ColorRect
 var _blue_rate := 100.0
 var _yellow_rate := 10000.0
 var _red_rate := 1000000.0
@@ -277,7 +278,17 @@ func _ready() -> void:
 	_upgrade_sub.visible = false
 	v.add_child(_upgrade_sub)
 
+	## Phaser h-px w-32 bg-gray-800 divider above secondary actions.
+	_cta_divider = ColorRect.new()
+	_cta_divider.name = "CtaDivider"
+	_cta_divider.custom_minimum_size = Vector2(128, 1)
+	_cta_divider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_cta_divider.color = Color(0.12, 0.14, 0.18) # gray-800
+	v.add_child(_cta_divider)
+
 	_retry = Button.new()
+	_retry.name = "RetryBtn"
+	_retry.focus_mode = Control.FOCUS_NONE
 	_retry.text = LanguageManager.t("game.retry")
 	_retry.pressed.connect(func():
 		if not _actions_enabled():
@@ -290,6 +301,8 @@ func _ready() -> void:
 	v.add_child(_retry)
 
 	_menu = Button.new()
+	_menu.name = "AbortBtn"
+	_menu.focus_mode = Control.FOCUS_NONE
 	_menu.text = LanguageManager.t("game.menu")
 	_menu.pressed.connect(func():
 		if not _actions_enabled():
@@ -301,8 +314,8 @@ func _ready() -> void:
 	)
 	v.add_child(_menu)
 	## Compact secondary actions so primary CTAs stay fully on-screen.
-	_retry.custom_minimum_size = Vector2(256, 36)
-	_menu.custom_minimum_size = Vector2(256, 32)
+	_retry.custom_minimum_size = Vector2(256, 40)
+	_menu.custom_minimum_size = Vector2(256, 36)
 	for b in [_next_btn, _upgrade, _retry, _menu]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_style_settlement_ctas(false)
@@ -433,8 +446,8 @@ func show_result(data: Dictionary) -> void:
 	_upgrade.text = "⬆  %s" % LanguageManager.t("settlement.upgrade")
 	if _upgrade_sub:
 		_upgrade_sub.text = LanguageManager.t("settlement.spend_resources")
-	_retry.text = LanguageManager.t("settlement.retry")
-	_menu.text = LanguageManager.t("settlement.abort")
+	_retry.text = "↻  %s" % LanguageManager.t("settlement.retry")
+	_menu.text = "⌂  %s" % LanguageManager.t("settlement.abort")
 	_next_btn.text = "%s  ▶" % LanguageManager.t("settlement.next_track")
 	_blue_rate = float(data.get("blue_rate", 100.0))
 	_yellow_rate = float(data.get("yellow_rate", 10000.0))
@@ -610,9 +623,14 @@ func _refresh_total_score_chrome(score_i: int) -> void:
 
 
 func _style_settlement_ctas(enabled: bool) -> void:
-	## Phaser SettlementScreen primary CTAs: NEXT cyan card + UPGRADE purple→indigo.
+	## Phaser SettlementScreen primary + secondary CTAs.
 	_style_next_track_btn()
 	_style_upgrade_btn(enabled)
+	_style_retry_btn()
+	_style_abort_btn()
+	if _cta_divider:
+		_cta_divider.visible = true
+		_cta_divider.modulate.a = 1.0 if enabled else 0.35
 	if _upgrade_sub:
 		_upgrade_sub.add_theme_color_override(
 			"font_color",
@@ -690,6 +708,59 @@ func _style_upgrade_btn(enabled: bool) -> void:
 	_upgrade.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.52))
 
 
+func _style_retry_btn() -> void:
+	## Phaser: w-64 border-gray-700 text-gray-400 rounded-lg + RotateCcw.
+	if _retry == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0)
+	st.border_color = Color(0.25, 0.28, 0.32) # gray-700
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(8) # rounded-lg
+	st.content_margin_left = 18
+	st.content_margin_right = 18
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	_retry.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(1, 1, 1, 0.05)
+	hover.border_color = Color(1, 1, 1, 0.95)
+	_retry.add_theme_stylebox_override("hover", hover)
+	_retry.add_theme_stylebox_override("pressed", hover)
+	var dis := st.duplicate() as StyleBoxFlat
+	dis.border_color = Color(0.2, 0.22, 0.25, 0.6)
+	_retry.add_theme_stylebox_override("disabled", dis)
+	_retry.add_theme_font_size_override("font_size", 14)
+	_retry.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
+	_retry.add_theme_color_override("font_hover_color", Color.WHITE)
+	_retry.add_theme_color_override("font_disabled_color", Color(0.4, 0.42, 0.45))
+
+
+func _style_abort_btn() -> void:
+	## Phaser: text-gray-600 hover:text-red-400 + Home (no strong border by default).
+	if _menu == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0)
+	st.border_color = Color(0, 0, 0, 0)
+	st.set_border_width_all(0)
+	st.set_corner_radius_all(8)
+	st.content_margin_left = 18
+	st.content_margin_right = 18
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	_menu.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.94, 0.27, 0.27, 0.1) # red-500/10
+	_menu.add_theme_stylebox_override("hover", hover)
+	_menu.add_theme_stylebox_override("pressed", hover)
+	_menu.add_theme_stylebox_override("disabled", st)
+	_menu.add_theme_font_size_override("font_size", 13)
+	_menu.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52)) # gray-600
+	_menu.add_theme_color_override("font_hover_color", Color(0.97, 0.45, 0.45)) # red-400
+	_menu.add_theme_color_override("font_disabled_color", Color(0.35, 0.38, 0.42))
+
+
 func get_upgrade_bg_color() -> Color:
 	if _upgrade == null:
 		return Color(0, 0, 0, 0)
@@ -710,6 +781,31 @@ func get_next_track_text() -> String:
 
 func get_upgrade_text() -> String:
 	return _upgrade.text if _upgrade else ""
+
+
+func get_retry_text() -> String:
+	return _retry.text if _retry else ""
+
+
+func get_abort_text() -> String:
+	return _menu.text if _menu else ""
+
+
+func get_retry_border_color() -> Color:
+	if _retry == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = _retry.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_abort_font_color() -> Color:
+	if _menu == null:
+		return Color(0, 0, 0, 0)
+	return _menu.get_theme_color("font_color")
+
+
+func has_cta_divider() -> bool:
+	return _cta_divider != null and is_instance_valid(_cta_divider)
 
 
 func get_total_font_size() -> int:
