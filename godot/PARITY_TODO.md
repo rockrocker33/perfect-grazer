@@ -117,6 +117,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor header CTAs + scrollable body (Phaser LevelEditorScreen)
 - [x] Level editor section chrome (header underlines + CLEAR SCORE: + body pad)
 - [x] Star-map play-mode node hover tip (MAXED / Cost / Lv card)
+- [x] Star-map unlock double-circle rings (Phaser getNodeIcon isUnlock)
 
 ## Todo — high impact
 
@@ -152,6 +153,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor header CTAs (RESET/SAVE/EXPORT/EXIT) + scrollable body
 - [x] Level editor section chrome (underlines + CLEAR SCORE: + padded body)
 - [x] Star-map node hover tip (Phaser MAXED / Cost / Lv card)
+- [x] Star-map unlock double-circle rings (system unlock nodes)
 
 ## Todo — low / tools
 

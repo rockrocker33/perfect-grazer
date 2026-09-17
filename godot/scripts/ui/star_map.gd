@@ -1783,6 +1783,90 @@ func _restyle_node_button(btn: Button, id: String, focused: bool) -> void:
 	disabled.border_color = Color(0.25, 0.28, 0.32)
 	disabled.shadow_size = 0
 	btn.add_theme_stylebox_override("disabled", disabled)
+	_refresh_unlock_ring(btn, id)
+
+
+func _is_unlock_node(n: Dictionary) -> bool:
+	## Phaser getNodeIcon isUnlock: start / unlock* / special system nodes.
+	var id := str(n.get("id", ""))
+	var typ := str(n.get("type", "")).to_lower()
+	if typ == "start" or typ.find("unlock") >= 0 or id.find("unlock") >= 0:
+		return true
+	if id in ["flash_meteor", "time_thunder", "Grazer"]:
+		return true
+	if id.find("overload") >= 0:
+		return true
+	return false
+
+
+func _attach_unlock_ring(btn: Button, n: Dictionary) -> void:
+	if btn == null or not _is_unlock_node(n):
+		return
+	btn.clip_contents = false
+	var existing := btn.get_node_or_null("UnlockRing") as Panel
+	if existing:
+		_refresh_unlock_ring(btn, str(n.get("id", "")))
+		return
+	var ring := Panel.new()
+	ring.name = "UnlockRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.z_index = -1
+	ring.position = Vector2(-8, -8)
+	ring.size = NODE_SIZE + Vector2(16, 16)
+	btn.add_child(ring)
+	btn.move_child(ring, 0)
+	_refresh_unlock_ring(btn, str(n.get("id", "")))
+
+
+func _refresh_unlock_ring(btn: Button, id: String) -> void:
+	var ring := btn.get_node_or_null("UnlockRing") as Panel
+	if ring == null:
+		return
+	var unlocked := SaveManager.is_node_unlocked(id)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0)
+	st.set_corner_radius_all(14)
+	st.set_border_width_all(3)
+	if _is_editing:
+		st.border_color = Color(0.92, 0.7, 0.08, 0.95)
+		st.shadow_color = Color(0.92, 0.7, 0.08, 0.45)
+		st.shadow_size = 10
+	elif unlocked:
+		st.border_color = Color(0.13, 0.83, 0.93, 0.95) # cyan-400
+		st.shadow_color = Color(0.13, 0.83, 0.93, 0.45)
+		st.shadow_size = 10
+	else:
+		st.border_color = Color(0.42, 0.45, 0.50, 0.55)
+		st.shadow_color = Color(0.42, 0.45, 0.50, 0.25)
+		st.shadow_size = 6
+	ring.add_theme_stylebox_override("panel", st)
+	ring.visible = true
+
+
+func has_unlock_ring(node_id: String) -> bool:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return false
+	return btn.get_node_or_null("UnlockRing") != null
+
+
+func get_unlock_ring_border_color(node_id: String) -> Color:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var ring := btn.get_node_or_null("UnlockRing") as Panel
+	if ring == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = ring.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func count_unlock_rings() -> int:
+	var n := 0
+	for id in _node_btns.keys():
+		if has_unlock_ring(str(id)):
+			n += 1
+	return n
 
 
 func _sync_process() -> void:
@@ -1797,6 +1881,7 @@ func _make_node_button(n: Dictionary) -> Button:
 
 	var btn := Button.new()
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.clip_contents = false
 	btn.custom_minimum_size = NODE_SIZE
 	btn.size = NODE_SIZE
 	var lvl: int = SaveManager.get_node_level(id)
@@ -1805,6 +1890,7 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.add_theme_font_size_override("font_size", 12)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
+	_attach_unlock_ring(btn, n)
 	_restyle_node_button(btn, id, _selected_node_id == id)
 	_apply_node_modulate(btn, id, _selected_node_id == id)
 	# Phaser design mode: all nodes remain interactive for linking/drag.

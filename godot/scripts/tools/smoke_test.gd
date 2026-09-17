@@ -2480,6 +2480,32 @@ func _run() -> void:
 	await process_frame
 	print("[smoke] star-map node tip OK title=", tip_title, " cost=", tip_cost, " lv=", tip_lv)
 
+	# Phaser unlock double-circle rings (getNodeIcon isUnlock).
+	var ring_n: int = int(smap2.call("count_unlock_rings"))
+	if ring_n < 5:
+		printerr("[smoke] expect several unlock rings got=", ring_n)
+		quit(1)
+		return
+	if not bool(smap2.call("has_unlock_ring", "Grazer")):
+		printerr("[smoke] Grazer should have unlock ring")
+		quit(1)
+		return
+	if not bool(smap2.call("has_unlock_ring", "heat_unlock")):
+		printerr("[smoke] heat_unlock should have unlock ring")
+		quit(1)
+		return
+	if bool(smap2.call("has_unlock_ring", "heat_1")):
+		printerr("[smoke] heat_1 should NOT have unlock ring")
+		quit(1)
+		return
+	var grazer_ring: Color = smap2.call("get_unlock_ring_border_color", "Grazer")
+	# Unlocked Grazer → cyan ring.
+	if grazer_ring.b < 0.7 or grazer_ring.g < 0.6:
+		printerr("[smoke] unlocked Grazer ring expect cyan got=", grazer_ring)
+		quit(1)
+		return
+	print("[smoke] star-map unlock rings OK n=", ring_n, " grazer=", grazer_ring)
+
 	# Phaser StarMap EDITING MODE chrome (toggle + yellow shell + SAVE).
 	if str(smap2.call("get_mode_toggle_text")) != "PLAY MODE":
 		printerr("[smoke] default mode toggle expect PLAY MODE got=", smap2.call("get_mode_toggle_text"))
