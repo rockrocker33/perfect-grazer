@@ -4184,13 +4184,82 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] editor TRACKS sidebar OK n=", side_n, " switched=", tid, "→", tid2)
+	# Phaser DEATH MODE chrome + SAVE dirty-gate + reset confirm.
+	if not bool(editor.call("has_death_mode_panel")):
+		printerr("[smoke] DEATH MODE panel missing")
+		quit(1)
+		return
+	if str(editor.call("get_death_mode_title")) != "DEATH MODE (ENDLESS RAMP)":
+		printerr("[smoke] DEATH MODE title bad got=", editor.call("get_death_mode_title"))
+		quit(1)
+		return
+	if str(editor.call("get_death_mode_help")).find("+1/sec") < 0:
+		printerr("[smoke] DEATH MODE help bad got=", editor.call("get_death_mode_help"))
+		quit(1)
+		return
+	if str(editor.call("get_endless_start_label")) != "START(s):":
+		printerr("[smoke] endless START label bad got=", editor.call("get_endless_start_label"))
+		quit(1)
+		return
+	if str(editor.call("get_endless_rate_label")) != "RATE (+/s):":
+		printerr("[smoke] endless RATE label bad got=", editor.call("get_endless_rate_label"))
+		quit(1)
+		return
 	# Switch back for remaining save test (discard wiped in-memory edits).
 	editor.call("select_track_by_id_for_test", tid)
 	await process_frame
+	if bool(editor.call("is_save_enabled")):
+		printerr("[smoke] SAVE should be disabled when clean")
+		quit(1)
+		return
+	editor.call("set_pattern_start_for_test", "HOMING", 12.5)
+	editor.call("apply_clear_score_for_test", 7777)
+	await process_frame
+	if not bool(editor.call("is_save_enabled")):
+		printerr("[smoke] SAVE should enable when dirty")
+		quit(1)
+		return
+	editor.call("request_reset_for_test")
+	await process_frame
+	if not bool(editor.call("has_reset_confirm")):
+		printerr("[smoke] reset confirm missing")
+		quit(1)
+		return
+	if not bool(editor.call("cancel_reset_for_test")):
+		printerr("[smoke] cancel reset failed")
+		quit(1)
+		return
+	await process_frame
+	if int(editor.get_node("Panel/VBox/ClearRow/ClearSpin").value) != 7777:
+		printerr("[smoke] cancel reset should keep clear_score 7777")
+		quit(1)
+		return
+	editor.call("request_reset_for_test")
+	await process_frame
+	if not bool(editor.call("confirm_reset_for_test")):
+		printerr("[smoke] confirm reset failed")
+		quit(1)
+		return
+	await process_frame
+	var clear_after_reset: int = int(editor.get_node("Panel/VBox/ClearRow/ClearSpin").value)
+	if clear_after_reset == 7777:
+		printerr("[smoke] reset should restore default clear_score got=", clear_after_reset)
+		quit(1)
+		return
+	if bool(editor.call("is_save_enabled")):
+		printerr("[smoke] SAVE should be disabled after reset baseline")
+		quit(1)
+		return
+	print("[smoke] editor DEATH MODE + SAVE gate + reset OK clear=", clear_after_reset)
+	# Re-apply edits for remaining save persistence check.
 	editor.call("set_pattern_start_for_test", "HOMING", 12.5)
 	editor.call("apply_clear_score_for_test", 7777)
 	editor.call("save_for_test")
 	await process_frame
+	if bool(editor.call("is_save_enabled")):
+		printerr("[smoke] SAVE should disable after successful save")
+		quit(1)
+		return
 	var ed_merged: Dictionary = sm.call("get_merged_level_config", tid)
 	if int(ed_merged.get("clear_score", 0)) != 7777:
 		printerr("[smoke] editor save clear_score failed ", ed_merged.get("clear_score"), " track=", tid)

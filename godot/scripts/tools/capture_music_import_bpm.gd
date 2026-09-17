@@ -36,10 +36,7 @@ func _run() -> void:
 	for _i in 12:
 		await process_frame
 	var msel := current_scene
-	if msel and msel.has_method("select_track_id_for_test"):
-		msel.call("select_track_id_for_test", str(entry.get("id", "")))
-	elif msel and msel.has_method("select_index"):
-		# Walk to imported track (usually last).
+	if msel and msel.has_method("select_index"):
 		var n: int = int(msel.call("get_track_count"))
 		msel.call("select_index", maxi(0, n - 1))
 	for _j in 8:

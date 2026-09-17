@@ -15,6 +15,8 @@ extends Control
 @onready var _stage_time: SpinBox = $Panel/VBox/StageEdit/StageTime
 @onready var _stage_cap: SpinBox = $Panel/VBox/StageEdit/StageCap
 @onready var _stage_apply: Button = $Panel/VBox/StageEdit/StageApply
+@onready var _ramp_row: HBoxContainer = $Panel/VBox/RampRow
+@onready var _ramp_label: Label = $Panel/VBox/RampRow/RampLabel
 @onready var _ramp_start: SpinBox = $Panel/VBox/RampRow/RampStart
 @onready var _ramp_rate: SpinBox = $Panel/VBox/RampRow/RampRate
 @onready var _status: Label = $Panel/VBox/Status
@@ -44,6 +46,13 @@ var _tracks_list: VBoxContainer
 var _track_btns: Array = []
 var _baseline_json: String = ""
 var _pending_track_idx: int = -1
+## Phaser DEATH MODE (ENDLESS RAMP) chrome + SAVE dirty-gate / reset confirm.
+var _death_panel: PanelContainer
+var _death_title: Label
+var _death_help: Label
+var _ramp_start_lbl: Label
+var _ramp_rate_lbl: Label
+var _save_accent := Color(0.2, 0.85, 1.0)
 
 
 func _ready() -> void:
@@ -51,6 +60,7 @@ func _ready() -> void:
 	_setup_tracks_sidebar()
 	_setup_pattern_enable_chrome()
 	_setup_stage_crud_chrome()
+	_setup_death_mode_chrome()
 	_localize()
 	_btn_save.pressed.connect(_on_save)
 	_btn_reset.pressed.connect(_on_reset)
@@ -60,6 +70,8 @@ func _ready() -> void:
 	_stage_apply.pressed.connect(_on_stage_apply)
 	_schedule.item_selected.connect(_on_schedule_selected)
 	_stages.item_selected.connect(_on_stage_selected)
+	for spin in [_clear_spin, _bronze, _silver, _gold, _ramp_start, _ramp_rate, _rate_spin, _stage_time, _stage_cap]:
+		spin.value_changed.connect(func(_v): _refresh_save_gate())
 	for b in [_btn_save, _btn_reset, _btn_back, _btn_export, _rate_apply, _stage_apply]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_reload_tracks()
@@ -105,6 +117,71 @@ func _setup_stage_crud_chrome() -> void:
 	_style_dashed_add_btn(_btn_add_stage)
 	_btn_del_stage.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_btn_add_stage.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+
+
+func _setup_death_mode_chrome() -> void:
+	## Phaser DifficultyCurve: red DEATH MODE (ENDLESS RAMP) panel.
+	var vbox := $Panel/VBox as VBoxContainer
+	var ramp := _ramp_row
+	var insert_at := ramp.get_index()
+	_death_panel = PanelContainer.new()
+	_death_panel.name = "DeathMode"
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.35, 0.05, 0.08, 0.35)
+	shell.border_color = Color(0.55, 0.12, 0.15, 0.7)
+	shell.set_border_width_all(1)
+	shell.set_corner_radius_all(4)
+	shell.content_margin_left = 14
+	shell.content_margin_right = 14
+	shell.content_margin_top = 12
+	shell.content_margin_bottom = 12
+	_death_panel.add_theme_stylebox_override("panel", shell)
+	vbox.add_child(_death_panel)
+	vbox.move_child(_death_panel, insert_at)
+
+	var inner := VBoxContainer.new()
+	inner.name = "DeathInner"
+	inner.add_theme_constant_override("separation", 8)
+	_death_panel.add_child(inner)
+
+	var text_col := VBoxContainer.new()
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 2)
+	inner.add_child(text_col)
+
+	_death_title = Label.new()
+	_death_title.name = "DeathTitle"
+	_death_title.add_theme_font_size_override("font_size", 14)
+	_death_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.38))
+	text_col.add_child(_death_title)
+
+	_death_help = Label.new()
+	_death_help.name = "DeathHelp"
+	_death_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_death_help.add_theme_font_size_override("font_size", 11)
+	_death_help.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	text_col.add_child(_death_help)
+
+	ramp.get_parent().remove_child(ramp)
+	inner.add_child(ramp)
+	if _ramp_label:
+		_ramp_label.visible = false
+	_ramp_start.prefix = ""
+	_ramp_rate.prefix = ""
+
+	_ramp_start_lbl = Label.new()
+	_ramp_start_lbl.name = "RampStartLabel"
+	_ramp_start_lbl.add_theme_font_size_override("font_size", 12)
+	_ramp_start_lbl.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+	ramp.add_child(_ramp_start_lbl)
+	ramp.move_child(_ramp_start_lbl, _ramp_start.get_index())
+
+	_ramp_rate_lbl = Label.new()
+	_ramp_rate_lbl.name = "RampRateLabel"
+	_ramp_rate_lbl.add_theme_font_size_override("font_size", 12)
+	_ramp_rate_lbl.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+	ramp.add_child(_ramp_rate_lbl)
+	ramp.move_child(_ramp_rate_lbl, _ramp_rate.get_index())
 
 
 func _style_danger_btn(btn: Button) -> void:
@@ -281,7 +358,7 @@ func _setup_editor_chrome() -> void:
 	buttons.move_child(_btn_back, 3)
 
 	_style_cta(_btn_reset, Color(0.95, 0.28, 0.32), false)
-	_style_cta(_btn_save, Color(0.2, 0.85, 1.0), true)
+	_style_cta(_btn_save, _save_accent, true)
 	_style_cta(_btn_export, Color(0.35, 0.55, 1.0), true)
 	_style_cta(_btn_back, Color(0.55, 0.58, 0.62), true)
 
@@ -291,6 +368,7 @@ func _style_cta(btn: Button, accent: Color, bordered: bool) -> void:
 	btn.add_theme_color_override("font_color", accent)
 	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1) if bordered else accent.lightened(0.2))
 	btn.add_theme_color_override("font_pressed_color", Color(0.05, 0.05, 0.08) if bordered else accent)
+	btn.add_theme_color_override("font_disabled_color", Color(0.35, 0.38, 0.42))
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(accent.r, accent.g, accent.b, 0.12 if bordered else 0.0)
 	normal.border_color = accent if bordered else Color(accent.r, accent.g, accent.b, 0.0)
@@ -306,10 +384,28 @@ func _style_cta(btn: Button, accent: Color, bordered: bool) -> void:
 	hover.set_border_width_all(1)
 	var pressed := hover.duplicate() as StyleBoxFlat
 	pressed.bg_color = Color(accent.r, accent.g, accent.b, 0.85)
+	var disabled := StyleBoxFlat.new()
+	disabled.bg_color = Color(0.08, 0.09, 0.11, 0.6)
+	disabled.border_color = Color(0.28, 0.3, 0.34)
+	disabled.set_border_width_all(1)
+	disabled.set_corner_radius_all(2)
+	disabled.content_margin_left = 12
+	disabled.content_margin_right = 12
+	disabled.content_margin_top = 8
+	disabled.content_margin_bottom = 8
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("focus", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("disabled", disabled)
+
+
+func _refresh_save_gate() -> void:
+	## Phaser: SAVE CONFIG disabled when !hasUnsavedChanges.
+	if _btn_save == null:
+		return
+	var dirty := _has_unsaved_changes()
+	_btn_save.disabled = not dirty
 
 
 func _localize() -> void:
@@ -334,12 +430,22 @@ func _localize() -> void:
 		_btn_del_stage.text = str(LanguageManager.t("editor.delete_stage"))
 	if _btn_add_stage:
 		_btn_add_stage.text = str(LanguageManager.t("editor.add_stage"))
-	$Panel/VBox/RampRow/RampLabel.text = str(LanguageManager.t("editor.endless"))
+	if _death_title:
+		_death_title.text = str(LanguageManager.t("editor.endless"))
+	if _death_help:
+		_death_help.text = str(LanguageManager.t("editor.endless_help"))
+	if _ramp_start_lbl:
+		_ramp_start_lbl.text = str(LanguageManager.t("editor.endless_start"))
+	if _ramp_rate_lbl:
+		_ramp_rate_lbl.text = str(LanguageManager.t("editor.endless_rate"))
+	if _ramp_label:
+		_ramp_label.text = str(LanguageManager.t("editor.endless"))
 	_btn_save.text = str(LanguageManager.t("editor.save"))
 	_btn_reset.text = str(LanguageManager.t("editor.reset"))
 	_btn_export.text = str(LanguageManager.t("editor.export"))
 	_btn_back.text = str(LanguageManager.t("editor.exit"))
 	_rebuild_tracks_sidebar()
+	_refresh_save_gate()
 
 
 func _refresh_header_title() -> void:
@@ -577,6 +683,7 @@ func _has_unsaved_changes() -> bool:
 
 func _capture_baseline() -> void:
 	_baseline_json = JSON.stringify(_collect_cfg())
+	_refresh_save_gate()
 
 
 func _show_discard_confirm() -> void:
@@ -699,6 +806,7 @@ func _on_pattern_enable_toggled(on: bool) -> void:
 	_rate_spin.editable = on
 	_refresh_schedule_list()
 	_schedule.select(i)
+	_refresh_save_gate()
 	SfxManager.play_ui_click()
 
 
@@ -719,6 +827,7 @@ func _on_rate_apply() -> void:
 	_cfg["pattern_schedule"] = sched
 	_refresh_schedule_list()
 	_schedule.select(i)
+	_refresh_save_gate()
 	SfxManager.play_ui_click()
 
 
@@ -745,6 +854,7 @@ func _on_stage_apply() -> void:
 	_refresh_stages_list()
 	# Reselect by matching time/cap after sort.
 	_select_stage_matching(float(_stage_time.value), int(_stage_cap.value))
+	_refresh_save_gate()
 	SfxManager.play_ui_click()
 
 
@@ -774,6 +884,7 @@ func _on_stage_add() -> void:
 	_cfg["difficulty_stages"] = stages
 	_refresh_stages_list()
 	_select_stage_matching(last_time + 10.0, 20)
+	_refresh_save_gate()
 	SfxManager.play_ui_click()
 
 
@@ -795,6 +906,7 @@ func _on_stage_delete() -> void:
 	if sel >= 0:
 		_stages.select(sel)
 		_on_stage_selected(sel)
+	_refresh_save_gate()
 	SfxManager.play_ui_click()
 
 
@@ -814,6 +926,8 @@ func _collect_cfg() -> Dictionary:
 func _on_save() -> void:
 	if _current_id == "":
 		return
+	if not _has_unsaved_changes():
+		return
 	var save := get_node_or_null("/root/SaveManager")
 	if save == null:
 		return
@@ -824,6 +938,33 @@ func _on_save() -> void:
 
 
 func _on_reset() -> void:
+	## Phaser: confirm("Reset to DEFAULT settings?")
+	if _current_id == "":
+		return
+	SfxManager.play_ui_click()
+	_show_reset_confirm()
+
+
+func _show_reset_confirm() -> void:
+	var existing := get_node_or_null("ResetConfirm")
+	if existing:
+		existing.queue_free()
+	var dlg := ConfirmationModal.new()
+	dlg.name = "ResetConfirm"
+	dlg.process_mode = Node.PROCESS_MODE_ALWAYS
+	dlg.configure(
+		str(LanguageManager.t("editor.reset_title")),
+		str(LanguageManager.t("editor.reset_msg")),
+		str(LanguageManager.t("editor.reset_confirm")),
+		str(LanguageManager.t("settings.cancel")),
+		true
+	)
+	add_child(dlg)
+	dlg.confirmed.connect(_do_reset)
+	dlg.popup_centered()
+
+
+func _do_reset() -> void:
 	if _current_id == "":
 		return
 	var save := get_node_or_null("/root/SaveManager")
@@ -869,6 +1010,7 @@ func apply_clear_score_for_test(score: int) -> void:
 	_clear_spin.step = 1.0
 	_clear_spin.value = float(score)
 	_cfg["clear_score"] = int(score)
+	_refresh_save_gate()
 
 
 func save_for_test() -> void:
@@ -981,3 +1123,54 @@ func cancel_discard_for_test() -> bool:
 func has_discard_confirm() -> bool:
 	var dlg := get_node_or_null("DiscardConfirm")
 	return dlg != null and is_instance_valid(dlg) and (dlg as CanvasItem).visible
+
+
+func get_death_mode_title() -> String:
+	return _death_title.text if _death_title else ""
+
+
+func get_death_mode_help() -> String:
+	return _death_help.text if _death_help else ""
+
+
+func get_endless_start_label() -> String:
+	return _ramp_start_lbl.text if _ramp_start_lbl else ""
+
+
+func get_endless_rate_label() -> String:
+	return _ramp_rate_lbl.text if _ramp_rate_lbl else ""
+
+
+func has_death_mode_panel() -> bool:
+	return _death_panel != null and is_instance_valid(_death_panel)
+
+
+func is_save_enabled() -> bool:
+	return _btn_save != null and not _btn_save.disabled
+
+
+func has_reset_confirm() -> bool:
+	var dlg := get_node_or_null("ResetConfirm")
+	return dlg != null and is_instance_valid(dlg) and (dlg as CanvasItem).visible
+
+
+func confirm_reset_for_test() -> bool:
+	var dlg := get_node_or_null("ResetConfirm") as ConfirmationModal
+	if dlg == null:
+		return false
+	dlg.select_confirm_for_test()
+	dlg.activate_selection_for_test()
+	return true
+
+
+func cancel_reset_for_test() -> bool:
+	var dlg := get_node_or_null("ResetConfirm") as ConfirmationModal
+	if dlg == null:
+		return false
+	dlg.select_cancel_for_test()
+	dlg.activate_selection_for_test()
+	return true
+
+
+func request_reset_for_test() -> void:
+	_on_reset()
