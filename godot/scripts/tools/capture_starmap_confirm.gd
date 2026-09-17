@@ -51,8 +51,16 @@ func _run() -> void:
 		printerr("[capture] confirm not open")
 		quit(1)
 		return
+	var border: Color = smap.call("get_confirm_border_color") if smap.has_method("get_confirm_border_color") else Color(0, 0, 0, 0)
+	var cost_txt := str(smap.call("get_confirm_cost_text")) if smap.has_method("get_confirm_cost_text") else ""
 	_save("starmap_confirm_upgrade")
-	print("[capture] OK")
+	# Unique walkthrough name (immutable artifacts).
+	var tex := get_root().get_viewport().get_texture()
+	if tex:
+		var img: Image = tex.get_image()
+		if img:
+			img.save_png("/opt/cursor/artifacts/starmap_confirm_yellow_chrome.png")
+	print("[capture] OK border=", border, " cost=", cost_txt, " warn=", smap.call("has_confirm_warn_icon") if smap.has_method("has_confirm_warn_icon") else false)
 	quit(0)
 
 

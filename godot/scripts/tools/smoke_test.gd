@@ -2286,6 +2286,40 @@ func _run() -> void:
 		printerr("[smoke] confirm pending id wrong")
 		quit(1)
 		return
+	# Phaser confirm: yellow-500 shell + ⚠ + COST amount with currency glyph (not BLUE text).
+	var conf_border: Color = smap2.call("get_confirm_border_color")
+	if conf_border.r < 0.7 or conf_border.g < 0.5 or conf_border.b > 0.3:
+		printerr("[smoke] confirm border expect yellow-500 got=", conf_border)
+		quit(1)
+		return
+	if not bool(smap2.call("has_confirm_warn_icon")):
+		printerr("[smoke] confirm warn icon missing")
+		quit(1)
+		return
+	var conf_title := str(smap2.call("get_confirm_title_text"))
+	if conf_title.find("CONFIRM") < 0 and conf_title.find("確認") < 0 and conf_title.find("確認") < 0:
+		# Accept EN/zh/ja titles containing upgrade confirm phrasing.
+		if conf_title.find("UPGRADE") < 0 and conf_title.find("アップグレード") < 0 and conf_title.find("升級") < 0:
+			printerr("[smoke] confirm title unexpected got=", conf_title)
+			quit(1)
+			return
+	var conf_cost := str(smap2.call("get_confirm_cost_text"))
+	if conf_cost.find("▲") < 0:
+		printerr("[smoke] confirm cost expect blue ▲ glyph got=", conf_cost)
+		quit(1)
+		return
+	if conf_cost.to_upper().find("BLUE") >= 0:
+		printerr("[smoke] confirm cost should not spell BLUE got=", conf_cost)
+		quit(1)
+		return
+	if str(smap2.call("get_currency_glyph", "red")) != "⬢":
+		printerr("[smoke] red currency glyph expect ⬢ got=", smap2.call("get_currency_glyph", "red"))
+		quit(1)
+		return
+	if str(smap2.call("get_currency_glyph", "yellow")) != "■":
+		printerr("[smoke] yellow currency glyph expect ■")
+		quit(1)
+		return
 	if bool(sm.call("is_node_unlocked", "heat_1")):
 		printerr("[smoke] unlocked before confirm")
 		quit(1)
@@ -2294,6 +2328,7 @@ func _run() -> void:
 		printerr("[smoke] currency spent before confirm")
 		quit(1)
 		return
+	print("[smoke] star-map confirm chrome OK border=", conf_border, " cost=", conf_cost)
 	smap2.call("_hide_confirm")
 	await process_frame
 	if bool(smap2.call("is_confirm_open")):

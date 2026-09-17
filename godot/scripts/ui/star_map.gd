@@ -530,13 +530,14 @@ func _show_node_tip(n: Dictionary) -> void:
 
 
 func _currency_glyph(cur: String) -> String:
+	## Phaser Lucide Triangle / Square / Pentagon shapes as compact glyphs.
 	match cur:
 		"blue":
 			return "▲"
 		"yellow":
 			return "■"
 		"red":
-			return "✦"
+			return "⬢"
 		_:
 			return "Data"
 
@@ -1325,22 +1326,26 @@ func _build_confirm_modal() -> void:
 	_confirm_layer.add_child(root)
 	var dim := ColorRect.new()
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0, 0, 0, 0.78)
+	dim.color = Color(0, 0, 0, 0.8) # Phaser bg-black/80
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dim)
 	var panel := PanelContainer.new()
+	panel.name = "ConfirmPanel"
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -210.0
 	panel.offset_right = 210.0
-	panel.offset_top = -150.0
-	panel.offset_bottom = 150.0
+	panel.offset_top = -160.0
+	panel.offset_bottom = 160.0
+	# Phaser: border-yellow-500 + yellow glow shadow.
 	var pstyle := StyleBoxFlat.new()
-	pstyle.bg_color = Color(0.05, 0.07, 0.12, 0.96)
-	pstyle.border_color = Color(0.35, 0.75, 1.0, 0.55)
+	pstyle.bg_color = Color(0.07, 0.08, 0.10, 0.98) # gray-900
+	pstyle.border_color = Color(0.92, 0.7, 0.08, 1.0) # yellow-500
 	pstyle.set_border_width_all(2)
-	pstyle.set_corner_radius_all(10)
-	pstyle.content_margin_left = 20
-	pstyle.content_margin_right = 20
+	pstyle.set_corner_radius_all(8)
+	pstyle.shadow_color = Color(0.92, 0.7, 0.08, 0.3)
+	pstyle.shadow_size = 18
+	pstyle.content_margin_left = 22
+	pstyle.content_margin_right = 22
 	pstyle.content_margin_top = 18
 	pstyle.content_margin_bottom = 18
 	panel.add_theme_stylebox_override("panel", pstyle)
@@ -1348,27 +1353,70 @@ func _build_confirm_modal() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	panel.add_child(v)
+	# Phaser header: AlertTriangle + CONFIRM UPGRADE.
+	var title_row := HBoxContainer.new()
+	title_row.name = "ConfirmTitleRow"
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", 10)
+	v.add_child(title_row)
+	var warn := Label.new()
+	warn.name = "ConfirmWarn"
+	warn.text = "⚠"
+	warn.add_theme_font_size_override("font_size", 22)
+	warn.add_theme_color_override("font_color", Color(0.98, 0.8, 0.15)) # yellow-400
+	title_row.add_child(warn)
 	_confirm_title = Label.new()
+	_confirm_title.name = "ConfirmTitle"
 	_confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm_title.add_theme_font_size_override("font_size", 22)
-	_confirm_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
-	v.add_child(_confirm_title)
+	_confirm_title.add_theme_font_size_override("font_size", 20)
+	_confirm_title.add_theme_color_override("font_color", Color(0.98, 0.8, 0.15))
+	title_row.add_child(_confirm_title)
+	var title_rule := ColorRect.new()
+	title_rule.name = "ConfirmTitleRule"
+	title_rule.custom_minimum_size = Vector2(0, 1)
+	title_rule.color = Color(0.45, 0.32, 0.05, 0.55) # yellow-900/50
+	title_rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(title_rule)
 	_confirm_body = Label.new()
 	_confirm_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_confirm_body.add_theme_font_size_override("font_size", 16)
-	_confirm_body.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95))
+	_confirm_body.add_theme_color_override("font_color", Color(0.82, 0.84, 0.88))
 	v.add_child(_confirm_body)
 	_confirm_desc = Label.new()
 	_confirm_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_confirm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm_desc.add_theme_font_size_override("font_size", 13)
-	_confirm_desc.add_theme_color_override("font_color", Color(0.65, 0.7, 0.78))
+	_confirm_desc.add_theme_color_override("font_color", Color(0.6, 0.64, 0.7))
 	_confirm_desc.custom_minimum_size = Vector2(360, 0)
 	v.add_child(_confirm_desc)
+	# Phaser COST row: black/50 box with COST: + amount + currency icon.
+	var cost_shell := PanelContainer.new()
+	cost_shell.name = "ConfirmCostShell"
+	var cost_st := StyleBoxFlat.new()
+	cost_st.bg_color = Color(0, 0, 0, 0.5)
+	cost_st.border_color = Color(0.28, 0.32, 0.38)
+	cost_st.set_border_width_all(1)
+	cost_st.set_corner_radius_all(6)
+	cost_st.content_margin_left = 14
+	cost_st.content_margin_right = 14
+	cost_st.content_margin_top = 10
+	cost_st.content_margin_bottom = 10
+	cost_shell.add_theme_stylebox_override("panel", cost_st)
+	v.add_child(cost_shell)
+	var cost_row := HBoxContainer.new()
+	cost_row.add_theme_constant_override("separation", 10)
+	cost_shell.add_child(cost_row)
+	var cost_lbl := Label.new()
+	cost_lbl.name = "ConfirmCostLabel"
+	cost_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cost_lbl.add_theme_font_size_override("font_size", 13)
+	cost_lbl.add_theme_color_override("font_color", Color(0.6, 0.64, 0.7))
+	cost_row.add_child(cost_lbl)
 	_confirm_cost = Label.new()
-	_confirm_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_cost.name = "ConfirmCost"
+	_confirm_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_confirm_cost.add_theme_font_size_override("font_size", 18)
-	v.add_child(_confirm_cost)
+	cost_row.add_child(_confirm_cost)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -1395,22 +1443,52 @@ func get_confirm_pending_id() -> String:
 	return str(_confirm_pending.get("id", ""))
 
 
+func get_confirm_border_color() -> Color:
+	var panel := _confirm_layer.find_child("ConfirmPanel", true, false) as PanelContainer if _confirm_layer else null
+	if panel == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = panel.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_confirm_title_text() -> String:
+	return _confirm_title.text if _confirm_title else ""
+
+
+func get_confirm_cost_text() -> String:
+	return _confirm_cost.text if _confirm_cost else ""
+
+
+func has_confirm_warn_icon() -> bool:
+	if _confirm_layer == null:
+		return false
+	return _confirm_layer.find_child("ConfirmWarn", true, false) != null
+
+
+func get_currency_glyph(cur: String) -> String:
+	return _currency_glyph(cur)
+
+
 func _show_confirm(n: Dictionary, cost: int) -> void:
 	_confirm_pending = n.duplicate(true)
 	_confirm_pending["_cost"] = cost
 	var label := _node_title(n)
-	var cur := str(n.get("currency", "blue")).to_upper()
+	var cur := str(n.get("currency", "blue"))
 	_confirm_title.text = LanguageManager.t("starmap.confirm_title")
 	_confirm_body.text = LanguageManager.t("starmap.confirm_body") % label
 	_confirm_desc.text = _node_desc(n)
-	_confirm_cost.text = "%s  %d  %s" % [LanguageManager.t("starmap.cost"), cost, cur]
-	match str(n.get("currency", "blue")):
+	var cost_lbl := _confirm_layer.find_child("ConfirmCostLabel", true, false) as Label if _confirm_layer else null
+	if cost_lbl:
+		cost_lbl.text = LanguageManager.t("starmap.cost")
+	# Phaser: amount + Triangle/Square/Pentagon (not "BLUE" text).
+	_confirm_cost.text = "%d  %s" % [cost, _currency_glyph(cur)]
+	match cur:
 		"yellow":
-			_confirm_cost.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+			_confirm_cost.add_theme_color_override("font_color", Color(0.98, 0.85, 0.25))
 		"red":
-			_confirm_cost.add_theme_color_override("font_color", Color(1.0, 0.4, 0.4))
+			_confirm_cost.add_theme_color_override("font_color", Color(0.95, 0.4, 0.4))
 		_:
-			_confirm_cost.add_theme_color_override("font_color", Color(0.4, 0.75, 1.0))
+			_confirm_cost.add_theme_color_override("font_color", Color(0.4, 0.7, 1.0))
 	_confirm_open = true
 	_confirm_layer.visible = true
 	SfxManager.play_ui_click()
