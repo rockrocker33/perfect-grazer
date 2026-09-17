@@ -3822,6 +3822,14 @@ func _run() -> void:
 		printerr("[smoke] DATA label bad got=", smap_data.call("get_data_label_text"))
 		quit(1)
 		return
+	if int(smap_data.call("get_data_label_font_size")) != 18:
+		printerr("[smoke] DATA label font expect 18 got=", smap_data.call("get_data_label_font_size"))
+		quit(1)
+		return
+	if int(smap_data.call("get_data_count_font_size")) != 20:
+		printerr("[smoke] DATA count font expect 20 got=", smap_data.call("get_data_count_font_size"))
+		quit(1)
+		return
 	if int(smap_data.call("get_data_blue")) != 42:
 		printerr("[smoke] DATA blue expect 42 got=", smap_data.call("get_data_blue"))
 		quit(1)
@@ -3857,7 +3865,9 @@ func _run() -> void:
 	print(
 		"[smoke] star-map DATA panel OK blue=42 red_vis yellow_vis close=",
 		smap_data.call("get_close_link_text"),
-		" title_px=", smap_data.call("get_title_font_size")
+		" title_px=", smap_data.call("get_title_font_size"),
+		" data_px=", smap_data.call("get_data_label_font_size"),
+		" count_px=", smap_data.call("get_data_count_font_size")
 	)
 	lang.call("set_language", "en")
 	var en_hint: String = str(lang.call("t", "starmap.hint"))

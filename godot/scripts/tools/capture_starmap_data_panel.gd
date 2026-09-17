@@ -41,6 +41,8 @@ func _run() -> void:
 		"[capture] starmap DATA OK title=", smap.call("get_title_text"),
 		" title_px=", smap.call("get_title_font_size"),
 		" data=", smap.call("get_data_label_text"),
+		" data_px=", smap.call("get_data_label_font_size"),
+		" count_px=", smap.call("get_data_count_font_size"),
 		" blue=", smap.call("get_data_blue"),
 		" yel=", smap.call("get_data_yellow_visible"),
 		" red=", smap.call("get_data_red_visible"),
