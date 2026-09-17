@@ -3878,10 +3878,26 @@ func _run() -> void:
 	var hint_want: String = str(lang_ms.call("t", "music.hint"))
 	var tip_want: String = str(lang_ms.call("t", "music.tip"))
 	var max_want: String = str(lang_ms.call("t", "music.max_survival"))
-	if str(mchrome.call("get_play_text")) != play_want:
-		printerr("[smoke] play chrome expected '", play_want, "' got '", mchrome.call("get_play_text"), "'")
+	var play_got := str(mchrome.call("get_play_text"))
+	if play_got.find(play_want) < 0:
+		printerr("[smoke] play chrome expected to include '", play_want, "' got '", play_got, "'")
 		quit(1)
 		return
+	if play_got.find("▶") < 0:
+		printerr("[smoke] play CTA expect ▶ play glyph got=", play_got)
+		quit(1)
+		return
+	var play_bg: Color = mchrome.call("get_play_bg_color")
+	if play_bg.g < 0.5 or play_bg.b < 0.6 or play_bg.r > 0.2:
+		printerr("[smoke] play CTA expect cyan-600 bg got=", play_bg)
+		quit(1)
+		return
+	var play_r: int = int(mchrome.call("get_play_corner_radius"))
+	if play_r < 20:
+		printerr("[smoke] play CTA expect rounded-full radius got=", play_r)
+		quit(1)
+		return
+	print("[smoke] music START MISSION pill OK bg=", play_bg, " r=", play_r, " text=", play_got)
 	if str(mchrome.call("get_header_title_text")) != "SELECT TRACK":
 		printerr("[smoke] music header expect SELECT TRACK got=", mchrome.call("get_header_title_text"))
 		quit(1)

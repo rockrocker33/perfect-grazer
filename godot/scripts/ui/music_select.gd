@@ -45,8 +45,8 @@ func _ready() -> void:
 		system_lbl.text = LanguageManager.t("music.system")
 	back_btn.text = LanguageManager.t("menu.back")
 	import_btn.text = LanguageManager.t("music.import")
-	play_btn.text = LanguageManager.t("music.play")
-	delete_btn.text = LanguageManager.t("music.delete")
+	play_btn.text = "▶  %s" % LanguageManager.t("music.play")
+	delete_btn.text = "✕"
 	prev_btn.text = "<"
 	next_btn.text = ">"
 	_refresh_hint()
@@ -56,10 +56,99 @@ func _ready() -> void:
 	file_dialog.title = LanguageManager.t("music.import")
 	for b in [back_btn, import_btn, prev_btn, next_btn, play_btn, delete_btn]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_style_play_cta()
+	_style_delete_cta()
 	_vinyl = VinylDisc.new()
 	_vinyl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vinyl_host.add_child(_vinyl)
 	_reload()
+
+
+func _style_play_cta() -> void:
+	## Phaser MusicSelectMenu: bg-cyan-600 rounded-full Play + START MISSION.
+	if play_btn == null:
+		return
+	play_btn.focus_mode = Control.FOCUS_NONE
+	play_btn.custom_minimum_size = Vector2(240, 52)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.031, 0.647, 0.722, 1.0) # cyan-600
+	st.border_color = Color(0.09, 0.75, 0.82, 0.85)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(26) # rounded-full
+	st.content_margin_left = 28
+	st.content_margin_right = 28
+	st.content_margin_top = 12
+	st.content_margin_bottom = 12
+	st.shadow_color = Color(0.02, 0.71, 0.83, 0.35)
+	st.shadow_size = 12
+	play_btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.024, 0.714, 0.831, 1.0) # cyan-500
+	hover.border_color = Color(0.4, 0.9, 1.0)
+	play_btn.add_theme_stylebox_override("hover", hover)
+	play_btn.add_theme_stylebox_override("pressed", hover)
+	var dis := st.duplicate() as StyleBoxFlat
+	dis.bg_color = Color(0.15, 0.22, 0.28, 0.9)
+	dis.border_color = Color(0.3, 0.35, 0.4)
+	dis.shadow_size = 0
+	play_btn.add_theme_stylebox_override("disabled", dis)
+	play_btn.add_theme_font_size_override("font_size", 18)
+	play_btn.add_theme_color_override("font_color", Color.WHITE)
+	play_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	play_btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.6, 0.65))
+
+
+func _style_delete_cta() -> void:
+	## Phaser MusicSelectMenu: rounded-full red X delete chip.
+	if delete_btn == null:
+		return
+	delete_btn.focus_mode = Control.FOCUS_NONE
+	delete_btn.custom_minimum_size = Vector2(48, 48)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.94, 0.27, 0.27, 0.22) # red-500/20
+	st.border_color = Color(0.94, 0.27, 0.27) # red-500
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(24)
+	st.content_margin_left = 8
+	st.content_margin_right = 8
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	delete_btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.94, 0.27, 0.27, 0.4)
+	delete_btn.add_theme_stylebox_override("hover", hover)
+	delete_btn.add_theme_stylebox_override("pressed", hover)
+	delete_btn.add_theme_font_size_override("font_size", 18)
+	delete_btn.add_theme_color_override("font_color", Color(0.94, 0.27, 0.27))
+	delete_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.45, 0.45))
+
+
+func get_play_bg_color() -> Color:
+	if play_btn == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = play_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_play_corner_radius() -> int:
+	if play_btn == null:
+		return -1
+	var st: StyleBoxFlat = play_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return int(st.corner_radius_top_left) if st else -1
+
+
+func get_delete_corner_radius() -> int:
+	if delete_btn == null:
+		return -1
+	var st: StyleBoxFlat = delete_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return int(st.corner_radius_top_left) if st else -1
+
+
+func get_delete_border_color() -> Color:
+	if delete_btn == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = delete_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
 
 
 func _setup_title_chrome() -> void:
