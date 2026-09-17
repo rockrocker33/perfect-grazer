@@ -102,11 +102,13 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music loading ANALYZING AUDIO overlay (Phaser GameCanvas musicLoading)
 - [x] Combat HUD: hide legacy EventLabel + Hint (Phaser GameHUD has neither)
 - [x] Star-map EDITING MODE chrome (PLAY/EDITING MODE + DESIGN MODE ACTIVE + SAVE)
+- [x] Star-map EDITING MODE link/unlink + INSPECTOR
 
 ## Todo — high impact
 
 - [x] Star-map EDITING MODE chrome (PLAY/EDIT toggle, yellow shell, ENABLE/EXIT, SAVE JSON)
-- [ ] Star-map EDITING MODE tools (node drag, edge link/unlink, inspector, prereq badges)
+- [x] Star-map EDITING MODE link/unlink + INSPECTOR sidebar
+- [ ] Star-map EDITING MODE tools (node drag, prereq badges)
 
 ## Todo — medium
 

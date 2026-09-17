@@ -2468,6 +2468,89 @@ func _run() -> void:
 		return
 	print("[smoke] star-map EDITING MODE chrome OK border=", edit_border, " export=", edit_export_path)
 
+	# Phaser design link/unlink + INSPECTOR sidebar.
+	smap2.call("set_editing_for_test", true)
+	for _lk0 in 10:
+		await process_frame
+	var edge0: int = int(smap2.call("get_local_edge_count"))
+	if edge0 < 100:
+		printerr("[smoke] local edges should load catalog got=", edge0)
+		quit(1)
+		return
+	smap2.call("select_node_for_test", "data_extractor")
+	await process_frame
+	if not bool(smap2.call("is_inspector_visible")):
+		printerr("[smoke] INSPECTOR should show when node selected in edit")
+		quit(1)
+		return
+	if str(smap2.call("get_inspector_node_text")).find("data_extractor") < 0:
+		printerr("[smoke] inspector node text bad got=", smap2.call("get_inspector_node_text"))
+		quit(1)
+		return
+	if str(smap2.call("get_inspector_max_text")).find("Max Level:") < 0:
+		printerr("[smoke] inspector max text bad got=", smap2.call("get_inspector_max_text"))
+		quit(1)
+		return
+	# Unlink existing Grazer↔data_extractor (or link if missing), then toggle back.
+	var had_ge := bool(smap2.call("has_local_edge", "data_extractor", "Grazer"))
+	smap2.call("link_nodes_for_test", "data_extractor", "Grazer")
+	await process_frame
+	var link_after := bool(smap2.call("has_local_edge", "data_extractor", "Grazer"))
+	if link_after == had_ge:
+		printerr("[smoke] link toggle should flip edge had=", had_ge, " after=", link_after)
+		quit(1)
+		return
+	var link_edge1: int = int(smap2.call("get_local_edge_count"))
+	if had_ge and link_edge1 != edge0 - 1:
+		printerr("[smoke] unlink expect count-1 got=", link_edge1, " from=", edge0)
+		quit(1)
+		return
+	if not had_ge and link_edge1 != edge0 + 1:
+		printerr("[smoke] link expect count+1 got=", link_edge1, " from=", edge0)
+		quit(1)
+		return
+	smap2.call("link_nodes_for_test", "data_extractor", "Grazer")
+	await process_frame
+	if bool(smap2.call("has_local_edge", "data_extractor", "Grazer")) != had_ge:
+		printerr("[smoke] second toggle should restore edge")
+		quit(1)
+		return
+	if int(smap2.call("get_local_edge_count")) != edge0:
+		printerr("[smoke] edge count should restore got=", smap2.call("get_local_edge_count"))
+		quit(1)
+		return
+	# Export must include localEdges mutation.
+	smap2.call("link_nodes_for_test", "data_extractor", "Grazer")
+	await process_frame
+	smap2.call("_export_config_json")
+	await process_frame
+	var link_export := str(smap2.call("get_last_export_path"))
+	var exp_raw := FileAccess.get_file_as_string(link_export)
+	var exp_data: Variant = JSON.parse_string(exp_raw)
+	if typeof(exp_data) != TYPE_DICTIONARY:
+		printerr("[smoke] export JSON invalid")
+		quit(1)
+		return
+	var exp_edges: Array = (exp_data as Dictionary).get("edges", [])
+	var expect_flip := not had_ge
+	var found_ge := false
+	for ee in exp_edges:
+		var ea := str(ee.get("from", ""))
+		var eb := str(ee.get("to", ""))
+		if (ea == "data_extractor" and eb == "Grazer") or (ea == "Grazer" and eb == "data_extractor"):
+			found_ge = true
+			break
+	if found_ge != expect_flip:
+		printerr("[smoke] exported edges GE presence expect=", expect_flip, " got=", found_ge)
+		quit(1)
+		return
+	# Restore graph for later tests.
+	smap2.call("link_nodes_for_test", "data_extractor", "Grazer")
+	smap2.call("set_editing_for_test", false)
+	for _lk1 in 10:
+		await process_frame
+	print("[smoke] star-map edit link/inspector OK edges=", edge0, " inspector=", smap2.call("get_inspector_node_text"))
+
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
 	sm.call("unlock_node", "plasma_duration", 0)

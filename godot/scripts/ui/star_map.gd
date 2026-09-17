@@ -57,6 +57,12 @@ var _save_config_btn: Button
 var _design_banner: Label
 var _map_frame: Panel
 var _last_export_path := ""
+## Mutable edge list for design-mode link/unlink (Phaser localEdges).
+var _local_edges: Array = []
+var _inspector: PanelContainer
+var _inspector_node_lbl: Label
+var _inspector_max_lbl: Label
+var _inspector_hint_lbl: Label
 
 
 func _ready() -> void:
@@ -78,6 +84,7 @@ func _ready() -> void:
 	_build_confirm_modal()
 	_build_data_panel()
 	_build_editing_chrome()
+	_ensure_local_edges()
 	_refresh_currency()
 	await _build_nodes()
 	_maybe_show_tutorials()
@@ -278,12 +285,53 @@ func get_last_export_path() -> String:
 	return _last_export_path
 
 
+func get_local_edge_count() -> int:
+	_ensure_local_edges()
+	return _local_edges.size()
+
+
+func has_local_edge(from_id: String, to_id: String) -> bool:
+	_ensure_local_edges()
+	for e in _local_edges:
+		var a := str(e.get("from", ""))
+		var b := str(e.get("to", ""))
+		if (a == from_id and b == to_id) or (a == to_id and b == from_id):
+			return true
+	return false
+
+
+func is_inspector_visible() -> bool:
+	return _inspector != null and _inspector.visible
+
+
+func get_inspector_node_text() -> String:
+	return _inspector_node_lbl.text if _inspector_node_lbl else ""
+
+
+func get_inspector_max_text() -> String:
+	return _inspector_max_lbl.text if _inspector_max_lbl else ""
+
+
+func link_nodes_for_test(from_id: String, to_id: String) -> void:
+	## Force-select from then click to for smoke (Phaser link toggle).
+	_selected_node_id = from_id
+	_apply_focus_chrome(from_id)
+	_toggle_or_select_edit_link(to_id)
+
+
 func set_editing_for_test(on: bool) -> void:
 	_set_editing(on)
 
 
 func toggle_editing_for_test() -> void:
 	_set_editing(not _is_editing)
+
+
+func _ensure_local_edges() -> void:
+	if not _local_edges.is_empty():
+		return
+	for e in StarMapCatalog.edges():
+		_local_edges.append({"from": str(e.get("from", "")), "to": str(e.get("to", ""))})
 
 
 func _build_editing_chrome() -> void:
@@ -433,18 +481,66 @@ func _build_editing_chrome() -> void:
 	_save_config_btn.pressed.connect(_export_config_json)
 	add_child(_save_config_btn)
 
+	_inspector = PanelContainer.new()
+	_inspector.name = "Inspector"
+	_inspector.visible = false
+	_inspector.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_inspector.offset_left = -300.0
+	_inspector.offset_right = -24.0
+	_inspector.offset_top = 140.0
+	_inspector.offset_bottom = 280.0
+	var insp_st := StyleBoxFlat.new()
+	insp_st.bg_color = Color(0.07, 0.08, 0.11, 0.96)
+	insp_st.border_color = Color(0.92, 0.7, 0.08, 0.55)
+	insp_st.set_border_width_all(1)
+	insp_st.set_corner_radius_all(8)
+	insp_st.content_margin_left = 14
+	insp_st.content_margin_right = 14
+	insp_st.content_margin_top = 12
+	insp_st.content_margin_bottom = 12
+	insp_st.shadow_color = Color(0, 0, 0, 0.45)
+	insp_st.shadow_size = 10
+	_inspector.add_theme_stylebox_override("panel", insp_st)
+	var insp_v := VBoxContainer.new()
+	insp_v.add_theme_constant_override("separation", 6)
+	_inspector.add_child(insp_v)
+	var insp_title := Label.new()
+	insp_title.text = "INSPECTOR"
+	insp_title.add_theme_font_size_override("font_size", 16)
+	insp_title.add_theme_color_override("font_color", Color(0.98, 0.8, 0.15))
+	insp_v.add_child(insp_title)
+	_inspector_node_lbl = Label.new()
+	_inspector_node_lbl.add_theme_font_size_override("font_size", 12)
+	_inspector_node_lbl.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+	insp_v.add_child(_inspector_node_lbl)
+	_inspector_max_lbl = Label.new()
+	_inspector_max_lbl.add_theme_font_size_override("font_size", 12)
+	_inspector_max_lbl.add_theme_color_override("font_color", Color(0.85, 0.88, 0.92))
+	insp_v.add_child(_inspector_max_lbl)
+	_inspector_hint_lbl = Label.new()
+	_inspector_hint_lbl.text = "Edit properties in code/JSON"
+	_inspector_hint_lbl.add_theme_font_size_override("font_size", 11)
+	_inspector_hint_lbl.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	insp_v.add_child(_inspector_hint_lbl)
+	add_child(_inspector)
+
 	_apply_mode_chrome()
 
 
 func _set_editing(on: bool) -> void:
 	if _is_editing == on:
 		_apply_mode_chrome()
+		_refresh_inspector()
 		return
 	_is_editing = on
 	SfxManager.play_ui_click()
 	if _is_editing:
 		_hide_confirm()
+		_ensure_local_edges()
+	else:
+		_selected_node_id = ""
 	_apply_mode_chrome()
+	_refresh_inspector()
 	# Rebuild so grid / edge style / unlocked buttons refresh.
 	_preserve_camera = true
 	await _build_nodes()
@@ -492,22 +588,44 @@ func _apply_mode_chrome() -> void:
 		else:
 			frame.border_color = Color(0.05, 0.35, 0.42, 0.85)
 		_map_frame.add_theme_stylebox_override("panel", frame)
+	_refresh_inspector()
+
+
+func _refresh_inspector() -> void:
+	if _inspector == null:
+		return
+	var show := _is_editing and _selected_node_id != ""
+	_inspector.visible = show
+	if not show:
+		return
+	_inspector_node_lbl.text = "Node: %s" % _selected_node_id
+	var n: Dictionary = StarMapCatalog.by_id(_selected_node_id)
+	_inspector_max_lbl.text = "Max Level: %d" % int(n.get("max", 1))
 
 
 func _export_config_json() -> void:
-	## Phaser handleSaveConfig / SAVE JSON — write star-map-config.json to user://.
+	## Phaser handleSaveConfig / SAVE JSON — nodes + localEdges → user://.
 	SfxManager.play_ui_click()
+	_ensure_local_edges()
 	var src := StarMapCatalog.CONFIG_PATH
 	if not FileAccess.file_exists(src):
 		info.text = "EXPORT FAILED"
 		return
-	var raw := FileAccess.get_file_as_string(src)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(src))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		info.text = "EXPORT FAILED"
+		return
+	var data: Dictionary = (parsed as Dictionary).duplicate(true)
+	var edge_out: Array = []
+	for e in _local_edges:
+		edge_out.append({"from": str(e.get("from", "")), "to": str(e.get("to", ""))})
+	data["edges"] = edge_out
 	var out_path := "user://star-map-config.json"
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	if f == null:
 		info.text = "EXPORT FAILED"
 		return
-	f.store_string(raw)
+	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
 	_last_export_path = out_path
 	info.text = "SAVED  %s" % out_path
@@ -601,6 +719,10 @@ func _on_map_gui_input(event: InputEvent) -> void:
 			_panning = mb.pressed
 			if not mb.pressed:
 				_panning = false
+				# Phaser handleBackgroundClick: clear selection in design mode.
+				if _is_editing and not _did_pan:
+					_set_selected_node("")
+					info.text = LanguageManager.t("starmap.hint")
 			_did_pan = false
 	elif event is InputEventMouseMotion and _panning:
 		var mm := event as InputEventMouseMotion
@@ -847,7 +969,8 @@ func _build_nodes() -> void:
 		centers[id] = btn.position + NODE_SIZE * 0.5
 
 	var pairs: Array = []
-	for e in StarMapCatalog.edges():
+	_ensure_local_edges()
+	for e in _local_edges:
 		var fid := str(e.get("from", ""))
 		var tid := str(e.get("to", ""))
 		if not centers.has(fid) or not centers.has(tid):
@@ -867,7 +990,30 @@ func _build_nodes() -> void:
 	_preserve_camera = true
 	if _selected_node_id != "":
 		_apply_focus_chrome(_selected_node_id)
+	_refresh_inspector()
 	_sync_process()
+
+
+func _refresh_edge_draw() -> void:
+	if _edges == null or _world == null:
+		return
+	var centers: Dictionary = {}
+	for id in _node_btns.keys():
+		var btn: Button = _node_btns[id] as Button
+		if btn == null:
+			continue
+		centers[str(id)] = btn.position + NODE_SIZE * 0.5
+	var pairs: Array = []
+	for e in _local_edges:
+		var fid := str(e.get("from", ""))
+		var tid := str(e.get("to", ""))
+		if not centers.has(fid) or not centers.has(tid):
+			continue
+		var lit := SaveManager.is_node_unlocked(fid) and SaveManager.is_node_unlocked(tid)
+		pairs.append({"from": centers[fid], "to": centers[tid], "lit": lit})
+	_edge_count = pairs.size()
+	_edges.set_edit_mode(_is_editing)
+	_edges.set_edges(pairs)
 
 
 func get_selected_node_id() -> String:
@@ -897,7 +1043,36 @@ func select_node_for_test(node_id: String) -> void:
 func _set_selected_node(node_id: String) -> void:
 	_selected_node_id = node_id
 	_apply_focus_chrome(node_id)
+	_refresh_inspector()
 	_sync_process()
+
+
+func _toggle_or_select_edit_link(target_id: String) -> void:
+	## Phaser design click: select if none/same; else toggle undirected edge.
+	_ensure_local_edges()
+	if _selected_node_id == "" or _selected_node_id == target_id:
+		_set_selected_node(target_id)
+		info.text = "EDIT  %s" % target_id
+		return
+	var from_id := _selected_node_id
+	var found := -1
+	for i in _local_edges.size():
+		var e: Dictionary = _local_edges[i]
+		var a := str(e.get("from", ""))
+		var b := str(e.get("to", ""))
+		if (a == from_id and b == target_id) or (a == target_id and b == from_id):
+			found = i
+			break
+	if found >= 0:
+		_local_edges.remove_at(found)
+		info.text = "UNLINK  %s ↔ %s" % [from_id, target_id]
+		SfxManager.play_ui_click()
+	else:
+		_local_edges.append({"from": from_id, "to": target_id})
+		info.text = "LINK  %s → %s" % [from_id, target_id]
+		SfxManager.play_ui_click()
+	_refresh_edge_draw()
+	_refresh_inspector()
 
 
 func _apply_focus_chrome(node_id: String) -> void:
@@ -1090,11 +1265,10 @@ func _on_node(n: Dictionary) -> void:
 	if _confirm_open:
 		return
 	var id := str(n.get("id", ""))
-	_set_selected_node(id)
 	if _is_editing:
-		# Phaser design mode: select for link/edit (drag/link land in later slices).
-		info.text = "EDIT  %s" % id
+		_toggle_or_select_edit_link(id)
 		return
+	_set_selected_node(id)
 	var cur := str(n.get("currency", "blue"))
 	var max_lv := int(n.get("max", 1))
 	var lvl := SaveManager.get_node_level(id)
