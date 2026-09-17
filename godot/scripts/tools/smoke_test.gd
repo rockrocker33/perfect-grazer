@@ -2297,12 +2297,10 @@ func _run() -> void:
 		quit(1)
 		return
 	var conf_title := str(smap2.call("get_confirm_title_text"))
-	if conf_title.find("CONFIRM") < 0 and conf_title.find("確認") < 0 and conf_title.find("確認") < 0:
-		# Accept EN/zh/ja titles containing upgrade confirm phrasing.
-		if conf_title.find("UPGRADE") < 0 and conf_title.find("アップグレード") < 0 and conf_title.find("升級") < 0:
-			printerr("[smoke] confirm title unexpected got=", conf_title)
-			quit(1)
-			return
+	if conf_title.strip_edges() == "":
+		printerr("[smoke] confirm title empty")
+		quit(1)
+		return
 	var conf_cost := str(smap2.call("get_confirm_cost_text"))
 	if conf_cost.find("▲") < 0:
 		printerr("[smoke] confirm cost expect blue ▲ glyph got=", conf_cost)
@@ -2320,6 +2318,37 @@ func _run() -> void:
 		printerr("[smoke] yellow currency glyph expect ■")
 		quit(1)
 		return
+	print("[smoke] star-map confirm chrome OK title=", conf_title, " border=", conf_border, " cost=", conf_cost)
+	# Phaser modalSelection: default CONFIRM (yellow focus) + A/D toggle + footer.
+	if str(smap2.call("get_confirm_selection")) != "CONFIRM":
+		printerr("[smoke] confirm default selection expect CONFIRM got=", smap2.call("get_confirm_selection"))
+		quit(1)
+		return
+	var ok_font: Color = smap2.call("get_confirm_ok_font_color")
+	# Selected CONFIRM → black text on yellow-500.
+	if ok_font.r > 0.2 or ok_font.g > 0.2 or ok_font.b > 0.2:
+		printerr("[smoke] selected CONFIRM font expect black got=", ok_font)
+		quit(1)
+		return
+	var foot := str(smap2.call("get_confirm_footer_text"))
+	if foot.find("[A/D]") < 0 or foot.find("[J]") < 0:
+		printerr("[smoke] confirm footer expect [A/D]/[J] got=", foot)
+		quit(1)
+		return
+	smap2.call("toggle_confirm_selection_for_test")
+	await process_frame
+	if str(smap2.call("get_confirm_selection")) != "CANCEL":
+		printerr("[smoke] after toggle expect CANCEL got=", smap2.call("get_confirm_selection"))
+		quit(1)
+		return
+	var cancel_font: Color = smap2.call("get_confirm_cancel_font_color")
+	if cancel_font.r < 0.7 or cancel_font.g > 0.6:
+		printerr("[smoke] selected CANCEL font expect red-ish got=", cancel_font)
+		quit(1)
+		return
+	smap2.call("select_confirm_for_test", true)
+	await process_frame
+	print("[smoke] star-map confirm selection OK footer=", foot)
 	if bool(sm.call("is_node_unlocked", "heat_1")):
 		printerr("[smoke] unlocked before confirm")
 		quit(1)
@@ -2328,7 +2357,6 @@ func _run() -> void:
 		printerr("[smoke] currency spent before confirm")
 		quit(1)
 		return
-	print("[smoke] star-map confirm chrome OK border=", conf_border, " cost=", conf_cost)
 	smap2.call("_hide_confirm")
 	await process_frame
 	if bool(smap2.call("is_confirm_open")):

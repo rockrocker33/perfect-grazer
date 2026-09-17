@@ -51,16 +51,34 @@ func _run() -> void:
 		printerr("[capture] confirm not open")
 		quit(1)
 		return
+	# Show CANCEL focus then CONFIRM focus shots.
+	if smap.has_method("select_confirm_for_test"):
+		smap.call("select_confirm_for_test", false)
+		for _c0 in 4:
+			await process_frame
+		_save("starmap_confirm_cancel_focus")
+		var tex0 := get_root().get_viewport().get_texture()
+		if tex0:
+			var img0: Image = tex0.get_image()
+			if img0:
+				img0.save_png("/opt/cursor/artifacts/starmap_confirm_cancel_focus.png")
+		smap.call("select_confirm_for_test", true)
+		for _c1 in 4:
+			await process_frame
 	var border: Color = smap.call("get_confirm_border_color") if smap.has_method("get_confirm_border_color") else Color(0, 0, 0, 0)
 	var cost_txt := str(smap.call("get_confirm_cost_text")) if smap.has_method("get_confirm_cost_text") else ""
 	_save("starmap_confirm_upgrade")
-	# Unique walkthrough name (immutable artifacts).
 	var tex := get_root().get_viewport().get_texture()
 	if tex:
 		var img: Image = tex.get_image()
 		if img:
 			img.save_png("/opt/cursor/artifacts/starmap_confirm_yellow_chrome.png")
-	print("[capture] OK border=", border, " cost=", cost_txt, " warn=", smap.call("has_confirm_warn_icon") if smap.has_method("has_confirm_warn_icon") else false)
+			img.save_png("/opt/cursor/artifacts/starmap_confirm_selection_demo.png")
+	print(
+		"[capture] OK border=", border, " cost=", cost_txt,
+		" sel=", smap.call("get_confirm_selection") if smap.has_method("get_confirm_selection") else "",
+		" footer=", smap.call("get_confirm_footer_text") if smap.has_method("get_confirm_footer_text") else ""
+	)
 	quit(0)
 
 

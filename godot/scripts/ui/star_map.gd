@@ -29,6 +29,12 @@ var _confirm_desc: Label
 var _confirm_cost: Label
 var _confirm_pending: Dictionary = {}
 var _confirm_open := false
+## Phaser modalSelection: default CONFIRM (true) vs CANCEL (false).
+var _confirm_sel_confirm := true
+var _confirm_cancel_btn: Button
+var _confirm_ok_btn: Button
+var _confirm_footer: Label
+const CONFIRM_FOOTER_HINT := "[A/D] SELECT  [J] CONFIRM"
 
 var _world: Control
 var _edges: Control
@@ -1169,13 +1175,13 @@ func _node_desc(n: Dictionary) -> String:
 func _refresh_confirm_chrome() -> void:
 	if _confirm_layer == null:
 		return
-	# Labels rebuilt when modal opens; update static button captions if present.
-	var cancel := _confirm_layer.find_child("CancelBtn", true, false) as Button
-	var ok := _confirm_layer.find_child("ConfirmBtn", true, false) as Button
-	if cancel:
-		cancel.text = LanguageManager.t("settings.cancel")
-	if ok:
-		ok.text = LanguageManager.t("starmap.confirm")
+	if _confirm_cancel_btn:
+		_confirm_cancel_btn.text = LanguageManager.t("settings.cancel")
+	if _confirm_ok_btn:
+		_confirm_ok_btn.text = LanguageManager.t("starmap.confirm")
+	if _confirm_footer:
+		_confirm_footer.text = CONFIRM_FOOTER_HINT
+	_refresh_confirm_selection()
 
 
 func get_zoom() -> float:
@@ -1203,8 +1209,10 @@ func zoom_by(factor: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	## Phaser: R zoom in / E zoom out (also works in EDITING MODE).
+	## Phaser: confirm modal A/D + J; else R zoom in / E zoom out.
 	if _confirm_open:
+		if _handle_confirm_input(event):
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
@@ -1214,6 +1222,82 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key.keycode == KEY_E:
 			zoom_step(-0.1)
 			get_viewport().set_input_as_handled()
+
+
+func _handle_confirm_input(event: InputEvent) -> bool:
+	if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		_toggle_confirm_selection()
+		return true
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k := event as InputEventKey
+		var code := k.keycode
+		if code == KEY_A or code == KEY_D or code == KEY_LEFT or code == KEY_RIGHT:
+			_toggle_confirm_selection()
+			return true
+		if code == KEY_J or code == KEY_ENTER or code == KEY_KP_ENTER or code == KEY_SPACE:
+			_activate_confirm_selection()
+			return true
+		if code == KEY_ESCAPE or code == KEY_K:
+			_hide_confirm()
+			return true
+	return false
+
+
+func _toggle_confirm_selection() -> void:
+	_confirm_sel_confirm = not _confirm_sel_confirm
+	_refresh_confirm_selection()
+	SfxManager.play_ui_hover()
+
+
+func _activate_confirm_selection() -> void:
+	if _confirm_sel_confirm:
+		_on_confirm_upgrade()
+	else:
+		_hide_confirm()
+
+
+func _refresh_confirm_selection() -> void:
+	if _confirm_cancel_btn == null or _confirm_ok_btn == null:
+		return
+	_style_confirm_choice(_confirm_cancel_btn, not _confirm_sel_confirm, false)
+	_style_confirm_choice(_confirm_ok_btn, _confirm_sel_confirm, true)
+
+
+func _style_confirm_choice(btn: Button, selected: bool, is_confirm: bool) -> void:
+	## Phaser confirmNode CANCEL (red focus) / CONFIRM (yellow focus).
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(6)
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	if is_confirm:
+		if selected:
+			st.bg_color = Color(0.92, 0.7, 0.08) # yellow-500
+			st.border_color = Color(1, 1, 1)
+			st.set_border_width_all(2)
+			st.shadow_color = Color(0.92, 0.7, 0.08, 0.45)
+			st.shadow_size = 10
+			btn.add_theme_color_override("font_color", Color(0, 0, 0))
+		else:
+			st.bg_color = Color(0.79, 0.55, 0.05) # yellow-600
+			st.set_border_width_all(0)
+			btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	else:
+		if selected:
+			st.bg_color = Color(0.5, 0.1, 0.12, 0.45) # red-900/40
+			st.border_color = Color(0.94, 0.27, 0.27) # red-500
+			st.set_border_width_all(1)
+			btn.add_theme_color_override("font_color", Color(0.97, 0.45, 0.45)) # red-400
+		else:
+			st.bg_color = Color(0.08, 0.09, 0.11, 0.9)
+			st.border_color = Color(0.35, 0.38, 0.42) # gray-600
+			st.set_border_width_all(1)
+			btn.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+	btn.add_theme_stylebox_override("normal", st)
+	btn.add_theme_stylebox_override("hover", st)
+	btn.add_theme_stylebox_override("pressed", st)
+	btn.scale = Vector2(1.05, 1.05) if selected else Vector2.ONE
 
 
 func _zoom_at(local_mouse: Vector2, factor: float) -> void:
@@ -1421,18 +1505,30 @@ func _build_confirm_modal() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
-	var cancel := Button.new()
-	cancel.name = "CancelBtn"
-	cancel.text = LanguageManager.t("settings.cancel")
-	cancel.custom_minimum_size = Vector2(120, 36)
-	cancel.pressed.connect(_hide_confirm)
-	row.add_child(cancel)
-	var ok := Button.new()
-	ok.name = "ConfirmBtn"
-	ok.text = LanguageManager.t("starmap.confirm")
-	ok.custom_minimum_size = Vector2(120, 36)
-	ok.pressed.connect(_on_confirm_upgrade)
-	row.add_child(ok)
+	_confirm_cancel_btn = Button.new()
+	_confirm_cancel_btn.name = "CancelBtn"
+	_confirm_cancel_btn.focus_mode = Control.FOCUS_NONE
+	_confirm_cancel_btn.text = LanguageManager.t("settings.cancel")
+	_confirm_cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_cancel_btn.custom_minimum_size = Vector2(120, 36)
+	_confirm_cancel_btn.pressed.connect(_hide_confirm)
+	row.add_child(_confirm_cancel_btn)
+	_confirm_ok_btn = Button.new()
+	_confirm_ok_btn.name = "ConfirmBtn"
+	_confirm_ok_btn.focus_mode = Control.FOCUS_NONE
+	_confirm_ok_btn.text = LanguageManager.t("starmap.confirm")
+	_confirm_ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_confirm_ok_btn.custom_minimum_size = Vector2(120, 36)
+	_confirm_ok_btn.pressed.connect(_on_confirm_upgrade)
+	row.add_child(_confirm_ok_btn)
+	_confirm_footer = Label.new()
+	_confirm_footer.name = "ConfirmFooter"
+	_confirm_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_footer.add_theme_font_size_override("font_size", 10)
+	_confirm_footer.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	_confirm_footer.text = CONFIRM_FOOTER_HINT
+	v.add_child(_confirm_footer)
+	_refresh_confirm_selection()
 
 
 func is_confirm_open() -> bool:
@@ -1469,6 +1565,43 @@ func get_currency_glyph(cur: String) -> String:
 	return _currency_glyph(cur)
 
 
+func get_confirm_selection() -> String:
+	return "CONFIRM" if _confirm_sel_confirm else "CANCEL"
+
+
+func get_confirm_footer_text() -> String:
+	return _confirm_footer.text if _confirm_footer else ""
+
+
+func is_confirm_ok_selected() -> bool:
+	return _confirm_sel_confirm
+
+
+func get_confirm_ok_font_color() -> Color:
+	if _confirm_ok_btn == null:
+		return Color(0, 0, 0, 0)
+	return _confirm_ok_btn.get_theme_color("font_color")
+
+
+func get_confirm_cancel_font_color() -> Color:
+	if _confirm_cancel_btn == null:
+		return Color(0, 0, 0, 0)
+	return _confirm_cancel_btn.get_theme_color("font_color")
+
+
+func toggle_confirm_selection_for_test() -> void:
+	_toggle_confirm_selection()
+
+
+func select_confirm_for_test(on_confirm: bool) -> void:
+	_confirm_sel_confirm = on_confirm
+	_refresh_confirm_selection()
+
+
+func activate_confirm_selection_for_test() -> void:
+	_activate_confirm_selection()
+
+
 func _show_confirm(n: Dictionary, cost: int) -> void:
 	_confirm_pending = n.duplicate(true)
 	_confirm_pending["_cost"] = cost
@@ -1489,6 +1622,9 @@ func _show_confirm(n: Dictionary, cost: int) -> void:
 			_confirm_cost.add_theme_color_override("font_color", Color(0.95, 0.4, 0.4))
 		_:
 			_confirm_cost.add_theme_color_override("font_color", Color(0.4, 0.7, 1.0))
+	_confirm_sel_confirm = true # Phaser resets modalSelection to CONFIRM
+	_refresh_confirm_chrome()
+	_refresh_confirm_selection()
 	_confirm_open = true
 	_confirm_layer.visible = true
 	SfxManager.play_ui_click()
