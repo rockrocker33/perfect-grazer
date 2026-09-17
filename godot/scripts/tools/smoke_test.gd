@@ -4194,9 +4194,9 @@ func _run() -> void:
 		printerr("[smoke] delete stage CTA bad got=", editor.call("get_delete_stage_text"))
 		quit(1)
 		return
-	var stages_lbl := editor.get_node_or_null("Panel/VBox/StagesLabel") as Label
-	if stages_lbl == null or stages_lbl.text != "DIFFICULTY CURVE":
-		printerr("[smoke] stages header expect DIFFICULTY CURVE got=", stages_lbl.text if stages_lbl else null)
+	var stages_hdr := str(editor.call("get_stages_header_text"))
+	if stages_hdr != "DIFFICULTY CURVE":
+		printerr("[smoke] stages header expect DIFFICULTY CURVE got=", stages_hdr)
 		quit(1)
 		return
 	var stage_n0: int = int(editor.call("get_stage_count"))

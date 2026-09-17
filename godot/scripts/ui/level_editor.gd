@@ -1499,6 +1499,11 @@ func get_stage_header_action() -> String:
 	return _stage_hdr_action.text if _stage_hdr_action else ""
 
 
+func get_stages_header_text() -> String:
+	var lbl := _find_in_editor("StagesLabel") as Label
+	return lbl.text if lbl else ""
+
+
 func get_inline_stage_row_count() -> int:
 	return _stage_rows.size()
 
