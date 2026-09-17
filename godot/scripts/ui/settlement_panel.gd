@@ -630,7 +630,7 @@ func _style_next_track_btn() -> void:
 	dis.border_color = Color(0.25, 0.28, 0.32, 0.5)
 	dis.shadow_size = 0
 	_next_btn.add_theme_stylebox_override("disabled", dis)
-	_next_btn.add_theme_font_size_override("font_size", 22)
+	_next_btn.add_theme_font_size_override("font_size", 20)
 	_next_btn.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93)) # cyan-400
 	_next_btn.add_theme_color_override("font_hover_color", Color(0.4, 0.95, 1.0))
 	_next_btn.add_theme_color_override("font_disabled_color", Color(0.4, 0.45, 0.5))
@@ -653,10 +653,10 @@ func _style_upgrade_btn(enabled: bool) -> void:
 		st.shadow_size = 0
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(12)
-	st.content_margin_left = 24
-	st.content_margin_right = 24
-	st.content_margin_top = 18
-	st.content_margin_bottom = 18
+	st.content_margin_left = 20
+	st.content_margin_right = 20
+	st.content_margin_top = 14
+	st.content_margin_bottom = 14
 	_upgrade.add_theme_stylebox_override("normal", st)
 	var hover := st.duplicate() as StyleBoxFlat
 	if enabled:
@@ -669,7 +669,7 @@ func _style_upgrade_btn(enabled: bool) -> void:
 	dis.border_color = Color(0.28, 0.3, 0.34)
 	dis.shadow_size = 0
 	_upgrade.add_theme_stylebox_override("disabled", dis)
-	_upgrade.add_theme_font_size_override("font_size", 28)
+	_upgrade.add_theme_font_size_override("font_size", 26)
 	_upgrade.add_theme_color_override("font_color", Color.WHITE)
 	_upgrade.add_theme_color_override("font_hover_color", Color.WHITE)
 	_upgrade.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.52))

@@ -71,6 +71,8 @@ func _run() -> void:
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/settlement_cta_chrome.png")
 	img.save_png("/opt/cursor/artifacts/settlement_cta_chrome.png")
+	img.save_png("/opt/cursor/artifacts/screenshots/settlement_upgrade_next_cta.png")
+	img.save_png("/opt/cursor/artifacts/settlement_upgrade_next_cta.png")
 	print(
 		"[capture] settlement CTA OK upgrade=", up_bg,
 		" next=", next_b,
