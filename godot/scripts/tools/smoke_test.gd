@@ -2613,6 +2613,68 @@ func _run() -> void:
 		await process_frame
 	print("[smoke] star-map edit drag OK from=", grazer_raw0, " to=", grazer_raw1)
 
+	# Phaser edit-mode prereq badges on edges (cycle 0..10).
+	smap2.call("set_editing_for_test", true)
+	for _pq0 in 10:
+		await process_frame
+	var badge_n: int = int(smap2.call("count_prereq_badges"))
+	if badge_n < 50:
+		printerr("[smoke] expect many prereq badges in edit got=", badge_n)
+		quit(1)
+		return
+	if int(smap2.call("get_prereq_level", "data_extractor", "Grazer")) != 0:
+		printerr("[smoke] default prereq expect 0")
+		quit(1)
+		return
+	var pq1: int = int(smap2.call("cycle_prereq_for_test", "data_extractor", "Grazer"))
+	if pq1 != 1:
+		printerr("[smoke] cycle prereq expect 1 got=", pq1)
+		quit(1)
+		return
+	for _pq_i in 9:
+		smap2.call("cycle_prereq_for_test", "data_extractor", "Grazer")
+	var pq10: int = int(smap2.call("get_prereq_level", "data_extractor", "Grazer"))
+	if pq10 != 10:
+		printerr("[smoke] cycle to 10 expect 10 got=", pq10)
+		quit(1)
+		return
+	var pq0b: int = int(smap2.call("cycle_prereq_for_test", "data_extractor", "Grazer"))
+	if pq0b != 0:
+		printerr("[smoke] cycle wrap expect 0 got=", pq0b)
+		quit(1)
+		return
+	smap2.call("cycle_prereq_for_test", "data_extractor", "Grazer")
+	smap2.call("cycle_prereq_for_test", "data_extractor", "Grazer")
+	smap2.call("_export_config_json")
+	await process_frame
+	var pq_export := str(smap2.call("get_last_export_path"))
+	var pq_raw := FileAccess.get_file_as_string(pq_export)
+	var pq_data: Variant = JSON.parse_string(pq_raw)
+	if typeof(pq_data) != TYPE_DICTIONARY:
+		printerr("[smoke] prereq export JSON invalid")
+		quit(1)
+		return
+	var found_prereq := false
+	for pn in (pq_data as Dictionary).get("nodes", []):
+		if str(pn.get("id", "")) != "Grazer":
+			continue
+		for pr in pn.get("prerequisites", []):
+			if str(pr.get("nodeId", "")) == "data_extractor" and int(pr.get("reqLevel", -1)) == 2:
+				found_prereq = true
+		break
+	if not found_prereq:
+		printerr("[smoke] export Grazer prerequisites missing reqLevel=2")
+		quit(1)
+		return
+	smap2.call("set_editing_for_test", false)
+	for _pq1 in 8:
+		await process_frame
+	if int(smap2.call("count_prereq_badges")) != 0:
+		printerr("[smoke] prereq badges should hide in play mode")
+		quit(1)
+		return
+	print("[smoke] star-map edit prereq badges OK count=", badge_n, " level=", smap2.call("get_prereq_level", "data_extractor", "Grazer"))
+
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
 	sm.call("unlock_node", "plasma_duration", 0)

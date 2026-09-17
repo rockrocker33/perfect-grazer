@@ -61,6 +61,9 @@ var _last_export_path := ""
 var _local_edges: Array = []
 ## Phaser localNodes.x/y (raw design coords); mutated by drag.
 var _local_raw: Dictionary = {} # id -> Vector2
+## Phaser node.prerequisites: key "from|to" -> reqLevel (0..10).
+var _local_prereqs: Dictionary = {}
+var _prereq_badges: Array = [] # Button
 var _drag_node_id := ""
 var _did_node_drag := false
 var _moving_hud: Label
@@ -363,6 +366,24 @@ func get_moving_hud_text() -> String:
 
 func is_moving_hud_visible() -> bool:
 	return _moving_hud != null and _moving_hud.visible
+
+
+func get_prereq_level(from_id: String, to_id: String) -> int:
+	var key := "%s|%s" % [from_id, to_id]
+	return int(_local_prereqs.get(key, 0))
+
+
+func cycle_prereq_for_test(from_id: String, to_id: String) -> int:
+	_cycle_prereq(from_id, to_id)
+	return get_prereq_level(from_id, to_id)
+
+
+func count_prereq_badges() -> int:
+	var n := 0
+	for b in _prereq_badges:
+		if b != null and is_instance_valid(b):
+			n += 1
+	return n
 
 
 func set_editing_for_test(on: bool) -> void:
@@ -740,6 +761,17 @@ func _export_config_json() -> void:
 		info.text = "EXPORT FAILED"
 		return
 	var data: Dictionary = (parsed as Dictionary).duplicate(true)
+	# Build per-node prerequisites from edge badge map (Phaser localNodes.prerequisites).
+	var prereq_by_to: Dictionary = {}
+	for key in _local_prereqs.keys():
+		var parts: PackedStringArray = str(key).split("|")
+		if parts.size() != 2:
+			continue
+		var from_id := str(parts[0])
+		var to_id := str(parts[1])
+		if not prereq_by_to.has(to_id):
+			prereq_by_to[to_id] = []
+		(prereq_by_to[to_id] as Array).append({"nodeId": from_id, "reqLevel": int(_local_prereqs[key])})
 	var nodes_out: Array = data.get("nodes", [])
 	for i in nodes_out.size():
 		var nd: Dictionary = nodes_out[i]
@@ -748,7 +780,11 @@ func _export_config_json() -> void:
 			var raw: Vector2 = _local_raw[nid]
 			nd["x"] = raw.x
 			nd["y"] = raw.y
-			nodes_out[i] = nd
+		if prereq_by_to.has(nid):
+			nd["prerequisites"] = prereq_by_to[nid]
+		elif nd.has("prerequisites"):
+			nd.erase("prerequisites")
+		nodes_out[i] = nd
 	data["nodes"] = nodes_out
 	var edge_out: Array = []
 	for e in _local_edges:
@@ -1136,9 +1172,17 @@ func _build_nodes() -> void:
 		if not centers.has(fid) or not centers.has(tid):
 			continue
 		var lit := SaveManager.is_node_unlocked(fid) and SaveManager.is_node_unlocked(tid)
-		pairs.append({"from": centers[fid], "to": centers[tid], "lit": lit})
+		pairs.append({
+			"from": centers[fid],
+			"to": centers[tid],
+			"lit": lit,
+			"req": get_prereq_level(fid, tid),
+			"from_id": fid,
+			"to_id": tid,
+		})
 	_edge_count = pairs.size()
 	_edges.set_edges(pairs)
+	_rebuild_prereq_badges(centers)
 
 	if _preserve_camera:
 		_zoom = keep_zoom
@@ -1170,10 +1214,73 @@ func _refresh_edge_draw() -> void:
 		if not centers.has(fid) or not centers.has(tid):
 			continue
 		var lit := SaveManager.is_node_unlocked(fid) and SaveManager.is_node_unlocked(tid)
-		pairs.append({"from": centers[fid], "to": centers[tid], "lit": lit})
+		pairs.append({
+			"from": centers[fid],
+			"to": centers[tid],
+			"lit": lit,
+			"req": get_prereq_level(fid, tid),
+			"from_id": fid,
+			"to_id": tid,
+		})
 	_edge_count = pairs.size()
 	_edges.set_edit_mode(_is_editing)
 	_edges.set_edges(pairs)
+	_rebuild_prereq_badges(centers)
+
+
+func _clear_prereq_badges() -> void:
+	for b in _prereq_badges:
+		if b != null and is_instance_valid(b):
+			b.queue_free()
+	_prereq_badges.clear()
+
+
+func _rebuild_prereq_badges(centers: Dictionary) -> void:
+	## Phaser edit-mode midpoint badges showing reqLevel (click cycles 0..10).
+	_clear_prereq_badges()
+	if not _is_editing or _world == null:
+		return
+	for e in _local_edges:
+		var fid := str(e.get("from", ""))
+		var tid := str(e.get("to", ""))
+		if not centers.has(fid) or not centers.has(tid):
+			continue
+		var mid: Vector2 = (centers[fid] + centers[tid]) * 0.5
+		var badge := Button.new()
+		badge.focus_mode = Control.FOCUS_NONE
+		badge.text = str(get_prereq_level(fid, tid))
+		badge.custom_minimum_size = Vector2(22, 22)
+		badge.size = Vector2(22, 22)
+		badge.position = mid - Vector2(11, 11)
+		badge.z_index = 20
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0, 0, 0, 1)
+		st.border_color = Color(0.984, 0.749, 0.141)
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(11)
+		badge.add_theme_stylebox_override("normal", st)
+		badge.add_theme_stylebox_override("hover", st)
+		badge.add_theme_stylebox_override("pressed", st)
+		badge.add_theme_color_override("font_color", Color(0.984, 0.749, 0.141))
+		badge.add_theme_font_size_override("font_size", 10)
+		var from_cap := fid
+		var to_cap := tid
+		badge.pressed.connect(func(): _cycle_prereq(from_cap, to_cap))
+		badge.button_down.connect(func(): pass) # absorb so map pan does not steal
+		_world.add_child(badge)
+		_prereq_badges.append(badge)
+
+
+func _cycle_prereq(from_id: String, to_id: String) -> void:
+	if not _is_editing:
+		return
+	var key := "%s|%s" % [from_id, to_id]
+	var cur := int(_local_prereqs.get(key, 0))
+	var nxt := 0 if cur >= 10 else cur + 1
+	_local_prereqs[key] = nxt
+	SfxManager.play_ui_click()
+	info.text = "PREREQ  %s → %s  Lv%d" % [from_id, to_id, nxt]
+	_refresh_edge_draw()
 
 
 func get_selected_node_id() -> String:
@@ -1224,7 +1331,12 @@ func _toggle_or_select_edit_link(target_id: String) -> void:
 			found = i
 			break
 	if found >= 0:
+		var rem: Dictionary = _local_edges[found]
+		var ra := str(rem.get("from", ""))
+		var rb := str(rem.get("to", ""))
 		_local_edges.remove_at(found)
+		_local_prereqs.erase("%s|%s" % [ra, rb])
+		_local_prereqs.erase("%s|%s" % [rb, ra])
 		info.text = "UNLINK  %s ↔ %s" % [from_id, target_id]
 		SfxManager.play_ui_click()
 	else:

@@ -104,13 +104,14 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map EDITING MODE chrome (PLAY/EDITING MODE + DESIGN MODE ACTIVE + SAVE)
 - [x] Star-map EDITING MODE link/unlink + INSPECTOR
 - [x] Star-map EDITING MODE node drag + MOVING HUD + export positions
+- [x] Star-map EDITING MODE prereq badges (edge reqLevel 0..10)
 
 ## Todo — high impact
 
 - [x] Star-map EDITING MODE chrome (PLAY/EDIT toggle, yellow shell, ENABLE/EXIT, SAVE JSON)
 - [x] Star-map EDITING MODE link/unlink + INSPECTOR sidebar
 - [x] Star-map EDITING MODE node drag (50px snap) + MOVING HUD + export xy
-- [ ] Star-map EDITING MODE prereq badges
+- [x] Star-map EDITING MODE prereq badges
 
 ## Todo — medium
 
