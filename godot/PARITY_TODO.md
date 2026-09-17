@@ -116,6 +116,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor LEVEL SETTINGS panel + CLEAR SCORE helper (hide Stars UI)
 - [x] Level editor header CTAs + scrollable body (Phaser LevelEditorScreen)
 - [x] Level editor section chrome (header underlines + CLEAR SCORE: + body pad)
+- [x] Star-map play-mode node hover tip (MAXED / Cost / Lv card)
 
 ## Todo — high impact
 
@@ -150,6 +151,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor LEVEL SETTINGS (CLEAR SCORE helper + hide Stars thresholds UI)
 - [x] Level editor header CTAs (RESET/SAVE/EXPORT/EXIT) + scrollable body
 - [x] Level editor section chrome (underlines + CLEAR SCORE: + padded body)
+- [x] Star-map node hover tip (Phaser MAXED / Cost / Lv card)
 
 ## Todo — low / tools
 

@@ -2442,6 +2442,44 @@ func _run() -> void:
 		return
 	print("[smoke] star-map yellow focus chrome OK id=Grazer border=", focus_border)
 
+	# Phaser play-mode node hover tip: title / MAXED|Cost / Lv.
+	if not bool(smap2.call("has_node_tip")):
+		printerr("[smoke] star-map node tip missing")
+		quit(1)
+		return
+	if not bool(smap2.call("show_node_tip_for_test", "Grazer")):
+		printerr("[smoke] could not show Grazer tip")
+		quit(1)
+		return
+	await process_frame
+	if not bool(smap2.call("is_node_tip_visible")):
+		printerr("[smoke] node tip should be visible")
+		quit(1)
+		return
+	if str(smap2.call("get_node_tip_node_id")) != "Grazer":
+		printerr("[smoke] tip node id expect Grazer got=", smap2.call("get_node_tip_node_id"))
+		quit(1)
+		return
+	var tip_title := str(smap2.call("get_node_tip_title"))
+	if tip_title.strip_edges() == "":
+		printerr("[smoke] tip title empty")
+		quit(1)
+		return
+	var tip_lv := str(smap2.call("get_node_tip_level_text"))
+	if tip_lv.find("Lv ") < 0:
+		printerr("[smoke] tip level expect Lv got=", tip_lv)
+		quit(1)
+		return
+	var tip_cost := str(smap2.call("get_node_tip_cost_text"))
+	if tip_cost.find("MAXED") < 0 and tip_cost.find("Cost:") < 0 and tip_cost.find("已滿級") < 0:
+		printerr("[smoke] tip cost expect MAXED or Cost: got=", tip_cost)
+		quit(1)
+		return
+	# Maxed node tip (data_extractor is usually unlocked/maxable — force via select + tip).
+	smap2.call("show_node_tip_for_test", "data_extractor")
+	await process_frame
+	print("[smoke] star-map node tip OK title=", tip_title, " cost=", tip_cost, " lv=", tip_lv)
+
 	# Phaser StarMap EDITING MODE chrome (toggle + yellow shell + SAVE).
 	if str(smap2.call("get_mode_toggle_text")) != "PLAY MODE":
 		printerr("[smoke] default mode toggle expect PLAY MODE got=", smap2.call("get_mode_toggle_text"))

@@ -78,6 +78,13 @@ var _zoom_in_btn: Button
 var _zoom_out_btn: Button
 var _zoom_hint_in: Label
 var _zoom_hint_out: Label
+## Phaser play-mode node hover card (title/desc/MAXED|Cost/Lv).
+var _node_tip: PanelContainer
+var _tip_title: Label
+var _tip_desc: Label
+var _tip_cost: Label
+var _tip_level: Label
+var _tip_node_id := ""
 
 
 func _ready() -> void:
@@ -100,6 +107,7 @@ func _ready() -> void:
 	_build_data_panel()
 	_build_editing_chrome()
 	_build_zoom_chrome()
+	_build_node_tip()
 	_ensure_local_edges()
 	_ensure_local_raw()
 	_refresh_currency()
@@ -378,6 +386,185 @@ func get_zoom_in_btn_text() -> String:
 
 func get_zoom_out_btn_text() -> String:
 	return _zoom_out_btn.text if _zoom_out_btn else ""
+
+
+func _build_node_tip() -> void:
+	## Phaser StarMap hover card under focused/hovered node (play mode only).
+	if _node_tip != null and is_instance_valid(_node_tip):
+		return
+	_node_tip = PanelContainer.new()
+	_node_tip.name = "NodeTip"
+	_node_tip.visible = false
+	_node_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_node_tip.z_index = 40
+	_node_tip.custom_minimum_size = Vector2(224, 0)
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.0, 0.0, 0.0, 0.92)
+	shell.border_color = Color(0.22, 0.24, 0.28)
+	shell.set_border_width_all(1)
+	shell.set_corner_radius_all(4)
+	shell.content_margin_left = 12
+	shell.content_margin_right = 12
+	shell.content_margin_top = 10
+	shell.content_margin_bottom = 10
+	_node_tip.add_theme_stylebox_override("panel", shell)
+	add_child(_node_tip)
+
+	var v := VBoxContainer.new()
+	v.name = "TipVBox"
+	v.add_theme_constant_override("separation", 6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_node_tip.add_child(v)
+
+	_tip_title = Label.new()
+	_tip_title.name = "TipTitle"
+	_tip_title.add_theme_font_size_override("font_size", 13)
+	_tip_title.add_theme_color_override("font_color", Color(0.4, 0.9, 1.0))
+	_tip_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_tip_title)
+
+	_tip_desc = Label.new()
+	_tip_desc.name = "TipDesc"
+	_tip_desc.add_theme_font_size_override("font_size", 11)
+	_tip_desc.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78))
+	_tip_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_tip_desc)
+
+	var rule := ColorRect.new()
+	rule.name = "TipRule"
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color(0.22, 0.24, 0.28)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(rule)
+
+	var meta := HBoxContainer.new()
+	meta.name = "TipMeta"
+	meta.add_theme_constant_override("separation", 8)
+	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(meta)
+
+	_tip_cost = Label.new()
+	_tip_cost.name = "TipCost"
+	_tip_cost.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tip_cost.add_theme_font_size_override("font_size", 11)
+	_tip_cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meta.add_child(_tip_cost)
+
+	_tip_level = Label.new()
+	_tip_level.name = "TipLevel"
+	_tip_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_tip_level.add_theme_font_size_override("font_size", 11)
+	_tip_level.add_theme_color_override("font_color", Color(0.55, 0.58, 0.62))
+	_tip_level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meta.add_child(_tip_level)
+
+
+func has_node_tip() -> bool:
+	return _node_tip != null and is_instance_valid(_node_tip)
+
+
+func is_node_tip_visible() -> bool:
+	return has_node_tip() and _node_tip.visible
+
+
+func get_node_tip_title() -> String:
+	return _tip_title.text if _tip_title else ""
+
+
+func get_node_tip_cost_text() -> String:
+	return _tip_cost.text if _tip_cost else ""
+
+
+func get_node_tip_level_text() -> String:
+	return _tip_level.text if _tip_level else ""
+
+
+func get_node_tip_node_id() -> String:
+	return _tip_node_id
+
+
+func show_node_tip_for_test(node_id: String) -> bool:
+	for n in StarMapCatalog.nodes():
+		if str(n.get("id", "")) == node_id:
+			_show_node_tip(n)
+			return true
+	return false
+
+
+func hide_node_tip_for_test() -> void:
+	_hide_node_tip()
+
+
+func _show_node_tip(n: Dictionary) -> void:
+	if _node_tip == null or _is_editing:
+		_hide_node_tip()
+		return
+	var id := str(n.get("id", ""))
+	if id == "" or not _node_btns.has(id):
+		_hide_node_tip()
+		return
+	_tip_node_id = id
+	_tip_title.text = _node_title(n)
+	_tip_desc.text = _node_desc(n)
+	var lvl := SaveManager.get_node_level(id)
+	var max_lv := int(n.get("max", 1))
+	_tip_level.text = "Lv %d/%d" % [lvl, max_lv]
+	var is_maxed := lvl >= max_lv
+	if is_maxed:
+		_tip_cost.text = str(LanguageManager.t("starmap.maxed"))
+		_tip_cost.add_theme_color_override("font_color", Color(0.3, 0.9, 0.45))
+	else:
+		var cost := _next_cost(n, lvl)
+		var cur := str(n.get("currency", "blue"))
+		_tip_cost.text = "%s %d %s" % [LanguageManager.t("starmap.cost_label"), cost, _currency_glyph(cur)]
+		var afford := int(SaveManager.currency.get(cur, 0)) >= cost
+		_tip_cost.add_theme_color_override("font_color", Color(0.95, 0.8, 0.2) if afford else Color(0.95, 0.35, 0.35))
+	_node_tip.visible = true
+	_reposition_node_tip()
+
+
+func _currency_glyph(cur: String) -> String:
+	match cur:
+		"blue":
+			return "▲"
+		"yellow":
+			return "■"
+		"red":
+			return "✦"
+		_:
+			return "Data"
+
+
+func _hide_node_tip() -> void:
+	_tip_node_id = ""
+	if _node_tip:
+		_node_tip.visible = false
+
+
+func _reposition_node_tip() -> void:
+	if _node_tip == null or not _node_tip.visible or _tip_node_id == "":
+		return
+	if not _node_btns.has(_tip_node_id) or _world == null or map_area == null:
+		return
+	var btn: Button = _node_btns[_tip_node_id] as Button
+	if btn == null:
+		return
+	# World → map_area local → star_map local.
+	var world_pt := btn.position + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y + 8.0)
+	var map_pt := _world.position + world_pt * _zoom
+	var tip_sz := _node_tip.get_combined_minimum_size()
+	if tip_sz.x < 8.0:
+		tip_sz = Vector2(224, 90)
+	var local := map_area.position + map_pt - Vector2(tip_sz.x * 0.5, 0.0)
+	# Clamp inside map_area bounds (approx).
+	var area_rect := Rect2(map_area.position, map_area.size)
+	local.x = clampf(local.x, area_rect.position.x + 8.0, area_rect.end.x - tip_sz.x - 8.0)
+	local.y = clampf(local.y, area_rect.position.y + 8.0, area_rect.end.y - tip_sz.y - 8.0)
+	_node_tip.position = local
+	_node_tip.size = tip_sz
 
 
 func is_editing() -> bool:
@@ -788,12 +975,14 @@ func _set_editing(on: bool) -> void:
 	SfxManager.play_ui_click()
 	if _is_editing:
 		_hide_confirm()
+		_hide_node_tip()
 		_ensure_local_edges()
 		_ensure_local_raw()
 	else:
 		_selected_node_id = ""
 		_drag_node_id = ""
 		_did_node_drag = false
+		_hide_node_tip()
 	_apply_mode_chrome()
 	_refresh_inspector()
 	_refresh_moving_hud()
@@ -1215,6 +1404,8 @@ func _process(delta: float) -> void:
 	if _focus_glow != null and is_instance_valid(_focus_glow) and _selected_node_id != "":
 		var ga := 0.28 + 0.32 * (0.5 + 0.5 * sin(_pulse_t * 3.0))
 		_focus_glow.modulate = Color(1, 1, 1, ga)
+	if _node_tip != null and _node_tip.visible:
+		_reposition_node_tip()
 	_sync_process()
 
 
@@ -1525,6 +1716,12 @@ func _apply_focus_chrome(node_id: String) -> void:
 	_world.add_child(_focus_glow)
 	_world.move_child(_focus_glow, focused_btn.get_index())
 	_focus_glow.modulate = Color(1, 1, 1, 0.55)
+	if not _is_editing:
+		var n: Dictionary = StarMapCatalog.by_id(node_id)
+		if not n.is_empty():
+			_show_node_tip(n)
+	else:
+		_hide_node_tip()
 
 
 func _apply_node_modulate(btn: Button, id: String, focused: bool) -> void:
@@ -1690,6 +1887,14 @@ func _on_tutorial_dismissed(kind: StringName) -> void:
 
 func _on_hover_exit() -> void:
 	info.text = LanguageManager.t("starmap.hint")
+	# Keep tip while a play-mode node stays focused (Phaser selectedNodeId).
+	if _is_editing or _selected_node_id == "" or _selected_node_id != _tip_node_id:
+		if _selected_node_id != "" and not _is_editing and _node_btns.has(_selected_node_id):
+			for n in StarMapCatalog.nodes():
+				if str(n.get("id", "")) == _selected_node_id:
+					_show_node_tip(n)
+					return
+		_hide_node_tip()
 
 
 func _on_hover(n: Dictionary) -> void:
@@ -1706,6 +1911,7 @@ func _on_hover(n: Dictionary) -> void:
 		cost,
 		str(n.get("currency", "")),
 	]
+	_show_node_tip(n)
 
 
 func _next_cost(n: Dictionary, current_level: int) -> int:
