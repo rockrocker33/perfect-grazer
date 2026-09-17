@@ -4338,7 +4338,7 @@ func _run() -> void:
 		quit(1)
 		return
 	await process_frame
-	if int(editor.get_node("Panel/VBox/ClearRow/ClearSpin").value) != 7777:
+	if int(editor.call("get_clear_score_for_test")) != 7777:
 		printerr("[smoke] cancel reset should keep clear_score 7777")
 		quit(1)
 		return
@@ -4349,7 +4349,7 @@ func _run() -> void:
 		quit(1)
 		return
 	await process_frame
-	var clear_after_reset: int = int(editor.get_node("Panel/VBox/ClearRow/ClearSpin").value)
+	var clear_after_reset: int = int(editor.call("get_clear_score_for_test"))
 	if clear_after_reset == 7777:
 		printerr("[smoke] reset should restore default clear_score got=", clear_after_reset)
 		quit(1)

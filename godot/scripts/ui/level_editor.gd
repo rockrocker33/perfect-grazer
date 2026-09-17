@@ -1355,6 +1355,10 @@ func apply_clear_score_for_test(score: int) -> void:
 	_refresh_save_gate()
 
 
+func get_clear_score_for_test() -> int:
+	return int(_clear_spin.value)
+
+
 func save_for_test() -> void:
 	_on_save()
 
