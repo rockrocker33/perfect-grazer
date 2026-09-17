@@ -4079,6 +4079,14 @@ func _run() -> void:
 		printerr("[smoke] editor EXIT bad got=", editor.call("get_exit_text"))
 		quit(1)
 		return
+	if not bool(editor.call("has_header_ctas")):
+		printerr("[smoke] editor CTAs should live in header bar")
+		quit(1)
+		return
+	if not bool(editor.call("has_editor_scroll")):
+		printerr("[smoke] editor body scroll missing")
+		quit(1)
+		return
 	if str(editor.call("get_settings_header_text")) != "LEVEL SETTINGS":
 		printerr("[smoke] editor LEVEL SETTINGS bad got=", editor.call("get_settings_header_text"))
 		quit(1)
@@ -4114,8 +4122,8 @@ func _run() -> void:
 		printerr("[smoke] editor START(s) label bad got=", editor.call("get_start_label_text"))
 		quit(1)
 		return
-	if str(editor.get_node("Panel/VBox/ScheduleLabel").text) != "BULLET PATTERNS":
-		printerr("[smoke] BULLET PATTERNS header bad got=", editor.get_node("Panel/VBox/ScheduleLabel").text)
+	if str(editor.call("get_schedule_header_text")) != "BULLET PATTERNS":
+		printerr("[smoke] BULLET PATTERNS header bad got=", editor.call("get_schedule_header_text"))
 		quit(1)
 		return
 	if not bool(editor.call("has_pattern_panel")):

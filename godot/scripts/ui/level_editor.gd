@@ -48,6 +48,9 @@ var _btn_export: Button
 var _settings_header: Label
 var _settings_panel: PanelContainer
 var _clear_help: Label
+var _editor_scroll: ScrollContainer
+var _editor_body: VBoxContainer
+var _header_bar: PanelContainer
 var _last_export_path: String = ""
 ## Phaser PatternConfigPanel widgets (pid → {enable, start, start_wrap, start_lbl}).
 var _pattern_panel: VBoxContainer
@@ -88,6 +91,7 @@ func _ready() -> void:
 	_setup_pattern_panel()
 	_setup_stage_crud_chrome()
 	_setup_death_mode_chrome()
+	_wrap_editor_body_scroll()
 	_localize()
 	_btn_save.pressed.connect(_on_save)
 	_btn_reset.pressed.connect(_on_reset)
@@ -477,8 +481,9 @@ func _setup_editor_chrome() -> void:
 	vbox.move_child(header, 0)
 	var header_row := HBoxContainer.new()
 	header_row.name = "HeaderRow"
-	header_row.add_theme_constant_override("separation", 0)
+	header_row.add_theme_constant_override("separation", 12)
 	header.add_child(header_row)
+	_header_bar = header
 	_title_prefix = Label.new()
 	_title_prefix.name = "TitlePrefix"
 	_title_prefix.add_theme_font_size_override("font_size", 22)
@@ -489,6 +494,11 @@ func _setup_editor_chrome() -> void:
 	_title_track.add_theme_font_size_override("font_size", 22)
 	_title_track.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
 	header_row.add_child(_title_track)
+
+	var title_spacer := Control.new()
+	title_spacer.name = "TitleSpacer"
+	title_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(title_spacer)
 
 	# LEVEL SETTINGS panel (Phaser: bordered shell + CLEAR SCORE + helper).
 	# Stars thresholds stay in config but UI is hidden (Phaser comments them out).
@@ -533,9 +543,7 @@ func _setup_editor_chrome() -> void:
 	settings_v.add_child(clear_row)
 	vbox.move_child(_settings_panel, clear_idx)
 
-	var clear_lbl := $Panel/VBox/LevelSettings/SettingsVBox/ClearRow/ClearLabel as Label
-	if clear_lbl == null:
-		clear_lbl = clear_row.get_node_or_null("ClearLabel") as Label
+	var clear_lbl := clear_row.get_node_or_null("ClearLabel") as Label
 	if clear_lbl:
 		clear_lbl.add_theme_font_size_override("font_size", 13)
 		clear_lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.62))
@@ -556,10 +564,10 @@ func _setup_editor_chrome() -> void:
 		if child is Control and not (child is PanelContainer):
 			(child as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	# Export JSON between Save and Reset (Phaser order: Reset, Save, Export, Exit).
+	# Phaser header CTAs: RESET / SAVE / EXPORT / EXIT on the right of the header bar.
 	_btn_export = Button.new()
 	_btn_export.name = "ExportBtn"
-	_btn_export.custom_minimum_size = Vector2(140, 40)
+	_btn_export.custom_minimum_size = Vector2(120, 36)
 	var buttons := $Panel/VBox/Buttons as HBoxContainer
 	buttons.add_theme_constant_override("separation", 10)
 	buttons.add_child(_btn_export)
@@ -568,11 +576,42 @@ func _setup_editor_chrome() -> void:
 	buttons.move_child(_btn_save, 1)
 	buttons.move_child(_btn_export, 2)
 	buttons.move_child(_btn_back, 3)
+	vbox.remove_child(buttons)
+	header_row.add_child(buttons)
 
 	_style_cta(_btn_reset, Color(0.95, 0.28, 0.32), false)
 	_style_cta(_btn_save, _save_accent, true)
 	_style_cta(_btn_export, Color(0.35, 0.55, 1.0), true)
 	_style_cta(_btn_back, Color(0.55, 0.58, 0.62), true)
+
+
+func _wrap_editor_body_scroll() -> void:
+	## Phaser: fixed header + scrollable editor body (overflow-y-auto).
+	var vbox := $Panel/VBox as VBoxContainer
+	_editor_scroll = ScrollContainer.new()
+	_editor_scroll.name = "EditorScroll"
+	_editor_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_editor_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_editor_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(_editor_scroll)
+	# Keep scroll under header.
+	if _header_bar:
+		vbox.move_child(_editor_scroll, _header_bar.get_index() + 1)
+
+	_editor_body = VBoxContainer.new()
+	_editor_body.name = "EditorBody"
+	_editor_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_editor_body.add_theme_constant_override("separation", 12)
+	_editor_scroll.add_child(_editor_body)
+
+	var to_move: Array = []
+	for c in vbox.get_children():
+		if c == _header_bar or c == _editor_scroll:
+			continue
+		to_move.append(c)
+	for c in to_move:
+		vbox.remove_child(c)
+		_editor_body.add_child(c)
 
 
 func _style_cta(btn: Button, accent: Color, bordered: bool) -> void:
@@ -626,17 +665,23 @@ func _localize() -> void:
 		_settings_header.text = str(LanguageManager.t("editor.settings"))
 	if _tracks_header:
 		_tracks_header.text = str(LanguageManager.t("editor.tracks"))
-	$Panel/VBox/TrackRow/TrackLabel.text = str(LanguageManager.t("editor.track"))
+	var track_lbl := _find_in_editor("TrackRow/TrackLabel") as Label
+	if track_lbl:
+		track_lbl.text = str(LanguageManager.t("editor.track"))
 	var clear_lbl := _clear_spin.get_parent().get_node_or_null("ClearLabel") as Label
 	if clear_lbl:
 		clear_lbl.text = str(LanguageManager.t("editor.clear_score"))
 	if _clear_help:
 		_clear_help.text = str(LanguageManager.t("editor.clear_help"))
-	var stars_lbl := $Panel/VBox/StarsRow/StarsLabel as Label
+	var stars_lbl := _find_in_editor("StarsRow/StarsLabel") as Label
 	if stars_lbl:
 		stars_lbl.text = str(LanguageManager.t("editor.stars"))
-	$Panel/VBox/ScheduleLabel.text = str(LanguageManager.t("editor.schedule"))
-	$Panel/VBox/StagesLabel.text = str(LanguageManager.t("editor.stages"))
+	var sched_lbl := _find_in_editor("ScheduleLabel") as Label
+	if sched_lbl:
+		sched_lbl.text = str(LanguageManager.t("editor.schedule"))
+	var stages_lbl := _find_in_editor("StagesLabel") as Label
+	if stages_lbl:
+		stages_lbl.text = str(LanguageManager.t("editor.stages"))
 	if _stage_hdr_time:
 		_stage_hdr_time.text = str(LanguageManager.t("editor.stage_time"))
 	if _stage_hdr_cap:
@@ -665,6 +710,16 @@ func _localize() -> void:
 	_btn_back.text = str(LanguageManager.t("editor.exit"))
 	_rebuild_tracks_sidebar()
 	_refresh_save_gate()
+
+
+func _find_in_editor(path: String) -> Node:
+	## Resolve nodes that may live under EditorBody after scroll wrap.
+	var n := get_node_or_null("Panel/VBox/%s" % path)
+	if n:
+		return n
+	if _editor_body:
+		return _editor_body.get_node_or_null(path)
+	return null
 
 
 func _refresh_header_title() -> void:
@@ -709,7 +764,7 @@ func has_level_settings_panel() -> bool:
 
 
 func is_stars_row_hidden() -> bool:
-	var stars := $Panel/VBox/StarsRow as Control
+	var stars := _find_in_editor("StarsRow") as Control
 	return stars == null or not stars.visible
 
 
@@ -797,8 +852,24 @@ func is_pattern_cell_enabled(pattern_id: String) -> bool:
 
 
 func is_schedule_list_hidden() -> bool:
-	var list := $Panel/VBox/ScheduleList as Control
+	var list := _find_in_editor("ScheduleList") as Control
 	return list == null or not list.visible
+
+
+func get_schedule_header_text() -> String:
+	var lbl := _find_in_editor("ScheduleLabel") as Label
+	return lbl.text if lbl else ""
+
+
+func has_header_ctas() -> bool:
+	## Phaser: CTAs live in the header bar, not a bottom Buttons row.
+	if _header_bar == null or _btn_save == null:
+		return false
+	return _header_bar.is_ancestor_of(_btn_save)
+
+
+func has_editor_scroll() -> bool:
+	return _editor_scroll != null and is_instance_valid(_editor_scroll) and _editor_body != null
 
 
 func _reload_tracks() -> void:
@@ -1414,12 +1485,12 @@ func has_inline_stages() -> bool:
 
 
 func is_stages_list_hidden() -> bool:
-	var list := $Panel/VBox/StagesList as Control
+	var list := _find_in_editor("StagesList") as Control
 	return list == null or not list.visible
 
 
 func is_stage_edit_hidden() -> bool:
-	var edit := $Panel/VBox/StageEdit as Control
+	var edit := _find_in_editor("StageEdit") as Control
 	return edit == null or not edit.visible
 
 
@@ -1454,7 +1525,7 @@ func get_sidebar_track_title_at(idx: int) -> String:
 
 
 func is_track_row_hidden() -> bool:
-	var row := $Panel/VBox/TrackRow as Control
+	var row := _find_in_editor("TrackRow") as Control
 	return row == null or not row.visible
 
 
