@@ -117,10 +117,11 @@ func _setup_pattern_panel() -> void:
 	var sched_lbl := $Panel/VBox/ScheduleLabel as Control
 	_pattern_scroll = ScrollContainer.new()
 	_pattern_scroll.name = "PatternScroll"
-	_pattern_scroll.custom_minimum_size = Vector2(0, 260)
+	_pattern_scroll.custom_minimum_size = Vector2(0, 0)
 	_pattern_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_pattern_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pattern_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_pattern_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pattern_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(_pattern_scroll)
 	vbox.move_child(_pattern_scroll, sched_lbl.get_index() + 1)
 
