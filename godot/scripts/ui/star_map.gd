@@ -59,6 +59,12 @@ var _map_frame: Panel
 var _last_export_path := ""
 ## Mutable edge list for design-mode link/unlink (Phaser localEdges).
 var _local_edges: Array = []
+## Phaser localNodes.x/y (raw design coords); mutated by drag.
+var _local_raw: Dictionary = {} # id -> Vector2
+var _drag_node_id := ""
+var _did_node_drag := false
+var _moving_hud: Label
+var _design_cursor: Control
 var _inspector: PanelContainer
 var _inspector_node_lbl: Label
 var _inspector_max_lbl: Label
@@ -85,6 +91,7 @@ func _ready() -> void:
 	_build_data_panel()
 	_build_editing_chrome()
 	_ensure_local_edges()
+	_ensure_local_raw()
 	_refresh_currency()
 	await _build_nodes()
 	_maybe_show_tutorials()
@@ -319,6 +326,45 @@ func link_nodes_for_test(from_id: String, to_id: String) -> void:
 	_toggle_or_select_edit_link(to_id)
 
 
+func get_drag_node_id() -> String:
+	return _drag_node_id
+
+
+func get_local_raw(node_id: String) -> Vector2:
+	_ensure_local_raw()
+	return _local_raw.get(node_id, Vector2.ZERO)
+
+
+func drag_node_to_for_test(node_id: String, raw_xy: Vector2) -> void:
+	## Place node at snapped Phaser raw coords (design drag).
+	_ensure_local_raw()
+	_is_editing = true
+	_apply_mode_chrome()
+	_set_node_raw_pos(node_id, StarMapCatalog.snap_raw(raw_xy))
+	_refresh_edge_draw()
+	_refresh_moving_hud()
+
+
+func begin_drag_for_test(node_id: String) -> void:
+	_drag_node_id = node_id
+	_did_node_drag = false
+	_refresh_moving_hud()
+
+
+func end_drag_for_test() -> void:
+	_drag_node_id = ""
+	_did_node_drag = false
+	_refresh_moving_hud()
+
+
+func get_moving_hud_text() -> String:
+	return _moving_hud.text if _moving_hud else ""
+
+
+func is_moving_hud_visible() -> bool:
+	return _moving_hud != null and _moving_hud.visible
+
+
 func set_editing_for_test(on: bool) -> void:
 	_set_editing(on)
 
@@ -332,6 +378,28 @@ func _ensure_local_edges() -> void:
 		return
 	for e in StarMapCatalog.edges():
 		_local_edges.append({"from": str(e.get("from", "")), "to": str(e.get("to", ""))})
+
+
+func _ensure_local_raw() -> void:
+	if not _local_raw.is_empty():
+		return
+	for n in StarMapCatalog.nodes():
+		var id := str(n.get("id", ""))
+		_local_raw[id] = Vector2(float(n.get("raw_x", 0)), float(n.get("raw_y", 0)))
+
+
+func _layout_pos_from_raw(raw: Vector2) -> Vector2:
+	var norm := StarMapCatalog.raw_to_norm(raw)
+	return Vector2(norm.x * WORLD_SIZE.x - NODE_SIZE.x * 0.5, norm.y * WORLD_SIZE.y - NODE_SIZE.y * 0.5)
+
+
+func _set_node_raw_pos(node_id: String, raw: Vector2) -> void:
+	_local_raw[node_id] = raw
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn:
+		btn.position = _layout_pos_from_raw(raw)
+		if _selected_node_id == node_id and _focus_glow != null and is_instance_valid(_focus_glow):
+			_focus_glow.position = btn.position - Vector2(10, 10)
 
 
 func _build_editing_chrome() -> void:
@@ -524,6 +592,41 @@ func _build_editing_chrome() -> void:
 	insp_v.add_child(_inspector_hint_lbl)
 	add_child(_inspector)
 
+	_design_cursor = Control.new()
+	_design_cursor.name = "DesignCursor"
+	_design_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_design_cursor.visible = false
+	_design_cursor.z_index = 50
+	_design_cursor.custom_minimum_size = Vector2(64, 64)
+	_design_cursor.size = Vector2(64, 64)
+	# Crosshair drawn as child ColorRects.
+	var h := ColorRect.new()
+	h.color = Color(0.3, 0.9, 0.4, 0.95)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.position = Vector2(0, 31)
+	h.size = Vector2(64, 2)
+	_design_cursor.add_child(h)
+	var v := ColorRect.new()
+	v.color = Color(0.3, 0.9, 0.4, 0.95)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.position = Vector2(31, 0)
+	v.size = Vector2(2, 64)
+	_design_cursor.add_child(v)
+	add_child(_design_cursor)
+
+	_moving_hud = Label.new()
+	_moving_hud.name = "MovingHud"
+	_moving_hud.visible = false
+	_moving_hud.z_index = 60
+	_moving_hud.add_theme_font_size_override("font_size", 11)
+	_moving_hud.add_theme_color_override("font_color", Color(0.55, 0.95, 0.65))
+	_moving_hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_moving_hud.offset_left = 56.0
+	_moving_hud.offset_top = 160.0
+	_moving_hud.offset_right = 280.0
+	_moving_hud.offset_bottom = 220.0
+	add_child(_moving_hud)
+
 	_apply_mode_chrome()
 
 
@@ -537,10 +640,14 @@ func _set_editing(on: bool) -> void:
 	if _is_editing:
 		_hide_confirm()
 		_ensure_local_edges()
+		_ensure_local_raw()
 	else:
 		_selected_node_id = ""
+		_drag_node_id = ""
+		_did_node_drag = false
 	_apply_mode_chrome()
 	_refresh_inspector()
+	_refresh_moving_hud()
 	# Rebuild so grid / edge style / unlocked buttons refresh.
 	_preserve_camera = true
 	await _build_nodes()
@@ -588,7 +695,23 @@ func _apply_mode_chrome() -> void:
 		else:
 			frame.border_color = Color(0.05, 0.35, 0.42, 0.85)
 		_map_frame.add_theme_stylebox_override("panel", frame)
+	if _design_cursor:
+		_design_cursor.visible = _is_editing
 	_refresh_inspector()
+	_refresh_moving_hud()
+
+
+func _refresh_moving_hud() -> void:
+	if _moving_hud == null:
+		return
+	var show := _is_editing and _drag_node_id != ""
+	_moving_hud.visible = show
+	if not show:
+		return
+	var raw: Vector2 = _local_raw.get(_drag_node_id, Vector2.ZERO)
+	_moving_hud.text = "MOVING: %s\nPOS: %d, %d\n[RELEASE] DROP" % [
+		_drag_node_id, int(raw.x), int(raw.y)
+	]
 
 
 func _refresh_inspector() -> void:
@@ -607,6 +730,7 @@ func _export_config_json() -> void:
 	## Phaser handleSaveConfig / SAVE JSON — nodes + localEdges → user://.
 	SfxManager.play_ui_click()
 	_ensure_local_edges()
+	_ensure_local_raw()
 	var src := StarMapCatalog.CONFIG_PATH
 	if not FileAccess.file_exists(src):
 		info.text = "EXPORT FAILED"
@@ -616,6 +740,16 @@ func _export_config_json() -> void:
 		info.text = "EXPORT FAILED"
 		return
 	var data: Dictionary = (parsed as Dictionary).duplicate(true)
+	var nodes_out: Array = data.get("nodes", [])
+	for i in nodes_out.size():
+		var nd: Dictionary = nodes_out[i]
+		var nid := str(nd.get("id", ""))
+		if _local_raw.has(nid):
+			var raw: Vector2 = _local_raw[nid]
+			nd["x"] = raw.x
+			nd["y"] = raw.y
+			nodes_out[i] = nd
+	data["nodes"] = nodes_out
 	var edge_out: Array = []
 	for e in _local_edges:
 		edge_out.append({"from": str(e.get("from", "")), "to": str(e.get("to", ""))})
@@ -734,8 +868,25 @@ func _on_map_gui_input(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	## Middle-mouse pan works even when hovering node buttons.
+	## Design-mode node drag follows pointer (Phaser handleMouseMove).
 	if _confirm_open or map_area == null:
 		return
+	if _is_editing and event is InputEventMouseMotion:
+		_update_design_cursor()
+		if _drag_node_id != "":
+			_drag_follow_mouse()
+			get_viewport().set_input_as_handled()
+			return
+	if _is_editing and event is InputEventMouseButton:
+		var mb_up := event as InputEventMouseButton
+		if mb_up.button_index == MOUSE_BUTTON_LEFT and not mb_up.pressed and _drag_node_id != "":
+			# Release outside button still drops (pressed signal may not fire).
+			if _did_node_drag:
+				_drag_node_id = ""
+				_did_node_drag = false
+				_refresh_moving_hud()
+				get_viewport().set_input_as_handled()
+				return
 	if not map_area.get_global_rect().has_point(get_global_mouse_position()):
 		return
 	if event is InputEventMouseButton:
@@ -957,16 +1108,25 @@ func _build_nodes() -> void:
 	_world.add_child(_edges)
 
 	var centers: Dictionary = {} # id -> Vector2
+	_ensure_local_raw()
 	for n in StarMapCatalog.nodes():
 		var btn := _make_node_button(n)
 		var id := str(n.get("id", ""))
-		btn.position = Vector2(
-			float(n.get("x", 0.5)) * WORLD_SIZE.x - NODE_SIZE.x * 0.5,
-			float(n.get("y", 0.5)) * WORLD_SIZE.y - NODE_SIZE.y * 0.5
-		)
+		var raw: Vector2 = _local_raw.get(id, Vector2(float(n.get("raw_x", 0)), float(n.get("raw_y", 0))))
+		_local_raw[id] = raw
+		btn.position = _layout_pos_from_raw(raw)
 		_world.add_child(btn)
 		_node_btns[id] = btn
 		centers[id] = btn.position + NODE_SIZE * 0.5
+		if _is_editing:
+			var id_tag := Label.new()
+			id_tag.text = id
+			id_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			id_tag.add_theme_font_size_override("font_size", 10)
+			id_tag.add_theme_color_override("font_color", Color(0.98, 0.85, 0.35))
+			id_tag.position = Vector2(0, -18)
+			id_tag.size = Vector2(NODE_SIZE.x, 16)
+			btn.add_child(id_tag)
 
 	var pairs: Array = []
 	_ensure_local_edges()
@@ -1195,9 +1355,45 @@ func _make_node_button(n: Dictionary) -> Button:
 
 	var captured: Dictionary = n
 	btn.pressed.connect(_on_node.bind(captured))
+	btn.button_down.connect(_on_node_button_down.bind(id))
 	btn.mouse_entered.connect(_on_hover.bind(captured))
 	btn.mouse_exited.connect(_on_hover_exit)
 	return btn
+
+
+func _on_node_button_down(node_id: String) -> void:
+	if not _is_editing or _confirm_open:
+		return
+	_drag_node_id = node_id
+	_did_node_drag = false
+	_refresh_moving_hud()
+
+
+func _drag_follow_mouse() -> void:
+	if _drag_node_id == "" or _world == null or map_area == null:
+		return
+	var local := map_area.get_local_mouse_position()
+	# Convert map-local mouse → world coords accounting for pan/zoom.
+	var world_pt := (local - _world.position) / maxf(_zoom, 0.001)
+	var norm := Vector2(world_pt.x / WORLD_SIZE.x, world_pt.y / WORLD_SIZE.y)
+	var raw := StarMapCatalog.snap_raw(StarMapCatalog.norm_to_raw(norm))
+	var prev: Vector2 = _local_raw.get(_drag_node_id, raw)
+	if prev.distance_to(raw) > 0.5:
+		_did_node_drag = true
+	_set_node_raw_pos(_drag_node_id, raw)
+	_refresh_edge_draw()
+	_refresh_moving_hud()
+
+
+func _update_design_cursor() -> void:
+	if _design_cursor == null or not _is_editing or map_area == null:
+		return
+	var gp := get_global_mouse_position()
+	if not map_area.get_global_rect().has_point(gp):
+		_design_cursor.visible = false
+		return
+	_design_cursor.visible = true
+	_design_cursor.global_position = gp - _design_cursor.size * 0.5
 
 
 func _maybe_show_tutorials() -> void:
@@ -1266,6 +1462,13 @@ func _on_node(n: Dictionary) -> void:
 		return
 	var id := str(n.get("id", ""))
 	if _is_editing:
+		# Phaser: mouse-up after drag should not link; plain click toggles link.
+		var dragged := _did_node_drag
+		_drag_node_id = ""
+		_did_node_drag = false
+		_refresh_moving_hud()
+		if dragged:
+			return
 		_toggle_or_select_edit_link(id)
 		return
 	_set_selected_node(id)

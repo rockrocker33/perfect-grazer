@@ -2551,6 +2551,68 @@ func _run() -> void:
 		await process_frame
 	print("[smoke] star-map edit link/inspector OK edges=", edge0, " inspector=", smap2.call("get_inspector_node_text"))
 
+	# Phaser design node drag (50px snap) + MOVING HUD + export positions.
+	smap2.call("set_editing_for_test", true)
+	for _dg0 in 10:
+		await process_frame
+	var grazer_raw0: Vector2 = smap2.call("get_local_raw", "Grazer")
+	var grazer_target := Vector2(grazer_raw0.x + 100.0, grazer_raw0.y + 50.0)
+	smap2.call("begin_drag_for_test", "Grazer")
+	await process_frame
+	if str(smap2.call("get_drag_node_id")) != "Grazer":
+		printerr("[smoke] drag id expect Grazer got=", smap2.call("get_drag_node_id"))
+		quit(1)
+		return
+	if not bool(smap2.call("is_moving_hud_visible")):
+		printerr("[smoke] MOVING HUD should show while dragging")
+		quit(1)
+		return
+	if str(smap2.call("get_moving_hud_text")).find("MOVING: Grazer") < 0:
+		printerr("[smoke] MOVING HUD text bad got=", smap2.call("get_moving_hud_text"))
+		quit(1)
+		return
+	smap2.call("drag_node_to_for_test", "Grazer", grazer_target)
+	await process_frame
+	var grazer_raw1: Vector2 = smap2.call("get_local_raw", "Grazer")
+	var expect_snap := Vector2(roundf(grazer_target.x / 50.0) * 50.0, roundf(grazer_target.y / 50.0) * 50.0)
+	if grazer_raw1.distance_to(expect_snap) > 0.5:
+		printerr("[smoke] drag snap expect=", expect_snap, " got=", grazer_raw1)
+		quit(1)
+		return
+	if grazer_raw1.distance_to(grazer_raw0) < 1.0:
+		printerr("[smoke] Grazer should have moved from ", grazer_raw0)
+		quit(1)
+		return
+	smap2.call("_export_config_json")
+	await process_frame
+	var drag_export := str(smap2.call("get_last_export_path"))
+	var drag_raw := FileAccess.get_file_as_string(drag_export)
+	var drag_data: Variant = JSON.parse_string(drag_raw)
+	if typeof(drag_data) != TYPE_DICTIONARY:
+		printerr("[smoke] drag export JSON invalid")
+		quit(1)
+		return
+	var found_pos := false
+	for dn in (drag_data as Dictionary).get("nodes", []):
+		if str(dn.get("id", "")) != "Grazer":
+			continue
+		var dx := float(dn.get("x", 0))
+		var dy := float(dn.get("y", 0))
+		if absf(dx - grazer_raw1.x) < 0.5 and absf(dy - grazer_raw1.y) < 0.5:
+			found_pos = true
+		break
+	if not found_pos:
+		printerr("[smoke] export should include dragged Grazer pos ", grazer_raw1)
+		quit(1)
+		return
+	# Restore Grazer for later tests.
+	smap2.call("drag_node_to_for_test", "Grazer", grazer_raw0)
+	smap2.call("end_drag_for_test")
+	smap2.call("set_editing_for_test", false)
+	for _dg1 in 10:
+		await process_frame
+	print("[smoke] star-map edit drag OK from=", grazer_raw0, " to=", grazer_raw1)
+
 	# Plasma duration upgrades + Energy Recovery after Overload Buster.
 	# Note: -s scripts cannot reference StatsHelper (depends on SaveManager autoload).
 	sm.call("unlock_node", "plasma_duration", 0)

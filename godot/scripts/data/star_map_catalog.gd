@@ -9,6 +9,10 @@ static var _loaded := false
 static var _nodes: Array[Dictionary] = []
 static var _edges: Array[Dictionary] = []
 static var _by_id: Dictionary = {}
+static var _xmin := 0.0
+static var _ymin := 0.0
+static var _xspan := 1.0
+static var _yspan := 1.0
 
 
 static func _ensure_loaded() -> void:
@@ -46,8 +50,10 @@ static func _ensure_loaded() -> void:
 	xmax += pad_x
 	ymin -= pad_y
 	ymax += pad_y
-	var xspan := maxf(1.0, xmax - xmin)
-	var yspan := maxf(1.0, ymax - ymin)
+	_xmin = xmin
+	_ymin = ymin
+	_xspan = maxf(1.0, xmax - xmin)
+	_yspan = maxf(1.0, ymax - ymin)
 	var req_map: Dictionary = {}
 	for n in src_nodes:
 		req_map[str(n.get("id", ""))] = []
@@ -59,8 +65,10 @@ static func _ensure_loaded() -> void:
 		_edges.append({"from": from_id, "to": to_id})
 	for n in src_nodes:
 		var id := str(n.get("id", ""))
-		var xn := (float(n.get("x", 0)) - xmin) / xspan
-		var yn := (float(n.get("y", 0)) - ymin) / yspan
+		var rx := float(n.get("x", 0))
+		var ry := float(n.get("y", 0))
+		var xn := (rx - _xmin) / _xspan
+		var yn := (ry - _ymin) / _yspan
 		var entry := {
 			"id": id,
 			"label": str(n.get("label", id)),
@@ -69,12 +77,28 @@ static func _ensure_loaded() -> void:
 			"currency": str(n.get("currencyType", "blue")),
 			"x": xn,
 			"y": yn,
+			"raw_x": rx,
+			"raw_y": ry,
 			"max": int(n.get("maxLevel", 1)),
 			"type": str(n.get("type", "")),
 			"req": req_map.get(id, []),
 		}
 		_nodes.append(entry)
 		_by_id[id] = entry
+
+
+static func raw_to_norm(raw: Vector2) -> Vector2:
+	_ensure_loaded()
+	return Vector2((raw.x - _xmin) / _xspan, (raw.y - _ymin) / _yspan)
+
+
+static func norm_to_raw(norm: Vector2) -> Vector2:
+	_ensure_loaded()
+	return Vector2(_xmin + norm.x * _xspan, _ymin + norm.y * _yspan)
+
+
+static func snap_raw(raw: Vector2, step: float = 50.0) -> Vector2:
+	return Vector2(roundf(raw.x / step) * step, roundf(raw.y / step) * step)
 
 
 static func branch_of(id: String) -> String:
