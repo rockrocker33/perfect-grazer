@@ -182,12 +182,24 @@ func _ready() -> void:
 	_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_record)
 
+	## Scroll body so NEXT/UPGRADE CTAs stay pinned (single-column vs Phaser 2-col).
+	var body_scroll := ScrollContainer.new()
+	body_scroll.name = "SettlementBodyScroll"
+	body_scroll.custom_minimum_size = Vector2(0, 200)
+	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(body_scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	body_scroll.add_child(body)
+
 	_splits = Label.new()
 	_splits.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_splits.add_theme_font_size_override("font_size", 12)
 	_splits.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	_splits.autowrap_mode = TextServer.AUTOWRAP_OFF
-	v.add_child(_splits)
+	body.add_child(_splits)
 
 	# Phaser SCORE CONVERSION panel: blue-950/20 + blue-500/20 border + glyph rows.
 	_conv_panel = PanelContainer.new()
@@ -202,7 +214,7 @@ func _ready() -> void:
 	conv_shell.content_margin_top = 12
 	conv_shell.content_margin_bottom = 12
 	_conv_panel.add_theme_stylebox_override("panel", conv_shell)
-	v.add_child(_conv_panel)
+	body.add_child(_conv_panel)
 	var conv_v := VBoxContainer.new()
 	conv_v.add_theme_constant_override("separation", 8)
 	_conv_panel.add_child(conv_v)
@@ -231,7 +243,7 @@ func _ready() -> void:
 	_gains.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gains.add_theme_font_size_override("font_size", 14)
 	_gains.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
-	v.add_child(_gains)
+	body.add_child(_gains)
 
 	_next_btn = Button.new()
 	_next_btn.name = "NextTrackBtn"
@@ -288,6 +300,9 @@ func _ready() -> void:
 		menu_pressed.emit()
 	)
 	v.add_child(_menu)
+	## Compact secondary actions so primary CTAs stay fully on-screen.
+	_retry.custom_minimum_size = Vector2(256, 36)
+	_menu.custom_minimum_size = Vector2(256, 32)
 	for b in [_next_btn, _upgrade, _retry, _menu]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_style_settlement_ctas(false)
