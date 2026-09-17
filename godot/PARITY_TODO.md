@@ -126,6 +126,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map confirm yellow shell + currency glyphs (▲/■/⬢)
 - [x] Star-map confirm CANCEL/CONFIRM focus + A/D select
 - [x] Star-map unlocked/maxed cyan node chrome (play mode)
+- [x] Star-map richer getNodeIcon glyphs (id/type map)
 
 ## Todo — high impact
 
@@ -170,6 +171,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Star-map confirm yellow shell + currency glyphs (Phaser confirmNode / Triangle·Square·Pentagon)
 - [x] Star-map confirm CANCEL/CONFIRM focus chrome + A/D·J (Phaser modalSelection)
 - [x] Star-map unlocked/maxed cyan node chrome (Phaser cyan-400 borders + pulse)
+- [x] Star-map richer getNodeIcon glyphs (Phaser id/type → ❄/✦/^^^/▣/…)
 
 ## Todo — low / tools
 

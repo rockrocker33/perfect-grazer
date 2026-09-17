@@ -130,29 +130,72 @@ static func branch_color(branch: String) -> Color:
 			return Color(0.25, 0.95, 1.0)
 
 
-static func icon_glyph(id: String) -> String:
-	## Geometric markers (no emoji) for branch/system identity.
-	if id == "data_extractor" or id.begins_with("data_") or id.begins_with("extraction"):
+static func icon_glyph(id: String, typ: String = "") -> String:
+	## Phaser getNodeIcon id/type map → compact geometric glyphs (no emoji).
+	## Order mirrors StarMap.tsx: specific IDs first, then type substrings.
+	_ensure_loaded()
+	var t := typ.to_lower()
+	if t == "" and _by_id.has(id):
+		t = str((_by_id[id] as Dictionary).get("type", "")).to_lower()
+
+	# Specific IDs (Phaser getNodeIcon).
+	if id.find("gear") >= 0:
+		return "▣" # Gauge
+	if id.find("freeze") >= 0 or id == "unlock_ice_fire":
+		return "❄" # Snowflake
+	if id == "time_thunder":
+		return "^" # Zap
+	if id in ["thunderstorm_unlock", "thunder_chance_1", "thunder_count_1"]:
+		return "^^^" # stacked Zaps
+	if id.find("overload") >= 0:
+		return "⚠" # AlertTriangle
+	if id == "Grazer":
+		return "✦" # Sparkles
+	if id == "burst_unlock":
+		return "◎" # Bomb
+	if id == "flash_unlock" or id == "flash_meteor" or id == "unlock_beat_flash":
+		return "»" # ChevronsRight
+	if id == "heat_unlock":
+		return "△" # Flame
+
+	# Type substring fallbacks.
+	if t.find("heat") >= 0:
+		return "△"
+	if t.find("graze") >= 0 or id.begins_with("graze"):
+		return "✦"
+	if t.find("plasma") >= 0 or id.begins_with("plasma") or id.begins_with("burst"):
+		return "◎"
+	if t.find("flash") >= 0 or id.begins_with("flash") or id.begins_with("meteor"):
+		return "»"
+	if t.find("speed") >= 0:
+		return "▣"
+	if t.find("size") >= 0:
+		return "⬡" # Hexagon
+	if t.find("efficiency") >= 0:
+		return "≡" # Activity
+	if t.find("score") >= 0:
+		return "≡"
+	if t == "start" or id == "data_extractor" or id.begins_with("data_") or id.begins_with("extraction"):
 		return "⬡"
-	if id == "Grazer" or id.begins_with("graze"):
-		return "◇"
+	if t == "passive_mechanic":
+		return "▤" # Cpu
+
+	# Legacy prefix fallbacks.
 	if id.begins_with("heat"):
 		return "△"
-	if id.begins_with("plasma") or id.begins_with("burst"):
-		return "◎"
-	if id.begins_with("flash") or id.begins_with("meteor") or id == "unlock_beat_flash":
-		return "»"
-	if id.begins_with("freeze") or id.begins_with("ice_") or id == "unlock_ice_fire":
-		return "+"
+	if id.begins_with("freeze") or id.begins_with("ice_"):
+		return "❄"
 	if id.begins_with("overload") or id.begins_with("energy"):
-		return "!"
-	if id.begins_with("unlock_gear"):
-		return "▣"
+		return "⚠"
 	if id.begins_with("thunder") or id.begins_with("time_"):
 		return "^"
 	if id.begins_with("score_") or id.begins_with("size_"):
 		return "*"
 	return "●"
+
+
+static func icon_glyph_for_node(n: Dictionary) -> String:
+	return icon_glyph(str(n.get("id", "")), str(n.get("type", "")))
 
 
 static func edges() -> Array[Dictionary]:

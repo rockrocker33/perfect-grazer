@@ -2530,6 +2530,45 @@ func _run() -> void:
 	print("[smoke] star-map yellow focus chrome OK id=Grazer border=", focus_border)
 	print("[smoke] star-map unlocked cyan chrome OK maxed=", maxed_border)
 
+	# Phaser getNodeIcon richer glyphs (id/type map).
+	if str(smap2.call("catalog_icon_glyph", "Grazer")) != "✦":
+		printerr("[smoke] Grazer glyph expect ✦ got=", smap2.call("catalog_icon_glyph", "Grazer"))
+		quit(1)
+		return
+	if str(smap2.call("catalog_icon_glyph", "freeze_duration_1")) != "❄":
+		printerr("[smoke] freeze glyph expect ❄ got=", smap2.call("catalog_icon_glyph", "freeze_duration_1"))
+		quit(1)
+		return
+	if str(smap2.call("catalog_icon_glyph", "unlock_gear")) != "▣":
+		printerr("[smoke] gear glyph expect ▣")
+		quit(1)
+		return
+	if str(smap2.call("catalog_icon_glyph", "thunderstorm_unlock")) != "^^^":
+		printerr("[smoke] thunderstorm glyph expect ^^^ got=", smap2.call("catalog_icon_glyph", "thunderstorm_unlock"))
+		quit(1)
+		return
+	if str(smap2.call("catalog_icon_glyph", "burst_unlock")) != "◎":
+		printerr("[smoke] burst_unlock glyph expect ◎")
+		quit(1)
+		return
+	if str(smap2.call("catalog_icon_glyph", "flash_unlock")) != "»":
+		printerr("[smoke] flash_unlock glyph expect »")
+		quit(1)
+		return
+	if str(smap2.call("catalog_icon_glyph", "heat_unlock")) != "△":
+		printerr("[smoke] heat_unlock glyph expect △")
+		quit(1)
+		return
+	if str(smap2.call("catalog_icon_glyph", "data_extractor")) != "⬡":
+		printerr("[smoke] start glyph expect ⬡")
+		quit(1)
+		return
+	if str(smap2.call("get_node_icon_glyph", "Grazer")) != "✦":
+		printerr("[smoke] Grazer button glyph expect ✦ got=", smap2.call("get_node_icon_glyph", "Grazer"))
+		quit(1)
+		return
+	print("[smoke] star-map icon glyphs OK grazer=✦ freeze=❄ thunder=^^^")
+
 	# Phaser play-mode node hover tip: title / MAXED|Cost / Lv.
 	if not bool(smap2.call("has_node_tip")):
 		printerr("[smoke] star-map node tip missing")

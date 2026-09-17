@@ -2450,7 +2450,24 @@ func _node_icon_glyph(n: Dictionary) -> String:
 	var id := str(n.get("id", ""))
 	if not _is_editing and not SaveManager.is_node_unlocked(id):
 		return "⊠"
-	return StarMapCatalog.icon_glyph(id)
+	return StarMapCatalog.icon_glyph_for_node(n)
+
+
+func get_node_icon_glyph(node_id: String) -> String:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return ""
+	# Button text is "GLYPH  Title\nLv …"
+	var t := btn.text
+	var sp := t.find("  ")
+	if sp > 0:
+		return t.substr(0, sp)
+	var nl := t.find("\n")
+	return t.substr(0, nl) if nl > 0 else t
+
+
+func catalog_icon_glyph(node_id: String) -> String:
+	return StarMapCatalog.icon_glyph(node_id)
 
 
 func uses_lock_glyph(node_id: String) -> bool:
