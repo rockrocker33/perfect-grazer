@@ -686,6 +686,17 @@ func _run() -> void:
 		printerr("[smoke] HOMING should be locked at t=10")
 		quit(1)
 		return
+	# Phaser: schedule start < 0 disables the pattern entirely.
+	var sched_dis: Dictionary = dir.get("schedule")
+	sched_dis["HOMING"] = -1.0
+	dir.set("schedule", sched_dis)
+	if bool(dir.call("_enabled", "HOMING", 999.0)):
+		printerr("[smoke] HOMING=-1 should stay disabled at t=999")
+		quit(1)
+		return
+	sched_dis["HOMING"] = 30.0
+	dir.set("schedule", sched_dis)
+	print("[smoke] pattern -1 disable OK")
 
 	# Tutorial overlay: intro show/dismiss persistence.
 	sm.call("mark_tutorial_seen", "introSeen") # ensure clean then unset
@@ -4015,12 +4026,45 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] level editor chrome OK header=", hdr, " export=", editor_export_path)
+	# Phaser PatternConfigPanel: START(s) label + checkbox disable (-1).
+	if str(editor.call("get_start_label_text")) != "START(s)":
+		printerr("[smoke] editor START(s) label bad got=", editor.call("get_start_label_text"))
+		quit(1)
+		return
+	if not bool(editor.call("select_pattern_for_test", "HOMING")):
+		printerr("[smoke] editor could not select HOMING")
+		quit(1)
+		return
+	editor.call("set_pattern_enabled_for_test", "HOMING", false)
+	await process_frame
+	if float(editor.call("get_pattern_start", "HOMING")) >= 0.0:
+		printerr("[smoke] disable HOMING expect -1 got=", editor.call("get_pattern_start", "HOMING"))
+		quit(1)
+		return
+	var off_txt := str(editor.call("find_schedule_item_text", "HOMING"))
+	if off_txt.find("OFF") < 0:
+		printerr("[smoke] schedule list expect HOMING → OFF got=", off_txt)
+		quit(1)
+		return
+	editor.call("set_pattern_enabled_for_test", "HOMING", true)
+	editor.call("set_pattern_start_for_test", "HOMING", 12.5)
+	await process_frame
+	if absf(float(editor.call("get_pattern_start", "HOMING")) - 12.5) > 0.01:
+		printerr("[smoke] re-enable HOMING start expect 12.5 got=", editor.call("get_pattern_start", "HOMING"))
+		quit(1)
+		return
+	print("[smoke] editor pattern enable/-1 OK label=", editor.call("get_start_label_text"), " homing=", editor.call("get_pattern_start", "HOMING"))
 	editor.call("apply_clear_score_for_test", 7777)
 	editor.call("save_for_test")
 	await process_frame
 	var ed_merged: Dictionary = sm.call("get_merged_level_config", tid)
 	if int(ed_merged.get("clear_score", 0)) != 7777:
 		printerr("[smoke] editor save clear_score failed ", ed_merged.get("clear_score"), " track=", tid)
+		quit(1)
+		return
+	var ed_sched: Dictionary = ed_merged.get("pattern_schedule", {})
+	if absf(float(ed_sched.get("HOMING", -99)) - 12.5) > 0.01:
+		printerr("[smoke] saved HOMING start expect 12.5 got=", ed_sched.get("HOMING"))
 		quit(1)
 		return
 	sm.call("clear_level_config", tid)

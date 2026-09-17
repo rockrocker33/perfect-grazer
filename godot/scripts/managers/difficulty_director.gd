@@ -49,7 +49,13 @@ func apply_config(cfg: Dictionary) -> void:
 
 
 func _enabled(pid: String, sec: float) -> bool:
-	return sec >= float(schedule.get(pid, 9999.0))
+	## Phaser isEnabled: start must be defined and >= 0 (-1 disables the pattern).
+	if not schedule.has(pid):
+		return false
+	var start := float(schedule[pid])
+	if start < 0.0:
+		return false
+	return sec >= start
 
 
 func get_rate_cap(survival_sec: float) -> int:
