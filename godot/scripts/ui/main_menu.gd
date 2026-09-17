@@ -232,7 +232,7 @@ func _style_all_menu_rows(selected: Button) -> void:
 	for b in [start_btn, editor_btn, settings_btn, forge_btn, quit_btn]:
 		if b == null or not b.visible:
 			continue
-		var on := b == selected or (b == editor_btn and _design_focused)
+		var on: bool = (b == selected) or (b == editor_btn and _design_focused)
 		_style_menu_row(b, _menu_row_accent(b), on)
 
 
