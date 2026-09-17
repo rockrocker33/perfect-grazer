@@ -3926,6 +3926,44 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music START MISSION pill OK bg=", play_bg, " r=", play_r, " text=", play_got)
+	# Phaser corner BACK (red) / IMPORT (green) + cyan DEFAULT_TRACK type badge.
+	var back_txt := str(mchrome.call("get_back_text"))
+	if back_txt.find("ESC") < 0 or back_txt.to_upper().find("BACK") < 0:
+		printerr("[smoke] back chip expect [ ESC / BACK ] got=", back_txt)
+		quit(1)
+		return
+	var back_b: Color = mchrome.call("get_back_border_color")
+	if back_b.r < 0.7 or back_b.g > 0.4:
+		printerr("[smoke] back chip expect red border got=", back_b)
+		quit(1)
+		return
+	var imp_txt := str(mchrome.call("get_import_text"))
+	if imp_txt.find("IMPORT") < 0 and imp_txt.find("⇪") < 0:
+		printerr("[smoke] import chip text bad got=", imp_txt)
+		quit(1)
+		return
+	var imp_b: Color = mchrome.call("get_import_border_color")
+	if imp_b.g < 0.5 or imp_b.r > 0.35:
+		printerr("[smoke] import chip expect green border got=", imp_b)
+		quit(1)
+		return
+	if not bool(mchrome.call("is_type_badge_visible")):
+		printerr("[smoke] type badge should be visible")
+		quit(1)
+		return
+	if str(mchrome.call("get_type_badge_text")) != "DEFAULT_TRACK":
+		printerr("[smoke] builtin type badge expect DEFAULT_TRACK got=", mchrome.call("get_type_badge_text"))
+		quit(1)
+		return
+	var type_b: Color = mchrome.call("get_type_badge_border_color")
+	if type_b.b < 0.5:
+		printerr("[smoke] type badge expect cyan border got=", type_b)
+		quit(1)
+		return
+	print(
+		"[smoke] music corner/type chrome OK back=", back_b,
+		" import=", imp_b, " type=", mchrome.call("get_type_badge_text")
+	)
 	if str(mchrome.call("get_header_title_text")) != "SELECT TRACK":
 		printerr("[smoke] music header expect SELECT TRACK got=", mchrome.call("get_header_title_text"))
 		quit(1)

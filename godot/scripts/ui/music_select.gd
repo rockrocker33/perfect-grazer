@@ -24,6 +24,9 @@ var _vinyl: VinylDisc
 var _status_pulse := 0.0
 var _title_rich: RichTextLabel
 var _track_title_rich: RichTextLabel
+var _type_badge: PanelContainer
+var _type_badge_lbl: Label
+var _meta_row: HBoxContainer
 
 const _ACCENTS: Array[Color] = [
 	Color(0.15, 0.75, 0.95),
@@ -43,8 +46,8 @@ func _ready() -> void:
 	_apply_header_title(LanguageManager.t("music.select"))
 	if system_lbl:
 		system_lbl.text = LanguageManager.t("music.system")
-	back_btn.text = LanguageManager.t("menu.back")
-	import_btn.text = LanguageManager.t("music.import")
+	back_btn.text = "[ ESC / %s ]" % LanguageManager.t("menu.back")
+	import_btn.text = "⇪  %s" % LanguageManager.t("music.import")
 	play_btn.text = "▶  %s" % LanguageManager.t("music.play")
 	delete_btn.text = "✕"
 	prev_btn.text = "<"
@@ -56,12 +59,171 @@ func _ready() -> void:
 	file_dialog.title = LanguageManager.t("music.import")
 	for b in [back_btn, import_btn, prev_btn, next_btn, play_btn, delete_btn]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_setup_corner_chrome()
+	_setup_type_badge()
 	_style_play_cta()
 	_style_delete_cta()
 	_vinyl = VinylDisc.new()
 	_vinyl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vinyl_host.add_child(_vinyl)
 	_reload()
+
+
+func _setup_corner_chrome() -> void:
+	## Phaser: absolute top-left BACK (red) + top-right IMPORT (green).
+	var top := get_node_or_null("Top") as Control
+	if top:
+		if back_btn.get_parent() == top:
+			top.remove_child(back_btn)
+			add_child(back_btn)
+		if import_btn.get_parent() == top:
+			top.remove_child(import_btn)
+			add_child(import_btn)
+		top.visible = false
+	_style_back_chip()
+	_style_import_chip()
+	_place_corner_btns()
+	if not resized.is_connected(_place_corner_btns):
+		resized.connect(_place_corner_btns)
+
+
+func _place_corner_btns() -> void:
+	if back_btn:
+		back_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		back_btn.position = Vector2(32, 32)
+		back_btn.z_index = 50
+	if import_btn:
+		import_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		var iw := maxf(import_btn.get_combined_minimum_size().x, 140.0)
+		import_btn.position = Vector2(size.x - iw - 32.0, 32.0)
+		import_btn.z_index = 50
+
+
+func _style_back_chip() -> void:
+	## Phaser: border-red-500/50 text-red-500 font-mono [ ESC / BACK ].
+	if back_btn == null:
+		return
+	back_btn.focus_mode = Control.FOCUS_NONE
+	back_btn.custom_minimum_size = Vector2(0, 36)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0.35)
+	st.border_color = Color(0.94, 0.27, 0.27, 0.55) # red-500/50
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 10
+	st.content_margin_right = 10
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	back_btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.border_color = Color(0.94, 0.27, 0.27, 0.95)
+	hover.bg_color = Color(0.94, 0.27, 0.27, 0.12)
+	back_btn.add_theme_stylebox_override("hover", hover)
+	back_btn.add_theme_stylebox_override("pressed", hover)
+	back_btn.add_theme_font_size_override("font_size", 13)
+	back_btn.add_theme_color_override("font_color", Color(0.94, 0.27, 0.27))
+	back_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.45, 0.45))
+
+
+func _style_import_chip() -> void:
+	## Phaser: border-green-500/50 text-green-500 + Upload.
+	if import_btn == null:
+		return
+	import_btn.focus_mode = Control.FOCUS_NONE
+	import_btn.custom_minimum_size = Vector2(0, 36)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0.35)
+	st.border_color = Color(0.13, 0.77, 0.37, 0.55) # green-500/50
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	import_btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.border_color = Color(0.13, 0.77, 0.37, 0.95)
+	hover.bg_color = Color(0.13, 0.77, 0.37, 0.12)
+	import_btn.add_theme_stylebox_override("hover", hover)
+	import_btn.add_theme_stylebox_override("pressed", hover)
+	import_btn.add_theme_font_size_override("font_size", 13)
+	import_btn.add_theme_color_override("font_color", Color(0.13, 0.77, 0.37))
+	import_btn.add_theme_color_override("font_hover_color", Color(0.35, 0.9, 0.5))
+
+
+func _setup_type_badge() -> void:
+	## Phaser cyan type chip next to track meta.
+	if card_meta == null:
+		return
+	var vbox := card_meta.get_parent() as VBoxContainer
+	if vbox == null:
+		return
+	_meta_row = HBoxContainer.new()
+	_meta_row.name = "MetaRow"
+	_meta_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_meta_row.add_theme_constant_override("separation", 12)
+	var meta_idx := card_meta.get_index()
+	vbox.add_child(_meta_row)
+	vbox.move_child(_meta_row, meta_idx)
+	vbox.remove_child(card_meta)
+	_type_badge = PanelContainer.new()
+	_type_badge.name = "TypeBadge"
+	var bst := StyleBoxFlat.new()
+	bst.bg_color = Color(0.06, 0.28, 0.35, 0.25) # cyan-900/20
+	bst.border_color = Color(0.02, 0.71, 0.83, 0.55) # cyan-500/50
+	bst.set_border_width_all(1)
+	bst.set_corner_radius_all(4)
+	bst.content_margin_left = 8
+	bst.content_margin_right = 8
+	bst.content_margin_top = 3
+	bst.content_margin_bottom = 3
+	_type_badge.add_theme_stylebox_override("panel", bst)
+	_type_badge_lbl = Label.new()
+	_type_badge_lbl.name = "TypeBadgeLabel"
+	_type_badge_lbl.add_theme_font_size_override("font_size", 11)
+	_type_badge_lbl.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93))
+	_type_badge.add_child(_type_badge_lbl)
+	_meta_row.add_child(_type_badge)
+	_meta_row.add_child(card_meta)
+	card_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	card_meta.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93))
+
+
+func get_back_border_color() -> Color:
+	if back_btn == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = back_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_import_border_color() -> Color:
+	if import_btn == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = import_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_back_text() -> String:
+	return back_btn.text if back_btn else ""
+
+
+func get_import_text() -> String:
+	return import_btn.text if import_btn else ""
+
+
+func get_type_badge_text() -> String:
+	return _type_badge_lbl.text if _type_badge_lbl else ""
+
+
+func get_type_badge_border_color() -> Color:
+	if _type_badge == null:
+		return Color(0, 0, 0, 0)
+	var st: StyleBoxFlat = _type_badge.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func is_type_badge_visible() -> bool:
+	return _type_badge != null and _type_badge.visible
 
 
 func _style_play_cta() -> void:
@@ -324,6 +486,8 @@ func _refresh_card() -> void:
 	if _tracks.is_empty():
 		_apply_track_title("—")
 		card_meta.text = ""
+		if _type_badge:
+			_type_badge.visible = false
 		card_status.text = ""
 		card_score.text = ""
 		play_btn.disabled = true
@@ -342,8 +506,13 @@ func _refresh_card() -> void:
 	var id := str(t.get("id", ""))
 	_apply_track_title(str(t.get("title", id)))
 	var kind := str(t.get("type", "builtin"))
-	var kind_label := LanguageManager.t("music.imported") if kind == "import" else LanguageManager.t("music.builtin")
-	card_meta.text = "%s  ·  BPM %d  ·  %d / %d" % [kind_label, int(t.get("bpm", 120)), _index + 1, _tracks.size()]
+	## Phaser track.type chip: DEFAULT_TRACK / LOCAL_IMPORT.
+	var type_chip := "LOCAL_IMPORT" if kind == "import" else "DEFAULT_TRACK"
+	if _type_badge_lbl:
+		_type_badge_lbl.text = type_chip
+	if _type_badge:
+		_type_badge.visible = true
+	card_meta.text = "BPM %d  ·  %d / %d" % [int(t.get("bpm", 120)), _index + 1, _tracks.size()]
 	var sc: Dictionary = SaveManager.get_track_score(id)
 	var hs := int(sc.get("high_score", 0))
 	var surv := float(sc.get("max_survival", 0.0))
