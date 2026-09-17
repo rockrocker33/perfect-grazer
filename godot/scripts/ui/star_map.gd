@@ -1254,6 +1254,8 @@ func _build_nodes() -> void:
 	if _preserve_camera and _world != null:
 		keep_pos = _world.position
 	for c in map_area.get_children():
+		if c == _zoom_chrome:
+			continue
 		c.queue_free()
 	_node_btns.clear()
 	_pulse_btn = null
@@ -1268,6 +1270,11 @@ func _build_nodes() -> void:
 	_world.size = WORLD_SIZE
 	_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_area.add_child(_world)
+	if _zoom_chrome != null and is_instance_valid(_zoom_chrome):
+		map_area.move_child(_zoom_chrome, -1)
+	else:
+		_zoom_chrome = null
+		_build_zoom_chrome()
 
 	if _is_editing:
 		var grid := _EditGrid.new()
