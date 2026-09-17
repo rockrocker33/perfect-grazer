@@ -46,6 +46,8 @@ var _title_prefix: Label
 var _title_track: Label
 var _btn_export: Button
 var _settings_header: Label
+var _settings_panel: PanelContainer
+var _clear_help: Label
 var _last_export_path: String = ""
 ## Phaser PatternConfigPanel widgets (pid → {enable, start, start_wrap, start_lbl}).
 var _pattern_panel: VBoxContainer
@@ -488,14 +490,64 @@ func _setup_editor_chrome() -> void:
 	_title_track.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
 	header_row.add_child(_title_track)
 
-	# LEVEL SETTINGS section label above clear score.
+	# LEVEL SETTINGS panel (Phaser: bordered shell + CLEAR SCORE + helper).
+	# Stars thresholds stay in config but UI is hidden (Phaser comments them out).
+	var stars_row := $Panel/VBox/StarsRow as Control
+	if stars_row:
+		stars_row.visible = false
+
+	_settings_panel = PanelContainer.new()
+	_settings_panel.name = "LevelSettings"
+	var settings_shell := StyleBoxFlat.new()
+	settings_shell.bg_color = Color(0.08, 0.09, 0.12, 0.7)
+	settings_shell.border_color = Color(0.12, 0.14, 0.18)
+	settings_shell.set_border_width_all(1)
+	settings_shell.content_margin_left = 14
+	settings_shell.content_margin_right = 14
+	settings_shell.content_margin_top = 12
+	settings_shell.content_margin_bottom = 12
+	_settings_panel.add_theme_stylebox_override("panel", settings_shell)
+	vbox.add_child(_settings_panel)
+
+	var settings_v := VBoxContainer.new()
+	settings_v.name = "SettingsVBox"
+	settings_v.add_theme_constant_override("separation", 10)
+	_settings_panel.add_child(settings_v)
+
 	_settings_header = Label.new()
 	_settings_header.name = "SettingsHeader"
-	_settings_header.add_theme_font_size_override("font_size", 14)
+	_settings_header.add_theme_font_size_override("font_size", 16)
 	_settings_header.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
-	vbox.add_child(_settings_header)
+	settings_v.add_child(_settings_header)
+
+	var header_rule := ColorRect.new()
+	header_rule.name = "SettingsRule"
+	header_rule.custom_minimum_size = Vector2(0, 1)
+	header_rule.color = Color(0.12, 0.14, 0.18)
+	header_rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings_v.add_child(header_rule)
+
 	var clear_row := $Panel/VBox/ClearRow as Control
-	vbox.move_child(_settings_header, clear_row.get_index())
+	var clear_idx := clear_row.get_index()
+	vbox.remove_child(clear_row)
+	settings_v.add_child(clear_row)
+	vbox.move_child(_settings_panel, clear_idx)
+
+	var clear_lbl := $Panel/VBox/LevelSettings/SettingsVBox/ClearRow/ClearLabel as Label
+	if clear_lbl == null:
+		clear_lbl = clear_row.get_node_or_null("ClearLabel") as Label
+	if clear_lbl:
+		clear_lbl.add_theme_font_size_override("font_size", 13)
+		clear_lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.62))
+	_clear_spin.custom_minimum_size = Vector2(180, 36)
+	_clear_spin.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+
+	_clear_help = Label.new()
+	_clear_help.name = "ClearHelp"
+	_clear_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_clear_help.add_theme_font_size_override("font_size", 11)
+	_clear_help.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	clear_row.add_child(_clear_help)
 
 	# Body margins via spacer wrappers — nudge existing rows.
 	for child in vbox.get_children():
@@ -575,8 +627,14 @@ func _localize() -> void:
 	if _tracks_header:
 		_tracks_header.text = str(LanguageManager.t("editor.tracks"))
 	$Panel/VBox/TrackRow/TrackLabel.text = str(LanguageManager.t("editor.track"))
-	$Panel/VBox/ClearRow/ClearLabel.text = str(LanguageManager.t("editor.clear_score"))
-	$Panel/VBox/StarsRow/StarsLabel.text = str(LanguageManager.t("editor.stars"))
+	var clear_lbl := _clear_spin.get_parent().get_node_or_null("ClearLabel") as Label
+	if clear_lbl:
+		clear_lbl.text = str(LanguageManager.t("editor.clear_score"))
+	if _clear_help:
+		_clear_help.text = str(LanguageManager.t("editor.clear_help"))
+	var stars_lbl := $Panel/VBox/StarsRow/StarsLabel as Label
+	if stars_lbl:
+		stars_lbl.text = str(LanguageManager.t("editor.stars"))
 	$Panel/VBox/ScheduleLabel.text = str(LanguageManager.t("editor.schedule"))
 	$Panel/VBox/StagesLabel.text = str(LanguageManager.t("editor.stages"))
 	if _stage_hdr_time:
@@ -640,6 +698,19 @@ func get_exit_text() -> String:
 
 func get_settings_header_text() -> String:
 	return _settings_header.text if _settings_header else ""
+
+
+func get_clear_help_text() -> String:
+	return _clear_help.text if _clear_help else ""
+
+
+func has_level_settings_panel() -> bool:
+	return _settings_panel != null and is_instance_valid(_settings_panel) and _settings_panel.visible
+
+
+func is_stars_row_hidden() -> bool:
+	var stars := $Panel/VBox/StarsRow as Control
+	return stars == null or not stars.visible
 
 
 func get_last_export_path() -> String:

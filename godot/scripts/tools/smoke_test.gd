@@ -4083,6 +4083,18 @@ func _run() -> void:
 		printerr("[smoke] editor LEVEL SETTINGS bad got=", editor.call("get_settings_header_text"))
 		quit(1)
 		return
+	if not bool(editor.call("has_level_settings_panel")):
+		printerr("[smoke] LEVEL SETTINGS panel missing")
+		quit(1)
+		return
+	if str(editor.call("get_clear_help_text")) != "Score required to unlock Next Track":
+		printerr("[smoke] CLEAR SCORE helper bad got=", editor.call("get_clear_help_text"))
+		quit(1)
+		return
+	if not bool(editor.call("is_stars_row_hidden")):
+		printerr("[smoke] StarsRow should be hidden (Phaser omits star thresholds UI)")
+		quit(1)
+		return
 	if not bool(editor.call("has_export_button")):
 		printerr("[smoke] editor export button missing")
 		quit(1)

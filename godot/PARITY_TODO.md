@@ -113,6 +113,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor BULLET PATTERNS paired Basic|Advanced grid (Phaser PatternConfigPanel)
 - [x] Star-map zoom chrome ([R]/[E] hints + −/+ buttons)
 - [x] Level editor DIFFICULTY CURVE inline TIME/MAX/DELETE rows (Phaser DifficultyCurveEditor)
+- [x] Level editor LEVEL SETTINGS panel + CLEAR SCORE helper (hide Stars UI)
 
 ## Todo — high impact
 
@@ -144,6 +145,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor BULLET PATTERNS paired rows (Phaser PatternConfigPanel)
 - [x] Star-map zoom chrome ([R]/[E] + −/+)
 - [x] Level editor DIFFICULTY CURVE inline rows (TIME / MAX BULLETS / ACTION + ADD STAGE)
+- [x] Level editor LEVEL SETTINGS (CLEAR SCORE helper + hide Stars thresholds UI)
 
 ## Todo — low / tools
 
