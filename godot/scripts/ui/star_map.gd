@@ -556,7 +556,11 @@ func _reposition_node_tip() -> void:
 	if btn == null:
 		return
 	# World → map_area local → star_map local.
-	var world_pt := btn.position + Vector2(NODE_SIZE.x * 0.5, NODE_SIZE.y + 8.0)
+	var below := NODE_SIZE.y + 8.0
+	var dots := btn.get_node_or_null("LevelDots") as Control
+	if dots != null and dots.visible:
+		below = maxf(below, dots.position.y + dots.size.y + 6.0)
+	var world_pt := btn.position + Vector2(NODE_SIZE.x * 0.5, below)
 	var map_pt := _world.position + world_pt * _zoom
 	var tip_sz := _node_tip.get_combined_minimum_size()
 	if tip_sz.x < 8.0:
@@ -1946,6 +1950,116 @@ func count_type_modifiers() -> int:
 	return n
 
 
+func _attach_level_dots(btn: Button, n: Dictionary) -> void:
+	## Phaser StarMap: yellow/gray progress dots under nodes with maxLevel > 1 (play mode only).
+	if btn == null:
+		return
+	var existing := btn.get_node_or_null("LevelDots") as VBoxContainer
+	if existing:
+		existing.queue_free()
+	var max_lv := int(n.get("max", 1))
+	if _is_editing or max_lv <= 1:
+		return
+	btn.clip_contents = false
+	var id := str(n.get("id", ""))
+	var lvl := SaveManager.get_node_level(id)
+	var wrap := VBoxContainer.new()
+	wrap.name = "LevelDots"
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.z_index = 5
+	wrap.add_theme_constant_override("separation", 4)
+	var row1_n := mini(max_lv, 5)
+	var row1 := _make_level_dot_row(row1_n, 0, lvl)
+	wrap.add_child(row1)
+	if max_lv > 5:
+		var row2 := _make_level_dot_row(max_lv - 5, 5, lvl)
+		wrap.add_child(row2)
+	# Center under node (Phaser -bottom-6 / -bottom-7).
+	var rows := 2 if max_lv > 5 else 1
+	var wrap_h := float(rows) * 8.0 + float(rows - 1) * 4.0
+	var wrap_w := float(row1_n) * 8.0 + float(maxi(row1_n - 1, 0)) * 4.0
+	if max_lv > 5:
+		var r2n := max_lv - 5
+		wrap_w = maxf(wrap_w, float(r2n) * 8.0 + float(maxi(r2n - 1, 0)) * 4.0)
+	wrap.custom_minimum_size = Vector2(wrap_w, wrap_h)
+	wrap.size = Vector2(wrap_w, wrap_h)
+	wrap.position = Vector2((NODE_SIZE.x - wrap_w) * 0.5, NODE_SIZE.y + 4.0)
+	wrap.set_meta("max_lv", max_lv)
+	wrap.set_meta("filled", lvl)
+	btn.add_child(wrap)
+
+
+func _make_level_dot_row(count: int, index_offset: int, filled: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	for i in count:
+		var idx := index_offset + i
+		var dot := Panel.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.custom_minimum_size = Vector2(8, 8)
+		dot.size = Vector2(8, 8)
+		var st := StyleBoxFlat.new()
+		st.set_corner_radius_all(4)
+		st.set_border_width_all(2)
+		st.border_color = Color(0, 0, 0, 1)
+		if idx < filled:
+			st.bg_color = Color(0.98, 0.8, 0.15) # yellow-400
+		else:
+			st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
+		dot.add_theme_stylebox_override("panel", st)
+		dot.set_meta("filled", idx < filled)
+		row.add_child(dot)
+	return row
+
+
+func has_level_dots(node_id: String) -> bool:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return false
+	var dots := btn.get_node_or_null("LevelDots") as Control
+	return dots != null and dots.visible
+
+
+func get_level_dots_filled(node_id: String) -> int:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return 0
+	var dots := btn.get_node_or_null("LevelDots") as Control
+	if dots == null:
+		return 0
+	return int(dots.get_meta("filled", 0))
+
+
+func get_level_dots_max(node_id: String) -> int:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return 0
+	var dots := btn.get_node_or_null("LevelDots") as Control
+	if dots == null:
+		return 0
+	return int(dots.get_meta("max_lv", 0))
+
+
+func get_level_dot_row_count(node_id: String) -> int:
+	var btn: Button = _node_btns.get(node_id) as Button
+	if btn == null:
+		return 0
+	var dots := btn.get_node_or_null("LevelDots") as VBoxContainer
+	if dots == null:
+		return 0
+	return dots.get_child_count()
+
+
+func count_level_dot_nodes() -> int:
+	var n := 0
+	for id in _node_btns.keys():
+		if has_level_dots(str(id)):
+			n += 1
+	return n
+
+
 func _attach_unlock_ring(btn: Button, n: Dictionary) -> void:
 	if btn == null or not _is_unlock_node(n):
 		return
@@ -2041,6 +2155,7 @@ func _make_node_button(n: Dictionary) -> Button:
 	btn.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
 	_attach_unlock_ring(btn, n)
 	_attach_type_modifier(btn, n)
+	_attach_level_dots(btn, n)
 	_restyle_node_button(btn, id, _selected_node_id == id)
 	_apply_node_modulate(btn, id, _selected_node_id == id)
 	# Phaser design mode: all nodes remain interactive for linking/drag.

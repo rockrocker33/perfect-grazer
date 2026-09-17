@@ -2573,6 +2573,62 @@ func _run() -> void:
 		return
 	print("[smoke] star-map lock glyphs OK n=", lock_n)
 
+	# Phaser StarMap level progress dots (maxLevel > 1, play mode).
+	var dot_n: int = int(smap2.call("count_level_dot_nodes"))
+	if dot_n < 40:
+		printerr("[smoke] expect many level-dot nodes got=", dot_n)
+		quit(1)
+		return
+	if bool(smap2.call("has_level_dots", "Grazer")):
+		printerr("[smoke] Grazer max=1 should NOT have level dots")
+		quit(1)
+		return
+	if bool(smap2.call("has_level_dots", "data_extractor")):
+		printerr("[smoke] data_extractor max=1 should NOT have level dots")
+		quit(1)
+		return
+	if not bool(smap2.call("has_level_dots", "plasma_score_1")):
+		printerr("[smoke] plasma_score_1 max=3 should have level dots")
+		quit(1)
+		return
+	if int(smap2.call("get_level_dots_max", "plasma_score_1")) != 3:
+		printerr("[smoke] plasma_score_1 dots max expect 3 got=", smap2.call("get_level_dots_max", "plasma_score_1"))
+		quit(1)
+		return
+	if int(smap2.call("get_level_dot_row_count", "plasma_score_1")) != 1:
+		printerr("[smoke] plasma_score_1 expect 1 dot row")
+		quit(1)
+		return
+	# heat_multiplier_5 is the only maxLevel=10 node → two rows.
+	if not bool(smap2.call("has_level_dots", "heat_multiplier_5")):
+		printerr("[smoke] heat_multiplier_5 should have level dots")
+		quit(1)
+		return
+	if int(smap2.call("get_level_dots_max", "heat_multiplier_5")) != 10:
+		printerr("[smoke] heat_multiplier_5 dots max expect 10")
+		quit(1)
+		return
+	if int(smap2.call("get_level_dot_row_count", "heat_multiplier_5")) != 2:
+		printerr("[smoke] heat_multiplier_5 expect 2 dot rows got=", smap2.call("get_level_dot_row_count", "heat_multiplier_5"))
+		quit(1)
+		return
+	# Editing mode hides dots.
+	smap2.call("set_editing_for_test", true)
+	for _dot_ed in 8:
+		await process_frame
+	if int(smap2.call("count_level_dot_nodes")) != 0:
+		printerr("[smoke] editing mode should hide level dots")
+		quit(1)
+		return
+	smap2.call("set_editing_for_test", false)
+	for _dot_pl in 8:
+		await process_frame
+	if int(smap2.call("count_level_dot_nodes")) < 40:
+		printerr("[smoke] play mode should restore level dots")
+		quit(1)
+		return
+	print("[smoke] star-map level dots OK n=", smap2.call("count_level_dot_nodes"))
+
 	# Phaser StarMap EDITING MODE chrome (toggle + yellow shell + SAVE).
 	if str(smap2.call("get_mode_toggle_text")) != "PLAY MODE":
 		printerr("[smoke] default mode toggle expect PLAY MODE got=", smap2.call("get_mode_toggle_text"))
