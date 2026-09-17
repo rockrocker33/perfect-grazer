@@ -3891,6 +3891,9 @@ func _run() -> void:
 	var unlocked_hu: Dictionary = sm_heat.get("starmap_unlocked")
 	unlocked_hu["heat_unlock"] = 0
 	unlocked_hu["heat_capacity"] = 0
+	unlocked_hu["heat_capacity_1"] = 0
+	unlocked_hu["heat_capacity_2"] = 0
+	unlocked_hu["heat_capacity_3"] = 0
 	unlocked_hu["overload_unlock"] = 0
 	sm_heat.set("starmap_unlocked", unlocked_hu)
 	# Probe HeatManager via game scene (-s cannot reference StatsHelper class).
@@ -3963,6 +3966,7 @@ func _run() -> void:
 	print("[smoke] heat HUD online after unlock OK")
 	unlocked_hu = sm_heat.get("starmap_unlocked")
 	unlocked_hu["heat_capacity"] = 8
+	unlocked_hu["heat_capacity_1"] = 8
 	unlocked_hu["overload_unlock"] = 1
 	sm_heat.set("starmap_unlocked", unlocked_hu)
 	heat_probe.call("reset")
