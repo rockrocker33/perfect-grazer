@@ -2683,6 +2683,18 @@ func _run() -> void:
 		printerr("[smoke] MOVING HUD text bad got=", smap2.call("get_moving_hud_text"))
 		quit(1)
 		return
+	if not bool(smap2.call("has_design_ring")):
+		printerr("[smoke] design cursor ring missing")
+		quit(1)
+		return
+	if not bool(smap2.call("is_moving_hud_on_cursor")):
+		printerr("[smoke] MOVING HUD should be attached to design cursor")
+		quit(1)
+		return
+	if str(smap2.call("get_moving_drop_hint")) != "[ENTER] DROP":
+		printerr("[smoke] drop hint expect [ENTER] DROP got=", smap2.call("get_moving_drop_hint"))
+		quit(1)
+		return
 	smap2.call("drag_node_to_for_test", "Grazer", grazer_target)
 	await process_frame
 	var grazer_raw1: Vector2 = smap2.call("get_local_raw", "Grazer")

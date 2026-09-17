@@ -67,7 +67,10 @@ var _prereq_badges: Array = [] # Button
 var _drag_node_id := ""
 var _did_node_drag := false
 var _moving_hud: Label
+var _moving_hud_panel: PanelContainer
 var _design_cursor: Control
+var _design_ring: Panel
+var _design_ring_spin := 0.0
 var _inspector: PanelContainer
 var _inspector_node_lbl: Label
 var _inspector_max_lbl: Label
@@ -935,33 +938,61 @@ func _build_editing_chrome() -> void:
 	_design_cursor.z_index = 50
 	_design_cursor.custom_minimum_size = Vector2(64, 64)
 	_design_cursor.size = Vector2(64, 64)
+	# Phaser: dashed green ring + crosshair (animate-spin-slow).
+	_design_ring = Panel.new()
+	_design_ring.name = "DesignRing"
+	_design_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_design_ring.position = Vector2(-8, -8)
+	_design_ring.size = Vector2(80, 80)
+	var ring_st := StyleBoxFlat.new()
+	ring_st.bg_color = Color(0, 0, 0, 0)
+	ring_st.border_color = Color(0.29, 0.87, 0.5, 0.55)
+	ring_st.set_border_width_all(2)
+	ring_st.set_corner_radius_all(40)
+	ring_st.shadow_color = Color(0.29, 0.87, 0.5, 0.25)
+	ring_st.shadow_size = 6
+	_design_ring.add_theme_stylebox_override("panel", ring_st)
+	_design_cursor.add_child(_design_ring)
 	# Crosshair drawn as child ColorRects.
 	var h := ColorRect.new()
+	h.name = "CrossH"
 	h.color = Color(0.3, 0.9, 0.4, 0.95)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.position = Vector2(0, 31)
 	h.size = Vector2(64, 2)
 	_design_cursor.add_child(h)
 	var v := ColorRect.new()
+	v.name = "CrossV"
 	v.color = Color(0.3, 0.9, 0.4, 0.95)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.position = Vector2(31, 0)
 	v.size = Vector2(2, 64)
 	_design_cursor.add_child(v)
-	add_child(_design_cursor)
 
+	# Phaser drag tip HUD sits offset from the cursor (not fixed screen corner).
+	_moving_hud_panel = PanelContainer.new()
+	_moving_hud_panel.name = "MovingHudPanel"
+	_moving_hud_panel.visible = false
+	_moving_hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_moving_hud_panel.position = Vector2(40, 40)
+	var hud_shell := StyleBoxFlat.new()
+	hud_shell.bg_color = Color(0, 0, 0, 0.9)
+	hud_shell.border_color = Color(0.13, 0.77, 0.37)
+	hud_shell.set_border_width_all(1)
+	hud_shell.set_corner_radius_all(4)
+	hud_shell.content_margin_left = 8
+	hud_shell.content_margin_right = 8
+	hud_shell.content_margin_top = 4
+	hud_shell.content_margin_bottom = 4
+	_moving_hud_panel.add_theme_stylebox_override("panel", hud_shell)
+	_design_cursor.add_child(_moving_hud_panel)
 	_moving_hud = Label.new()
 	_moving_hud.name = "MovingHud"
-	_moving_hud.visible = false
-	_moving_hud.z_index = 60
-	_moving_hud.add_theme_font_size_override("font_size", 11)
+	_moving_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_moving_hud.add_theme_font_size_override("font_size", 10)
 	_moving_hud.add_theme_color_override("font_color", Color(0.55, 0.95, 0.65))
-	_moving_hud.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_moving_hud.offset_left = 56.0
-	_moving_hud.offset_top = 160.0
-	_moving_hud.offset_right = 280.0
-	_moving_hud.offset_bottom = 220.0
-	add_child(_moving_hud)
+	_moving_hud_panel.add_child(_moving_hud)
+	add_child(_design_cursor)
 
 	_apply_mode_chrome()
 
@@ -1043,11 +1074,14 @@ func _refresh_moving_hud() -> void:
 	if _moving_hud == null:
 		return
 	var show := _is_editing and _drag_node_id != ""
+	if _moving_hud_panel:
+		_moving_hud_panel.visible = show
 	_moving_hud.visible = show
 	if not show:
 		return
 	var raw: Vector2 = _local_raw.get(_drag_node_id, Vector2.ZERO)
-	_moving_hud.text = "MOVING: %s\nPOS: %d, %d\n[RELEASE] DROP" % [
+	# Phaser cursor tip: MOVING / POS / [ENTER] DROP
+	_moving_hud.text = "MOVING: %s\nPOS: %d, %d\n[ENTER] DROP" % [
 		_drag_node_id, int(raw.x), int(raw.y)
 	]
 
@@ -1406,6 +1440,11 @@ func _process(delta: float) -> void:
 		_focus_glow.modulate = Color(1, 1, 1, ga)
 	if _node_tip != null and _node_tip.visible:
 		_reposition_node_tip()
+	# Phaser design cursor: slow spin on dashed ring.
+	if _is_editing and _design_ring != null and is_instance_valid(_design_ring) and _design_cursor != null and _design_cursor.visible:
+		_design_ring_spin += delta * 0.6
+		_design_ring.rotation = _design_ring_spin
+		_design_ring.pivot_offset = _design_ring.size * 0.5
 	_sync_process()
 
 
@@ -1871,7 +1910,9 @@ func count_unlock_rings() -> int:
 
 func _sync_process() -> void:
 	var need := (_pulse_btn != null and is_instance_valid(_pulse_btn)) \
-		or (_selected_node_id != "" and _focus_glow != null and is_instance_valid(_focus_glow))
+		or (_selected_node_id != "" and _focus_glow != null and is_instance_valid(_focus_glow)) \
+		or (_is_editing and _design_cursor != null and _design_cursor.visible) \
+		or (_node_tip != null and _node_tip.visible)
 	set_process(need)
 
 
@@ -1935,9 +1976,39 @@ func _update_design_cursor() -> void:
 	var gp := get_global_mouse_position()
 	if not map_area.get_global_rect().has_point(gp):
 		_design_cursor.visible = false
+		_sync_process()
 		return
 	_design_cursor.visible = true
 	_design_cursor.global_position = gp - _design_cursor.size * 0.5
+	_sync_process()
+
+
+func has_design_cursor() -> bool:
+	return _design_cursor != null and is_instance_valid(_design_cursor)
+
+
+func has_design_ring() -> bool:
+	return _design_ring != null and is_instance_valid(_design_ring)
+
+
+func is_design_cursor_visible() -> bool:
+	return has_design_cursor() and _design_cursor.visible
+
+
+func is_moving_hud_on_cursor() -> bool:
+	## Phaser: MOVING tip is a child of the design cursor, not a fixed screen corner.
+	return _moving_hud_panel != null and _design_cursor != null and _design_cursor.is_ancestor_of(_moving_hud_panel)
+
+
+func get_moving_drop_hint() -> String:
+	if _moving_hud == null:
+		return ""
+	var t := _moving_hud.text
+	if t.find("[ENTER] DROP") >= 0:
+		return "[ENTER] DROP"
+	if t.find("[RELEASE] DROP") >= 0:
+		return "[RELEASE] DROP"
+	return ""
 
 
 func _maybe_show_tutorials() -> void:
