@@ -10,11 +10,22 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts/screenshots")
 	var lang: Node = get_root().get_node("LanguageManager")
 	lang.call("set_language", "en")
-	var save: Node = get_root().get_node("SaveManager")
-	# Dismiss tutorials that cover the map.
-	if save.has_method("mark_tutorial_seen"):
-		for k in ["starMapGuide", "dataIntro", "settlementGuide"]:
-			save.call("mark_tutorial_seen", k)
+	var sm: Node = get_root().get_node("SaveManager")
+	var tuts: Dictionary = sm.get("tutorials")
+	tuts["dataIntroSeen"] = true
+	tuts["starMapGuideSeen"] = true
+	tuts["settlementGuideSeen"] = true
+	sm.set("tutorials", tuts)
+	var unlocked: Dictionary = sm.get("starmap_unlocked")
+	unlocked["data_extractor"] = 1
+	unlocked["Grazer"] = 1
+	unlocked["heat_unlock"] = 1
+	sm.set("starmap_unlocked", unlocked)
+	# Seed blue currency so Cost: afford color is yellow when applicable.
+	var cur: Dictionary = sm.get("currency")
+	cur["blue"] = 200
+	sm.set("currency", cur)
+
 	var err := change_scene_to_file("res://scenes/star_map.tscn")
 	if err != OK:
 		printerr("[capture] star map load failed")
@@ -27,19 +38,25 @@ func _run() -> void:
 		printerr("[capture] no node tip helpers")
 		quit(1)
 		return
-	# Ensure play mode + focus a visible node with tip.
+	var tut = smap.get("_tutorial")
+	if tut != null and tut.has_method("is_active") and bool(tut.call("is_active")):
+		tut.call("hide_overlay")
 	if bool(smap.call("is_editing")):
 		smap.call("_set_editing", false)
 		for _w in 12:
 			await process_frame
-	smap.call("select_node_for_test", "Grazer")
-	for _j in 4:
-		await process_frame
-	if not bool(smap.call("show_node_tip_for_test", "Grazer")):
-		printerr("[capture] could not show Grazer tip")
-		quit(1)
-		return
-	for _k in 6:
+	# Prefer a non-maxed tip (Cost:) when available; else Grazer MAXED.
+	var tip_id := "heat_1"
+	if not bool(smap.call("show_node_tip_for_test", tip_id)):
+		tip_id = "Grazer"
+		if not bool(smap.call("show_node_tip_for_test", tip_id)):
+			printerr("[capture] could not show tip")
+			quit(1)
+			return
+	smap.call("select_node_for_test", tip_id)
+	if smap.has_method("_center_on"):
+		smap.call("_center_on", tip_id)
+	for _k in 8:
 		await process_frame
 	if not bool(smap.call("is_node_tip_visible")):
 		printerr("[capture] tip not visible")
