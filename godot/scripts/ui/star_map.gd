@@ -72,6 +72,12 @@ var _inspector: PanelContainer
 var _inspector_node_lbl: Label
 var _inspector_max_lbl: Label
 var _inspector_hint_lbl: Label
+## Phaser StarMap bottom-right zoom chrome (+/− + [R]/[E] hints).
+var _zoom_chrome: HBoxContainer
+var _zoom_in_btn: Button
+var _zoom_out_btn: Button
+var _zoom_hint_in: Label
+var _zoom_hint_out: Label
 
 
 func _ready() -> void:
@@ -93,6 +99,7 @@ func _ready() -> void:
 	_build_confirm_modal()
 	_build_data_panel()
 	_build_editing_chrome()
+	_build_zoom_chrome()
 	_ensure_local_edges()
 	_ensure_local_raw()
 	_refresh_currency()
@@ -104,6 +111,7 @@ func _on_language_changed(_lang: String) -> void:
 	title.text = LanguageManager.t("starmap.title")
 	back_btn.text = LanguageManager.t("starmap.close")
 	info.text = LanguageManager.t("starmap.hint")
+	_refresh_zoom_chrome_labels()
 	_refresh_currency()
 	_refresh_confirm_chrome()
 	await _build_nodes()
@@ -250,6 +258,126 @@ func get_close_link_text() -> String:
 
 func is_data_panel_present() -> bool:
 	return _data_panel != null and _data_panel.visible
+
+
+func _build_zoom_chrome() -> void:
+	## Phaser StarMap: absolute bottom-right [R]/[E] hints + − / + buttons.
+	if _zoom_chrome != null or map_area == null:
+		return
+	_zoom_chrome = HBoxContainer.new()
+	_zoom_chrome.name = "ZoomChrome"
+	_zoom_chrome.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_zoom_chrome.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_zoom_chrome.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_zoom_chrome.offset_left = -168.0
+	_zoom_chrome.offset_right = -12.0
+	_zoom_chrome.offset_top = -52.0
+	_zoom_chrome.offset_bottom = -12.0
+	_zoom_chrome.add_theme_constant_override("separation", 8)
+	_zoom_chrome.mouse_filter = Control.MOUSE_FILTER_STOP
+	map_area.add_child(_zoom_chrome)
+	_zoom_chrome.z_index = 20
+
+	var hints := VBoxContainer.new()
+	hints.name = "ZoomHints"
+	hints.add_theme_constant_override("separation", 0)
+	hints.alignment = BoxContainer.ALIGNMENT_CENTER
+	_zoom_chrome.add_child(hints)
+
+	_zoom_hint_in = Label.new()
+	_zoom_hint_in.name = "ZoomHintIn"
+	_zoom_hint_in.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_zoom_hint_in.add_theme_font_size_override("font_size", 10)
+	_zoom_hint_in.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	hints.add_child(_zoom_hint_in)
+
+	_zoom_hint_out = Label.new()
+	_zoom_hint_out.name = "ZoomHintOut"
+	_zoom_hint_out.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_zoom_hint_out.add_theme_font_size_override("font_size", 10)
+	_zoom_hint_out.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	hints.add_child(_zoom_hint_out)
+
+	_zoom_out_btn = _make_zoom_btn("ZoomOutBtn", "-")
+	_zoom_out_btn.pressed.connect(_on_zoom_out_pressed)
+	_zoom_chrome.add_child(_zoom_out_btn)
+
+	_zoom_in_btn = _make_zoom_btn("ZoomInBtn", "+")
+	_zoom_in_btn.pressed.connect(_on_zoom_in_pressed)
+	_zoom_chrome.add_child(_zoom_in_btn)
+
+	_refresh_zoom_chrome_labels()
+
+
+func _make_zoom_btn(node_name: String, glyph: String) -> Button:
+	var btn := Button.new()
+	btn.name = node_name
+	btn.text = glyph
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.custom_minimum_size = Vector2(32, 32)
+	btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.12, 0.14, 0.18, 0.95)
+	st.border_color = Color(0.35, 0.38, 0.42)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.18, 0.2, 0.24, 0.98)
+	hover.border_color = Color(0.55, 0.58, 0.62)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_color_override("font_color", Color(0.92, 0.94, 0.96))
+	btn.add_theme_font_size_override("font_size", 16)
+	return btn
+
+
+func _refresh_zoom_chrome_labels() -> void:
+	if _zoom_hint_in:
+		_zoom_hint_in.text = str(LanguageManager.t("starmap.zoom_in_hint"))
+	if _zoom_hint_out:
+		_zoom_hint_out.text = str(LanguageManager.t("starmap.zoom_out_hint"))
+
+
+func _on_zoom_in_pressed() -> void:
+	SfxManager.play_ui_click()
+	zoom_step(0.1)
+
+
+func _on_zoom_out_pressed() -> void:
+	SfxManager.play_ui_click()
+	zoom_step(-0.1)
+
+
+func zoom_step(delta: float) -> void:
+	## Phaser handleZoomIn/Out: ±0.1 clamped ~0.5..2.0 (Godot keeps existing min/max).
+	if map_area == null:
+		return
+	var old := _zoom
+	var target := clampf(old + delta, maxf(ZOOM_MIN, 0.5), minf(ZOOM_MAX, 2.0))
+	if is_equal_approx(target, old) or old <= 0.001:
+		return
+	_zoom_at(map_area.size * 0.5, target / old)
+
+
+func has_zoom_chrome() -> bool:
+	return _zoom_chrome != null and is_instance_valid(_zoom_chrome) and _zoom_chrome.visible
+
+
+func get_zoom_in_hint_text() -> String:
+	return _zoom_hint_in.text if _zoom_hint_in else ""
+
+
+func get_zoom_out_hint_text() -> String:
+	return _zoom_hint_out.text if _zoom_hint_out else ""
+
+
+func get_zoom_in_btn_text() -> String:
+	return _zoom_in_btn.text if _zoom_in_btn else ""
+
+
+func get_zoom_out_btn_text() -> String:
+	return _zoom_out_btn.text if _zoom_out_btn else ""
 
 
 func is_editing() -> bool:
@@ -844,6 +972,20 @@ func zoom_by(factor: float) -> void:
 	if map_area == null:
 		return
 	_zoom_at(map_area.size * 0.5, factor)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	## Phaser: R zoom in / E zoom out (also works in EDITING MODE).
+	if _confirm_open:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key := event as InputEventKey
+		if key.keycode == KEY_R:
+			zoom_step(0.1)
+			get_viewport().set_input_as_handled()
+		elif key.keycode == KEY_E:
+			zoom_step(-0.1)
+			get_viewport().set_input_as_handled()
 
 
 func _zoom_at(local_mouse: Vector2, factor: float) -> void:

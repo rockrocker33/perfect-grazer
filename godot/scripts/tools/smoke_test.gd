@@ -2363,6 +2363,43 @@ func _run() -> void:
 		return
 	smap2.call("zoom_by", 0.5)
 	print("[smoke] star map visual graph OK edges=", edge_n, " nodes=", StarMapCatalog.node_count(), " zoom=", sm_zoom1)
+	# Phaser StarMap zoom chrome: [R]/[E] hints + −/+ buttons.
+	if not bool(smap2.call("has_zoom_chrome")):
+		printerr("[smoke] star-map zoom chrome missing")
+		quit(1)
+		return
+	if str(smap2.call("get_zoom_in_hint_text")) != "[R] Zoom +":
+		printerr("[smoke] zoom in hint bad got=", smap2.call("get_zoom_in_hint_text"))
+		quit(1)
+		return
+	if str(smap2.call("get_zoom_out_hint_text")) != "[E] Zoom -":
+		printerr("[smoke] zoom out hint bad got=", smap2.call("get_zoom_out_hint_text"))
+		quit(1)
+		return
+	if str(smap2.call("get_zoom_in_btn_text")) != "+":
+		printerr("[smoke] zoom + btn bad got=", smap2.call("get_zoom_in_btn_text"))
+		quit(1)
+		return
+	if str(smap2.call("get_zoom_out_btn_text")) != "-":
+		printerr("[smoke] zoom - btn bad got=", smap2.call("get_zoom_out_btn_text"))
+		quit(1)
+		return
+	var z0: float = float(smap2.call("get_zoom"))
+	smap2.call("zoom_step", 0.1)
+	await process_frame
+	var z1: float = float(smap2.call("get_zoom"))
+	if z1 <= z0 + 0.04:
+		printerr("[smoke] zoom_step +0.1 expect increase ", z0, " -> ", z1)
+		quit(1)
+		return
+	smap2.call("zoom_step", -0.1)
+	await process_frame
+	var z2: float = float(smap2.call("get_zoom"))
+	if absf(z2 - z0) > 0.08:
+		printerr("[smoke] zoom_step -0.1 should restore ~", z0, " got=", z2)
+		quit(1)
+		return
+	print("[smoke] star-map zoom chrome OK hints=[R]/[E] zoom=", z1)
 
 	# Play-mode yellow focus chrome (Phaser selectedNodeId border-yellow-400 + pulse glow).
 	smap2.call("select_node_for_test", "data_extractor")

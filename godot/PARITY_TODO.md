@@ -111,6 +111,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] MP3/OGG auto BPM on import (ffmpeg → analyzeBPM)
 - [x] Level editor DEATH MODE chrome + SAVE dirty-gate + reset confirm
 - [x] Level editor BULLET PATTERNS paired Basic|Advanced grid (Phaser PatternConfigPanel)
+- [x] Star-map zoom chrome ([R]/[E] hints + −/+ buttons)
 
 ## Todo — high impact
 
@@ -140,6 +141,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] MP3/OGG auto BPM on import (ffmpeg decode → analyzeBPM; WAV unchanged)
 - [x] Level editor DEATH MODE (ENDLESS RAMP) chrome + SAVE dirty-gate + reset confirm
 - [x] Level editor BULLET PATTERNS paired rows (Phaser PatternConfigPanel)
+- [x] Star-map zoom chrome ([R]/[E] + −/+)
 
 ## Todo — low / tools
 
