@@ -112,6 +112,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor DEATH MODE chrome + SAVE dirty-gate + reset confirm
 - [x] Level editor BULLET PATTERNS paired Basic|Advanced grid (Phaser PatternConfigPanel)
 - [x] Star-map zoom chrome ([R]/[E] hints + −/+ buttons)
+- [x] Level editor DIFFICULTY CURVE inline TIME/MAX/DELETE rows (Phaser DifficultyCurveEditor)
 
 ## Todo — high impact
 
@@ -142,6 +143,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Level editor DEATH MODE (ENDLESS RAMP) chrome + SAVE dirty-gate + reset confirm
 - [x] Level editor BULLET PATTERNS paired rows (Phaser PatternConfigPanel)
 - [x] Star-map zoom chrome ([R]/[E] + −/+)
+- [x] Level editor DIFFICULTY CURVE inline rows (TIME / MAX BULLETS / ACTION + ADD STAGE)
 
 ## Todo — low / tools
 

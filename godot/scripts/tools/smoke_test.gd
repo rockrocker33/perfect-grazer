@@ -4149,7 +4149,23 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] editor pattern panel OK label=", editor.call("get_start_label_text"), " homing=", editor.call("get_pattern_start", "HOMING"), " rows=", editor.call("get_pattern_row_count"))
-	# Phaser DifficultyCurve: + ADD STAGE / DELETE.
+	# Phaser DifficultyCurveEditor: inline TIME / MAX BULLETS / ACTION + ADD STAGE.
+	if not bool(editor.call("has_inline_stages")):
+		printerr("[smoke] editor inline stages panel missing")
+		quit(1)
+		return
+	if not bool(editor.call("is_stages_list_hidden")):
+		printerr("[smoke] StagesList should be hidden behind inline rows")
+		quit(1)
+		return
+	if not bool(editor.call("is_stage_edit_hidden")):
+		printerr("[smoke] StageEdit APPLY row should be hidden")
+		quit(1)
+		return
+	if str(editor.call("get_stage_header_action")) != "ACTION":
+		printerr("[smoke] stage ACTION header bad got=", editor.call("get_stage_header_action"))
+		quit(1)
+		return
 	if str(editor.call("get_add_stage_text")) != "+ ADD STAGE":
 		printerr("[smoke] add stage CTA bad got=", editor.call("get_add_stage_text"))
 		quit(1)
@@ -4168,12 +4184,20 @@ func _run() -> void:
 		printerr("[smoke] expect default stages")
 		quit(1)
 		return
+	if int(editor.call("get_inline_stage_row_count")) != stage_n0:
+		printerr("[smoke] inline row count mismatch got=", editor.call("get_inline_stage_row_count"), " stages=", stage_n0)
+		quit(1)
+		return
 	var last_t0: float = float(editor.call("get_stage_time_at", stage_n0 - 1))
 	editor.call("add_stage_for_test")
 	await process_frame
 	var stage_n1: int = int(editor.call("get_stage_count"))
 	if stage_n1 != stage_n0 + 1:
 		printerr("[smoke] add stage expect count+1 got=", stage_n1, " from=", stage_n0)
+		quit(1)
+		return
+	if int(editor.call("get_inline_stage_row_count")) != stage_n1:
+		printerr("[smoke] inline rows after add expect=", stage_n1, " got=", editor.call("get_inline_stage_row_count"))
 		quit(1)
 		return
 	var added_t: float = float(editor.call("get_stage_time_at", stage_n1 - 1))
@@ -4185,6 +4209,13 @@ func _run() -> void:
 		printerr("[smoke] add stage cap expect 20 got=", editor.call("get_stage_cap_at", stage_n1 - 1))
 		quit(1)
 		return
+	# Live inline edit: bump last stage time by 5 (still last after sort).
+	editor.call("set_stage_field_for_test", stage_n1 - 1, "time", added_t + 5.0)
+	await process_frame
+	if absf(float(editor.call("get_stage_time_at", stage_n1 - 1)) - (added_t + 5.0)) > 0.01:
+		printerr("[smoke] inline edit time expect ", added_t + 5.0, " got=", editor.call("get_stage_time_at", stage_n1 - 1))
+		quit(1)
+		return
 	editor.call("select_stage_for_test", stage_n1 - 1)
 	editor.call("delete_selected_stage_for_test")
 	await process_frame
@@ -4192,7 +4223,11 @@ func _run() -> void:
 		printerr("[smoke] delete stage should restore count got=", editor.call("get_stage_count"))
 		quit(1)
 		return
-	print("[smoke] editor ADD/DELETE stage OK n=", stage_n0, " add_t=", added_t)
+	if int(editor.call("get_inline_stage_row_count")) != stage_n0:
+		printerr("[smoke] inline rows after delete expect=", stage_n0, " got=", editor.call("get_inline_stage_row_count"))
+		quit(1)
+		return
+	print("[smoke] editor inline DIFFICULTY CURVE OK n=", stage_n0, " add_t=", added_t, " action=", editor.call("get_stage_header_action"))
 	# Phaser TrackSelector left rail + discard-unsaved confirm.
 	if not bool(editor.call("has_tracks_sidebar")):
 		printerr("[smoke] editor tracks sidebar missing")

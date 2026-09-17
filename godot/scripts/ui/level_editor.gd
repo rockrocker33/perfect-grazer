@@ -55,6 +55,15 @@ var _selected_pattern_id: String = ""
 var _updating_sched_ui := false
 var _btn_add_stage: Button
 var _btn_del_stage: Button
+## Phaser DifficultyCurveEditor: inline TIME / MAX BULLETS / DELETE rows.
+var _stages_panel: VBoxContainer
+var _stages_header: HBoxContainer
+var _stage_hdr_time: Label
+var _stage_hdr_cap: Label
+var _stage_hdr_action: Label
+var _stage_rows: Array = [] # {time: SpinBox, cap: SpinBox, del: Button, cell: PanelContainer}
+var _selected_stage_idx: int = -1
+var _updating_stages_ui := false
 ## Phaser TrackSelector left rail (~1/4) + unsaved discard confirm.
 var _tracks_sidebar: PanelContainer
 var _tracks_header: Label
@@ -82,11 +91,9 @@ func _ready() -> void:
 	_btn_reset.pressed.connect(_on_reset)
 	_btn_back.pressed.connect(_on_back)
 	_btn_export.pressed.connect(_on_export)
-	_stage_apply.pressed.connect(_on_stage_apply)
-	_stages.item_selected.connect(_on_stage_selected)
-	for spin in [_clear_spin, _bronze, _silver, _gold, _ramp_start, _ramp_rate, _stage_time, _stage_cap]:
+	for spin in [_clear_spin, _bronze, _silver, _gold, _ramp_start, _ramp_rate]:
 		spin.value_changed.connect(func(_v): _refresh_save_gate())
-	for b in [_btn_save, _btn_reset, _btn_back, _btn_export, _stage_apply]:
+	for b in [_btn_save, _btn_reset, _btn_back, _btn_export]:
 		b.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_reload_tracks()
 
@@ -212,28 +219,64 @@ func _make_pattern_cell(pid: String) -> Control:
 
 
 func _setup_stage_crud_chrome() -> void:
-	## Phaser DifficultyCurve: + ADD STAGE / DELETE on selected row.
-	var edit := $Panel/VBox/StageEdit as HBoxContainer
-	_btn_del_stage = Button.new()
-	_btn_del_stage.name = "DeleteStageBtn"
-	_btn_del_stage.focus_mode = Control.FOCUS_NONE
-	_btn_del_stage.text = "DELETE"
-	_btn_del_stage.pressed.connect(_on_stage_delete)
-	edit.add_child(_btn_del_stage)
-	_style_danger_btn(_btn_del_stage)
+	## Phaser DifficultyCurveEditor: inline TIME/MAX/DELETE rows + ADD STAGE.
+	var list := $Panel/VBox/StagesList as Control
+	var edit := $Panel/VBox/StageEdit as Control
+	if list:
+		list.visible = false
+	if edit:
+		edit.visible = false
+
+	var vbox := $Panel/VBox as VBoxContainer
+	var stages_lbl := $Panel/VBox/StagesLabel as Control
+	_stages_panel = VBoxContainer.new()
+	_stages_panel.name = "StagesPanel"
+	_stages_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stages_panel.add_theme_constant_override("separation", 6)
+	vbox.add_child(_stages_panel)
+	vbox.move_child(_stages_panel, stages_lbl.get_index() + 1)
+
+	_stages_header = HBoxContainer.new()
+	_stages_header.name = "StagesHeader"
+	_stages_header.add_theme_constant_override("separation", 16)
+	_stages_panel.add_child(_stages_header)
+
+	_stage_hdr_time = Label.new()
+	_stage_hdr_time.name = "HdrTime"
+	_stage_hdr_time.custom_minimum_size = Vector2(96, 0)
+	_stage_hdr_time.add_theme_font_size_override("font_size", 11)
+	_stage_hdr_time.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	_stages_header.add_child(_stage_hdr_time)
+
+	_stage_hdr_cap = Label.new()
+	_stage_hdr_cap.name = "HdrCap"
+	_stage_hdr_cap.custom_minimum_size = Vector2(96, 0)
+	_stage_hdr_cap.add_theme_font_size_override("font_size", 11)
+	_stage_hdr_cap.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	_stages_header.add_child(_stage_hdr_cap)
+
+	_stage_hdr_action = Label.new()
+	_stage_hdr_action.name = "HdrAction"
+	_stage_hdr_action.add_theme_font_size_override("font_size", 11)
+	_stage_hdr_action.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	_stages_header.add_child(_stage_hdr_action)
 
 	_btn_add_stage = Button.new()
 	_btn_add_stage.name = "AddStageBtn"
 	_btn_add_stage.focus_mode = Control.FOCUS_NONE
 	_btn_add_stage.text = "+ ADD STAGE"
 	_btn_add_stage.pressed.connect(_on_stage_add)
-	var vbox := $Panel/VBox as VBoxContainer
-	var stage_edit_idx := edit.get_index()
 	vbox.add_child(_btn_add_stage)
-	vbox.move_child(_btn_add_stage, stage_edit_idx + 1)
+	vbox.move_child(_btn_add_stage, _stages_panel.get_index() + 1)
 	_style_dashed_add_btn(_btn_add_stage)
-	_btn_del_stage.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_btn_add_stage.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	# Keep a styled DELETE reference for smoke get_delete_stage_text().
+	_btn_del_stage = Button.new()
+	_btn_del_stage.name = "DeleteStageBtnRef"
+	_btn_del_stage.visible = false
+	_btn_del_stage.text = "DELETE"
+	_style_danger_btn(_btn_del_stage)
+	add_child(_btn_del_stage)
 
 
 func _setup_death_mode_chrome() -> void:
@@ -536,13 +579,17 @@ func _localize() -> void:
 	$Panel/VBox/StarsRow/StarsLabel.text = str(LanguageManager.t("editor.stars"))
 	$Panel/VBox/ScheduleLabel.text = str(LanguageManager.t("editor.schedule"))
 	$Panel/VBox/StagesLabel.text = str(LanguageManager.t("editor.stages"))
-	$Panel/VBox/StageEdit/StageTimeLabel.text = str(LanguageManager.t("editor.stage_time"))
-	$Panel/VBox/StageEdit/StageCapLabel.text = str(LanguageManager.t("editor.stage_cap"))
-	_stage_apply.text = str(LanguageManager.t("editor.apply"))
+	if _stage_hdr_time:
+		_stage_hdr_time.text = str(LanguageManager.t("editor.stage_time"))
+	if _stage_hdr_cap:
+		_stage_hdr_cap.text = str(LanguageManager.t("editor.stage_cap"))
+	if _stage_hdr_action:
+		_stage_hdr_action.text = str(LanguageManager.t("editor.stage_action"))
 	if _btn_del_stage:
 		_btn_del_stage.text = str(LanguageManager.t("editor.delete_stage"))
 	if _btn_add_stage:
 		_btn_add_stage.text = str(LanguageManager.t("editor.add_stage"))
+	_refresh_stage_row_labels()
 	_refresh_pattern_panel_labels()
 	if _death_title:
 		_death_title.text = str(LanguageManager.t("editor.endless"))
@@ -969,39 +1016,121 @@ func _set_pattern_start(pid: String, start_sec: float) -> void:
 
 
 func _refresh_stages_list() -> void:
-	_stages.clear()
+	_rebuild_stage_rows()
+
+
+func _refresh_stage_row_labels() -> void:
+	for row in _stage_rows:
+		var del: Button = row.get("del")
+		if del:
+			del.text = str(LanguageManager.t("editor.delete_stage"))
+
+
+func _rebuild_stage_rows() -> void:
+	if _stages_panel == null:
+		return
+	# Keep header; free old rows immediately so rebuilds in the same frame stay clean.
+	for c in _stages_panel.get_children():
+		if c == _stages_header:
+			continue
+		_stages_panel.remove_child(c)
+		c.free()
+	_stage_rows.clear()
 	var stages: Array = _cfg.get("difficulty_stages", [])
-	for s in stages:
+	for i in stages.size():
+		var s: Dictionary = stages[i]
 		if typeof(s) != TYPE_DICTIONARY:
 			continue
-		_stages.add_item("t=%s  cap=%s" % [str(s.get("time", 0)), str(s.get("rate_cap", 1))])
+		_stages_panel.add_child(_make_stage_row(i, float(s.get("time", 0)), int(s.get("rate_cap", 1))))
 
 
-func _on_stage_selected(idx: int) -> void:
-	var stages: Array = _cfg.get("difficulty_stages", [])
+func _make_stage_row(idx: int, time_s: float, cap: int) -> Control:
+	var cell := PanelContainer.new()
+	cell.name = "StageRow_%d" % idx
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var shell := StyleBoxFlat.new()
+	shell.bg_color = Color(0.0, 0.0, 0.0, 0.5)
+	shell.border_color = Color(0.12, 0.14, 0.18)
+	shell.set_border_width_all(1)
+	shell.content_margin_left = 8
+	shell.content_margin_right = 8
+	shell.content_margin_top = 6
+	shell.content_margin_bottom = 6
+	cell.add_theme_stylebox_override("panel", shell)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	cell.add_child(row)
+
+	var time_spin := SpinBox.new()
+	time_spin.name = "TimeSpin"
+	time_spin.min_value = 0.0
+	time_spin.max_value = 600.0
+	time_spin.step = 1.0
+	time_spin.custom_minimum_size = Vector2(96, 0)
+	time_spin.value = time_s
+	time_spin.value_changed.connect(_on_stage_row_time_changed.bind(idx))
+	row.add_child(time_spin)
+
+	var cap_spin := SpinBox.new()
+	cap_spin.name = "CapSpin"
+	cap_spin.min_value = 1.0
+	cap_spin.max_value = 200.0
+	cap_spin.step = 1.0
+	cap_spin.custom_minimum_size = Vector2(96, 0)
+	cap_spin.value = float(cap)
+	cap_spin.value_changed.connect(_on_stage_row_cap_changed.bind(idx))
+	row.add_child(cap_spin)
+
+	var del := Button.new()
+	del.name = "DeleteBtn"
+	del.focus_mode = Control.FOCUS_NONE
+	del.text = str(LanguageManager.t("editor.delete_stage"))
+	del.pressed.connect(_on_stage_row_delete.bind(idx))
+	del.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_style_danger_btn(del)
+	row.add_child(del)
+
+	_stage_rows.append({
+		"time": time_spin,
+		"cap": cap_spin,
+		"del": del,
+		"cell": cell,
+		"idx": idx,
+	})
+	return cell
+
+
+func _on_stage_row_time_changed(value: float, idx: int) -> void:
+	if _updating_stages_ui:
+		return
+	_update_stage_field(idx, "time", value)
+
+
+func _on_stage_row_cap_changed(value: float, idx: int) -> void:
+	if _updating_stages_ui:
+		return
+	_update_stage_field(idx, "rate_cap", int(value))
+
+
+func _update_stage_field(idx: int, field: String, value: Variant) -> void:
+	var stages: Array = _cfg.get("difficulty_stages", []).duplicate(true)
 	if idx < 0 or idx >= stages.size():
 		return
-	var s: Dictionary = stages[idx]
-	_stage_time.value = float(s.get("time", 0))
-	_stage_cap.value = float(s.get("rate_cap", 1))
-
-
-func _on_stage_apply() -> void:
-	var idx := _stages.get_selected_items()
-	if idx.is_empty():
-		return
-	var i: int = idx[0]
-	var stages: Array = _cfg.get("difficulty_stages", []).duplicate(true)
-	if i < 0 or i >= stages.size():
-		return
-	stages[i] = {"time": float(_stage_time.value), "rate_cap": int(_stage_cap.value)}
+	var s: Dictionary = stages[idx].duplicate(true)
+	s[field] = value
+	stages[idx] = s
 	_sort_stages(stages)
 	_cfg["difficulty_stages"] = stages
-	_refresh_stages_list()
-	# Reselect by matching time/cap after sort.
-	_select_stage_matching(float(_stage_time.value), int(_stage_cap.value))
+	_updating_stages_ui = true
+	_rebuild_stage_rows()
+	_updating_stages_ui = false
 	_refresh_save_gate()
-	SfxManager.play_ui_click()
+
+
+func _on_stage_row_delete(idx: int) -> void:
+	_selected_stage_idx = idx
+	_delete_stage_at(idx)
 
 
 func _sort_stages(stages: Array) -> void:
@@ -1013,8 +1142,7 @@ func _select_stage_matching(time_s: float, cap: int) -> void:
 	for i in stages.size():
 		var s: Dictionary = stages[i]
 		if absf(float(s.get("time", 0)) - time_s) < 0.01 and int(s.get("rate_cap", 0)) == cap:
-			_stages.select(i)
-			_on_stage_selected(i)
+			_selected_stage_idx = i
 			return
 
 
@@ -1034,11 +1162,7 @@ func _on_stage_add() -> void:
 	SfxManager.play_ui_click()
 
 
-func _on_stage_delete() -> void:
-	var idx := _stages.get_selected_items()
-	if idx.is_empty():
-		return
-	var i: int = idx[0]
+func _delete_stage_at(i: int) -> void:
 	var stages: Array = _cfg.get("difficulty_stages", []).duplicate(true)
 	if i < 0 or i >= stages.size():
 		return
@@ -1048,12 +1172,13 @@ func _on_stage_delete() -> void:
 	stages.remove_at(i)
 	_cfg["difficulty_stages"] = stages
 	_refresh_stages_list()
-	var sel := mini(i, stages.size() - 1)
-	if sel >= 0:
-		_stages.select(sel)
-		_on_stage_selected(sel)
+	_selected_stage_idx = mini(i, stages.size() - 1)
 	_refresh_save_gate()
 	SfxManager.play_ui_click()
+
+
+func _on_stage_delete() -> void:
+	_delete_stage_at(_selected_stage_idx)
 
 
 func _collect_cfg() -> Dictionary:
@@ -1203,10 +1328,36 @@ func delete_selected_stage_for_test() -> void:
 
 
 func select_stage_for_test(idx: int) -> void:
-	if idx < 0 or idx >= _stages.item_count:
+	var stages: Array = _cfg.get("difficulty_stages", [])
+	if idx < 0 or idx >= stages.size():
 		return
-	_stages.select(idx)
-	_on_stage_selected(idx)
+	_selected_stage_idx = idx
+
+
+func has_inline_stages() -> bool:
+	return _stages_panel != null and is_instance_valid(_stages_panel)
+
+
+func is_stages_list_hidden() -> bool:
+	var list := $Panel/VBox/StagesList as Control
+	return list == null or not list.visible
+
+
+func is_stage_edit_hidden() -> bool:
+	var edit := $Panel/VBox/StageEdit as Control
+	return edit == null or not edit.visible
+
+
+func get_stage_header_action() -> String:
+	return _stage_hdr_action.text if _stage_hdr_action else ""
+
+
+func get_inline_stage_row_count() -> int:
+	return _stage_rows.size()
+
+
+func set_stage_field_for_test(idx: int, field: String, value: Variant) -> void:
+	_update_stage_field(idx, field, value)
 
 
 func has_tracks_sidebar() -> bool:
