@@ -1921,6 +1921,7 @@ func _make_achievement_card(entry: Dictionary, unlocked: bool) -> PanelContainer
 	var icon_box := PanelContainer.new()
 	icon_box.name = "IconBox"
 	icon_box.custom_minimum_size = Vector2(48, 48)
+	icon_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var icon_style := StyleBoxFlat.new()
 	icon_style.set_corner_radius_all(4)
 	if unlocked:
