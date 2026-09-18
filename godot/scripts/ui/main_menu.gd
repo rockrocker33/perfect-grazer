@@ -34,6 +34,7 @@ var _resolution_header: Label
 var _resolution_grid: GridContainer
 var _resolution_btns: Dictionary = {} # value -> Button
 var _confirm_btn: Button
+var _settings_meta: Label
 var _draft_resolution: String = "1920x1080"
 var _settings_snapshot: Dictionary = {}
 var _subtitle_pulse: Tween
@@ -490,6 +491,7 @@ func _refresh() -> void:
 	_refresh_volume_labels()
 	_refresh_fullscreen_label()
 	_refresh_resolution_labels()
+	_refresh_settings_meta()
 	if _settings_title:
 		_settings_title.text = _settings_title_bbcode(LanguageManager.t("settings.title"))
 	if _display_header:
@@ -594,6 +596,7 @@ func _finalize_settings_chrome() -> void:
 		get_node_or_null("SettingsPanel/VBox/VolRow_bgm"),
 		get_node_or_null("SettingsPanel/VBox/VolRow_sfx"),
 		get_node_or_null("SettingsPanel/VBox/ResetBtn"),
+		get_node_or_null("SettingsPanel/VBox/SettingsMeta"),
 		get_node_or_null("SettingsPanel/VBox/FooterRow"),
 	]
 	var i := 0
@@ -966,22 +969,10 @@ func _style_volume_slider(slider: HSlider) -> void:
 	fill.set_corner_radius_all(6)
 	slider.add_theme_stylebox_override("grabber_area", fill)
 	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-	# Circular-ish cyan grabber via small StyleBoxFlat.
-	var grab := StyleBoxFlat.new()
-	grab.bg_color = Color(0.13, 0.83, 0.93) # cyan-400
-	grab.set_corner_radius_all(8)
-	grab.set_content_margin_all(0)
-	grab.content_margin_left = 6
-	grab.content_margin_right = 6
-	grab.content_margin_top = 6
-	grab.content_margin_bottom = 6
-	# Godot HSlider uses textures for grabber; StyleBox overrides work on some themes.
-	# Prefer icon-less flat via theme constants where available.
 	slider.add_theme_constant_override("grabber_offset", 0)
-	# Use a 1x1 ImageTexture tinted via modulate on a generated grabber texture.
+	# Circular cyan grabber texture.
 	var img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.13, 0.83, 0.93, 1))
-	# Soft circle mask.
 	for y in 14:
 		for x in 14:
 			var dx := float(x) - 6.5
@@ -1348,11 +1339,24 @@ func _build_resolution_grid() -> void:
 
 
 func _build_settings_footer() -> void:
-	## Phaser SettingsMenu footer: BACK (cancel/revert) + CONFIRM (persist).
+	## Phaser SettingsMenu: meta block + BACK (cancel/revert) + CONFIRM (persist).
 	if get_node_or_null("SettingsPanel/VBox/FooterRow") != null:
 		return
 	var vbox := $SettingsPanel/VBox as VBoxContainer
 	var back := $SettingsPanel/VBox/BackBtn as Button
+
+	## Phaser footer instructions above BACK/CONFIRM.
+	_settings_meta = Label.new()
+	_settings_meta.name = "SettingsMeta"
+	_settings_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_settings_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_settings_meta.add_theme_font_size_override("font_size", 11)
+	_settings_meta.add_theme_color_override("font_color", Color(0.35, 0.38, 0.42)) # gray-600
+	_settings_meta.add_theme_constant_override("line_spacing", 2)
+	vbox.add_child(_settings_meta)
+	vbox.move_child(_settings_meta, back.get_index())
+	_refresh_settings_meta()
+
 	var footer := HBoxContainer.new()
 	footer.name = "FooterRow"
 	footer.add_theme_constant_override("separation", 12)
@@ -1391,9 +1395,41 @@ func _build_settings_footer() -> void:
 	footer.add_child(_confirm_btn)
 
 
+func _refresh_settings_meta() -> void:
+	## Phaser SettingsMenu footer meta (hardcoded EN chrome).
+	if _settings_meta == null:
+		return
+	var res := _draft_resolution if not _draft_resolution.is_empty() else SaveManager.get_resolution()
+	var locale := str(LanguageManager.current_lang).to_upper()
+	_settings_meta.text = (
+		"AUDIO_ENGINE: TONE.JS // SYSTEM_RES: %s\n"
+		+ "LOCALE: %s // AUTO_FETCH: ENABLED\n"
+		+ "[UP/DOWN/WASD] NAVIGATE // [LEFT/RIGHT] ADJUST // [J] CONFIRM"
+	) % [res, locale]
+
+
+func get_settings_meta_text() -> String:
+	return _settings_meta.text if _settings_meta else ""
+
+
+func has_settings_meta() -> bool:
+	return _settings_meta != null and is_instance_valid(_settings_meta)
+
+
+func get_settings_meta_font_color() -> Color:
+	if _settings_meta == null:
+		return Color(0, 0, 0, 0)
+	return _settings_meta.get_theme_color("font_color")
+
+
+func get_settings_meta_font_size() -> int:
+	return _settings_meta.get_theme_font_size("font_size") if _settings_meta else 0
+
+
 func _select_resolution(value: String) -> void:
 	_draft_resolution = value
 	_refresh_resolution_labels()
+	_refresh_settings_meta()
 
 
 func _begin_settings_draft() -> void:
@@ -1402,6 +1438,7 @@ func _begin_settings_draft() -> void:
 	_refresh_fullscreen_label()
 	_refresh_resolution_labels()
 	_refresh_volume_labels()
+	_refresh_settings_meta()
 
 
 func _restore_settings_snapshot() -> void:
@@ -1419,6 +1456,7 @@ func _restore_settings_snapshot() -> void:
 	_refresh_fullscreen_label()
 	_refresh_resolution_labels()
 	_refresh_volume_labels()
+	_refresh_settings_meta()
 
 
 func _on_fullscreen_pressed() -> void:

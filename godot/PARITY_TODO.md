@@ -142,6 +142,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome
 - [x] Settings fullscreen ENABLED pill + resolution cyan selected pills
 - [x] Settings AUDIO volume slider chrome (cyan mono + % + gray/cyan track)
+- [x] Settings footer meta chrome (AUDIO_ENGINE / SYSTEM_RES / LOCALE)
 
 ## Todo — high impact
 
@@ -202,6 +203,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome (Phaser PauseMenu)
 - [x] Settings fullscreen ENABLED pill + resolution cyan selected pills (Phaser SettingsMenu)
 - [x] Settings AUDIO volume slider chrome (Phaser cyan mono label/% + gray track + cyan accent)
+- [x] Settings footer meta chrome (Phaser AUDIO_ENGINE / SYSTEM_RES / LOCALE / nav hints)
 
 ## Todo — low / tools
 

@@ -4868,6 +4868,45 @@ func _run() -> void:
 		"[smoke] settings volume sliders OK value=", vol_txt,
 		" track=", vol_track, " fill=", vol_fill
 	)
+	# Phaser SettingsMenu footer meta: AUDIO_ENGINE / SYSTEM_RES / LOCALE / nav hints.
+	if not bool(menu_q.call("has_settings_meta")):
+		printerr("[smoke] settings meta block missing")
+		quit(1)
+		return
+	var meta_txt: String = str(menu_q.call("get_settings_meta_text"))
+	if meta_txt.find("AUDIO_ENGINE: TONE.JS") < 0:
+		printerr("[smoke] settings meta missing AUDIO_ENGINE got=", meta_txt)
+		quit(1)
+		return
+	if meta_txt.find("SYSTEM_RES:") < 0:
+		printerr("[smoke] settings meta missing SYSTEM_RES got=", meta_txt)
+		quit(1)
+		return
+	if meta_txt.find("LOCALE:") < 0 or meta_txt.find("AUTO_FETCH: ENABLED") < 0:
+		printerr("[smoke] settings meta missing LOCALE/AUTO_FETCH got=", meta_txt)
+		quit(1)
+		return
+	if meta_txt.find("[UP/DOWN/WASD] NAVIGATE") < 0 or meta_txt.find("[J] CONFIRM") < 0:
+		printerr("[smoke] settings meta missing nav hints got=", meta_txt)
+		quit(1)
+		return
+	var meta_fc: Color = menu_q.call("get_settings_meta_font_color")
+	if meta_fc.r > 0.5 or meta_fc.g > 0.55:
+		printerr("[smoke] settings meta expect gray-600 got=", meta_fc)
+		quit(1)
+		return
+	if int(menu_q.call("get_settings_meta_font_size")) > 13:
+		printerr("[smoke] settings meta font too large got=", menu_q.call("get_settings_meta_font_size"))
+		quit(1)
+		return
+	# Meta should sit above FooterRow.
+	var meta_node = menu_q.get_node_or_null("SettingsPanel/VBox/SettingsMeta")
+	var footer_node = menu_q.get_node_or_null("SettingsPanel/VBox/FooterRow")
+	if meta_node == null or footer_node == null or meta_node.get_index() >= footer_node.get_index():
+		printerr("[smoke] settings meta should precede FooterRow")
+		quit(1)
+		return
+	print("[smoke] settings meta chrome OK locale lines=", meta_txt.split("\n").size())
 	# DISPLAY header should precede fullscreen; AUDIO header precede master volume.
 	var vbox_set = menu_q.get_node("SettingsPanel/VBox")
 	var disp_i: int = menu_q.get("_display_header").get_index()
