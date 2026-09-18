@@ -1,0 +1,58 @@
+extends SceneTree
+## Capture PauseMenu trailing icons + yellow selected row chrome.
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts/screenshots")
+	var lang: Node = get_root().get_node("LanguageManager")
+	lang.call("set_language", "en")
+	var sm: Node = get_root().get_node("SaveManager")
+	sm.call("mark_tutorial_seen", "introSeen")
+	sm.call("mark_tutorial_seen", "grazeTutorialSeen")
+	var err := change_scene_to_file("res://scenes/game.tscn")
+	if err != OK:
+		printerr("[capture] game load failed")
+		quit(1)
+		return
+	for _i in 30:
+		await process_frame
+	var game := current_scene
+	if game == null:
+		printerr("[capture] no game")
+		quit(1)
+		return
+	# Clear start overlay if present.
+	if game.has_method("force_start_for_test"):
+		game.call("force_start_for_test")
+	elif game.has_method("_begin_run"):
+		game.call("_begin_run")
+	for _j in 10:
+		await process_frame
+	var gs: Node = get_root().get_node("GameState")
+	gs.set("is_paused", true)
+	game.get("pause_layer").visible = true
+	for _k in 6:
+		await process_frame
+	game.call("_refresh_pause_row_labels")
+	game.call("focus_pause_row_for_test", "resume")
+	for _m in 6:
+		await process_frame
+	var border: Color = game.call("get_pause_row_border_color", "resume")
+	if border.r < 0.7:
+		printerr("[capture] selected yellow weak got=", border)
+		quit(1)
+		return
+	var img: Image = get_root().get_viewport().get_texture().get_image()
+	img.save_png("/opt/cursor/artifacts/screenshots/pause_menu_rows.png")
+	img.save_png("/opt/cursor/artifacts/pause_menu_rows.png")
+	print(
+		"[capture] pause menu rows OK resume=", game.call("get_pause_row_text", "resume"),
+		" restart=", game.call("get_pause_row_text", "restart"),
+		" exit=", game.call("get_pause_row_text", "exit"),
+		" sel=", border
+	)
+	quit(0)

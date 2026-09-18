@@ -1383,6 +1383,58 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] pause yellow shell OK title=", root.call("get_pause_title_text"), " border=", pause_shell_border, " title_px=36")
+	# Phaser PauseMenu rows: trailing icons + yellow selected chrome.
+	lang_pause.call("set_language", "en")
+	root.call("_refresh_pause_row_labels")
+	await process_frame
+	if str(root.call("get_pause_row_text", "resume")).find("▶") < 0:
+		printerr("[smoke] pause resume expect ▶ got=", root.call("get_pause_row_text", "resume"))
+		quit(1)
+		return
+	if str(root.call("get_pause_row_text", "restart")).find("↻") < 0:
+		printerr("[smoke] pause restart expect ↻ got=", root.call("get_pause_row_text", "restart"))
+		quit(1)
+		return
+	if str(root.call("get_pause_row_text", "exit")).find("⎋") < 0:
+		printerr("[smoke] pause exit expect ⎋ got=", root.call("get_pause_row_text", "exit"))
+		quit(1)
+		return
+	var idle_resume: Color = root.call("get_pause_row_border_color", "resume")
+	if idle_resume.a < 0.05 or idle_resume.a > 0.25:
+		printerr("[smoke] pause idle expect white/10 border got=", idle_resume)
+		quit(1)
+		return
+	root.call("focus_pause_row_for_test", "resume")
+	await process_frame
+	var sel_border: Color = root.call("get_pause_row_border_color", "resume")
+	if sel_border.r < 0.7 or sel_border.g < 0.55 or sel_border.b > 0.25:
+		printerr("[smoke] pause selected expect yellow-400 border got=", sel_border)
+		quit(1)
+		return
+	var sel_bg: Color = root.call("get_pause_row_bg_color", "resume")
+	if sel_bg.a < 0.25:
+		printerr("[smoke] pause selected expect yellow-900/40 bg got=", sel_bg)
+		quit(1)
+		return
+	var resume_accent: Color = root.call("get_pause_row_accent", "resume")
+	var restart_accent: Color = root.call("get_pause_row_accent", "restart")
+	var exit_accent: Color = root.call("get_pause_row_accent", "exit")
+	if resume_accent.r < 0.7 or resume_accent.g < 0.55:
+		printerr("[smoke] resume accent expect yellow got=", resume_accent)
+		quit(1)
+		return
+	if restart_accent.b < 0.7:
+		printerr("[smoke] restart accent expect cyan got=", restart_accent)
+		quit(1)
+		return
+	if exit_accent.r < 0.7 or exit_accent.g > 0.45:
+		printerr("[smoke] exit accent expect red got=", exit_accent)
+		quit(1)
+		return
+	print(
+		"[smoke] pause menu rows OK resume=", root.call("get_pause_row_text", "resume"),
+		" sel=", sel_border, " accents=", resume_accent, "/", restart_accent, "/", exit_accent
+	)
 	var restart_btn = root.get_node_or_null("PauseLayer/Panel/VBox/RestartBtn")
 	if restart_btn == null:
 		printerr("[smoke] pause RestartBtn missing")

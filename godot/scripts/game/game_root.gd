@@ -225,9 +225,93 @@ func _setup_pause_chrome() -> void:
 	vbox.add_child(_pause_title_rich)
 	vbox.move_child(_pause_title_rich, title.get_index())
 
-	_style_pause_button($PauseLayer/Panel/VBox/ResumeBtn as Button, Color(0.95, 0.78, 0.15))
-	_style_pause_button($PauseLayer/Panel/VBox/RestartBtn as Button, Color(0.25, 0.9, 1.0))
-	_style_pause_button($PauseLayer/Panel/VBox/MenuBtn as Button, Color(0.95, 0.28, 0.32))
+	_style_pause_button($PauseLayer/Panel/VBox/ResumeBtn as Button, Color(0.98, 0.8, 0.08)) # yellow icon
+	_style_pause_button($PauseLayer/Panel/VBox/RestartBtn as Button, Color(0.13, 0.83, 0.93)) # cyan icon
+	_style_pause_button($PauseLayer/Panel/VBox/MenuBtn as Button, Color(0.94, 0.27, 0.27)) # red icon
+	_refresh_pause_row_labels()
+	_wire_pause_row_selection()
+
+
+func _pause_row_icon(btn: Button) -> String:
+	## Phaser PauseMenu trailing icons: Play / RotateCcw / LogOut.
+	if btn == null:
+		return ""
+	match btn.name:
+		"ResumeBtn":
+			return "▶"
+		"RestartBtn":
+			return "↻"
+		"MenuBtn":
+			return "⎋"
+	return ""
+
+
+func _refresh_pause_row_labels() -> void:
+	var resume := $PauseLayer/Panel/VBox/ResumeBtn as Button
+	var restart := $PauseLayer/Panel/VBox/RestartBtn as Button
+	var exit_btn := $PauseLayer/Panel/VBox/MenuBtn as Button
+	if resume:
+		resume.text = "%s  %s" % [LanguageManager.t("pause.resume"), _pause_row_icon(resume)]
+	if restart:
+		restart.text = "%s  %s" % [LanguageManager.t("pause.restart"), _pause_row_icon(restart)]
+	if exit_btn:
+		exit_btn.text = "%s  %s" % [LanguageManager.t("pause.exit"), _pause_row_icon(exit_btn)]
+
+
+func _wire_pause_row_selection() -> void:
+	for b in [
+		$PauseLayer/Panel/VBox/ResumeBtn,
+		$PauseLayer/Panel/VBox/RestartBtn,
+		$PauseLayer/Panel/VBox/MenuBtn,
+	]:
+		var btn := b as Button
+		if btn == null:
+			continue
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.focus_entered.connect(_on_pause_row_focus.bind(btn))
+		btn.mouse_entered.connect(_on_pause_row_focus.bind(btn))
+		btn.focus_exited.connect(_on_pause_row_blur.bind(btn))
+		btn.mouse_exited.connect(_on_pause_row_mouse_exit.bind(btn))
+	_style_all_pause_rows(null)
+
+
+func _on_pause_row_focus(btn: Button) -> void:
+	_style_all_pause_rows(btn)
+
+
+func _on_pause_row_blur(_btn: Button) -> void:
+	_style_all_pause_rows(get_viewport().gui_get_focus_owner() as Button)
+
+
+func _on_pause_row_mouse_exit(btn: Button) -> void:
+	if btn.has_focus():
+		return
+	_style_all_pause_rows(get_viewport().gui_get_focus_owner() as Button)
+
+
+func _pause_row_accent(btn: Button) -> Color:
+	if btn == null:
+		return Color(0.61, 0.64, 0.69)
+	match btn.name:
+		"ResumeBtn":
+			return Color(0.98, 0.8, 0.08) # yellow-400
+		"RestartBtn":
+			return Color(0.13, 0.83, 0.93) # cyan-400
+		"MenuBtn":
+			return Color(0.94, 0.27, 0.27) # red-500
+	return Color(0.61, 0.64, 0.69)
+
+
+func _style_all_pause_rows(selected: Button) -> void:
+	for b in [
+		$PauseLayer/Panel/VBox/ResumeBtn,
+		$PauseLayer/Panel/VBox/RestartBtn,
+		$PauseLayer/Panel/VBox/MenuBtn,
+	]:
+		var btn := b as Button
+		if btn == null:
+			continue
+		_style_pause_button(btn, _pause_row_accent(btn), btn == selected)
 
 
 func _pause_title_bbcode(raw: String) -> String:
@@ -242,33 +326,90 @@ func _pause_title_bbcode(raw: String) -> String:
 	return "[center][font_size=32][b][i][color=#facc15]%s[/color][/i][/b][/font_size][/center]" % raw
 
 
-func _style_pause_button(btn: Button, accent: Color) -> void:
+func _style_pause_button(btn: Button, accent: Color, selected: bool = false) -> void:
+	## Phaser PauseMenu rows: idle white/5; selected yellow-900/40 + yellow-400 border.
 	btn.custom_minimum_size = Vector2(0, 48)
-	btn.add_theme_color_override("font_color", Color(0.78, 0.8, 0.82))
-	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
-	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(1, 1, 1, 0.05)
-	normal.border_color = Color(1, 1, 1, 0.1)
 	normal.set_border_width_all(1)
 	normal.set_corner_radius_all(6)
 	normal.content_margin_left = 16
 	normal.content_margin_right = 16
 	normal.content_margin_top = 12
 	normal.content_margin_bottom = 12
+	if selected:
+		normal.bg_color = Color(0.45, 0.32, 0.04, 0.4) # yellow-900/40
+		normal.border_color = Color(0.98, 0.8, 0.08) # yellow-400
+		normal.shadow_color = Color(0.98, 0.8, 0.08, 0.3)
+		normal.shadow_size = 12
+		btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	else:
+		normal.bg_color = Color(1, 1, 1, 0.05)
+		normal.border_color = Color(1, 1, 1, 0.1)
+		normal.shadow_size = 0
+		btn.add_theme_color_override("font_color", Color(0.82, 0.84, 0.86)) # gray-300
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
+	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(accent.r, accent.g, accent.b, 0.22)
-	hover.border_color = accent
-	hover.set_border_width_all(1)
-	hover.shadow_color = Color(accent.r, accent.g, accent.b, 0.3)
+	hover.bg_color = Color(0.45, 0.32, 0.04, 0.4)
+	hover.border_color = Color(0.98, 0.8, 0.08)
+	hover.shadow_color = Color(0.98, 0.8, 0.08, 0.3)
 	hover.shadow_size = 12
 	var pressed := hover.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(accent.r, accent.g, accent.b, 0.32)
+	pressed.bg_color = Color(0.45, 0.32, 0.04, 0.5)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("focus", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
+	# Keep accent metadata for smoke (icon color intent).
+	btn.set_meta("pause_accent", accent)
+
+
+func get_pause_row_border_color(which: String) -> Color:
+	var btn := _pause_btn_by_name(which)
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_pause_row_bg_color(which: String) -> Color:
+	var btn := _pause_btn_by_name(which)
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_pause_row_text(which: String) -> String:
+	var btn := _pause_btn_by_name(which)
+	return btn.text if btn else ""
+
+
+func get_pause_row_accent(which: String) -> Color:
+	var btn := _pause_btn_by_name(which)
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	return btn.get_meta("pause_accent", Color(0, 0, 0, 0)) as Color
+
+
+func focus_pause_row_for_test(which: String) -> void:
+	var btn := _pause_btn_by_name(which)
+	if btn:
+		btn.grab_focus()
+		_style_all_pause_rows(btn)
+
+
+func _pause_btn_by_name(which: String) -> Button:
+	match which:
+		"resume":
+			return $PauseLayer/Panel/VBox/ResumeBtn as Button
+		"restart":
+			return $PauseLayer/Panel/VBox/RestartBtn as Button
+		"exit":
+			return $PauseLayer/Panel/VBox/MenuBtn as Button
+	return null
 
 
 func get_pause_shell_border_color() -> Color:
@@ -1726,6 +1867,7 @@ func _refresh_labels() -> void:
 	($PauseLayer/Panel/VBox/ResumeBtn as Button).text = LanguageManager.t("pause.resume")
 	($PauseLayer/Panel/VBox/RestartBtn as Button).text = LanguageManager.t("pause.restart")
 	($PauseLayer/Panel/VBox/MenuBtn as Button).text = LanguageManager.t("pause.exit")
+	_refresh_pause_row_labels()
 	if _combat_hud:
 		_combat_hud.refresh_labels()
 	($GameOverLayer/Panel/VBox/RetryBtn as Button).text = LanguageManager.t("game.retry")

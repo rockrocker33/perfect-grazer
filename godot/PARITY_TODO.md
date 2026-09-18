@@ -139,6 +139,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select HIGH SCORE stats pill (rounded-full cyan shell)
 - [x] Settings language EN/中文/日本語 cyan selected pills
 - [x] Controls keybind input chips (cyan highlight / gray idle)
+- [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome
 
 ## Todo — high impact
 
@@ -196,6 +197,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select HIGH SCORE stats pill (Phaser rounded-full cyan shell + CLEAR!/FAILED)
 - [x] Settings language EN/中文/日本語 cyan selected pills (Phaser cyan-600 / gray-800)
 - [x] Controls keybind input chips (Phaser ControlRow bordered pills + cyan highlight)
+- [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome (Phaser PauseMenu)
 
 ## Todo — low / tools
 
