@@ -4724,7 +4724,7 @@ func _run() -> void:
 		"[smoke] settings lang pills OK en_bg=", en_bg,
 		" zh_selected=", zh_bg, " en_idle=", en_idle
 	)
-	if menu_q.get("_fullscreen_btn") == null or not bool(menu_q.get("_fullscreen_btn").visible):
+	if menu_q.get("_fullscreen_row") == null or not bool(menu_q.get("_fullscreen_row").visible):
 		printerr("[smoke] fullscreen should sit under DISPLAY CONFIG")
 		quit(1)
 		return
@@ -4733,6 +4733,51 @@ func _run() -> void:
 		printerr("[smoke] fullscreen should use ENABLED/DISABLED got=", fs_label)
 		quit(1)
 		return
+	# Phaser fullscreen row + ENABLED/DISABLED pill + resolution cyan selected pills.
+	var fs_row_bg: Color = menu_q.call("get_fullscreen_row_bg_color")
+	if fs_row_bg.a < 0.3:
+		printerr("[smoke] fullscreen row expect black/40 bg got=", fs_row_bg)
+		quit(1)
+		return
+	var fs_pill: Color = menu_q.call("get_fullscreen_pill_bg_color")
+	# Default smoke state is DISABLED → gray-800.
+	if fs_pill.r > 0.25 and fs_pill.g < 0.5:
+		printerr("[smoke] DISABLED pill expect gray got=", fs_pill)
+		quit(1)
+		return
+	var sm_disp: Node = get_root().get_node("SaveManager")
+	sm_disp.call("set_fullscreen", true)
+	menu_q.call("_refresh_fullscreen_label")
+	await process_frame
+	var fs_on: Color = menu_q.call("get_fullscreen_pill_bg_color")
+	if fs_on.g < 0.5 or fs_on.b < 0.6 or fs_on.r > 0.2:
+		printerr("[smoke] ENABLED pill expect cyan-600 got=", fs_on)
+		quit(1)
+		return
+	sm_disp.call("set_fullscreen", false)
+	menu_q.call("_refresh_fullscreen_label")
+	await process_frame
+	var draft_res: String = str(menu_q.call("get_draft_resolution"))
+	var res_sel: Color = menu_q.call("get_resolution_pill_bg_color", draft_res)
+	if res_sel.g < 0.5 or res_sel.b < 0.6:
+		printerr("[smoke] selected resolution expect cyan bg got=", res_sel, " for=", draft_res)
+		quit(1)
+		return
+	var res_sel_b: Color = menu_q.call("get_resolution_pill_border_color", draft_res)
+	if res_sel_b.b < 0.7:
+		printerr("[smoke] selected resolution expect cyan border got=", res_sel_b)
+		quit(1)
+		return
+	var other_res := "1280x720" if draft_res != "1280x720" else "3840x2160"
+	var res_idle: Color = menu_q.call("get_resolution_pill_bg_color", other_res)
+	if res_idle.r > 0.25 or res_idle.g > 0.3:
+		printerr("[smoke] idle resolution expect gray-800 got=", res_idle)
+		quit(1)
+		return
+	print(
+		"[smoke] settings display pills OK fs_on=", fs_on,
+		" res_sel=", res_sel, " res_idle=", res_idle
+	)
 	if not bool(menu_q.call("is_resolution_grid_present")):
 		printerr("[smoke] resolution grid missing")
 		quit(1)
@@ -4797,7 +4842,7 @@ func _run() -> void:
 	# DISPLAY header should precede fullscreen; AUDIO header precede master volume.
 	var vbox_set = menu_q.get_node("SettingsPanel/VBox")
 	var disp_i: int = menu_q.get("_display_header").get_index()
-	var fs_i: int = menu_q.get("_fullscreen_btn").get_index()
+	var fs_i: int = menu_q.get("_fullscreen_row").get_index()
 	var res_i: int = menu_q.get("_resolution_grid").get_index()
 	var aud_i: int = menu_q.get("_audio_header").get_index()
 	var vol_i: int = vol_master.get_index()

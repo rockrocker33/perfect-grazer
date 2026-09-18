@@ -22,7 +22,9 @@ var _ach_title: RichTextLabel
 var _ach_close: Button
 var _vol_sliders: Dictionary = {}
 var _lang_label: Label
+var _fullscreen_row: PanelContainer
 var _fullscreen_btn: Button
+var _fullscreen_label: Label
 var _controls_btn: Button
 var _controls_panel: PanelContainer
 var _settings_title: RichTextLabel
@@ -584,7 +586,7 @@ func _finalize_settings_chrome() -> void:
 		get_node_or_null("SettingsPanel/VBox/AchievementsBtn"),
 		_controls_btn,
 		_display_header,
-		_fullscreen_btn,
+		_fullscreen_row if _fullscreen_row else _fullscreen_btn,
 		_resolution_header,
 		_resolution_grid,
 		_audio_header,
@@ -841,7 +843,17 @@ func get_audio_config_text() -> String:
 
 
 func get_fullscreen_label_text() -> String:
-	return _fullscreen_btn.text if _fullscreen_btn else ""
+	## Prefer pill text; fall back to "FULLSCREEN: ENABLED" composite for smoke.
+	if _fullscreen_btn == null:
+		return ""
+	var pill := _fullscreen_btn.text
+	if _fullscreen_label:
+		return "%s: %s" % [_fullscreen_label.text, pill]
+	return pill
+
+
+func is_fullscreen_button_present() -> bool:
+	return _fullscreen_btn != null and (_fullscreen_row != null or _fullscreen_btn.visible)
 
 
 func get_resolution_header_text() -> String:
@@ -934,12 +946,41 @@ func _build_display_and_controls() -> void:
 	var vbox := $SettingsPanel/VBox as VBoxContainer
 	var back := $SettingsPanel/VBox/BackBtn as Button
 
+	## Phaser fullscreen row: bg-black/40 + gray border + ENABLED/DISABLED pill.
+	_fullscreen_row = PanelContainer.new()
+	_fullscreen_row.name = "FullscreenRow"
+	var row_st := StyleBoxFlat.new()
+	row_st.bg_color = Color(0, 0, 0, 0.4) # black/40
+	row_st.border_color = Color(0.12, 0.14, 0.18) # gray-800
+	row_st.set_border_width_all(1)
+	row_st.set_corner_radius_all(4)
+	row_st.content_margin_left = 12
+	row_st.content_margin_right = 12
+	row_st.content_margin_top = 10
+	row_st.content_margin_bottom = 10
+	_fullscreen_row.add_theme_stylebox_override("panel", row_st)
+	var fs_h := HBoxContainer.new()
+	fs_h.add_theme_constant_override("separation", 12)
+	_fullscreen_row.add_child(fs_h)
+	_fullscreen_label = Label.new()
+	_fullscreen_label.name = "FullscreenLabel"
+	_fullscreen_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fullscreen_label.add_theme_font_size_override("font_size", 13)
+	_fullscreen_label.add_theme_color_override("font_color", Color(0.82, 0.84, 0.86)) # gray-300
+	fs_h.add_child(_fullscreen_label)
 	_fullscreen_btn = Button.new()
 	_fullscreen_btn.name = "FullscreenBtn"
+	_fullscreen_btn.focus_mode = Control.FOCUS_ALL
+	_fullscreen_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fs_h.add_child(_fullscreen_btn)
+	# Whole row toggles (Phaser row onClick); pill is visual-only.
+	_fullscreen_row.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_on_fullscreen_pressed()
+	)
+	vbox.add_child(_fullscreen_row)
+	vbox.move_child(_fullscreen_row, back.get_index())
 	_refresh_fullscreen_label()
-	_fullscreen_btn.pressed.connect(_on_fullscreen_pressed)
-	vbox.add_child(_fullscreen_btn)
-	vbox.move_child(_fullscreen_btn, back.get_index())
 
 	_controls_btn = Button.new()
 	_controls_btn.name = "ControlsBtn"
@@ -1062,11 +1103,116 @@ func _build_display_and_controls() -> void:
 func _refresh_fullscreen_label() -> void:
 	if _fullscreen_btn == null:
 		return
-	var on := SaveManager.is_fullscreen()
-	_fullscreen_btn.text = "%s: %s" % [
-		LanguageManager.t("settings.fullscreen"),
-		LanguageManager.t("settings.enabled" if on else "settings.disabled"),
-	]
+	var on: bool = SaveManager.is_fullscreen()
+	if _fullscreen_label:
+		_fullscreen_label.text = LanguageManager.t("settings.fullscreen")
+	_fullscreen_btn.text = LanguageManager.t("settings.enabled" if on else "settings.disabled")
+	## Phaser ENABLED cyan-600 pill / DISABLED gray-800.
+	var st := StyleBoxFlat.new()
+	st.set_border_width_all(0)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 14
+	st.content_margin_right = 14
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	if on:
+		st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
+		st.shadow_color = Color(0.024, 0.71, 0.83, 0.6)
+		st.shadow_size = 8
+		_fullscreen_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+		_fullscreen_btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	else:
+		st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
+		st.shadow_size = 0
+		_fullscreen_btn.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+		_fullscreen_btn.add_theme_color_override("font_hover_color", Color(0.7, 0.72, 0.75))
+	_fullscreen_btn.add_theme_stylebox_override("normal", st)
+	var hover := st.duplicate() as StyleBoxFlat
+	if on:
+		hover.bg_color = Color(0.02, 0.71, 0.83)
+	else:
+		hover.bg_color = Color(0.22, 0.25, 0.29)
+	_fullscreen_btn.add_theme_stylebox_override("hover", hover)
+	_fullscreen_btn.add_theme_stylebox_override("pressed", hover)
+	_fullscreen_btn.add_theme_stylebox_override("focus", hover)
+
+
+func get_fullscreen_pill_bg_color() -> Color:
+	if _fullscreen_btn == null:
+		return Color(0, 0, 0, 0)
+	var st := _fullscreen_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_fullscreen_row_border_color() -> Color:
+	if _fullscreen_row == null:
+		return Color(0, 0, 0, 0)
+	var st := _fullscreen_row.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_fullscreen_row_bg_color() -> Color:
+	if _fullscreen_row == null:
+		return Color(0, 0, 0, 0)
+	var st := _fullscreen_row.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_resolution_pill_bg_color(value: String) -> Color:
+	var btn := _resolution_btns.get(value) as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_resolution_pill_border_color(value: String) -> Color:
+	var btn := _resolution_btns.get(value) as Button
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func _refresh_resolution_labels() -> void:
+	## Phaser resolution grid: cyan-600 selected / gray-800 idle pills.
+	if _resolution_header:
+		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
+	for value in _resolution_btns.keys():
+		var btn := _resolution_btns[value] as Button
+		if btn == null:
+			continue
+		var selected: bool = (str(value) == _draft_resolution)
+		btn.modulate = Color(1, 1, 1)
+		var st := StyleBoxFlat.new()
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(4)
+		st.content_margin_left = 10
+		st.content_margin_right = 10
+		st.content_margin_top = 8
+		st.content_margin_bottom = 8
+		if selected:
+			st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
+			st.border_color = Color(0.13, 0.83, 0.93) # cyan-400
+			st.shadow_color = Color(0.024, 0.71, 0.83, 0.5)
+			st.shadow_size = 8
+			btn.add_theme_color_override("font_color", Color(1, 1, 1))
+			btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+		else:
+			st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
+			st.border_color = Color(0.22, 0.25, 0.29) # gray-700
+			st.shadow_size = 0
+			btn.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
+			btn.add_theme_color_override("font_hover_color", Color(0.85, 0.88, 0.92))
+		btn.add_theme_stylebox_override("normal", st)
+		var hover := st.duplicate() as StyleBoxFlat
+		if selected:
+			hover.bg_color = Color(0.02, 0.71, 0.83)
+		else:
+			hover.bg_color = Color(0.22, 0.25, 0.29)
+		btn.add_theme_stylebox_override("hover", hover)
+		btn.add_theme_stylebox_override("pressed", hover)
+		btn.add_theme_stylebox_override("focus", hover)
 
 
 func _build_resolution_grid() -> void:
@@ -1153,19 +1299,6 @@ func _select_resolution(value: String) -> void:
 	_refresh_resolution_labels()
 
 
-func _refresh_resolution_labels() -> void:
-	if _resolution_header:
-		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
-	for value in _resolution_btns.keys():
-		var btn := _resolution_btns[value] as Button
-		var selected := str(value) == _draft_resolution
-		btn.modulate = Color(1, 1, 1) if selected else Color(0.7, 0.72, 0.75)
-		if selected:
-			btn.add_theme_color_override("font_color", Color(0.85, 1.0, 1.0))
-		else:
-			btn.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
-
-
 func _begin_settings_draft() -> void:
 	_settings_snapshot = SaveManager.settings.duplicate(true)
 	_draft_resolution = SaveManager.get_resolution()
@@ -1250,10 +1383,6 @@ func get_controls_note_text() -> String:
 		return ""
 	var note := _controls_panel.find_child("Note", true, false) as Label
 	return note.text if note else ""
-
-
-func is_fullscreen_button_present() -> bool:
-	return _fullscreen_btn != null
 
 
 func _make_control_row(action: String, input: String, highlight: bool = false) -> HBoxContainer:
