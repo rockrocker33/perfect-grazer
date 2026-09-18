@@ -4839,6 +4839,35 @@ func _run() -> void:
 		printerr("[smoke] volume rows missing under AUDIO CONFIG")
 		quit(1)
 		return
+	# Phaser SettingsMenu audio sliders: cyan mono label/%, stacked row, gray track + cyan fill.
+	if not bool(menu_q.call("is_volume_row_stacked", "master")):
+		printerr("[smoke] volume row should be stacked (label over slider)")
+		quit(1)
+		return
+	var vol_txt: String = str(menu_q.call("get_volume_value_text", "master"))
+	if not vol_txt.ends_with("%"):
+		printerr("[smoke] volume value expect %% suffix got=", vol_txt)
+		quit(1)
+		return
+	var vol_lab_c: Color = menu_q.call("get_volume_label_color", "master")
+	if vol_lab_c.b < 0.55 or vol_lab_c.g < 0.5:
+		printerr("[smoke] volume label expect cyan-500 got=", vol_lab_c)
+		quit(1)
+		return
+	var vol_track: Color = menu_q.call("get_volume_slider_track_color", "master")
+	if vol_track.r > 0.25 or vol_track.g > 0.3:
+		printerr("[smoke] volume track expect gray-800 got=", vol_track)
+		quit(1)
+		return
+	var vol_fill: Color = menu_q.call("get_volume_slider_fill_color", "master")
+	if vol_fill.g < 0.5 or vol_fill.b < 0.6:
+		printerr("[smoke] volume fill expect cyan got=", vol_fill)
+		quit(1)
+		return
+	print(
+		"[smoke] settings volume sliders OK value=", vol_txt,
+		" track=", vol_track, " fill=", vol_fill
+	)
 	# DISPLAY header should precede fullscreen; AUDIO header precede master volume.
 	var vbox_set = menu_q.get_node("SettingsPanel/VBox")
 	var disp_i: int = menu_q.get("_display_header").get_index()

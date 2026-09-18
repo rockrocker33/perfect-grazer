@@ -141,6 +141,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Controls keybind input chips (cyan highlight / gray idle)
 - [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome
 - [x] Settings fullscreen ENABLED pill + resolution cyan selected pills
+- [x] Settings AUDIO volume slider chrome (cyan mono + % + gray/cyan track)
 
 ## Todo — high impact
 
@@ -200,6 +201,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Controls keybind input chips (Phaser ControlRow bordered pills + cyan highlight)
 - [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome (Phaser PauseMenu)
 - [x] Settings fullscreen ENABLED pill + resolution cyan selected pills (Phaser SettingsMenu)
+- [x] Settings AUDIO volume slider chrome (Phaser cyan mono label/% + gray track + cyan accent)
 
 ## Todo — low / tools
 

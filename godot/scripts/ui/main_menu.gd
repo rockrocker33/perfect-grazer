@@ -899,21 +899,35 @@ func _build_volume_controls() -> void:
 	_lang_label.text = LanguageManager.t("settings.language")
 
 	for kind in ["master", "bgm", "sfx"]:
-		var row := HBoxContainer.new()
+		## Phaser SettingsMenu audio row: cyan mono label/% above gray track + cyan grabber.
+		var row := VBoxContainer.new()
 		row.name = "VolRow_%s" % kind
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 4)
+		var head := HBoxContainer.new()
+		head.name = "Head"
+		head.add_theme_constant_override("separation", 8)
+		row.add_child(head)
 		var lab := Label.new()
 		lab.name = "Label"
-		lab.custom_minimum_size = Vector2(72, 0)
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab.add_theme_font_size_override("font_size", 11)
+		lab.add_theme_color_override("font_color", Color(0.02, 0.71, 0.83)) # cyan-500
 		lab.text = LanguageManager.t("settings.%s" % kind)
-		row.add_child(lab)
+		head.add_child(lab)
+		var val := Label.new()
+		val.name = "Value"
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val.add_theme_font_size_override("font_size", 11)
+		val.add_theme_color_override("font_color", Color(0.02, 0.71, 0.83)) # cyan-500
+		head.add_child(val)
 		var slider := HSlider.new()
 		slider.name = "Slider"
 		slider.min_value = 0.0
 		slider.max_value = 100.0
 		slider.step = 1.0
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slider.custom_minimum_size = Vector2(160, 0)
+		slider.custom_minimum_size = Vector2(0, 16)
+		_style_volume_slider(slider)
 		var key := "%s_volume" % kind
 		slider.value = float(SaveManager.settings.get(key, 80))
 		slider.value_changed.connect(func(v: float):
@@ -921,15 +935,10 @@ func _build_volume_controls() -> void:
 			_refresh_volume_labels()
 		)
 		row.add_child(slider)
-		var val := Label.new()
-		val.name = "Value"
-		val.custom_minimum_size = Vector2(36, 0)
-		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		val.text = str(int(slider.value))
-		row.add_child(val)
+		val.text = "%d%%" % int(slider.value)
 		vbox.add_child(row)
 		vbox.move_child(row, lang_row.get_index() + 1)
-		_vol_sliders[kind] = {"slider": slider, "label": lab, "value": val}
+		_vol_sliders[kind] = {"slider": slider, "label": lab, "value": val, "row": row}
 
 	var reset_btn := Button.new()
 	reset_btn.name = "ResetBtn"
@@ -940,6 +949,94 @@ func _build_volume_controls() -> void:
 	vbox.move_child(reset_btn, back.get_index())
 	settings_panel.offset_top = -280.0
 	settings_panel.offset_bottom = 280.0
+
+
+func _style_volume_slider(slider: HSlider) -> void:
+	## Phaser accent-cyan-500 on h-2 bg-gray-800 rounded track.
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.12, 0.14, 0.18) # gray-800
+	track.set_corner_radius_all(6)
+	track.content_margin_top = 4
+	track.content_margin_bottom = 4
+	track.content_margin_left = 0
+	track.content_margin_right = 0
+	slider.add_theme_stylebox_override("slider", track)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
+	fill.set_corner_radius_all(6)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	# Circular-ish cyan grabber via small StyleBoxFlat.
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(0.13, 0.83, 0.93) # cyan-400
+	grab.set_corner_radius_all(8)
+	grab.set_content_margin_all(0)
+	grab.content_margin_left = 6
+	grab.content_margin_right = 6
+	grab.content_margin_top = 6
+	grab.content_margin_bottom = 6
+	# Godot HSlider uses textures for grabber; StyleBox overrides work on some themes.
+	# Prefer icon-less flat via theme constants where available.
+	slider.add_theme_constant_override("grabber_offset", 0)
+	# Use a 1x1 ImageTexture tinted via modulate on a generated grabber texture.
+	var img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.13, 0.83, 0.93, 1))
+	# Soft circle mask.
+	for y in 14:
+		for x in 14:
+			var dx := float(x) - 6.5
+			var dy := float(y) - 6.5
+			if dx * dx + dy * dy > 36.0:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	var tex := ImageTexture.create_from_image(img)
+	slider.add_theme_icon_override("grabber", tex)
+	slider.add_theme_icon_override("grabber_highlight", tex)
+	slider.add_theme_icon_override("grabber_disabled", tex)
+
+
+func get_volume_value_text(kind: String) -> String:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return ""
+	return str((entry as Dictionary).get("value").text) if (entry as Dictionary).has("value") else ""
+
+
+func get_volume_label_color(kind: String) -> Color:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return Color(0, 0, 0, 0)
+	var lab := (entry as Dictionary).get("label") as Label
+	return lab.get_theme_color("font_color") if lab else Color(0, 0, 0, 0)
+
+
+func get_volume_slider_track_color(kind: String) -> Color:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return Color(0, 0, 0, 0)
+	var slider := (entry as Dictionary).get("slider") as HSlider
+	if slider == null:
+		return Color(0, 0, 0, 0)
+	var st := slider.get_theme_stylebox("slider") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_volume_slider_fill_color(kind: String) -> Color:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return Color(0, 0, 0, 0)
+	var slider := (entry as Dictionary).get("slider") as HSlider
+	if slider == null:
+		return Color(0, 0, 0, 0)
+	var st := slider.get_theme_stylebox("grabber_area") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func is_volume_row_stacked(kind: String) -> bool:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return false
+	var row := (entry as Dictionary).get("row") as VBoxContainer
+	return row != null
 
 
 func _build_display_and_controls() -> void:
@@ -1560,7 +1657,7 @@ func _refresh_volume_labels() -> void:
 		var slider := entry["slider"] as HSlider
 		var key := "%s_volume" % kind
 		slider.value = float(SaveManager.settings.get(key, 80))
-		(entry["value"] as Label).text = str(int(slider.value))
+		(entry["value"] as Label).text = "%d%%" % int(slider.value)
 
 
 func _build_achievements_panel() -> void:
