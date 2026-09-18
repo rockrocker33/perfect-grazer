@@ -4860,9 +4860,9 @@ func _run() -> void:
 		printerr("[smoke] confirm text expected CONFIRM got=", menu_q.call("get_confirm_button_text"))
 		quit(1)
 		return
-	var back_set := menu_q.get_node_or_null("SettingsPanel/VBox/FooterRow/BackBtn") as Button
+	var back_set := menu_q.get_node_or_null("SettingsPanel/VBox/FooterBar/FooterRow/BackBtn") as Button
 	if back_set == null:
-		printerr("[smoke] settings BACK should live in FooterRow")
+		printerr("[smoke] settings BACK should live in FooterBar/FooterRow")
 		quit(1)
 		return
 	if str(back_set.text) != "BACK":
@@ -4964,11 +4964,11 @@ func _run() -> void:
 		printerr("[smoke] settings meta font too large got=", menu_q.call("get_settings_meta_font_size"))
 		quit(1)
 		return
-	# Meta should sit above FooterRow.
+	# Meta should sit above FooterBar.
 	var meta_node = menu_q.get_node_or_null("SettingsPanel/VBox/SettingsMeta")
-	var footer_node = menu_q.get_node_or_null("SettingsPanel/VBox/FooterRow")
+	var footer_node = menu_q.get_node_or_null("SettingsPanel/VBox/FooterBar")
 	if meta_node == null or footer_node == null or meta_node.get_index() >= footer_node.get_index():
-		printerr("[smoke] settings meta should precede FooterRow")
+		printerr("[smoke] settings meta should precede FooterBar")
 		quit(1)
 		return
 	print("[smoke] settings meta chrome OK locale lines=", meta_txt.split("\n").size())
