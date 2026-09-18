@@ -4493,6 +4493,29 @@ func _run() -> void:
 		"[smoke] main menu brand title OK px=", menu_q.call("get_brand_title_font_size"),
 		" mag=", brand_mag, " cyan=", brand_cyan
 	)
+	# Phaser SYSTEM READY tracking-[0.8em] + rows w-3/4 / text-lg / tracking-widest.
+	if int(menu_q.call("get_subtitle_letter_spacing")) < 10:
+		printerr("[smoke] subtitle letter_spacing expect ~11 got=", menu_q.call("get_subtitle_letter_spacing"))
+		quit(1)
+		return
+	if float(menu_q.call("get_menu_row_min_width")) < 330.0:
+		printerr("[smoke] menu row width expect ~336 got=", menu_q.call("get_menu_row_min_width"))
+		quit(1)
+		return
+	if int(menu_q.call("get_menu_row_font_size")) != 18:
+		printerr("[smoke] menu row font expect 18 got=", menu_q.call("get_menu_row_font_size"))
+		quit(1)
+		return
+	if int(menu_q.call("get_menu_row_letter_spacing")) < 2:
+		printerr("[smoke] menu row letter_spacing expect ~2 got=", menu_q.call("get_menu_row_letter_spacing"))
+		quit(1)
+		return
+	print(
+		"[smoke] main menu tracking chrome OK sub_ls=", menu_q.call("get_subtitle_letter_spacing"),
+		" row_w=", menu_q.call("get_menu_row_min_width"),
+		" row_px=", menu_q.call("get_menu_row_font_size"),
+		" row_ls=", menu_q.call("get_menu_row_letter_spacing")
+	)
 	# Phaser accent menu rows: cyan/fuchsia/gray/red borders + trailing icons.
 	menu_q.call("focus_menu_row_for_test", "start")
 	await process_frame

@@ -104,9 +104,10 @@ func _apply_brand_title_chrome() -> void:
 	if title_er:
 		title_er.add_theme_color_override("font_color", Color(0.4, 0.91, 0.98)) # cyan-300
 	if subtitle:
-		# Phaser text-sm cyan-700 tracking-[0.8em]
+		# Phaser text-sm cyan-700 tracking-[0.8em] (0.8×14 ≈ 11px).
 		subtitle.add_theme_font_size_override("font_size", 14)
 		subtitle.add_theme_color_override("font_color", Color(0.08, 0.45, 0.55)) # cyan-700
+		subtitle.add_theme_constant_override("letter_spacing", 11)
 
 
 func get_brand_title_font_size() -> int:
@@ -125,6 +126,32 @@ func get_brand_title_er_color() -> Color:
 	if title_er == null:
 		return Color(0, 0, 0, 0)
 	return title_er.get_theme_color("font_color")
+
+
+func get_subtitle_font_size() -> int:
+	return subtitle.get_theme_font_size("font_size") if subtitle else 0
+
+
+func get_subtitle_letter_spacing() -> int:
+	return subtitle.get_theme_constant("letter_spacing") if subtitle else 0
+
+
+func get_menu_row_min_width() -> float:
+	if start_btn == null:
+		return 0.0
+	return start_btn.custom_minimum_size.x
+
+
+func get_menu_row_font_size() -> int:
+	if start_btn == null:
+		return 0
+	return start_btn.get_theme_font_size("font_size")
+
+
+func get_menu_row_letter_spacing() -> int:
+	if start_btn == null:
+		return 0
+	return start_btn.get_theme_constant("letter_spacing")
 
 
 func _setup_design_slot() -> void:
@@ -200,7 +227,7 @@ func set_design_mode_for_test(mode: StringName) -> void:
 
 
 func _setup_menu_row_chrome() -> void:
-	## Phaser MainMenu rows: accent borders + trailing icons + selected bg-white/10.
+	## Phaser MainMenu rows: w-3/4 of max-w-md (~336), text-lg tracking-widest.
 	var vbox := start_btn.get_parent() as VBoxContainer if start_btn else null
 	if vbox:
 		# Phaser order: Start → Design → Settings → Quit (+ Godot forge kept).
@@ -210,7 +237,8 @@ func _setup_menu_row_chrome() -> void:
 		if b == null:
 			continue
 		b.focus_mode = Control.FOCUS_ALL
-		b.custom_minimum_size = Vector2(320, 48)
+		# Phaser w-3/4 × max-w-md (448) ≈ 336; py-3 ≈ 48h.
+		b.custom_minimum_size = Vector2(336, 48)
 		b.focus_entered.connect(_on_menu_row_focus.bind(b))
 		b.focus_exited.connect(_on_menu_row_blur.bind(b))
 		b.mouse_entered.connect(_on_menu_row_focus.bind(b))
@@ -312,7 +340,9 @@ func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	btn.add_theme_stylebox_override("focus", hover)
-	btn.add_theme_font_size_override("font_size", 16)
+	# Phaser text-lg (18) tracking-widest (~0.1em ≈ 2px).
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.add_theme_constant_override("letter_spacing", 2)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_focus_color", Color.WHITE)
 	# Trailing icon hint via font color on selected stays white; accent lives in border.
@@ -520,6 +550,7 @@ func _refresh() -> void:
 		subtitle.text = LanguageManager.t("menu.system_ready")
 		subtitle.add_theme_color_override("font_color", Color(0.08, 0.45, 0.55)) # cyan-700
 		subtitle.add_theme_font_size_override("font_size", 14)
+		subtitle.add_theme_constant_override("letter_spacing", 11)
 	# Phaser MainMenu footer is hardcoded EN chrome (not locale keys).
 	if footer:
 		footer.text = VERSION_FOOTER
