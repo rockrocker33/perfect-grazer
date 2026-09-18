@@ -606,35 +606,10 @@ func _finalize_settings_chrome() -> void:
 		vbox.move_child(n as Node, i)
 		i += 1
 
-	## Phaser scroll body + sticky BACK/CONFIRM footer (max-h panel).
-	var footer := get_node_or_null("SettingsPanel/VBox/FooterRow") as Control
-	if footer and get_node_or_null("SettingsPanel/VBox/SettingsScroll") == null:
-		var scroll := ScrollContainer.new()
-		scroll.name = "SettingsScroll"
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		var body := VBoxContainer.new()
-		body.name = "SettingsBody"
-		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_theme_constant_override("separation", vbox.get_theme_constant("separation"))
-		scroll.add_child(body)
-		# Move all children except FooterRow into scroll body.
-		var to_move: Array = []
-		for c in vbox.get_children():
-			if c != footer:
-				to_move.append(c)
-		for c in to_move:
-			vbox.remove_child(c)
-			body.add_child(c)
-		vbox.add_child(scroll)
-		vbox.move_child(scroll, 0)
-		vbox.move_child(footer, 1)
-		vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-
 	settings_panel.offset_left = -240.0
 	settings_panel.offset_right = 240.0
-	settings_panel.offset_top = -340.0
-	settings_panel.offset_bottom = 340.0
+	settings_panel.offset_top = -360.0
+	settings_panel.offset_bottom = 360.0
 	_setup_settings_action_row_chrome()
 	_refresh_lang_pill_chrome()
 
