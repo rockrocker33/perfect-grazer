@@ -1257,24 +1257,96 @@ func is_fullscreen_button_present() -> bool:
 
 
 func _make_control_row(action: String, input: String, highlight: bool = false) -> HBoxContainer:
+	## Phaser ControlsMenu ControlRow: action label + bordered input chip.
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
+	h.name = "ControlRow"
+	h.add_theme_constant_override("separation", 12)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	var action_l := Label.new()
+	action_l.name = "Action"
 	action_l.text = action
 	action_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_l.add_theme_font_size_override("font_size", 12)
-	action_l.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
+	action_l.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
 	h.add_child(action_l)
+	var chip := PanelContainer.new()
+	chip.name = "InputChip"
+	chip.set_meta("highlight", highlight)
+	var st := StyleBoxFlat.new()
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	if highlight:
+		st.bg_color = Color(0.06, 0.28, 0.35, 0.35) # cyan-900/30
+		st.border_color = Color(0.02, 0.71, 0.83, 0.55) # cyan-500/50
+	else:
+		st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
+		st.border_color = Color(0.22, 0.25, 0.29) # gray-700
+	chip.add_theme_stylebox_override("panel", st)
 	var input_l := Label.new()
+	input_l.name = "Input"
 	input_l.text = input
 	input_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	input_l.add_theme_font_size_override("font_size", 12)
 	if highlight:
-		input_l.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0))
+		input_l.add_theme_color_override("font_color", Color(0.65, 0.92, 0.98)) # cyan-200
 	else:
-		input_l.add_theme_color_override("font_color", Color(0.75, 0.78, 0.82))
-	h.add_child(input_l)
+		input_l.add_theme_color_override("font_color", Color(0.82, 0.84, 0.86)) # gray-300
+	chip.add_child(input_l)
+	h.add_child(chip)
 	return h
+
+
+func get_controls_bind_chip_count() -> int:
+	if _controls_panel == null:
+		return 0
+	var n := 0
+	for chip in _controls_panel.find_children("InputChip", "PanelContainer", true, false):
+		n += 1
+	return n
+
+
+func get_controls_bind_chip_border_color(highlight: bool) -> Color:
+	if _controls_panel == null:
+		return Color(0, 0, 0, 0)
+	for chip in _controls_panel.find_children("InputChip", "PanelContainer", true, false):
+		var pc := chip as PanelContainer
+		if pc == null:
+			continue
+		if bool(pc.get_meta("highlight", false)) != highlight:
+			continue
+		var st := pc.get_theme_stylebox("panel") as StyleBoxFlat
+		return st.border_color if st else Color(0, 0, 0, 0)
+	return Color(0, 0, 0, 0)
+
+
+func get_controls_bind_chip_bg_color(highlight: bool) -> Color:
+	if _controls_panel == null:
+		return Color(0, 0, 0, 0)
+	for chip in _controls_panel.find_children("InputChip", "PanelContainer", true, false):
+		var pc := chip as PanelContainer
+		if pc == null:
+			continue
+		if bool(pc.get_meta("highlight", false)) != highlight:
+			continue
+		var st := pc.get_theme_stylebox("panel") as StyleBoxFlat
+		return st.bg_color if st else Color(0, 0, 0, 0)
+	return Color(0, 0, 0, 0)
+
+
+func get_controls_highlight_bind_text() -> String:
+	if _controls_panel == null:
+		return ""
+	for chip in _controls_panel.find_children("InputChip", "PanelContainer", true, false):
+		var pc := chip as PanelContainer
+		if pc == null or not bool(pc.get_meta("highlight", false)):
+			continue
+		var lab := pc.get_node_or_null("Input") as Label
+		return lab.text if lab else ""
+	return ""
 
 
 func _refresh_controls_labels() -> void:

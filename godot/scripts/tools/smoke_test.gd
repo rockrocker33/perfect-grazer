@@ -4256,6 +4256,36 @@ func _run() -> void:
 		printerr("[smoke] controls note missing gamepad line got=", menu.call("get_controls_note_text"))
 		quit(1)
 		return
+	# Phaser ControlsMenu ControlRow: bordered input chips (cyan highlight / gray idle).
+	var chip_n: int = int(menu.call("get_controls_bind_chip_count"))
+	if chip_n < 8:
+		printerr("[smoke] controls bind chips expect >=8 got=", chip_n)
+		quit(1)
+		return
+	var hi_border: Color = menu.call("get_controls_bind_chip_border_color", true)
+	if hi_border.b < 0.55:
+		printerr("[smoke] highlight bind chip expect cyan border got=", hi_border)
+		quit(1)
+		return
+	var hi_bg: Color = menu.call("get_controls_bind_chip_bg_color", true)
+	if hi_bg.a < 0.2 or hi_bg.b < 0.25:
+		printerr("[smoke] highlight bind chip expect cyan-900/30 bg got=", hi_bg)
+		quit(1)
+		return
+	var idle_border: Color = menu.call("get_controls_bind_chip_border_color", false)
+	if idle_border.r < 0.15 or idle_border.b > 0.4:
+		printerr("[smoke] idle bind chip expect gray border got=", idle_border)
+		quit(1)
+		return
+	var hi_txt: String = str(menu.call("get_controls_highlight_bind_text"))
+	if hi_txt.find("J") < 0 and hi_txt.find("ENTER") < 0 and hi_txt.find("CROSS") < 0:
+		printerr("[smoke] highlight bind expect confirm keys got=", hi_txt)
+		quit(1)
+		return
+	print(
+		"[smoke] controls bind chips OK n=", chip_n,
+		" hi=", hi_border, " idle=", idle_border, " txt=", hi_txt
+	)
 	print("[smoke] controls/fullscreen/gamepad OK title=", menu.call("get_controls_title_text"))
 
 	# Focus-loss auto-pause + main-menu quit confirm + matrix-rain starfield.
