@@ -67,9 +67,9 @@ func _ready() -> void:
 	_finalize_settings_chrome()
 	_wire_hover_sfx([start_btn, music_btn, starmap_btn, settings_btn, editor_btn, forge_btn, quit_btn])
 	_wire_hover_sfx([
-		$SettingsPanel/VBox/LangRow/En,
-		$SettingsPanel/VBox/LangRow/Zh,
-		$SettingsPanel/VBox/LangRow/Ja,
+		_settings_vbox().get_node_or_null("LangRow/En") as Button,
+		_settings_vbox().get_node_or_null("LangRow/Zh") as Button,
+		_settings_vbox().get_node_or_null("LangRow/Ja") as Button,
 		_settings_back_btn(),
 	])
 	if _confirm_btn:
@@ -530,8 +530,10 @@ func _refresh() -> void:
 		_confirm_btn.text = LanguageManager.t("settings.confirm")
 	if _lang_label:
 		_lang_label.text = LanguageManager.t("settings.language")
-	else:
-		($SettingsPanel/VBox/Label as Label).text = LanguageManager.t("settings.language")
+	elif _settings_vbox():
+		var lab := _settings_vbox().get_node_or_null("Label") as Label
+		if lab:
+			lab.text = LanguageManager.t("settings.language")
 	_refresh_settings_action_labels()
 	_refresh_lang_pill_chrome()
 	_refresh_volume_labels()
@@ -576,13 +578,22 @@ func _controls_title_bbcode(raw: String) -> String:
 
 
 func _settings_back_btn() -> Button:
-	var b := get_node_or_null("SettingsPanel/VBox/FooterBar/FooterRow/BackBtn") as Button
+	var b := get_node_or_null("SettingsPanel/Chrome/FooterBar/FooterRow/BackBtn") as Button
 	if b:
 		return b
-	b = get_node_or_null("SettingsPanel/VBox/FooterRow/BackBtn") as Button
-	if b:
-		return b
-	return get_node_or_null("SettingsPanel/VBox/BackBtn") as Button
+	b = settings_panel.find_child("BackBtn", true, false) as Button
+	return b
+
+
+func _lang_pill_buttons() -> Array:
+	var v := _settings_vbox()
+	if v == null:
+		return []
+	return [
+		v.get_node_or_null("LangRow/En"),
+		v.get_node_or_null("LangRow/Zh"),
+		v.get_node_or_null("LangRow/Ja"),
+	]
 
 
 func _make_settings_section_label(node_name: String, key: String) -> Label:
@@ -712,6 +723,53 @@ func _finalize_settings_chrome() -> void:
 	_refresh_lang_pill_chrome()
 	# After action chrome, nudge body buttons/rows with 20px side content margins.
 	_indent_settings_body_styleboxes(20)
+	_assemble_settings_sticky_chrome()
+
+
+func _assemble_settings_sticky_chrome() -> void:
+	## Phaser shrink-0 header/footer + scroll body; pin size so title/X/footer stay visible.
+	if get_node_or_null("SettingsPanel/Chrome") != null:
+		return
+	var vbox := get_node_or_null("SettingsPanel/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	var header := vbox.get_node_or_null("Header") as Control
+	var footer := vbox.get_node_or_null("FooterBar") as Control
+	if header == null or footer == null:
+		return
+	vbox.remove_child(header)
+	vbox.remove_child(footer)
+	settings_panel.remove_child(vbox)
+
+	var chrome := VBoxContainer.new()
+	chrome.name = "Chrome"
+	chrome.add_theme_constant_override("separation", 0)
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "BodyScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vbox)
+
+	chrome.add_child(header)
+	chrome.add_child(scroll)
+	chrome.add_child(footer)
+	settings_panel.add_child(chrome)
+
+	settings_panel.custom_minimum_size = Vector2(512, 560)
+	settings_panel.clip_contents = true
+	settings_panel.offset_left = -256.0
+	settings_panel.offset_right = 256.0
+	settings_panel.offset_top = -280.0
+	settings_panel.offset_bottom = 280.0
+
+
+func _settings_vbox() -> VBoxContainer:
+	## Body list VBox (flat during build, under Chrome/BodyScroll after sticky assemble).
+	return settings_panel.find_child("VBox", true, false) as VBoxContainer
 
 
 func _indent_settings_body_styleboxes(pad: float) -> void:
@@ -795,14 +853,6 @@ func get_settings_panel_width() -> float:
 	return absf(settings_panel.offset_right - settings_panel.offset_left)
 
 
-func _lang_pill_buttons() -> Array:
-	return [
-		$SettingsPanel/VBox/LangRow/En,
-		$SettingsPanel/VBox/LangRow/Zh,
-		$SettingsPanel/VBox/LangRow/Ja,
-	]
-
-
 func _lang_code_for_btn(btn: Button) -> String:
 	if btn == null:
 		return ""
@@ -861,14 +911,7 @@ func _refresh_lang_pill_chrome() -> void:
 
 
 func get_lang_pill_border_color(code: String) -> Color:
-	var btn: Button = null
-	match code:
-		"en":
-			btn = $SettingsPanel/VBox/LangRow/En as Button
-		"zh":
-			btn = $SettingsPanel/VBox/LangRow/Zh as Button
-		"ja":
-			btn = $SettingsPanel/VBox/LangRow/Ja as Button
+	var btn := _lang_pill_button(code)
 	if btn == null:
 		return Color(0, 0, 0, 0)
 	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
@@ -876,14 +919,7 @@ func get_lang_pill_border_color(code: String) -> Color:
 
 
 func get_lang_pill_bg_color(code: String) -> Color:
-	var btn: Button = null
-	match code:
-		"en":
-			btn = $SettingsPanel/VBox/LangRow/En as Button
-		"zh":
-			btn = $SettingsPanel/VBox/LangRow/Zh as Button
-		"ja":
-			btn = $SettingsPanel/VBox/LangRow/Ja as Button
+	var btn := _lang_pill_button(code)
 	if btn == null:
 		return Color(0, 0, 0, 0)
 	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
@@ -891,24 +927,32 @@ func get_lang_pill_bg_color(code: String) -> Color:
 
 
 func get_lang_pill_font_color(code: String) -> Color:
-	var btn: Button = null
-	match code:
-		"en":
-			btn = $SettingsPanel/VBox/LangRow/En as Button
-		"zh":
-			btn = $SettingsPanel/VBox/LangRow/Zh as Button
-		"ja":
-			btn = $SettingsPanel/VBox/LangRow/Ja as Button
+	var btn := _lang_pill_button(code)
 	if btn == null:
 		return Color(0, 0, 0, 0)
 	return btn.get_theme_color("font_color")
 
 
+func _lang_pill_button(code: String) -> Button:
+	var v := _settings_vbox()
+	if v == null:
+		return null
+	match code:
+		"en":
+			return v.get_node_or_null("LangRow/En") as Button
+		"zh":
+			return v.get_node_or_null("LangRow/Zh") as Button
+		"ja":
+			return v.get_node_or_null("LangRow/Ja") as Button
+	return null
+
+
 func _setup_settings_action_row_chrome() -> void:
 	## Phaser SettingsMenu: ACHIEVEMENTS yellow / CONTROLS cyan / RESET red bordered rows.
 	_refresh_settings_action_labels()
+	var v := _settings_vbox()
 	_style_settings_action_btn(
-		get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button,
+		v.get_node_or_null("AchievementsBtn") as Button if v else null,
 		Color(0.92, 0.72, 0.12, 0.55), # yellow-500/50
 		Color(0.45, 0.32, 0.04, 0.12), # yellow-900/10
 		Color(0.92, 0.72, 0.12) # yellow-500
@@ -920,9 +964,9 @@ func _setup_settings_action_row_chrome() -> void:
 		Color(0.13, 0.83, 0.93) # cyan-400
 	)
 	_style_settings_action_btn(
-		get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button,
+		v.get_node_or_null("ResetBtn") as Button if v else null,
 		Color(0.86, 0.15, 0.15), # red-600
-		Color(0.45, 0.08, 0.08, 0.12), # red-900/10
+		Color(0.45, 0.05, 0.05, 0.12), # red-900/10
 		Color(0.94, 0.27, 0.27) # red-500
 	)
 
@@ -953,25 +997,31 @@ func _style_settings_action_btn(btn: Button, border: Color, bg: Color, font: Col
 
 
 func _refresh_settings_action_labels() -> void:
-	var ach_btn := get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
+	var v := _settings_vbox()
+	var ach_btn := v.get_node_or_null("AchievementsBtn") as Button if v else null
 	if ach_btn:
 		ach_btn.text = "★  %s" % LanguageManager.t("achievements.menu")
 	if _controls_btn:
 		_controls_btn.text = "▣  %s" % LanguageManager.t("settings.controls")
-	var reset_btn := get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	var reset_btn := v.get_node_or_null("ResetBtn") as Button if v else null
 	if reset_btn:
 		reset_btn.text = "⌫  %s" % LanguageManager.t("settings.reset")
 
 
-func get_settings_action_border_color(which: String) -> Color:
-	var btn: Button = null
+func _settings_action_btn(which: String) -> Button:
+	var v := _settings_vbox()
 	match which:
 		"achievements":
-			btn = get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
+			return v.get_node_or_null("AchievementsBtn") as Button if v else null
 		"controls":
-			btn = _controls_btn
+			return _controls_btn
 		"reset":
-			btn = get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+			return v.get_node_or_null("ResetBtn") as Button if v else null
+	return null
+
+
+func get_settings_action_border_color(which: String) -> Color:
+	var btn := _settings_action_btn(which)
 	if btn == null:
 		return Color(0, 0, 0, 0)
 	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
@@ -979,28 +1029,14 @@ func get_settings_action_border_color(which: String) -> Color:
 
 
 func get_settings_action_font_color(which: String) -> Color:
-	var btn: Button = null
-	match which:
-		"achievements":
-			btn = get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
-		"controls":
-			btn = _controls_btn
-		"reset":
-			btn = get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	var btn := _settings_action_btn(which)
 	if btn == null:
 		return Color(0, 0, 0, 0)
 	return btn.get_theme_color("font_color")
 
 
 func get_settings_action_text(which: String) -> String:
-	var btn: Button = null
-	match which:
-		"achievements":
-			btn = get_node_or_null("SettingsPanel/VBox/AchievementsBtn") as Button
-		"controls":
-			btn = _controls_btn
-		"reset":
-			btn = get_node_or_null("SettingsPanel/VBox/ResetBtn") as Button
+	var btn := _settings_action_btn(which)
 	return btn.text if btn else ""
 
 

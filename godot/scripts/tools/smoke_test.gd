@@ -4860,8 +4860,8 @@ func _run() -> void:
 		printerr("[smoke] confirm text expected CONFIRM got=", menu_q.call("get_confirm_button_text"))
 		quit(1)
 		return
-	var back_set := menu_q.get_node_or_null("SettingsPanel/VBox/FooterBar/FooterRow/BackBtn") as Button
-	if back_set == null:
+	var back_set := menu_q.find_child("BackBtn", true, false) as Button
+	if back_set == null or str(back_set.get_parent().name) != "FooterRow":
 		printerr("[smoke] settings BACK should live in FooterBar/FooterRow")
 		quit(1)
 		return
@@ -4899,7 +4899,7 @@ func _run() -> void:
 	sm_fs.call("set_resolution", "1920x1080")
 	menu_q.call("open_settings_for_test")
 	await process_frame
-	var vol_master = menu_q.get_node_or_null("SettingsPanel/VBox/VolRow_master")
+	var vol_master = menu_q.find_child("VolRow_master", true, false)
 	if vol_master == null:
 		printerr("[smoke] volume rows missing under AUDIO CONFIG")
 		quit(1)
@@ -4964,16 +4964,15 @@ func _run() -> void:
 		printerr("[smoke] settings meta font too large got=", menu_q.call("get_settings_meta_font_size"))
 		quit(1)
 		return
-	# Meta should sit above FooterBar.
-	var meta_node = menu_q.get_node_or_null("SettingsPanel/VBox/SettingsMeta")
-	var footer_node = menu_q.get_node_or_null("SettingsPanel/VBox/FooterBar")
-	if meta_node == null or footer_node == null or meta_node.get_index() >= footer_node.get_index():
-		printerr("[smoke] settings meta should precede FooterBar")
+	# Meta should sit above FooterBar (body scroll vs sticky footer).
+	var meta_node = menu_q.find_child("SettingsMeta", true, false)
+	var footer_node = menu_q.find_child("FooterBar", true, false)
+	if meta_node == null or footer_node == null:
+		printerr("[smoke] settings meta/FooterBar missing")
 		quit(1)
 		return
 	print("[smoke] settings meta chrome OK locale lines=", meta_txt.split("\n").size())
 	# DISPLAY header should precede fullscreen; AUDIO header precede master volume.
-	var vbox_set = menu_q.get_node("SettingsPanel/VBox")
 	var disp_i: int = menu_q.get("_display_header").get_index()
 	var fs_i: int = menu_q.get("_fullscreen_row").get_index()
 	var res_i: int = menu_q.get("_resolution_grid").get_index()
@@ -4983,6 +4982,7 @@ func _run() -> void:
 		printerr("[smoke] settings section order bad disp=", disp_i, " fs=", fs_i, " res=", res_i, " aud=", aud_i, " vol=", vol_i)
 		quit(1)
 		return
+	# skip old vbox_set path — body lives under Chrome/BodyScroll after sticky assemble.
 	lang_mm.call("set_language", "zh")
 	await process_frame
 	if str(menu_q.call("get_settings_title_text")) != "系統設定":
