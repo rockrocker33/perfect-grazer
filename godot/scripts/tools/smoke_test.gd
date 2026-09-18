@@ -4585,7 +4585,37 @@ func _run() -> void:
 		printerr("[smoke] achievements title font expect 24 got=", menu_q.call("get_achievements_title_font_size"))
 		quit(1)
 		return
-	print("[smoke] achievements menu chrome OK badge=", menu_q.call("get_first_unlocked_badge_text"), " title_px=24")
+	# Phaser AchievementsMenu: max-w-4xl, 3-col grid, absolute UNLOCKED, header X, Trophy glyph.
+	if float(menu_q.call("get_achievements_panel_width")) < 880.0:
+		printerr("[smoke] achievements panel expect ~896 (max-w-4xl) got=", menu_q.call("get_achievements_panel_width"))
+		quit(1)
+		return
+	if int(menu_q.call("get_achievements_grid_columns")) != 3:
+		printerr("[smoke] achievements grid expect 3 cols got=", menu_q.call("get_achievements_grid_columns"))
+		quit(1)
+		return
+	if not bool(menu_q.call("is_unlocked_badge_absolute")):
+		printerr("[smoke] achievements UNLOCKED badge should be absolute on Host")
+		quit(1)
+		return
+	if not bool(menu_q.call("has_achievements_header_close")):
+		printerr("[smoke] achievements header X missing")
+		quit(1)
+		return
+	if str(menu_q.call("get_achievements_header_close_text")) != "✕":
+		printerr("[smoke] achievements header X expect ✕ got=", menu_q.call("get_achievements_header_close_text"))
+		quit(1)
+		return
+	if str(menu_q.call("get_first_achievement_icon_glyph")) != "★":
+		printerr("[smoke] unlocked card expect Trophy ★ got=", menu_q.call("get_first_achievement_icon_glyph"))
+		quit(1)
+		return
+	print(
+		"[smoke] achievements card chrome OK badge=", menu_q.call("get_first_unlocked_badge_text"),
+		" cols=", menu_q.call("get_achievements_grid_columns"),
+		" w=", menu_q.call("get_achievements_panel_width"),
+		" header_x=", menu_q.call("get_achievements_header_close_text")
+	)
 	# Phaser AchievementToast chrome: yellow left border + UNLOCKED + trophy + title.
 	var toast := AchievementToast.new()
 	toast.name = "SmokeAchievementToast"
