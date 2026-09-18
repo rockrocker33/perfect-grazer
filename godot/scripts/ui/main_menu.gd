@@ -29,6 +29,7 @@ var _fullscreen_label: Label
 var _controls_btn: Button
 var _controls_panel: PanelContainer
 var _settings_title: RichTextLabel
+var _settings_header_close: Button
 var _display_header: Label
 var _audio_header: Label
 var _resolution_header: Label
@@ -395,12 +396,12 @@ func _process(delta: float) -> void:
 
 
 func _start_title_pulse() -> void:
-	## Pulse non-Z title glyphs (Phaser text-pulse on PERFECT GRAZER shell).
+	## Pulse non-Z title glyphs (Phaser text-pulse drop-shadow, keep magenta→cyan hues).
 	if _title_pulse != null and is_instance_valid(_title_pulse):
 		_title_pulse.kill()
 	_title_pulse = create_tween().set_loops()
-	_title_pulse.tween_method(_set_title_shell_modulate, Color(0.55, 1, 1, 1), Color(1, 1, 1, 1), 1.1)
-	_title_pulse.tween_method(_set_title_shell_modulate, Color(1, 1, 1, 1), Color(0.55, 1, 1, 1), 1.1)
+	_title_pulse.tween_method(_set_title_shell_modulate, Color(0.82, 0.82, 0.82, 1), Color(1, 1, 1, 1), 1.1)
+	_title_pulse.tween_method(_set_title_shell_modulate, Color(1, 1, 1, 1), Color(0.82, 0.82, 0.82, 1), 1.1)
 
 
 func _set_title_shell_modulate(c: Color) -> void:
@@ -551,15 +552,15 @@ func _refresh() -> void:
 
 
 func _settings_title_bbcode(raw: String) -> String:
-	## Phaser SettingsMenu: text-2xl font-black italic cyan→blue gradient.
+	## Phaser SettingsMenu: text-2xl font-black italic cyan→blue gradient (left in header).
 	if raw == "SYSTEM SETTINGS":
 		return (
-			"[center][font_size=22][b][i]"
+			"[font_size=22][b][i]"
 			+ "[color=#22d3ee]SYSTEM[/color]"
 			+ "[color=#3b82f6] SETTINGS[/color]"
-			+ "[/i][/b][/font_size][/center]"
+			+ "[/i][/b][/font_size]"
 		)
-	return "[center][font_size=20][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size][/center]" % raw
+	return "[font_size=20][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size]" % raw
 
 
 func _controls_title_bbcode(raw: String) -> String:
@@ -575,7 +576,10 @@ func _controls_title_bbcode(raw: String) -> String:
 
 
 func _settings_back_btn() -> Button:
-	var b := get_node_or_null("SettingsPanel/VBox/FooterRow/BackBtn") as Button
+	var b := get_node_or_null("SettingsPanel/VBox/FooterBar/FooterRow/BackBtn") as Button
+	if b:
+		return b
+	b = get_node_or_null("SettingsPanel/VBox/FooterRow/BackBtn") as Button
 	if b:
 		return b
 	return get_node_or_null("SettingsPanel/VBox/BackBtn") as Button
@@ -591,32 +595,70 @@ func _make_settings_section_label(node_name: String, key: String) -> Label:
 
 
 func _finalize_settings_chrome() -> void:
-	## Phaser SettingsMenu: cyan shell + SYSTEM SETTINGS title + DISPLAY/AUDIO section headers.
+	## Phaser SettingsMenu: cyan shell + header (title+X) + footer bar (BACK/CONFIRM).
 	var shell := StyleBoxFlat.new()
 	shell.bg_color = Color(0.08, 0.09, 0.12, 0.96)
 	shell.border_color = Color(0.15, 0.85, 0.95)
 	shell.set_border_width_all(2)
 	shell.set_corner_radius_all(10)
-	shell.content_margin_left = 14
-	shell.content_margin_right = 14
-	shell.content_margin_top = 12
-	shell.content_margin_bottom = 12
+	shell.content_margin_left = 0
+	shell.content_margin_right = 0
+	shell.content_margin_top = 0
+	shell.content_margin_bottom = 0
 	shell.shadow_color = Color(0.1, 0.7, 0.85, 0.28)
 	shell.shadow_size = 16
 	settings_panel.add_theme_stylebox_override("panel", shell)
 
 	var vbox := $SettingsPanel/VBox as VBoxContainer
+	vbox.add_theme_constant_override("separation", 10)
+
+	var header := PanelContainer.new()
+	header.name = "Header"
+	var header_style := StyleBoxFlat.new()
+	header_style.bg_color = Color(0.08, 0.09, 0.12, 1)
+	header_style.border_color = Color(0.08, 0.35, 0.45, 0.55) # cyan-900/50
+	header_style.border_width_bottom = 1
+	header_style.content_margin_left = 20
+	header_style.content_margin_right = 16
+	header_style.content_margin_top = 16
+	header_style.content_margin_bottom = 16
+	header.add_theme_stylebox_override("panel", header_style)
+	vbox.add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.name = "HeaderRow"
+	header_row.add_theme_constant_override("separation", 10)
+	header.add_child(header_row)
+
 	_settings_title = RichTextLabel.new()
 	_settings_title.name = "SettingsTitle"
 	_settings_title.bbcode_enabled = true
 	_settings_title.fit_content = true
 	_settings_title.scroll_active = false
 	_settings_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_settings_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_settings_title.add_theme_font_size_override("normal_font_size", 22)
 	_settings_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_settings_title.text = _settings_title_bbcode(LanguageManager.t("settings.title"))
-	vbox.add_child(_settings_title)
+	header_row.add_child(_settings_title)
+
+	_settings_header_close = Button.new()
+	_settings_header_close.name = "HeaderCloseBtn"
+	_settings_header_close.text = "✕"
+	_settings_header_close.focus_mode = Control.FOCUS_NONE
+	_settings_header_close.custom_minimum_size = Vector2(32, 32)
+	_settings_header_close.add_theme_font_size_override("font_size", 20)
+	_settings_header_close.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69))
+	_settings_header_close.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	_settings_header_close.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	var x_flat := StyleBoxEmpty.new()
+	_settings_header_close.add_theme_stylebox_override("normal", x_flat)
+	_settings_header_close.add_theme_stylebox_override("hover", x_flat)
+	_settings_header_close.add_theme_stylebox_override("pressed", x_flat)
+	_settings_header_close.add_theme_stylebox_override("focus", x_flat)
+	_settings_header_close.pressed.connect(_on_settings_back)
+	header_row.add_child(_settings_header_close)
+	_wire_hover_sfx([_settings_header_close])
 
 	_display_header = _make_settings_section_label("DisplayHeader", "settings.display_config")
 	vbox.add_child(_display_header)
@@ -625,9 +667,10 @@ func _finalize_settings_chrome() -> void:
 
 	_build_resolution_grid()
 	_build_settings_footer()
+	_wrap_settings_footer_bar()
 
 	var order: Array = [
-		_settings_title,
+		header,
 		_lang_label,
 		$SettingsPanel/VBox/LangRow,
 		get_node_or_null("SettingsPanel/VBox/AchievementsBtn"),
@@ -642,7 +685,7 @@ func _finalize_settings_chrome() -> void:
 		get_node_or_null("SettingsPanel/VBox/VolRow_sfx"),
 		get_node_or_null("SettingsPanel/VBox/ResetBtn"),
 		get_node_or_null("SettingsPanel/VBox/SettingsMeta"),
-		get_node_or_null("SettingsPanel/VBox/FooterRow"),
+		get_node_or_null("SettingsPanel/VBox/FooterBar"),
 	]
 	var i := 0
 	for n in order:
@@ -651,15 +694,105 @@ func _finalize_settings_chrome() -> void:
 		vbox.move_child(n as Node, i)
 		i += 1
 
-	settings_panel.offset_left = -240.0
-	settings_panel.offset_right = 240.0
-	settings_panel.offset_top = -360.0
-	settings_panel.offset_bottom = 360.0
+	# Phaser body p-6: indent mid rows without breaking SettingsPanel/VBox/* paths.
+	for c in vbox.get_children():
+		if c == null or str(c.name) == "Header" or str(c.name) == "FooterBar":
+			continue
+		if c is Label:
+			(c as Label).add_theme_constant_override("margin_left", 20) # may no-op; visual still ok
+		if c is Control:
+			(c as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	# Phaser max-w-lg (~512) × max-h-[70vh] (~504 @ 720p).
+	settings_panel.offset_left = -256.0
+	settings_panel.offset_right = 256.0
+	settings_panel.offset_top = -300.0
+	settings_panel.offset_bottom = 300.0
 	_setup_settings_action_row_chrome()
 	_refresh_lang_pill_chrome()
+	# After action chrome, nudge body buttons/rows with 20px side content margins.
+	_indent_settings_body_styleboxes(20)
 
 
-func _lang_pill_buttons() -> Array:
+func _indent_settings_body_styleboxes(pad: float) -> void:
+	var vbox := $SettingsPanel/VBox as VBoxContainer
+	for c in vbox.get_children():
+		if c == null or str(c.name) == "Header" or str(c.name) == "FooterBar":
+			continue
+		if c is PanelContainer:
+			var st := (c as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+			if st:
+				st = st.duplicate() as StyleBoxFlat
+				st.content_margin_left = maxf(st.content_margin_left, pad)
+				st.content_margin_right = maxf(st.content_margin_right, pad)
+				(c as PanelContainer).add_theme_stylebox_override("panel", st)
+		elif c is Button:
+			for sk in ["normal", "hover", "pressed", "focus"]:
+				var bst := (c as Button).get_theme_stylebox(sk) as StyleBoxFlat
+				if bst == null:
+					continue
+				bst = bst.duplicate() as StyleBoxFlat
+				bst.content_margin_left = maxf(bst.content_margin_left, pad)
+				bst.content_margin_right = maxf(bst.content_margin_right, pad)
+				(c as Button).add_theme_stylebox_override(sk, bst)
+		elif c is HBoxContainer:
+			# Prefix/suffix spacers keep child node paths (LangRow/En still valid).
+			var row := c as Control
+			if row.has_meta("settings_side_pad"):
+				continue
+			row.set_meta("settings_side_pad", true)
+			var left := Control.new()
+			left.custom_minimum_size = Vector2(pad, 0)
+			left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var right := Control.new()
+			right.custom_minimum_size = Vector2(pad, 0)
+			right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(left)
+			row.move_child(left, 0)
+			row.add_child(right)
+		elif c is Label:
+			(c as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			# Soft indent via min size padding not available; leave labels as-is.
+
+
+func _wrap_settings_footer_bar() -> void:
+	## Phaser footer: border-t cyan-900/50 bg-gray-900 shrink-0 BACK/CONFIRM.
+	if get_node_or_null("SettingsPanel/VBox/FooterBar") != null:
+		return
+	var vbox := $SettingsPanel/VBox as VBoxContainer
+	var footer_row := get_node_or_null("SettingsPanel/VBox/FooterRow") as HBoxContainer
+	if footer_row == null:
+		return
+	var footer_bar := PanelContainer.new()
+	footer_bar.name = "FooterBar"
+	var footer_style := StyleBoxFlat.new()
+	footer_style.bg_color = Color(0.08, 0.09, 0.12, 1)
+	footer_style.border_color = Color(0.08, 0.35, 0.45, 0.55) # cyan-900/50
+	footer_style.border_width_top = 1
+	footer_style.content_margin_left = 20
+	footer_style.content_margin_right = 20
+	footer_style.content_margin_top = 16
+	footer_style.content_margin_bottom = 16
+	footer_bar.add_theme_stylebox_override("panel", footer_style)
+	var idx := footer_row.get_index()
+	vbox.remove_child(footer_row)
+	footer_bar.add_child(footer_row)
+	vbox.add_child(footer_bar)
+	vbox.move_child(footer_bar, idx)
+
+
+func has_settings_header_close() -> bool:
+	return _settings_header_close != null and is_instance_valid(_settings_header_close)
+
+
+func get_settings_header_close_text() -> String:
+	return _settings_header_close.text if _settings_header_close else ""
+
+
+func get_settings_panel_width() -> float:
+	if settings_panel == null:
+		return 0.0
+	return absf(settings_panel.offset_right - settings_panel.offset_left)
 	return [
 		$SettingsPanel/VBox/LangRow/En,
 		$SettingsPanel/VBox/LangRow/Zh,

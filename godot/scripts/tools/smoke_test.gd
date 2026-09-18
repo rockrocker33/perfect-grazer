@@ -4687,6 +4687,22 @@ func _run() -> void:
 		printerr("[smoke] settings title font expect 22 got=", menu_q.call("get_settings_title_font_size"))
 		quit(1)
 		return
+	if not bool(menu_q.call("has_settings_header_close")):
+		printerr("[smoke] settings header X missing")
+		quit(1)
+		return
+	if str(menu_q.call("get_settings_header_close_text")) != "✕":
+		printerr("[smoke] settings header X expect ✕ got=", menu_q.call("get_settings_header_close_text"))
+		quit(1)
+		return
+	if float(menu_q.call("get_settings_panel_width")) < 500.0:
+		printerr("[smoke] settings panel expect ~512 (max-w-lg) got=", menu_q.call("get_settings_panel_width"))
+		quit(1)
+		return
+	print(
+		"[smoke] settings header chrome OK x=", menu_q.call("get_settings_header_close_text"),
+		" w=", menu_q.call("get_settings_panel_width")
+	)
 	if str(menu_q.call("get_display_config_text")) != "DISPLAY CONFIG":
 		printerr("[smoke] display header expected DISPLAY CONFIG got=", menu_q.call("get_display_config_text"))
 		quit(1)
