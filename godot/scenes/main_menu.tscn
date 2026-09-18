@@ -49,8 +49,8 @@ alignment = 1
 
 [node name="Line1" type="Label" parent="Center/VBox/Title"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 1, 1)
-theme_override_font_sizes/font_size = 52
+theme_override_colors/font_color = Color(0.925, 0.28, 0.6, 1)
+theme_override_font_sizes/font_size = 72
 text = "PERFECT"
 horizontal_alignment = 1
 
@@ -61,26 +61,26 @@ alignment = 1
 
 [node name="Gra" type="Label" parent="Center/VBox/Title/Line2"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 1, 1)
-theme_override_font_sizes/font_size = 52
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 72
 text = "GRA"
 
 [node name="NeonZ" type="Label" parent="Center/VBox/Title/Line2"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.35, 1, 1)
-theme_override_font_sizes/font_size = 52
+theme_override_font_sizes/font_size = 72
 text = "Z"
 
 [node name="Er" type="Label" parent="Center/VBox/Title/Line2"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 1, 1)
-theme_override_font_sizes/font_size = 52
+theme_override_colors/font_color = Color(0.4, 0.91, 0.98, 1)
+theme_override_font_sizes/font_size = 72
 text = "ER"
 
 [node name="Subtitle" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.2, 0.55, 0.75, 1)
-theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.08, 0.45, 0.55, 1)
+theme_override_font_sizes/font_size = 14
 text = "SYSTEM READY"
 horizontal_alignment = 1
 

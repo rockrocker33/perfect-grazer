@@ -144,6 +144,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings AUDIO volume slider chrome (cyan mono + % + gray/cyan track)
 - [x] Settings footer meta chrome (AUDIO_ENGINE / SYSTEM_RES / LOCALE)
 - [x] Achievements card chrome (max-w-4xl + 3-col grid + absolute UNLOCKED + header X)
+- [x] Main-menu brand title text-7xl magenta→white→cyan (Phaser cyber-title)
 
 ## Todo — high impact
 
@@ -206,6 +207,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings AUDIO volume slider chrome (Phaser cyan mono label/% + gray track + cyan accent)
 - [x] Settings footer meta chrome (Phaser AUDIO_ENGINE / SYSTEM_RES / LOCALE / nav hints)
 - [x] Achievements card chrome (Phaser max-w-4xl / lg:grid-cols-3 / absolute UNLOCKED / header X / Trophy·Lock)
+- [x] Main-menu brand title chrome (Phaser cyber-title !text-7xl magenta→white→cyan + stroke)
 
 ## Todo — low / tools
 

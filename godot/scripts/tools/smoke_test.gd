@@ -4474,6 +4474,25 @@ func _run() -> void:
 	lang_mm.call("set_language", "en")
 	await process_frame
 	print("[smoke] main menu chrome OK start=", menu_q.get("start_btn").text, " sub=", menu_q.call("get_subtitle_text"))
+	# Phaser MainMenu cyber-title !text-7xl magenta→white→cyan.
+	if int(menu_q.call("get_brand_title_font_size")) != 72:
+		printerr("[smoke] brand title font expect 72 got=", menu_q.call("get_brand_title_font_size"))
+		quit(1)
+		return
+	var brand_mag: Color = menu_q.call("get_brand_title_line1_color")
+	if brand_mag.r < 0.7 or brand_mag.b < 0.4:
+		printerr("[smoke] brand PERFECT expect magenta got=", brand_mag)
+		quit(1)
+		return
+	var brand_cyan: Color = menu_q.call("get_brand_title_er_color")
+	if brand_cyan.b < 0.7 or brand_cyan.g < 0.7:
+		printerr("[smoke] brand ER expect cyan got=", brand_cyan)
+		quit(1)
+		return
+	print(
+		"[smoke] main menu brand title OK px=", menu_q.call("get_brand_title_font_size"),
+		" mag=", brand_mag, " cyan=", brand_cyan
+	)
 	# Phaser accent menu rows: cyan/fuchsia/gray/red borders + trailing icons.
 	menu_q.call("focus_menu_row_for_test", "start")
 	await process_frame

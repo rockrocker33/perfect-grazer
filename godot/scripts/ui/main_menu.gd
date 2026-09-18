@@ -77,10 +77,53 @@ func _ready() -> void:
 		_wire_hover_sfx([_fullscreen_btn])
 	for b in _resolution_btns.values():
 		_wire_hover_sfx([b as Button])
+	_apply_brand_title_chrome()
 	_start_title_pulse()
 	_start_subtitle_pulse()
 	set_process(true)
 	set_process_unhandled_input(true)
+
+
+func _apply_brand_title_chrome() -> void:
+	## Phaser MainMenu: cyber-title !text-7xl italic + magenta→white→cyan + light stroke.
+	const TITLE_PX := 72
+	for lab in [title_line1, title_gra, neon_z, title_er]:
+		if lab == null:
+			continue
+		lab.add_theme_font_size_override("font_size", TITLE_PX)
+		lab.add_theme_constant_override("outline_size", 2)
+		lab.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.3))
+	if title_line1:
+		# magenta-500 end of gradient start
+		title_line1.add_theme_color_override("font_color", Color(0.925, 0.28, 0.6)) # #ec4899-ish
+	if title_gra:
+		title_gra.add_theme_color_override("font_color", Color(1, 1, 1)) # via-white
+	if neon_z:
+		neon_z.add_theme_color_override("font_color", Color(1.0, 0.35, 1.0))
+	if title_er:
+		title_er.add_theme_color_override("font_color", Color(0.4, 0.91, 0.98)) # cyan-300
+	if subtitle:
+		# Phaser text-sm cyan-700 tracking-[0.8em]
+		subtitle.add_theme_font_size_override("font_size", 14)
+		subtitle.add_theme_color_override("font_color", Color(0.08, 0.45, 0.55)) # cyan-700
+
+
+func get_brand_title_font_size() -> int:
+	if title_line1 == null:
+		return 0
+	return title_line1.get_theme_font_size("font_size")
+
+
+func get_brand_title_line1_color() -> Color:
+	if title_line1 == null:
+		return Color(0, 0, 0, 0)
+	return title_line1.get_theme_color("font_color")
+
+
+func get_brand_title_er_color() -> Color:
+	if title_er == null:
+		return Color(0, 0, 0, 0)
+	return title_er.get_theme_color("font_color")
 
 
 func _setup_design_slot() -> void:
