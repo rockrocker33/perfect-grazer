@@ -517,7 +517,8 @@ func _refresh() -> void:
 	_refresh_menu_row_labels()
 	if subtitle:
 		subtitle.text = LanguageManager.t("menu.system_ready")
-		subtitle.add_theme_color_override("font_color", Color(0.2, 0.55, 0.75))
+		subtitle.add_theme_color_override("font_color", Color(0.08, 0.45, 0.55)) # cyan-700
+		subtitle.add_theme_font_size_override("font_size", 14)
 	# Phaser MainMenu footer is hardcoded EN chrome (not locale keys).
 	if footer:
 		footer.text = VERSION_FOOTER
