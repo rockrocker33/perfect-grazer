@@ -793,6 +793,9 @@ func get_settings_panel_width() -> float:
 	if settings_panel == null:
 		return 0.0
 	return absf(settings_panel.offset_right - settings_panel.offset_left)
+
+
+func _lang_pill_buttons() -> Array:
 	return [
 		$SettingsPanel/VBox/LangRow/En,
 		$SettingsPanel/VBox/LangRow/Zh,
