@@ -2249,6 +2249,23 @@ func _run() -> void:
 		"[smoke] settlement 2-col layout OK cols=", sett_g.call("get_layout_column_count"),
 		" caption=", total_cap, " title_px=", sett_g.call("get_result_title_font_size")
 	)
+	# Phaser SettlementScreen bg-black/95 — near-opaque black backdrop (no HUD bleed).
+	if not bool(sett_g.call("is_backdrop_near_opaque")):
+		printerr("[smoke] settlement backdrop expect bg-black/95 got=", sett_g.call("get_backdrop_color"))
+		quit(1)
+		return
+	var dim_c: Color = sett_g.call("get_backdrop_color")
+	if dim_c.a < 0.9:
+		printerr("[smoke] settlement backdrop alpha expect >=0.9 got=", dim_c.a)
+		quit(1)
+		return
+	# Combat HUD should be muted while settlement is open.
+	var hud_chk = root.get("_combat_hud")
+	if hud_chk != null and bool(hud_chk.visible):
+		printerr("[smoke] combat HUD should hide under settlement overlay")
+		quit(1)
+		return
+	print("[smoke] settlement backdrop OK alpha=", dim_c.a, " hud_muted=", hud_chk == null or not bool(hud_chk.visible))
 	# Phaser secondary RETRY / ABORT chrome + divider.
 	if not bool(sett_g.call("has_cta_divider")):
 		printerr("[smoke] settlement CTA divider missing")

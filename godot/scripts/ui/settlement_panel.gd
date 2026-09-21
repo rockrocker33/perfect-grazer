@@ -13,6 +13,7 @@ const RES_DUR := 1.0
 const TICK_INTERVAL := 0.05 # Phaser SettlementScreen TICK_INTERVAL = 50ms
 
 var _root: Control
+var _dim: ColorRect
 var _columns: HBoxContainer
 var _left_panel: Control
 var _right_panel: Control
@@ -84,9 +85,12 @@ func _ready() -> void:
 	add_child(_root)
 
 	var dim := ColorRect.new()
+	dim.name = "Backdrop"
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.06, 0.02, 0.08, 0.82)
+	## Phaser SettlementScreen: bg-black/95 (near-opaque black overlay).
+	dim.color = Color(0.0, 0.0, 0.0, 0.95)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim = dim
 	_root.add_child(dim)
 
 	# Phaser SettlementScreen: skip hint while cascade phases run.
@@ -576,6 +580,7 @@ func show_result(data: Dictionary) -> void:
 	_apply_progress(0.0, 0.0, 0.0)
 	_set_actions_enabled(false)
 	_set_skip_hint_visible(true)
+	_mute_world_hud(true)
 	visible = true
 	set_process(true)
 
@@ -592,6 +597,7 @@ func hide_result() -> void:
 	_set_skip_hint_visible(false)
 	if _tutorial:
 		_tutorial.hide_overlay()
+	_mute_world_hud(false)
 	visible = false
 	if _badge_time:
 		_badge_time.visible = false
@@ -599,6 +605,30 @@ func hide_result() -> void:
 	if _badge_score:
 		_badge_score.visible = false
 		_badge_score.scale = Vector2.ONE
+
+
+func get_backdrop_color() -> Color:
+	return _dim.color if _dim else Color(0, 0, 0, 0)
+
+
+func is_backdrop_near_opaque() -> bool:
+	## Phaser bg-black/95 → alpha ≥ 0.9.
+	return _dim != null and _dim.color.a >= 0.9 and _dim.color.r < 0.08 and _dim.color.g < 0.08 and _dim.color.b < 0.08
+
+
+func _mute_world_hud(mute: bool) -> void:
+	## Phaser settlement covers the combat HUD; hide sibling chrome while open.
+	var p := get_parent()
+	if p == null:
+		return
+	for c in p.get_children():
+		if c == self:
+			continue
+		if c is CombatHud or c is BossWidget or c is OverloadBanner:
+			(c as CanvasItem).visible = not mute
+	var hud := p.get_node_or_null("HUD")
+	if hud and hud is CanvasItem:
+		(hud as CanvasItem).visible = not mute
 
 
 func _process(delta: float) -> void:
