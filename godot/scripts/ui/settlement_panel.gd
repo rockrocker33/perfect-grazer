@@ -874,11 +874,15 @@ func _refresh_total_score_chrome(score_i: int) -> void:
 
 
 func _style_settlement_ctas(enabled: bool) -> void:
-	## Phaser SettlementScreen primary + secondary CTAs.
-	_style_next_track_btn()
-	_style_upgrade_btn(enabled)
-	_style_retry_btn()
-	_style_abort_btn()
+	## Phaser SettlementScreen primary + secondary CTAs + navIndex focus rings.
+	_wire_settlement_cta(_next_btn, "next")
+	_wire_settlement_cta(_upgrade, "upgrade")
+	_wire_settlement_cta(_retry, "retry")
+	_wire_settlement_cta(_menu, "abort")
+	_apply_settlement_cta_visual(_next_btn, "next", false, enabled)
+	_apply_settlement_cta_visual(_upgrade, "upgrade", false, enabled)
+	_apply_settlement_cta_visual(_retry, "retry", false, enabled)
+	_apply_settlement_cta_visual(_menu, "abort", false, enabled)
 	if _cta_divider:
 		_cta_divider.visible = true
 		_cta_divider.modulate.a = 1.0 if enabled else 0.35
@@ -889,141 +893,263 @@ func _style_settlement_ctas(enabled: bool) -> void:
 		)
 
 
-func _style_next_track_btn() -> void:
-	if _next_btn == null:
+func _wire_settlement_cta(btn: Button, which: String) -> void:
+	if btn == null:
 		return
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.06, 0.28, 0.35, 0.35) # cyan-900/30
-	st.border_color = Color(0.02, 0.71, 0.83, 0.55) # cyan-500/50
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(12) # rounded-xl
-	st.content_margin_left = 24
-	st.content_margin_right = 24
-	st.content_margin_top = 18
-	st.content_margin_bottom = 18
-	st.shadow_color = Color(0.02, 0.71, 0.83, 0.2)
-	st.shadow_size = 10
-	_next_btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.08, 0.35, 0.42, 0.55) # cyan-800/50
-	hover.border_color = Color(0.13, 0.83, 0.93) # cyan-400
-	_next_btn.add_theme_stylebox_override("hover", hover)
-	_next_btn.add_theme_stylebox_override("pressed", hover)
-	var dis := st.duplicate() as StyleBoxFlat
-	dis.bg_color = Color(0.08, 0.1, 0.12, 0.6)
-	dis.border_color = Color(0.25, 0.28, 0.32, 0.5)
-	dis.shadow_size = 0
-	_next_btn.add_theme_stylebox_override("disabled", dis)
-	_next_btn.add_theme_font_size_override("font_size", 20)
-	_next_btn.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93)) # cyan-400
-	_next_btn.add_theme_color_override("font_hover_color", Color(0.4, 0.95, 1.0))
-	_next_btn.add_theme_color_override("font_disabled_color", Color(0.4, 0.45, 0.5))
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.set_meta("settle_which", which)
+	if not btn.has_meta("settle_focus_wired"):
+		btn.focus_entered.connect(_on_settlement_cta_focus.bind(btn))
+		btn.focus_exited.connect(_on_settlement_cta_blur.bind(btn))
+		btn.mouse_entered.connect(_on_settlement_cta_focus.bind(btn))
+		btn.mouse_exited.connect(_on_settlement_cta_mouse_exit.bind(btn))
+		btn.set_meta("settle_focus_wired", true)
 
 
-func _style_upgrade_btn(enabled: bool) -> void:
-	if _upgrade == null:
+func _ensure_settlement_cta_chrome(btn: Button) -> PanelContainer:
+	var existing := btn.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	var lab := Label.new()
+	lab.name = "ActionLabel"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.add_child(lab)
+	btn.add_child(chrome)
+	btn.move_child(chrome, 0)
+	return chrome
+
+
+func _apply_settlement_cta_visual(btn: Button, which: String, focused: bool, enabled: bool = true) -> void:
+	## Phaser SettlementScreen navIndex rings:
+	## next: ring-4 cyan-400 scale-105 · upgrade: ring-4 white scale-110
+	## retry: border-white bg-white/10 ring-2 white/50 · abort: bg-red-500/20 ring-2 red-500/50
+	if btn == null:
 		return
+	var chrome := _ensure_settlement_cta_chrome(btn)
 	var st := StyleBoxFlat.new()
-	if enabled:
-		## Approx purple-600 → indigo-600 mid fill.
-		st.bg_color = Color(0.45, 0.22, 0.90, 0.98)
-		st.border_color = Color(0.65, 0.45, 1.0, 0.85)
-		st.shadow_color = Color(0.45, 0.2, 0.9, 0.45)
-		st.shadow_size = 14
-	else:
-		## Phaser: bg-gray-800 scale-90 opacity-50 grayscale.
-		st.bg_color = Color(0.12, 0.14, 0.18, 0.95)
-		st.border_color = Color(0.28, 0.3, 0.34)
-		st.shadow_size = 0
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(12)
-	st.content_margin_left = 20
-	st.content_margin_right = 20
-	st.content_margin_top = 14
-	st.content_margin_bottom = 14
-	_upgrade.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	if enabled:
-		hover.bg_color = Color(0.55, 0.28, 0.95, 0.98) # purple-500-ish
-		hover.border_color = Color(0.75, 0.55, 1.0)
-	_upgrade.add_theme_stylebox_override("hover", hover)
-	_upgrade.add_theme_stylebox_override("pressed", hover)
-	var dis := st.duplicate() as StyleBoxFlat
-	dis.bg_color = Color(0.12, 0.14, 0.18, 0.95)
-	dis.border_color = Color(0.28, 0.3, 0.34)
-	dis.shadow_size = 0
-	_upgrade.add_theme_stylebox_override("disabled", dis)
-	_upgrade.add_theme_font_size_override("font_size", 26)
-	_upgrade.add_theme_color_override("font_color", Color.WHITE)
-	_upgrade.add_theme_color_override("font_hover_color", Color.WHITE)
-	_upgrade.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.52))
+	var font := Color.WHITE
+	var scale := 1.0
+	match which:
+		"next":
+			st.set_corner_radius_all(12)
+			st.content_margin_left = 24
+			st.content_margin_right = 24
+			st.content_margin_top = 18
+			st.content_margin_bottom = 18
+			font = Color(0.13, 0.83, 0.93) # cyan-400
+			if focused and enabled:
+				st.bg_color = Color(0.08, 0.35, 0.42, 0.55)
+				st.border_color = Color(0.13, 0.83, 0.93) # cyan-400 ring
+				st.set_border_width_all(4)
+				st.shadow_color = Color(0.13, 0.83, 0.93, 0.45)
+				st.shadow_size = 14
+				scale = 1.05
+				font = Color(0.4, 0.95, 1.0)
+			else:
+				st.bg_color = Color(0.06, 0.28, 0.35, 0.35)
+				st.border_color = Color(0.02, 0.71, 0.83, 0.55)
+				st.set_border_width_all(1)
+				st.shadow_color = Color(0.02, 0.71, 0.83, 0.2)
+				st.shadow_size = 10
+			btn.add_theme_font_size_override("font_size", 20)
+		"upgrade":
+			st.set_corner_radius_all(12)
+			st.content_margin_left = 20
+			st.content_margin_right = 20
+			st.content_margin_top = 14
+			st.content_margin_bottom = 14
+			font = Color.WHITE
+			if not enabled:
+				st.bg_color = Color(0.12, 0.14, 0.18, 0.95)
+				st.border_color = Color(0.28, 0.3, 0.34)
+				st.set_border_width_all(1)
+				st.shadow_size = 0
+				font = Color(0.45, 0.48, 0.52)
+				focused = false
+			elif focused:
+				st.bg_color = Color(0.45, 0.22, 0.90, 0.98)
+				st.border_color = Color(1, 1, 1)
+				st.set_border_width_all(4)
+				st.shadow_color = Color(1, 1, 1, 0.35)
+				st.shadow_size = 16
+				scale = 1.1
+			else:
+				st.bg_color = Color(0.45, 0.22, 0.90, 0.98)
+				st.border_color = Color(0.65, 0.45, 1.0, 0.85)
+				st.set_border_width_all(1)
+				st.shadow_color = Color(0.45, 0.2, 0.9, 0.45)
+				st.shadow_size = 14
+			btn.add_theme_font_size_override("font_size", 26)
+		"retry":
+			st.set_corner_radius_all(8)
+			st.content_margin_left = 18
+			st.content_margin_right = 18
+			st.content_margin_top = 10
+			st.content_margin_bottom = 10
+			if focused and enabled:
+				st.bg_color = Color(1, 1, 1, 0.10) # white/10
+				st.border_color = Color(1, 1, 1, 0.95)
+				st.set_border_width_all(2)
+				st.shadow_color = Color(1, 1, 1, 0.35) # ring-white/50 soft
+				st.shadow_size = 8
+				font = Color.WHITE
+			else:
+				st.bg_color = Color(0, 0, 0, 0)
+				st.border_color = Color(0.25, 0.28, 0.32)
+				st.set_border_width_all(1)
+				st.shadow_size = 0
+				font = Color(0.61, 0.64, 0.69)
+			btn.add_theme_font_size_override("font_size", 14)
+		"abort":
+			st.set_corner_radius_all(8)
+			st.content_margin_left = 18
+			st.content_margin_right = 18
+			st.content_margin_top = 8
+			st.content_margin_bottom = 8
+			if focused and enabled:
+				st.bg_color = Color(0.94, 0.27, 0.27, 0.22) # red-500/20
+				st.border_color = Color(0.94, 0.27, 0.27, 0.55) # red-500/50 ring
+				st.set_border_width_all(2)
+				st.shadow_color = Color(0.94, 0.27, 0.27, 0.35)
+				st.shadow_size = 8
+				font = Color(0.97, 0.45, 0.45) # red-400
+			else:
+				st.bg_color = Color(0, 0, 0, 0)
+				st.border_color = Color(0, 0, 0, 0)
+				st.set_border_width_all(0)
+				st.shadow_size = 0
+				font = Color(0.45, 0.48, 0.52)
+			btn.add_theme_font_size_override("font_size", 13)
+		_:
+			return
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(sk, empty)
+	chrome.add_theme_stylebox_override("panel", st)
+	btn.scale = Vector2.ONE
+	var pivot := btn.size * 0.5 if btn.size.x > 1.0 else Vector2(maxf(btn.custom_minimum_size.x, 160.0) * 0.5, maxf(btn.custom_minimum_size.y, 40.0) * 0.5)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(scale, scale)
+	var lab := chrome.get_node_or_null("ActionLabel") as Label
+	if lab:
+		lab.text = btn.text
+		lab.add_theme_color_override("font_color", font)
+		var fs := btn.get_theme_font_size("font_size")
+		lab.add_theme_font_size_override("font_size", fs if fs > 0 else 14)
+	btn.add_theme_color_override("font_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0))
+	btn.set_meta("settle_focused", focused)
 
 
-func _style_retry_btn() -> void:
-	## Phaser: w-64 border-gray-700 text-gray-400 rounded-lg + RotateCcw.
-	if _retry == null:
+func _settlement_actions_enabled() -> bool:
+	return _upgrade != null and not _upgrade.disabled
+
+
+func _on_settlement_cta_focus(btn: Button) -> void:
+	if not _settlement_actions_enabled():
 		return
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0, 0, 0, 0)
-	st.border_color = Color(0.25, 0.28, 0.32) # gray-700
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(8) # rounded-lg
-	st.content_margin_left = 18
-	st.content_margin_right = 18
-	st.content_margin_top = 10
-	st.content_margin_bottom = 10
-	_retry.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(1, 1, 1, 0.05)
-	hover.border_color = Color(1, 1, 1, 0.95)
-	_retry.add_theme_stylebox_override("hover", hover)
-	_retry.add_theme_stylebox_override("pressed", hover)
-	var dis := st.duplicate() as StyleBoxFlat
-	dis.border_color = Color(0.2, 0.22, 0.25, 0.6)
-	_retry.add_theme_stylebox_override("disabled", dis)
-	_retry.add_theme_font_size_override("font_size", 14)
-	_retry.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
-	_retry.add_theme_color_override("font_hover_color", Color.WHITE)
-	_retry.add_theme_color_override("font_disabled_color", Color(0.4, 0.42, 0.45))
+	var which := str(btn.get_meta("settle_which")) if btn.has_meta("settle_which") else ""
+	_apply_settlement_cta_visual(btn, which, true, true)
+	for other in [_next_btn, _upgrade, _retry, _menu]:
+		if other == null or other == btn:
+			continue
+		var ow := str(other.get_meta("settle_which")) if other.has_meta("settle_which") else ""
+		_apply_settlement_cta_visual(other, ow, false, true)
 
 
-func _style_abort_btn() -> void:
-	## Phaser: text-gray-600 hover:text-red-400 + Home (no strong border by default).
-	if _menu == null:
+func _on_settlement_cta_blur(btn: Button) -> void:
+	var owner := get_viewport().gui_get_focus_owner() as Button
+	if owner == btn:
 		return
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0, 0, 0, 0)
-	st.border_color = Color(0, 0, 0, 0)
-	st.set_border_width_all(0)
-	st.set_corner_radius_all(8)
-	st.content_margin_left = 18
-	st.content_margin_right = 18
-	st.content_margin_top = 8
-	st.content_margin_bottom = 8
-	_menu.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.94, 0.27, 0.27, 0.1) # red-500/10
-	_menu.add_theme_stylebox_override("hover", hover)
-	_menu.add_theme_stylebox_override("pressed", hover)
-	_menu.add_theme_stylebox_override("disabled", st)
-	_menu.add_theme_font_size_override("font_size", 13)
-	_menu.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52)) # gray-600
-	_menu.add_theme_color_override("font_hover_color", Color(0.97, 0.45, 0.45)) # red-400
-	_menu.add_theme_color_override("font_disabled_color", Color(0.35, 0.38, 0.42))
+	var which := str(btn.get_meta("settle_which")) if btn.has_meta("settle_which") else ""
+	_apply_settlement_cta_visual(btn, which, false, _settlement_actions_enabled())
 
 
-func get_upgrade_bg_color() -> Color:
-	if _upgrade == null:
-		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = _upgrade.get_theme_stylebox("normal") as StyleBoxFlat
+func _on_settlement_cta_mouse_exit(btn: Button) -> void:
+	if btn.has_focus():
+		return
+	var which := str(btn.get_meta("settle_which")) if btn.has_meta("settle_which") else ""
+	_apply_settlement_cta_visual(btn, which, false, _settlement_actions_enabled())
+
+
+func _settlement_cta_btn(which: String) -> Button:
+	match which:
+		"next":
+			return _next_btn
+		"upgrade":
+			return _upgrade
+		"retry":
+			return _retry
+		"abort", "menu":
+			return _menu
+	return null
+
+
+func _settlement_panel_style(btn: Button) -> StyleBoxFlat:
+	if btn == null:
+		return null
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	if chrome:
+		return chrome.get_theme_stylebox("panel") as StyleBoxFlat
+	return btn.get_theme_stylebox("normal") as StyleBoxFlat
+
+
+func get_settlement_cta_border_color(which: String) -> Color:
+	var st := _settlement_panel_style(_settlement_cta_btn(which))
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_settlement_cta_bg_color(which: String) -> Color:
+	var st := _settlement_panel_style(_settlement_cta_btn(which))
 	return st.bg_color if st else Color(0, 0, 0, 0)
 
 
+func get_settlement_cta_scale(which: String) -> float:
+	var btn := _settlement_cta_btn(which)
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
+
+
+func focus_settlement_cta_for_test(which: String) -> void:
+	var btn := _settlement_cta_btn(which)
+	if btn == null:
+		return
+	btn.grab_focus()
+	_apply_settlement_cta_visual(btn, which if which != "menu" else "abort", true, true)
+	for other_name in ["next", "upgrade", "retry", "abort"]:
+		var ob := _settlement_cta_btn(other_name)
+		if ob == null or ob == btn:
+			continue
+		_apply_settlement_cta_visual(ob, other_name, false, true)
+
+
+func clear_settlement_cta_focus_for_test() -> void:
+	var en := _settlement_actions_enabled()
+	for which in ["next", "upgrade", "retry", "abort"]:
+		var btn := _settlement_cta_btn(which)
+		if btn:
+			_apply_settlement_cta_visual(btn, which, false, en)
+
+
+func get_upgrade_bg_color() -> Color:
+	return get_settlement_cta_bg_color("upgrade")
+
+
 func get_next_track_border_color() -> Color:
-	if _next_btn == null:
-		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = _next_btn.get_theme_stylebox("normal") as StyleBoxFlat
-	return st.border_color if st else Color(0, 0, 0, 0)
+	return get_settlement_cta_border_color("next")
 
 
 func get_next_track_text() -> String:
@@ -1043,16 +1169,18 @@ func get_abort_text() -> String:
 
 
 func get_retry_border_color() -> Color:
-	if _retry == null:
-		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = _retry.get_theme_stylebox("normal") as StyleBoxFlat
-	return st.border_color if st else Color(0, 0, 0, 0)
+	return get_settlement_cta_border_color("retry")
 
 
 func get_abort_font_color() -> Color:
-	if _menu == null:
+	var btn := _menu
+	if btn == null:
 		return Color(0, 0, 0, 0)
-	return _menu.get_theme_color("font_color")
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var lab := chrome.get_node_or_null("ActionLabel") as Label if chrome else null
+	if lab:
+		return lab.get_theme_color("font_color")
+	return btn.get_theme_color("font_color")
 
 
 func has_cta_divider() -> bool:

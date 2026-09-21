@@ -167,6 +167,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Settings action-row focus highlight ring-white + scale-105 (Phaser getHighlightClass)
 - [x] Music-select CTA focus ring-white + scale-110 + cyan-800 (Phaser getHighlightClass)
 - [x] Forge CTA focus ring-white + scale-105 (Phaser GenerateMusicMenu getHighlightClass)
+- [x] Settlement CTA focus rings (upgrade white/110, next cyan/105, retry/abort) (Phaser SettlementScreen)
 
 ## Todo — high impact
 

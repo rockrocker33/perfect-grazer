@@ -2211,6 +2211,35 @@ func _run() -> void:
 		printerr("[smoke] NEXT TRACK text expect ▶ play glyph got=", next_txt)
 		quit(1)
 		return
+	# Phaser SettlementScreen navIndex focus: upgrade ring-white scale-110, next ring-cyan scale-105.
+	sett_g.call("focus_settlement_cta_for_test", "upgrade")
+	await process_frame
+	if absf(float(sett_g.call("get_settlement_cta_scale", "upgrade")) - 1.1) > 0.02:
+		printerr("[smoke] settlement upgrade focus expect scale-110 got=", sett_g.call("get_settlement_cta_scale", "upgrade"))
+		quit(1)
+		return
+	var up_foc: Color = sett_g.call("get_settlement_cta_border_color", "upgrade")
+	if up_foc.r < 0.9:
+		printerr("[smoke] settlement upgrade focus expect white ring got=", up_foc)
+		quit(1)
+		return
+	sett_g.call("focus_settlement_cta_for_test", "next")
+	await process_frame
+	if absf(float(sett_g.call("get_settlement_cta_scale", "next")) - 1.05) > 0.02:
+		printerr("[smoke] settlement next focus expect scale-105 got=", sett_g.call("get_settlement_cta_scale", "next"))
+		quit(1)
+		return
+	var next_foc: Color = sett_g.call("get_settlement_cta_border_color", "next")
+	if next_foc.g < 0.7 or next_foc.b < 0.8:
+		printerr("[smoke] settlement next focus expect cyan-400 ring got=", next_foc)
+		quit(1)
+		return
+	print(
+		"[smoke] settlement CTA focus OK up_scale=", sett_g.call("get_settlement_cta_scale", "upgrade"),
+		" next_scale=", sett_g.call("get_settlement_cta_scale", "next"), " next_ring=", next_foc
+	)
+	sett_g.call("clear_settlement_cta_focus_for_test")
+	await process_frame
 	var total_px: int = int(sett_g.call("get_total_font_size"))
 	if total_px < 48:
 		printerr("[smoke] total score font expect >=48 (Phaser text-5xl+) got=", total_px)
