@@ -164,6 +164,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Main-menu selected row scale-105 + translate-x-2 + icon rotate-12 + scanline
 - [x] Music-select 3-disc carousel + cyan 48px chevrons (Phaser scale-75 neighbors)
 - [x] Pause selected row scale-105 (Phaser PauseMenu)
+- [x] Settings action-row focus highlight ring-white + scale-105 (Phaser getHighlightClass)
 
 ## Todo — high impact
 

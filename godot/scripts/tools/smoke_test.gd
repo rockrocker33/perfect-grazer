@@ -5204,6 +5204,26 @@ func _run() -> void:
 		"[smoke] settings action rows OK ach=", ach_border,
 		" ctrl=", ctrl_border, " reset=", reset_border
 	)
+	# Phaser SettingsMenu getHighlightClass: ring-white + scale-105 + gray-700.
+	menu_q.call("focus_settings_action_for_test", "achievements")
+	await process_frame
+	if absf(float(menu_q.call("get_settings_action_scale", "achievements")) - 1.05) > 0.02:
+		printerr("[smoke] settings ach focus expect scale-105 got=", menu_q.call("get_settings_action_scale", "achievements"))
+		quit(1)
+		return
+	var foc_border: Color = menu_q.call("get_settings_action_border_color", "achievements")
+	if foc_border.r < 0.9 or foc_border.g < 0.9 or foc_border.b < 0.9:
+		printerr("[smoke] settings ach focus expect white ring got=", foc_border)
+		quit(1)
+		return
+	if absf(float(menu_q.call("get_settings_action_scale", "controls")) - 1.0) > 0.02:
+		printerr("[smoke] settings controls idle expect scale-100 got=", menu_q.call("get_settings_action_scale", "controls"))
+		quit(1)
+		return
+	print(
+		"[smoke] settings action focus OK scale=", menu_q.call("get_settings_action_scale", "achievements"),
+		" ring=", foc_border
+	)
 	# Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle.
 	lang_mm.call("set_language", "en")
 	await process_frame

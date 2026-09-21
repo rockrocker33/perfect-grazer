@@ -1464,25 +1464,103 @@ func _style_settings_action_btn(btn: Button, border: Color, bg: Color, font: Col
 	if btn == null:
 		return
 	btn.custom_minimum_size = Vector2(0, 44)
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.set_meta("action_border", border)
+	btn.set_meta("action_bg", bg)
+	btn.set_meta("action_font", font)
+	if not btn.has_meta("action_focus_wired"):
+		btn.focus_entered.connect(_on_settings_action_focus.bind(btn))
+		btn.focus_exited.connect(_on_settings_action_blur.bind(btn))
+		btn.mouse_entered.connect(_on_settings_action_focus.bind(btn))
+		btn.mouse_exited.connect(_on_settings_action_mouse_exit.bind(btn))
+		btn.set_meta("action_focus_wired", true)
+	_apply_settings_action_visual(btn, false)
+
+
+func _ensure_settings_action_chrome(btn: Button) -> PanelContainer:
+	## Inner panel holds ring/scale so Button.scale is not reset by layout.
+	var existing := btn.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	# Keep label text centered over the chrome.
+	var lab := Label.new()
+	lab.name = "ActionLabel"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.add_child(lab)
+	btn.add_child(chrome)
+	btn.move_child(chrome, 0)
+	return chrome
+
+
+func _apply_settings_action_visual(btn: Button, focused: bool) -> void:
+	## Phaser getHighlightClass: ring-2 ring-white scale-105 bg-gray-700 when focused.
+	if btn == null:
+		return
+	var border: Color = btn.get_meta("action_border") if btn.has_meta("action_border") else Color(1, 1, 1)
+	var bg: Color = btn.get_meta("action_bg") if btn.has_meta("action_bg") else Color(0, 0, 0, 0.2)
+	var font: Color = btn.get_meta("action_font") if btn.has_meta("action_font") else Color(1, 1, 1)
+	var chrome := _ensure_settings_action_chrome(btn)
 	var st := StyleBoxFlat.new()
-	st.bg_color = bg
-	st.border_color = border
-	st.set_border_width_all(1)
 	st.set_corner_radius_all(4)
 	st.content_margin_left = 12
 	st.content_margin_right = 12
 	st.content_margin_top = 10
 	st.content_margin_bottom = 10
-	btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(bg.r, bg.g, bg.b, minf(bg.a + 0.18, 0.55))
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	btn.add_theme_stylebox_override("focus", hover)
-	btn.add_theme_color_override("font_color", font)
-	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
-	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
+	if focused:
+		st.bg_color = Color(0.22, 0.25, 0.29) # gray-700
+		st.border_color = Color(1, 1, 1)
+		st.set_border_width_all(2)
+		st.shadow_color = Color(1, 1, 1, 0.25)
+		st.shadow_size = 8
+	else:
+		st.bg_color = bg
+		st.border_color = border
+		st.set_border_width_all(1)
+		st.shadow_size = 0
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus"]:
+		btn.add_theme_stylebox_override(sk, empty)
+	chrome.add_theme_stylebox_override("panel", st)
+	btn.scale = Vector2.ONE
+	var pivot := btn.size * 0.5 if btn.size.x > 1.0 else Vector2(200, 22)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(1.05, 1.05) if focused else Vector2.ONE
+	var lab := chrome.get_node_or_null("ActionLabel") as Label
+	if lab:
+		lab.text = btn.text
+		lab.add_theme_color_override("font_color", Color.WHITE if focused else font)
+		lab.add_theme_font_size_override("font_size", btn.get_theme_font_size("font_size") if btn.get_theme_font_size("font_size") > 0 else 16)
+	# Hide Button's own text so KickChrome label is the visible caption.
+	btn.add_theme_color_override("font_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
+	btn.set_meta("action_focused", focused)
+
+
+func _on_settings_action_focus(btn: Button) -> void:
+	_apply_settings_action_visual(btn, true)
+
+
+func _on_settings_action_blur(btn: Button) -> void:
+	var owner := get_viewport().gui_get_focus_owner() as Button
+	if owner == btn:
+		return
+	_apply_settings_action_visual(btn, false)
+
+
+func _on_settings_action_mouse_exit(btn: Button) -> void:
+	if btn.has_focus():
+		return
+	_apply_settings_action_visual(btn, false)
 
 
 func _refresh_settings_action_labels() -> void:
@@ -1495,6 +1573,12 @@ func _refresh_settings_action_labels() -> void:
 	var reset_btn := v.get_node_or_null("ResetBtn") as Button if v else null
 	if reset_btn:
 		reset_btn.text = "⌫  %s" % LanguageManager.t("settings.reset")
+	# Sync KickChrome labels after text change.
+	for which in ["achievements", "controls", "reset"]:
+		var b := _settings_action_btn(which)
+		if b:
+			var focused := bool(b.get_meta("action_focused")) if b.has_meta("action_focused") else false
+			_apply_settings_action_visual(b, focused)
 
 
 func _settings_action_btn(which: String) -> Button:
@@ -1513,7 +1597,10 @@ func get_settings_action_border_color(which: String) -> Color:
 	var btn := _settings_action_btn(which)
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.border_color if st else Color(0, 0, 0, 0)
 
 
@@ -1521,12 +1608,46 @@ func get_settings_action_font_color(which: String) -> Color:
 	var btn := _settings_action_btn(which)
 	if btn == null:
 		return Color(0, 0, 0, 0)
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var lab := chrome.get_node_or_null("ActionLabel") as Label if chrome else null
+	if lab:
+		return lab.get_theme_color("font_color")
 	return btn.get_theme_color("font_color")
 
 
 func get_settings_action_text(which: String) -> String:
 	var btn := _settings_action_btn(which)
 	return btn.text if btn else ""
+
+
+func get_settings_action_scale(which: String) -> float:
+	var btn := _settings_action_btn(which)
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
+
+
+func is_settings_action_focused(which: String) -> bool:
+	var btn := _settings_action_btn(which)
+	if btn == null:
+		return false
+	return bool(btn.get_meta("action_focused")) if btn.has_meta("action_focused") else false
+
+
+func focus_settings_action_for_test(which: String) -> void:
+	var btn := _settings_action_btn(which)
+	if btn == null:
+		return
+	btn.grab_focus()
+	_apply_settings_action_visual(btn, true)
+	# Clear sibling focus chrome.
+	for other in ["achievements", "controls", "reset"]:
+		if other == which:
+			continue
+		var ob := _settings_action_btn(other)
+		if ob:
+			_apply_settings_action_visual(ob, false)
 
 
 func is_settings_open() -> bool:
