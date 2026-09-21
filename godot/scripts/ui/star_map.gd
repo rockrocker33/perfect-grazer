@@ -1510,12 +1510,14 @@ func _refresh_confirm_selection() -> void:
 
 func _style_confirm_choice(btn: Button, selected: bool, is_confirm: bool) -> void:
 	## Phaser confirmNode CANCEL (red focus) / CONFIRM (yellow focus).
+	## Idle: CANCEL hover:bg-gray-800 · CONFIRM bg-yellow-600 hover:bg-yellow-500.
 	var st := StyleBoxFlat.new()
 	st.set_corner_radius_all(6)
 	st.content_margin_top = 8
 	st.content_margin_bottom = 8
 	st.content_margin_left = 12
 	st.content_margin_right = 12
+	var hover := st.duplicate() as StyleBoxFlat
 	if is_confirm:
 		if selected:
 			st.bg_color = Color(0.918, 0.702, 0.031) # yellow-500 #eab308
@@ -1524,25 +1526,76 @@ func _style_confirm_choice(btn: Button, selected: bool, is_confirm: bool) -> voi
 			st.shadow_color = Color(0.918, 0.702, 0.031, 0.45)
 			st.shadow_size = 10
 			btn.add_theme_color_override("font_color", Color(0, 0, 0))
+			hover = st.duplicate() as StyleBoxFlat
 		else:
 			st.bg_color = Color(0.792, 0.541, 0.016) # yellow-600 #ca8a04
 			st.set_border_width_all(0)
 			btn.add_theme_color_override("font_color", Color(1, 1, 1))
+			hover.bg_color = Color(0.918, 0.702, 0.031) # yellow-500
+			hover.set_border_width_all(0)
 	else:
 		if selected:
 			st.bg_color = Color(0.5, 0.1, 0.12, 0.45) # red-900/40
 			st.border_color = Color(0.94, 0.27, 0.27) # red-500
 			st.set_border_width_all(1)
 			btn.add_theme_color_override("font_color", Color(0.97, 0.45, 0.45)) # red-400
+			hover = st.duplicate() as StyleBoxFlat
 		else:
-			st.bg_color = Color(0.08, 0.09, 0.11, 0.9)
-			st.border_color = Color(0.35, 0.38, 0.42) # gray-600
+			st.bg_color = Color(0, 0, 0, 0)
+			st.border_color = Color(0.294, 0.333, 0.388) # gray-600
 			st.set_border_width_all(1)
-			btn.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+			btn.add_theme_color_override("font_color", Color(0.612, 0.639, 0.686)) # gray-400
+			hover.bg_color = Color(0.122, 0.161, 0.216) # gray-800 #1f2937
+			hover.border_color = Color(0.294, 0.333, 0.388)
+			hover.set_border_width_all(1)
 	btn.add_theme_stylebox_override("normal", st)
-	btn.add_theme_stylebox_override("hover", st)
-	btn.add_theme_stylebox_override("pressed", st)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover if not selected else st)
+	btn.add_theme_stylebox_override("focus", hover if not selected else st)
 	btn.scale = Vector2(1.05, 1.05) if selected else Vector2.ONE
+	if not bool(btn.get_meta("confirm_hover_sfx_wired", false)):
+		btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+		btn.set_meta("confirm_hover_sfx_wired", true)
+
+
+func get_confirm_ok_bg_color(hot: bool = false) -> Color:
+	if _confirm_ok_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _confirm_ok_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_confirm_cancel_bg_color(hot: bool = false) -> Color:
+	if _confirm_cancel_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _confirm_cancel_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_confirm_ok_for_test() -> void:
+	## Force idle CONFIRM yellow-500 hover without changing selection.
+	if _confirm_ok_btn == null:
+		return
+	_confirm_sel_confirm = false
+	_refresh_confirm_selection()
+	var hot := _confirm_ok_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_confirm_ok_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_confirm_ok_btn.set_meta("confirm_ok_hovered", true)
+
+
+func hover_confirm_cancel_for_test() -> void:
+	## Force idle CANCEL gray-800 hover (CONFIRM stays selected).
+	if _confirm_cancel_btn == null:
+		return
+	_confirm_sel_confirm = true
+	_refresh_confirm_selection()
+	var hot := _confirm_cancel_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_confirm_cancel_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_confirm_cancel_btn.set_meta("confirm_cancel_hovered", true)
 
 
 func _zoom_at(local_mouse: Vector2, factor: float) -> void:

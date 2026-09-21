@@ -2936,6 +2936,34 @@ func _run() -> void:
 	smap2.call("select_confirm_for_test", true)
 	await process_frame
 	print("[smoke] star-map confirm selection OK footer=", foot)
+	# Phaser idle hover: CANCEL hover:bg-gray-800 · CONFIRM bg-yellow-600 hover:bg-yellow-500.
+	var conf_cancel_idle: Color = smap2.call("get_confirm_cancel_bg_color", false)
+	if conf_cancel_idle.a > 0.05:
+		printerr("[smoke] confirm CANCEL idle expect transparent got=", conf_cancel_idle)
+		quit(1)
+		return
+	var conf_cancel_hot: Color = smap2.call("get_confirm_cancel_bg_color", true)
+	if absf(conf_cancel_hot.r - 0.122) > 0.05 or absf(conf_cancel_hot.g - 0.161) > 0.05:
+		printerr("[smoke] confirm CANCEL hover expect gray-800 got=", conf_cancel_hot)
+		quit(1)
+		return
+	smap2.call("select_confirm_for_test", false)
+	await process_frame
+	var conf_ok_idle: Color = smap2.call("get_confirm_ok_bg_color", false)
+	if absf(conf_ok_idle.r - 0.792) > 0.05 or absf(conf_ok_idle.g - 0.541) > 0.05:
+		printerr("[smoke] confirm CONFIRM idle expect yellow-600 got=", conf_ok_idle)
+		quit(1)
+		return
+	var conf_ok_hot: Color = smap2.call("get_confirm_ok_bg_color", true)
+	if absf(conf_ok_hot.r - 0.918) > 0.05 or absf(conf_ok_hot.g - 0.702) > 0.05:
+		printerr("[smoke] confirm CONFIRM hover expect yellow-500 got=", conf_ok_hot)
+		quit(1)
+		return
+	smap2.call("hover_confirm_ok_for_test")
+	await process_frame
+	smap2.call("select_confirm_for_test", true)
+	await process_frame
+	print("[smoke] star-map confirm idle hover OK cancel=", conf_cancel_hot, " ok=", conf_ok_hot)
 	if bool(sm.call("is_node_unlocked", "heat_1")):
 		printerr("[smoke] unlocked before confirm")
 		quit(1)

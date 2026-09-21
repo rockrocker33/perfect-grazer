@@ -193,6 +193,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Star-map SAVE JSON blue-600/500 + zoom hover:bg-gray-700 (Phaser StarMap)
 - [x] Level editor header CTA hovers (RESET red-900/20, SAVE cyan-500, EXPORT blue-500, EXIT white) (Phaser LevelEditorScreen)
 - [x] Star-map EDIT NODE CANCEL gray-700 + APPLY green-600/500 + Lv/currency idle hover (Phaser StarMap)
+- [x] Star-map upgrade confirm CANCEL gray-800 + CONFIRM yellow-600/500 idle hover (Phaser StarMap confirmNode)
 
 ## Todo — high impact
 
