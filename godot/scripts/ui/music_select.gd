@@ -21,6 +21,8 @@ extends Control
 var _tracks: Array = []
 var _index := 0
 var _vinyl: VinylDisc
+var _vinyl_left: VinylDisc
+var _vinyl_right: VinylDisc
 var _status_pulse := 0.0
 var _title_rich: RichTextLabel
 var _track_title_rich: RichTextLabel
@@ -62,8 +64,8 @@ func _ready() -> void:
 	import_btn.text = "⇪  %s" % LanguageManager.t("music.import")
 	play_btn.text = "▶  %s" % LanguageManager.t("music.play")
 	delete_btn.text = "✕"
-	prev_btn.text = "<"
-	next_btn.text = ">"
+	prev_btn.text = "◀"
+	next_btn.text = "▶"
 	_refresh_hint()
 	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -78,8 +80,8 @@ func _ready() -> void:
 	_style_play_cta()
 	_style_delete_cta()
 	_vinyl = VinylDisc.new()
-	_vinyl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vinyl_host.add_child(_vinyl)
+	_setup_carousel_chrome()
 	_reload()
 
 
@@ -522,6 +524,124 @@ func has_stats_divider() -> bool:
 	return _stats_divider != null and is_instance_valid(_stats_divider)
 
 
+func _setup_carousel_chrome() -> void:
+	## Phaser MusicSelectMenu: 3-disc rack (active scale-105, neighbors scale-75/opacity-40 ±256px) + cyan 48px chevrons.
+	var center := $Center as VBoxContainer
+	if center:
+		center.offset_left = -480.0
+		center.offset_right = 480.0
+		center.offset_top = -340.0
+	vinyl_host.custom_minimum_size = Vector2(920, 340)
+	vinyl_host.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vinyl_host.clip_contents = false
+
+	var mid := Vector2(460, 170)
+	_place_carousel_disc(_vinyl, mid, 1.05, 1.0, true, 10)
+
+	_vinyl_left = VinylDisc.new()
+	_vinyl_left.name = "VinylLeft"
+	vinyl_host.add_child(_vinyl_left)
+	_place_carousel_disc(_vinyl_left, mid + Vector2(-256, 0), 0.75, 0.4, false, 0)
+
+	_vinyl_right = VinylDisc.new()
+	_vinyl_right.name = "VinylRight"
+	vinyl_host.add_child(_vinyl_right)
+	_place_carousel_disc(_vinyl_right, mid + Vector2(256, 0), 0.75, 0.4, false, 0)
+
+	# Absolute side chevrons on the stage (Phaser left-4 / right-4).
+	var row := prev_btn.get_parent() as Control
+	if row:
+		row.remove_child(prev_btn)
+		row.remove_child(next_btn)
+		row.visible = false
+	vinyl_host.add_child(prev_btn)
+	vinyl_host.add_child(next_btn)
+	_style_carousel_chevron(prev_btn, true)
+	_style_carousel_chevron(next_btn, false)
+	_refresh_carousel_discs()
+
+
+func _place_carousel_disc(disc: VinylDisc, center: Vector2, scl: float, alpha: float, spin: bool, z: int) -> void:
+	disc.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	disc.anchor_right = 0.0
+	disc.anchor_bottom = 0.0
+	disc.custom_minimum_size = Vector2(280, 280)
+	disc.size = Vector2(280, 280)
+	disc.pivot_offset = Vector2(140, 140)
+	disc.scale = Vector2(scl, scl)
+	disc.modulate = Color(1, 1, 1, alpha)
+	disc.position = center - disc.pivot_offset
+	disc.z_index = z
+	disc.set_spinning(spin)
+
+
+func _style_carousel_chevron(btn: Button, is_prev: bool) -> void:
+	## Phaser ChevronLeft/Right size={48} text-cyan-400.
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.custom_minimum_size = Vector2(64, 64)
+	btn.text = "◀" if is_prev else "▶"
+	btn.z_index = 20
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus"]:
+		btn.add_theme_stylebox_override(sk, empty)
+	btn.add_theme_font_size_override("font_size", 48)
+	btn.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93)) # cyan-400
+	btn.add_theme_color_override("font_hover_color", Color(0.6, 0.95, 1.0))
+	btn.add_theme_color_override("font_pressed_color", Color(0.9, 1.0, 1.0))
+	btn.set_anchors_preset(Control.PRESET_CENTER_LEFT if is_prev else Control.PRESET_CENTER_RIGHT)
+	if is_prev:
+		btn.offset_left = 8.0
+		btn.offset_right = 72.0
+	else:
+		btn.offset_left = -72.0
+		btn.offset_right = -8.0
+	btn.offset_top = -32.0
+	btn.offset_bottom = 32.0
+
+
+func _refresh_carousel_discs() -> void:
+	if _vinyl == null:
+		return
+	if _is_empty_view() or _tracks.is_empty():
+		_vinyl.visible = false
+		if _vinyl_left:
+			_vinyl_left.visible = false
+		if _vinyl_right:
+			_vinyl_right.visible = false
+		if prev_btn:
+			prev_btn.visible = false
+		if next_btn:
+			next_btn.visible = false
+		return
+	_vinyl.visible = true
+	_vinyl.set_spinning(true)
+	_place_carousel_disc(_vinyl, Vector2(460, 170), 1.05, 1.0, true, 10)
+	_vinyl.set_accent(_ACCENTS[_index % _ACCENTS.size()])
+	var n := _tracks.size()
+	var show_nav := n > 1
+	if prev_btn:
+		prev_btn.visible = show_nav
+	if next_btn:
+		next_btn.visible = show_nav
+	# Phaser only renders real neighbors (no wrap ghosts).
+	if _vinyl_left:
+		if _index > 0:
+			_vinyl_left.visible = true
+			_place_carousel_disc(_vinyl_left, Vector2(460 - 256, 170), 0.75, 0.4, false, 0)
+			_vinyl_left.set_accent(_ACCENTS[(_index - 1) % _ACCENTS.size()])
+			_vinyl_left.set_spinning(false)
+		else:
+			_vinyl_left.visible = false
+	if _vinyl_right:
+		if _index < n - 1:
+			_vinyl_right.visible = true
+			_place_carousel_disc(_vinyl_right, Vector2(460 + 256, 170), 0.75, 0.4, false, 0)
+			_vinyl_right.set_accent(_ACCENTS[(_index + 1) % _ACCENTS.size()])
+			_vinyl_right.set_spinning(false)
+		else:
+			_vinyl_right.visible = false
+
+
 func _style_play_cta() -> void:
 	## Phaser MusicSelectMenu: bg-cyan-600 rounded-full Play + START MISSION.
 	if play_btn == null:
@@ -706,6 +826,43 @@ func has_vinyl() -> bool:
 	return _vinyl != null and is_instance_valid(_vinyl)
 
 
+func has_carousel_neighbors() -> bool:
+	return _vinyl_left != null and _vinyl_right != null and is_instance_valid(_vinyl_left) and is_instance_valid(_vinyl_right)
+
+
+func get_carousel_neighbor_count() -> int:
+	var n := 0
+	if _vinyl_left != null and _vinyl_left.visible:
+		n += 1
+	if _vinyl_right != null and _vinyl_right.visible:
+		n += 1
+	return n
+
+
+func get_active_vinyl_scale() -> float:
+	return _vinyl.scale.x if has_vinyl() else 0.0
+
+
+func get_neighbor_vinyl_scale() -> float:
+	if _vinyl_right != null and _vinyl_right.visible:
+		return _vinyl_right.scale.x
+	if _vinyl_left != null and _vinyl_left.visible:
+		return _vinyl_left.scale.x
+	return 0.0
+
+
+func get_neighbor_vinyl_alpha() -> float:
+	if _vinyl_right != null and _vinyl_right.visible:
+		return _vinyl_right.modulate.a
+	if _vinyl_left != null and _vinyl_left.visible:
+		return _vinyl_left.modulate.a
+	return 0.0
+
+
+func get_chevron_font_size() -> int:
+	return prev_btn.get_theme_font_size("font_size") if prev_btn else 0
+
+
 func is_vinyl_spinning() -> bool:
 	return has_vinyl() and bool(_vinyl.spinning) and _vinyl.visible
 
@@ -802,6 +959,7 @@ func _refresh_card() -> void:
 		if _vinyl:
 			_vinyl.set_spinning(false)
 			_vinyl.visible = false
+		_refresh_carousel_discs()
 		return
 	_set_empty_visible(false)
 	play_btn.disabled = false
@@ -809,6 +967,7 @@ func _refresh_card() -> void:
 		_vinyl.visible = true
 		_vinyl.set_spinning(true)
 		_vinyl.set_accent(_ACCENTS[_index % _ACCENTS.size()])
+	_refresh_carousel_discs()
 	var t: Dictionary = _tracks[_index]
 	var id := str(t.get("id", ""))
 	_apply_track_title(str(t.get("title", id)))

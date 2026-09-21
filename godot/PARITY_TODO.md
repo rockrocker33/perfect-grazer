@@ -162,6 +162,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Start overlay SYSTEM READY @ 96px + press-any bounce + magenta bar glow
 - [x] Settings/Controls/Achievements full-bleed modal dim (Phaser bg-black/80)
 - [x] Main-menu selected row scale-105 + translate-x-2 + icon rotate-12 + scanline
+- [x] Music-select 3-disc carousel + cyan 48px chevrons (Phaser scale-75 neighbors)
 
 ## Todo — high impact
 

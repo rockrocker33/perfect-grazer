@@ -4082,6 +4082,45 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music vinyl disc OK")
+	# Phaser MusicSelectMenu 3-disc carousel + cyan 48px chevrons.
+	if not bool(msel.call("has_carousel_neighbors")):
+		printerr("[smoke] music carousel neighbor discs missing")
+		quit(1)
+		return
+	msel.call("select_index", 1)
+	await process_frame
+	if int(msel.call("get_carousel_neighbor_count")) < 2:
+		printerr("[smoke] mid-carousel expect 2 neighbors got=", msel.call("get_carousel_neighbor_count"))
+		quit(1)
+		return
+	if float(msel.call("get_active_vinyl_scale")) < 1.04:
+		printerr("[smoke] active vinyl expect scale-105 got=", msel.call("get_active_vinyl_scale"))
+		quit(1)
+		return
+	if absf(float(msel.call("get_neighbor_vinyl_scale")) - 0.75) > 0.02:
+		printerr("[smoke] neighbor vinyl expect scale-75 got=", msel.call("get_neighbor_vinyl_scale"))
+		quit(1)
+		return
+	if float(msel.call("get_neighbor_vinyl_alpha")) > 0.5 or float(msel.call("get_neighbor_vinyl_alpha")) < 0.3:
+		printerr("[smoke] neighbor vinyl expect opacity-40 got=", msel.call("get_neighbor_vinyl_alpha"))
+		quit(1)
+		return
+	if int(msel.call("get_chevron_font_size")) < 40:
+		printerr("[smoke] carousel chevron expect ~48px got=", msel.call("get_chevron_font_size"))
+		quit(1)
+		return
+	msel.call("select_index", 0)
+	await process_frame
+	if int(msel.call("get_carousel_neighbor_count")) != 1:
+		printerr("[smoke] first track expect only right neighbor got=", msel.call("get_carousel_neighbor_count"))
+		quit(1)
+		return
+	print(
+		"[smoke] music carousel chrome OK neighbors=", msel.call("get_carousel_neighbor_count"),
+		" active_scl=", msel.call("get_active_vinyl_scale"),
+		" neigh_scl=", msel.call("get_neighbor_vinyl_scale"),
+		" chevron_px=", msel.call("get_chevron_font_size")
+	)
 	# CLEAR! / FAILED status badge (Phaser MusicSelectMenu).
 	var lang_ms: Node = get_root().get_node("LanguageManager")
 	lang_ms.call("set_language", "en")
