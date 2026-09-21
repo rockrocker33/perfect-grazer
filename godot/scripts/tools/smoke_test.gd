@@ -5173,6 +5173,34 @@ func _run() -> void:
 			"[smoke] quit confirm selection OK bg=", q_bg,
 			" scale=", quit_dlg.call("get_confirm_btn_scale")
 		)
+		# Phaser idle hover: CANCEL hover:bg-gray-800 · CONFIRM (danger) red-600→500.
+		quit_dlg.call("select_confirm_for_test")
+		await process_frame
+		var q_cancel_idle: Color = quit_dlg.call("get_cancel_btn_bg_color", false)
+		if q_cancel_idle.a > 0.05:
+			printerr("[smoke] quit CANCEL idle expect transparent got=", q_cancel_idle)
+			quit(1)
+			return
+		var q_cancel_hot: Color = quit_dlg.call("get_cancel_btn_bg_color", true)
+		if absf(q_cancel_hot.r - 0.122) > 0.05 or absf(q_cancel_hot.g - 0.161) > 0.05:
+			printerr("[smoke] quit CANCEL hover expect gray-800 got=", q_cancel_hot)
+			quit(1)
+			return
+		quit_dlg.call("select_cancel_for_test")
+		await process_frame
+		var q_ok_idle: Color = quit_dlg.call("get_confirm_btn_bg_color", false)
+		if absf(q_ok_idle.r - 0.863) > 0.05:
+			printerr("[smoke] quit CONFIRM idle expect red-600 got=", q_ok_idle)
+			quit(1)
+			return
+		var q_ok_hot: Color = quit_dlg.call("get_confirm_btn_bg_color", true)
+		if absf(q_ok_hot.r - 0.937) > 0.05 or q_ok_hot.g > 0.4:
+			printerr("[smoke] quit CONFIRM hover expect red-500 got=", q_ok_hot)
+			quit(1)
+			return
+		quit_dlg.call("hover_confirm_for_test")
+		await process_frame
+		print("[smoke] quit confirm idle hover OK cancel=", q_cancel_hot, " ok=", q_ok_hot)
 	print("[smoke] quit confirm OK cancel=", menu_q.call("get_quit_cancel_text"), " footer=", menu_q.call("get_quit_footer_text"))
 
 	# Main-menu Phaser chrome: START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY.
