@@ -148,6 +148,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings header + X + footer bar chrome (Phaser SettingsMenu shrink-0 bars)
 - [x] Main-menu SYSTEM READY tracking + row w-3/4 text-lg widest
 - [x] Controls sticky header + X + footer CLOSE chrome
+- [x] Settlement Phaser 2-col layout (left stats | right conversion+CTAs)
 
 ## Todo — high impact
 
@@ -214,6 +215,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings header + X + footer bar chrome (Phaser border-b/t cyan-900/50 + lucide X)
 - [x] Main-menu tracking chrome (Phaser SYSTEM READY tracking-[0.8em] + rows w-3/4 text-lg tracking-widest)
 - [x] Controls sticky header + X + footer CLOSE (Phaser ControlsMenu Gamepad2 title / cyan-900 bars)
+- [x] Settlement Phaser 2-col layout (Phaser SettlementScreen left stats | right conversion+CTAs)
 
 ## Todo — low / tools
 

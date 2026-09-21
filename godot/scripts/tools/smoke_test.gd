@@ -2218,6 +2218,37 @@ func _run() -> void:
 		"[smoke] settlement CTA chrome OK upgrade=", up_bg,
 		" next=", next_border, " total_px=", sett_g.call("get_total_font_size")
 	)
+	# Phaser SettlementScreen flex 2-col: left stats | right conversion+CTAs.
+	if not bool(sett_g.call("is_two_column_layout")):
+		printerr("[smoke] settlement expect 2-column layout")
+		quit(1)
+		return
+	if int(sett_g.call("get_layout_column_count")) < 2:
+		printerr("[smoke] settlement columns expect >=2 got=", sett_g.call("get_layout_column_count"))
+		quit(1)
+		return
+	if not bool(sett_g.call("is_breakdown_on_left")):
+		printerr("[smoke] SCORE BREAKDOWN should be on left panel")
+		quit(1)
+		return
+	if not bool(sett_g.call("is_conversion_on_right")):
+		printerr("[smoke] SCORE CONVERSION should be on right panel")
+		quit(1)
+		return
+	var total_cap: String = str(sett_g.call("get_total_caption_text"))
+	var total_cap_want: String = str(lang_conv.call("t", "settlement.total"))
+	if total_cap != total_cap_want:
+		printerr("[smoke] total caption expect '", total_cap_want, "' got=", total_cap)
+		quit(1)
+		return
+	if int(sett_g.call("get_result_title_font_size")) < 64:
+		printerr("[smoke] RESULT title expect ~text-8xl (>=64) got=", sett_g.call("get_result_title_font_size"))
+		quit(1)
+		return
+	print(
+		"[smoke] settlement 2-col layout OK cols=", sett_g.call("get_layout_column_count"),
+		" caption=", total_cap, " title_px=", sett_g.call("get_result_title_font_size")
+	)
 	# Phaser secondary RETRY / ABORT chrome + divider.
 	if not bool(sett_g.call("has_cta_divider")):
 		printerr("[smoke] settlement CTA divider missing")

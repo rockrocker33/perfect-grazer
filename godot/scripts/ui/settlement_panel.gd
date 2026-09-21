@@ -13,9 +13,13 @@ const RES_DUR := 1.0
 const TICK_INTERVAL := 0.05 # Phaser SettlementScreen TICK_INTERVAL = 50ms
 
 var _root: Control
+var _columns: HBoxContainer
+var _left_panel: Control
+var _right_panel: Control
 var _title: RichTextLabel
 var _stars: Label
 var _time: Label
+var _total_caption: Label
 var _total: Label
 var _record: Label # legacy joined text (hidden); badges are Phaser chrome
 var _badge_time: PanelContainer
@@ -101,95 +105,136 @@ func _ready() -> void:
 	_skip_hint.visible = false
 	_root.add_child(_skip_hint)
 
-	var panel := PanelContainer.new()
-	panel.name = "SettlementPanel"
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	## Tall enough for breakdown + conversion + NEXT/UPGRADE CTAs.
-	panel.offset_left = -260
-	panel.offset_right = 260
-	panel.offset_top = -360
-	panel.offset_bottom = 360
-	_root.add_child(panel)
-
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	panel.add_child(v)
-
+	# Phaser SettlementScreen: RESULT absolute top-center (text-8xl gradient).
 	_title = RichTextLabel.new()
 	_title.name = "ResultTitle"
+	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_title.offset_top = 18.0
+	_title.offset_bottom = 110.0
 	_title.bbcode_enabled = true
-	_title.fit_content = true
+	_title.fit_content = false
 	_title.scroll_active = false
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("normal_font_size", 56)
+	_title.add_theme_font_size_override("normal_font_size", 72)
 	_title.add_theme_color_override("default_color", Color(0.95, 0.98, 1.0))
 	_title.add_theme_constant_override("outline_size", 3)
 	_title.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.25))
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(_title)
+	_root.add_child(_title)
+
+	# Phaser flex two-column: left stats (w-1/2) | right conversion + CTAs (w-1/2).
+	_columns = HBoxContainer.new()
+	_columns.name = "SettlementColumns"
+	_columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_columns.offset_top = 108.0
+	_columns.add_theme_constant_override("separation", 0)
+	_columns.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_columns)
+
+	_left_panel = Control.new()
+	_left_panel.name = "LeftPanel"
+	_left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_left_panel.size_flags_stretch_ratio = 1.0
+	_left_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_columns.add_child(_left_panel)
+
+	# Phaser left cyan accent line (via-cyan-500/50).
+	var left_accent := ColorRect.new()
+	left_accent.name = "LeftAccent"
+	left_accent.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	left_accent.offset_left = 0.0
+	left_accent.offset_right = 3.0
+	left_accent.color = Color(0.05, 0.75, 0.85, 0.45)
+	left_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left_panel.add_child(left_accent)
+
+	var left_v := VBoxContainer.new()
+	left_v.name = "LeftColumn"
+	left_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	left_v.offset_left = 48.0
+	left_v.offset_right = -32.0
+	left_v.offset_top = 8.0
+	left_v.offset_bottom = -24.0
+	left_v.add_theme_constant_override("separation", 8)
+	left_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	left_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left_panel.add_child(left_v)
 
 	_phase_label = Label.new()
-	_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_phase_label.add_theme_font_size_override("font_size", 12)
 	_phase_label.add_theme_color_override("font_color", Color(0.55, 0.65, 0.75))
-	v.add_child(_phase_label)
+	left_v.add_child(_phase_label)
 
-	_stars = Label.new()
-	_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stars.add_theme_font_size_override("font_size", 32)
-	_stars.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
-	v.add_child(_stars)
-
-	var time_row := HBoxContainer.new()
-	time_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	time_row.add_theme_constant_override("separation", 8)
-	v.add_child(time_row)
-
-	_badge_time = _make_new_badge()
-	_badge_time_label = _badge_time.get_node("Label") as Label
-	time_row.add_child(_badge_time)
-
-	_time = Label.new()
-	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_time.add_theme_font_size_override("font_size", 16)
-	_time.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95))
-	time_row.add_child(_time)
+	_total_caption = Label.new()
+	_total_caption.name = "TotalCaption"
+	_total_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_total_caption.add_theme_font_size_override("font_size", 18)
+	_total_caption.add_theme_color_override("font_color", Color(0.05, 0.75, 0.85)) # cyan-500
+	_total_caption.text = LanguageManager.t("settlement.total")
+	left_v.add_child(_total_caption)
 
 	var total_row := HBoxContainer.new()
-	total_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	total_row.add_theme_constant_override("separation", 10)
-	v.add_child(total_row)
+	total_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	total_row.add_theme_constant_override("separation", 16)
+	left_v.add_child(total_row)
+
+	var total_stack := VBoxContainer.new()
+	total_stack.add_theme_constant_override("separation", 0)
+	total_row.add_child(total_stack)
 
 	_total = Label.new()
 	_total.name = "TotalScore"
-	_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_total.add_theme_font_size_override("font_size", 72)
 	_total.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
-	total_row.add_child(_total)
+	total_stack.add_child(_total)
 
 	_badge_score = _make_new_badge()
 	_badge_score_label = _badge_score.get_node("Label") as Label
 	_badge_score.rotation_degrees = 12.0
+	# Overlay-ish beside total: keep in row for layout simplicity.
 	total_row.add_child(_badge_score)
 
 	_status_badge = _make_status_badge()
 	_status_badge_label = _status_badge.get_node("Label") as Label
 	total_row.add_child(_status_badge)
 
+	var time_row := HBoxContainer.new()
+	time_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	time_row.add_theme_constant_override("separation", 10)
+	left_v.add_child(time_row)
+
+	_badge_time = _make_new_badge()
+	_badge_time_label = _badge_time.get_node("Label") as Label
+	time_row.add_child(_badge_time)
+
+	_time = Label.new()
+	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_time.add_theme_font_size_override("font_size", 28)
+	_time.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85))
+	time_row.add_child(_time)
+
+	_stars = Label.new()
+	_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_stars.add_theme_font_size_override("font_size", 28)
+	_stars.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
+	left_v.add_child(_stars)
+
 	# Keep a hidden legacy label so older smoke can still query _record.
 	_record = Label.new()
 	_record.visible = false
-	_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(_record)
+	_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	left_v.add_child(_record)
 
-	## Scroll body so NEXT/UPGRADE CTAs stay pinned (single-column vs Phaser 2-col).
+	## Left SCORE BREAKDOWN scroll (Phaser min-h-[40vh] max-h-[50vh]).
 	var body_scroll := ScrollContainer.new()
 	body_scroll.name = "SettlementBodyScroll"
-	body_scroll.custom_minimum_size = Vector2(0, 200)
+	body_scroll.custom_minimum_size = Vector2(0, 220)
 	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(body_scroll)
+	left_v.add_child(body_scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 6)
@@ -197,25 +242,46 @@ func _ready() -> void:
 
 	_splits = Label.new()
 	_splits.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_splits.add_theme_font_size_override("font_size", 12)
+	_splits.add_theme_font_size_override("font_size", 13)
 	_splits.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	_splits.autowrap_mode = TextServer.AUTOWRAP_OFF
 	body.add_child(_splits)
 
-	# Phaser SCORE CONVERSION panel: blue-950/20 + blue-500/20 border + glyph rows.
+	_right_panel = Control.new()
+	_right_panel.name = "RightPanel"
+	_right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_right_panel.size_flags_stretch_ratio = 1.0
+	_right_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_columns.add_child(_right_panel)
+
+	var right_v := VBoxContainer.new()
+	right_v.name = "RightColumn"
+	right_v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	right_v.offset_left = 32.0
+	right_v.offset_right = -48.0
+	right_v.offset_top = 8.0
+	right_v.offset_bottom = -24.0
+	right_v.add_theme_constant_override("separation", 14)
+	right_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	right_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_right_panel.add_child(right_v)
+
+	# Phaser SCORE CONVERSION panel on right (w-80).
 	_conv_panel = PanelContainer.new()
 	_conv_panel.name = "ConversionPanel"
+	_conv_panel.custom_minimum_size = Vector2(320, 0)
+	_conv_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var conv_shell := StyleBoxFlat.new()
 	conv_shell.bg_color = Color(0.05, 0.12, 0.28, 0.22) # blue-950/20
 	conv_shell.border_color = Color(0.23, 0.51, 0.96, 0.25) # blue-500/20
 	conv_shell.set_border_width_all(1)
 	conv_shell.set_corner_radius_all(12)
-	conv_shell.content_margin_left = 16
-	conv_shell.content_margin_right = 16
-	conv_shell.content_margin_top = 12
-	conv_shell.content_margin_bottom = 12
+	conv_shell.content_margin_left = 20
+	conv_shell.content_margin_right = 20
+	conv_shell.content_margin_top = 16
+	conv_shell.content_margin_bottom = 16
 	_conv_panel.add_theme_stylebox_override("panel", conv_shell)
-	body.add_child(_conv_panel)
+	right_v.add_child(_conv_panel)
 	var conv_v := VBoxContainer.new()
 	conv_v.add_theme_constant_override("separation", 8)
 	_conv_panel.add_child(conv_v)
@@ -244,21 +310,23 @@ func _ready() -> void:
 	_gains.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gains.add_theme_font_size_override("font_size", 14)
 	_gains.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
-	body.add_child(_gains)
+	right_v.add_child(_gains)
 
 	_next_btn = Button.new()
 	_next_btn.name = "NextTrackBtn"
 	_next_btn.visible = false
 	_next_btn.focus_mode = Control.FOCUS_NONE
 	_next_btn.custom_minimum_size = Vector2(320, 64)
+	_next_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_next_btn.text = LanguageManager.t("settlement.next_track")
 	_next_btn.pressed.connect(_on_next_pressed)
-	v.add_child(_next_btn)
+	right_v.add_child(_next_btn)
 
 	_upgrade = Button.new()
 	_upgrade.name = "UpgradeBtn"
 	_upgrade.focus_mode = Control.FOCUS_NONE
 	_upgrade.custom_minimum_size = Vector2(320, 76)
+	_upgrade.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_upgrade.text = LanguageManager.t("settlement.upgrade")
 	_upgrade.pressed.connect(func():
 		if not _actions_enabled():
@@ -268,15 +336,16 @@ func _ready() -> void:
 		SfxManager.play_ui_click()
 		upgrade_pressed.emit()
 	)
-	v.add_child(_upgrade)
+	right_v.add_child(_upgrade)
 
 	_upgrade_sub = Label.new()
 	_upgrade_sub.name = "UpgradeSub"
 	_upgrade_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_upgrade_sub.add_theme_font_size_override("font_size", 11)
 	_upgrade_sub.add_theme_color_override("font_color", Color(0.78, 0.72, 0.98)) # indigo-200
 	_upgrade_sub.visible = false
-	v.add_child(_upgrade_sub)
+	right_v.add_child(_upgrade_sub)
 
 	## Phaser h-px w-32 bg-gray-800 divider above secondary actions.
 	_cta_divider = ColorRect.new()
@@ -284,11 +353,12 @@ func _ready() -> void:
 	_cta_divider.custom_minimum_size = Vector2(128, 1)
 	_cta_divider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_cta_divider.color = Color(0.12, 0.14, 0.18) # gray-800
-	v.add_child(_cta_divider)
+	right_v.add_child(_cta_divider)
 
 	_retry = Button.new()
 	_retry.name = "RetryBtn"
 	_retry.focus_mode = Control.FOCUS_NONE
+	_retry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_retry.text = LanguageManager.t("game.retry")
 	_retry.pressed.connect(func():
 		if not _actions_enabled():
@@ -298,11 +368,12 @@ func _ready() -> void:
 		SfxManager.play_ui_click()
 		retry_pressed.emit()
 	)
-	v.add_child(_retry)
+	right_v.add_child(_retry)
 
 	_menu = Button.new()
 	_menu.name = "AbortBtn"
 	_menu.focus_mode = Control.FOCUS_NONE
+	_menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_menu.text = LanguageManager.t("game.menu")
 	_menu.pressed.connect(func():
 		if not _actions_enabled():
@@ -312,7 +383,7 @@ func _ready() -> void:
 		SfxManager.play_ui_click()
 		menu_pressed.emit()
 	)
-	v.add_child(_menu)
+	right_v.add_child(_menu)
 	## Compact secondary actions so primary CTAs stay fully on-screen.
 	_retry.custom_minimum_size = Vector2(256, 40)
 	_menu.custom_minimum_size = Vector2(256, 36)
@@ -397,6 +468,31 @@ func get_splits_text() -> String:
 	return _splits.text if _splits else ""
 
 
+func is_two_column_layout() -> bool:
+	return _columns != null and _left_panel != null and _right_panel != null and _columns.get_child_count() >= 2
+
+
+func get_layout_column_count() -> int:
+	return _columns.get_child_count() if _columns else 0
+
+
+func get_total_caption_text() -> String:
+	return _total_caption.text if _total_caption else ""
+
+
+func is_conversion_on_right() -> bool:
+	## Phaser: SCORE CONVERSION sits in the right actions column.
+	if _conv_panel == null or _right_panel == null:
+		return false
+	return _right_panel.is_ancestor_of(_conv_panel)
+
+
+func is_breakdown_on_left() -> bool:
+	if _splits == null or _left_panel == null:
+		return false
+	return _left_panel.is_ancestor_of(_splits)
+
+
 func show_result(data: Dictionary) -> void:
 	_data = data.duplicate(true)
 	_cleared_run = bool(data.get("cleared", false))
@@ -405,7 +501,7 @@ func show_result(data: Dictionary) -> void:
 	var result_txt := LanguageManager.t("settlement.result")
 	if result_txt == "RESULT":
 		_title.text = (
-			"[center][font_size=56][b][i]"
+			"[center][font_size=72][b][i]"
 			+ "[color=#ffffff]RE[/color]"
 			+ "[color=#e0f7fa]S[/color]"
 			+ "[color=#b2ebf2]U[/color]"
@@ -413,7 +509,9 @@ func show_result(data: Dictionary) -> void:
 			+ "[/i][/b][/font_size][/center]"
 		)
 	else:
-		_title.text = "[center][font_size=48][b][i][color=#e8f4ff]%s[/color][/i][/b][/font_size][/center]" % result_txt
+		_title.text = "[center][font_size=64][b][i][color=#e8f4ff]%s[/color][/i][/b][/font_size][/center]" % result_txt
+	if _total_caption:
+		_total_caption.text = LanguageManager.t("settlement.total")
 	_apply_status_badge()
 
 	var stars := clampi(int(data.get("stars", 0)), 0, 3)
