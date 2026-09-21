@@ -2436,6 +2436,45 @@ func _run() -> void:
 		"[smoke] settlement breakdown chrome OK cats=", sett_g.call("count_breakdown_categories"),
 		" cyan=", surv_c, " pink=", graze_c, " yellow=", weap_c
 	)
+	# Phaser left cyan gradient rail + locale total commas + text-8xl RESULT.
+	if not bool(sett_g.call("has_left_accent_rail")):
+		printerr("[smoke] settlement left accent rail missing")
+		quit(1)
+		return
+	if not bool(sett_g.call("is_left_accent_gradient")):
+		printerr("[smoke] left accent expect gradient rail script")
+		quit(1)
+		return
+	if float(sett_g.call("get_left_accent_width")) < 3.0:
+		printerr("[smoke] left accent width expect ~4px got=", sett_g.call("get_left_accent_width"))
+		quit(1)
+		return
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 1,
+		"survival": 12.0,
+		"score": 1234567,
+		"splits": {"graze": 100},
+		"blue": 1,
+		"yellow": 0,
+		"red": 0,
+		"data_unlocked": true,
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	var total_locale: String = str(sett_g.call("get_total_text"))
+	if total_locale != "1,234,567":
+		printerr("[smoke] total expect locale 1,234,567 got=", total_locale)
+		quit(1)
+		return
+	if int(sett_g.call("get_result_title_font_size")) < 90:
+		printerr("[smoke] RESULT title expect ~text-8xl (>=90) got=", sett_g.call("get_result_title_font_size"))
+		quit(1)
+		return
+	print(
+		"[smoke] settlement accent+locale OK rail_w=", sett_g.call("get_left_accent_width"),
+		" total=", total_locale, " title_px=", sett_g.call("get_result_title_font_size")
+	)
 	# Restore clear fixture with next track for phases assert.
 	sett_g.call("show_result", {
 		"cleared": true,

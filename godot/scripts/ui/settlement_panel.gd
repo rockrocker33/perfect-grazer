@@ -16,6 +16,7 @@ var _root: Control
 var _dim: ColorRect
 var _columns: HBoxContainer
 var _left_panel: Control
+var _left_accent: Control
 var _right_panel: Control
 var _title: RichTextLabel
 var _stars: Label
@@ -122,7 +123,7 @@ func _ready() -> void:
 	_title.scroll_active = false
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("normal_font_size", 72)
+	_title.add_theme_font_size_override("normal_font_size", 96)
 	_title.add_theme_color_override("default_color", Color(0.95, 0.98, 1.0))
 	_title.add_theme_constant_override("outline_size", 3)
 	_title.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.25))
@@ -146,15 +147,10 @@ func _ready() -> void:
 	_left_panel.clip_contents = true
 	_columns.add_child(_left_panel)
 
-	# Phaser left cyan accent line (via-cyan-500/50).
-	var left_accent := ColorRect.new()
-	left_accent.name = "LeftAccent"
-	left_accent.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	left_accent.offset_left = 0.0
-	left_accent.offset_right = 3.0
-	left_accent.color = Color(0.05, 0.75, 0.85, 0.45)
-	left_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left_panel.add_child(left_accent)
+	# Phaser left cyan accent rail: gradient-to-b from-cyan-500/0 via-cyan-500/50 to-cyan-500/0.
+	_left_accent = SettlementLeftAccent.new()
+	_left_accent.name = "LeftAccent"
+	_left_panel.add_child(_left_accent)
 
 	var left_v := VBoxContainer.new()
 	left_v.name = "LeftColumn"
@@ -556,6 +552,35 @@ func has_breakdown_underline(index: int) -> bool:
 	return cat.find_child("CatRule", true, false) != null
 
 
+func has_left_accent_rail() -> bool:
+	return _left_accent != null and is_instance_valid(_left_accent)
+
+
+func get_left_accent_width() -> float:
+	if _left_accent == null:
+		return 0.0
+	return maxf(_left_accent.size.x, _left_accent.offset_right - _left_accent.offset_left)
+
+
+func is_left_accent_gradient() -> bool:
+	## SettlementLeftAccent draws a vertical cyan fade (not a flat ColorRect).
+	return _left_accent != null and _left_accent.get_script() != null
+
+
+func _fmt_int(n: int) -> String:
+	## Phaser toLocaleString()-style thousands separators.
+	var neg := n < 0
+	var s := str(absi(n))
+	var out := ""
+	var i := 0
+	for j in range(s.length() - 1, -1, -1):
+		if i > 0 and i % 3 == 0:
+			out = "," + out
+		out = s[j] + out
+		i += 1
+	return ("-" if neg else "") + out
+
+
 func show_result(data: Dictionary) -> void:
 	_data = data.duplicate(true)
 	_cleared_run = bool(data.get("cleared", false))
@@ -564,7 +589,7 @@ func show_result(data: Dictionary) -> void:
 	var result_txt := LanguageManager.t("settlement.result")
 	if result_txt == "RESULT":
 		_title.text = (
-			"[center][font_size=72][b][i]"
+			"[center][font_size=96][b][i]"
 			+ "[color=#ffffff]RE[/color]"
 			+ "[color=#e0f7fa]S[/color]"
 			+ "[color=#b2ebf2]U[/color]"
@@ -572,7 +597,7 @@ func show_result(data: Dictionary) -> void:
 			+ "[/i][/b][/font_size][/center]"
 		)
 	else:
-		_title.text = "[center][font_size=64][b][i][color=#e8f4ff]%s[/color][/i][/b][/font_size][/center]" % result_txt
+		_title.text = "[center][font_size=80][b][i][color=#e8f4ff]%s[/color][/i][/b][/font_size][/center]" % result_txt
 	if _total_caption:
 		_total_caption.text = LanguageManager.t("settlement.total")
 	if _time_caption:
@@ -794,8 +819,8 @@ func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
 	# Phaser: caption + formatTime MM:SS.mm (seconds → clock).
 	_time.text = _fmt_time(_final_survival * time_p)
 	var score_i := int(floor(float(_final_score) * score_p))
-	# Phaser: TOTAL SCORE caption is separate; big label is digits only.
-	_total.text = str(score_i)
+	# Phaser: TOTAL SCORE caption is separate; big label is digits only (locale commas).
+	_total.text = _fmt_int(score_i)
 	_refresh_total_score_chrome(score_i)
 	_splits.text = _build_breakdown_text(score_p)
 	_refresh_breakdown_chrome(score_p)
@@ -1214,7 +1239,7 @@ func _add_breakdown_category(
 	head.add_child(title_l)
 	var total_l := Label.new()
 	total_l.name = "CatTotal"
-	total_l.text = str(total)
+	total_l.text = _fmt_int(total)
 	total_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	total_l.add_theme_font_size_override("font_size", 18)
 	total_l.add_theme_color_override("font_color", Color(1, 1, 1))
@@ -1246,7 +1271,7 @@ func _add_breakdown_category(
 		lab.add_theme_color_override("font_color", d.get("label_c", Color(0.7, 0.7, 0.7)))
 		row.add_child(lab)
 		var amt := Label.new()
-		amt.text = str(val)
+		amt.text = _fmt_int(val)
 		amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		amt.add_theme_font_size_override("font_size", 16)
 		amt.add_theme_color_override("font_color", d.get("value_c", Color(0.9, 0.9, 0.9)))
