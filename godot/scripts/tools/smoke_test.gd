@@ -6174,6 +6174,45 @@ func _run() -> void:
 		printerr("[smoke] editor CTAs should live in header bar")
 		quit(1)
 		return
+	# Phaser LevelEditorScreen header CTA hover fills.
+	var reset_idle: Color = editor.call("get_cta_bg_color", "reset", false)
+	if reset_idle.a > 0.05:
+		printerr("[smoke] RESET idle expect transparent got=", reset_idle)
+		quit(1)
+		return
+	var reset_hot: Color = editor.call("get_cta_bg_color", "reset", true)
+	if absf(reset_hot.r - 0.498) > 0.08 or reset_hot.a < 0.15:
+		printerr("[smoke] RESET hover expect red-900/20 got=", reset_hot)
+		quit(1)
+		return
+	var save_hot: Color = editor.call("get_cta_bg_color", "save", true)
+	if absf(save_hot.g - 0.714) > 0.08 or absf(save_hot.b - 0.831) > 0.08:
+		printerr("[smoke] SAVE hover expect cyan-500 got=", save_hot)
+		quit(1)
+		return
+	var save_font_hot: Color = editor.call("get_cta_font_color", "save", true)
+	if save_font_hot.r > 0.1 or save_font_hot.g > 0.1:
+		printerr("[smoke] SAVE hover font expect black got=", save_font_hot)
+		quit(1)
+		return
+	var export_hot: Color = editor.call("get_cta_bg_color", "export", true)
+	if absf(export_hot.r - 0.231) > 0.08 or absf(export_hot.b - 0.965) > 0.08:
+		printerr("[smoke] EXPORT hover expect blue-500 got=", export_hot)
+		quit(1)
+		return
+	var exit_hot: Color = editor.call("get_cta_bg_color", "exit", true)
+	if exit_hot.r < 0.95 or exit_hot.g < 0.95:
+		printerr("[smoke] EXIT hover expect white got=", exit_hot)
+		quit(1)
+		return
+	editor.call("hover_cta_for_test", "export")
+	await process_frame
+	editor.call("hover_cta_for_test", "exit")
+	await process_frame
+	print(
+		"[smoke] editor CTA hover OK reset=", reset_hot,
+		" save=", save_hot, " export=", export_hot, " exit=", exit_hot
+	)
 	if not bool(editor.call("has_editor_scroll")):
 		printerr("[smoke] editor body scroll missing")
 		quit(1)

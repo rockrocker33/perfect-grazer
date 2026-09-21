@@ -191,6 +191,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Star-map EXIT DESIGN red-600/500 + SAVE CONFIG green-600/500 + Zap (Phaser StarMap)
 - [x] Star-map edit prereq badge hover:scale-110 (Phaser StarMap)
 - [x] Star-map SAVE JSON blue-600/500 + zoom hover:bg-gray-700 (Phaser StarMap)
+- [x] Level editor header CTA hovers (RESET red-900/20, SAVE cyan-500, EXPORT blue-500, EXIT white) (Phaser LevelEditorScreen)
 
 ## Todo — high impact
 

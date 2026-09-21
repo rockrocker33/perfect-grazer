@@ -582,10 +582,11 @@ func _setup_editor_chrome() -> void:
 	vbox.remove_child(buttons)
 	header_row.add_child(buttons)
 
-	_style_cta(_btn_reset, Color(0.95, 0.28, 0.32), false)
-	_style_cta(_btn_save, _save_accent, true)
-	_style_cta(_btn_export, Color(0.35, 0.55, 1.0), true)
-	_style_cta(_btn_back, Color(0.55, 0.58, 0.62), true)
+	## Phaser LevelEditorScreen header CTA hover fills.
+	_style_cta(_btn_reset, &"reset")
+	_style_cta(_btn_save, &"save")
+	_style_cta(_btn_export, &"export")
+	_style_cta(_btn_back, &"exit")
 
 
 func _wrap_editor_body_scroll() -> void:
@@ -662,30 +663,75 @@ func _style_section_header(lbl: Label) -> void:
 	_section_rules.append(rule)
 
 
-func _style_cta(btn: Button, accent: Color, bordered: bool) -> void:
+func _style_cta(btn: Button, kind: StringName) -> void:
+	## Phaser LevelEditorScreen header CTAs — exact idle/hover fills.
+	if btn == null:
+		return
 	btn.custom_minimum_size = Vector2(maxf(btn.custom_minimum_size.x, 130), 40)
-	btn.add_theme_color_override("font_color", accent)
-	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1) if bordered else accent.lightened(0.2))
-	btn.add_theme_color_override("font_pressed_color", Color(0.05, 0.05, 0.08) if bordered else accent)
-	btn.add_theme_color_override("font_disabled_color", Color(0.35, 0.38, 0.42))
+	btn.set_meta("cta_kind", kind)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(accent.r, accent.g, accent.b, 0.12 if bordered else 0.0)
-	normal.border_color = accent if bordered else Color(accent.r, accent.g, accent.b, 0.0)
-	normal.set_border_width_all(1 if bordered else 0)
 	normal.set_corner_radius_all(2)
 	normal.content_margin_left = 12
 	normal.content_margin_right = 12
 	normal.content_margin_top = 8
 	normal.content_margin_bottom = 8
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(accent.r, accent.g, accent.b, 0.28 if bordered else 0.15)
-	hover.border_color = accent
-	hover.set_border_width_all(1)
+	var font_idle := Color.WHITE
+	var font_hot := Color.WHITE
+	match kind:
+		&"reset":
+			## text-red-500 hover:bg-red-900/20 hover:border-red-500/50
+			font_idle = Color(0.937, 0.267, 0.267) # red-500
+			font_hot = font_idle
+			normal.bg_color = Color(0, 0, 0, 0)
+			normal.border_color = Color(0, 0, 0, 0)
+			normal.set_border_width_all(1)
+			hover.bg_color = Color(0.498, 0.114, 0.114, 0.2) # red-900/20
+			hover.border_color = Color(0.937, 0.267, 0.267, 0.5) # red-500/50
+			hover.set_border_width_all(1)
+		&"save":
+			## dirty: border-cyan-500 bg-cyan-900/30 hover:bg-cyan-500 hover:text-black
+			font_idle = Color(0.133, 0.827, 0.933) # cyan-400-ish label
+			font_hot = Color(0, 0, 0)
+			normal.bg_color = Color(0.086, 0.306, 0.388, 0.3) # cyan-900/30
+			normal.border_color = Color(0.024, 0.714, 0.831) # cyan-500
+			normal.set_border_width_all(1)
+			hover.bg_color = Color(0.024, 0.714, 0.831) # cyan-500
+			hover.border_color = Color(0.024, 0.714, 0.831)
+			hover.set_border_width_all(1)
+		&"export":
+			## border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-black
+			font_idle = Color(0.376, 0.647, 0.980) # blue-400
+			font_hot = Color(0, 0, 0)
+			normal.bg_color = Color(0, 0, 0, 0)
+			normal.border_color = Color(0.231, 0.510, 0.965) # blue-500
+			normal.set_border_width_all(1)
+			hover.bg_color = Color(0.231, 0.510, 0.965) # blue-500
+			hover.border_color = Color(0.231, 0.510, 0.965)
+			hover.set_border_width_all(1)
+		&"exit":
+			## border-gray-600 hover:bg-white hover:text-black
+			font_idle = Color(0.82, 0.84, 0.86)
+			font_hot = Color(0, 0, 0)
+			normal.bg_color = Color(0, 0, 0, 0)
+			normal.border_color = Color(0.294, 0.333, 0.388) # gray-600
+			normal.set_border_width_all(1)
+			hover.bg_color = Color(1, 1, 1)
+			hover.border_color = Color(1, 1, 1)
+			hover.set_border_width_all(1)
+		_:
+			font_idle = _save_accent
+			font_hot = Color.WHITE
+			normal.bg_color = Color(_save_accent.r, _save_accent.g, _save_accent.b, 0.12)
+			normal.border_color = _save_accent
+			normal.set_border_width_all(1)
+			hover.bg_color = Color(_save_accent.r, _save_accent.g, _save_accent.b, 0.35)
+			hover.border_color = _save_accent
+			hover.set_border_width_all(1)
 	var pressed := hover.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(accent.r, accent.g, accent.b, 0.85)
 	var disabled := StyleBoxFlat.new()
 	disabled.bg_color = Color(0.08, 0.09, 0.11, 0.6)
-	disabled.border_color = Color(0.28, 0.3, 0.34)
+	disabled.border_color = Color(0.216, 0.255, 0.318) # gray-700
 	disabled.set_border_width_all(1)
 	disabled.set_corner_radius_all(2)
 	disabled.content_margin_left = 12
@@ -697,6 +743,56 @@ func _style_cta(btn: Button, accent: Color, bordered: bool) -> void:
 	btn.add_theme_stylebox_override("focus", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
 	btn.add_theme_stylebox_override("disabled", disabled)
+	btn.add_theme_color_override("font_color", font_idle)
+	btn.add_theme_color_override("font_hover_color", font_hot)
+	btn.add_theme_color_override("font_pressed_color", font_hot)
+	btn.add_theme_color_override("font_focus_color", font_hot)
+	btn.add_theme_color_override("font_disabled_color", Color(0.42, 0.45, 0.5)) # gray-500
+	btn.set_meta("cta_font_idle", font_idle)
+	btn.set_meta("cta_font_hot", font_hot)
+
+
+func get_cta_bg_color(which: String, hot: bool = false) -> Color:
+	var btn := _cta_btn(which)
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_cta_font_color(which: String, hot: bool = false) -> Color:
+	var btn := _cta_btn(which)
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	if hot:
+		return btn.get_meta("cta_font_hot") if btn.has_meta("cta_font_hot") else Color.BLACK
+	return btn.get_meta("cta_font_idle") if btn.has_meta("cta_font_idle") else Color.WHITE
+
+
+func hover_cta_for_test(which: String) -> void:
+	var btn := _cta_btn(which)
+	if btn == null or btn.disabled:
+		return
+	var hot := btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		btn.add_theme_stylebox_override("normal", hot.duplicate())
+	var font_hot: Color = btn.get_meta("cta_font_hot") if btn.has_meta("cta_font_hot") else Color.BLACK
+	btn.add_theme_color_override("font_color", font_hot)
+	btn.set_meta("cta_hovered", true)
+
+
+func _cta_btn(which: String) -> Button:
+	match which:
+		"reset":
+			return _btn_reset
+		"save":
+			return _btn_save
+		"export":
+			return _btn_export
+		"exit", "back":
+			return _btn_back
+	return null
 
 
 func _refresh_save_gate() -> void:
