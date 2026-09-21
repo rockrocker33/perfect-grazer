@@ -1324,6 +1324,7 @@ func _run() -> void:
 		printerr("[smoke] plasma hit expect scale-105 got=", bw.call("get_vinyl_scale"))
 		quit(1)
 		return
+	var plasma_scale := float(bw.call("get_vinyl_scale"))
 	var rim_p: Color = bw.call("get_vinyl_rim_color")
 	if rim_p.r < 0.9 or rim_p.g < 0.7 or rim_p.b > 0.2:
 		printerr("[smoke] plasma hit expect yellow-400 rim got=", rim_p)
@@ -1347,7 +1348,7 @@ func _run() -> void:
 		quit(1)
 		return
 	print(
-		"[smoke] boss hit chrome OK plasma_scale=", bw.call("get_vinyl_scale"),
+		"[smoke] boss hit chrome OK plasma_scale=", plasma_scale,
 		" plasma_rim=", rim_p, " normal_rim=", rim_n
 	)
 	bw.call("reset_visual")
