@@ -119,9 +119,12 @@ func play_heat_level_up() -> void:
 
 
 func play_electric_spark() -> void:
-	## Phaser playElectricSpark — short white-noise click for neon Z flicker.
-	var pitch := 1.0 if randf() > 0.5 else 1.35
-	play(&"electric_spark", pitch, -12.0)
+	## Phaser playElectricSpark — NoiseSynth + Distortion, 16n/32n random.
+	var long_burst := randf() > 0.5
+	var id: StringName = &"electric_spark_long" if long_burst else &"electric_spark"
+	var pitch := 1.0 if long_burst else 1.28
+	# Phaser uiSparks.volume = -12 but Distortion(0.2) lifts presence; sit louder.
+	play(id, pitch, -7.0)
 
 
 func play_coin() -> void:
@@ -293,8 +296,17 @@ func _build_library() -> void:
 		{"stream": _tone(523.25, 0.40, 0.32, 0.08, 0.32, &"sine"), "delay": 0.0},
 		{"stream": _tone(784.0, 0.22, 0.14, 0.05, 0.18, &"sine"), "delay": 0.04},
 	])
-	# Electric spark: Phaser uiSparks NoiseSynth (white, short decay, HP ~3k).
-	_streams[&"electric_spark"] = _noise_burst(0.045, 0.55, 3000.0, true)
+	# Electric spark: Phaser uiSparks NoiseSynth (white, short decay, HP ~3k) + Distortion.
+	# Short ≈ 32n, long ≈ 16n with a second crackle tick.
+	_streams[&"electric_spark"] = _mix([
+		_noise_burst(0.07, 0.95, 3200.0, true),
+		_tone(4800.0, 0.028, 0.45, 0.001, 0.022, &"square"),
+	])
+	_streams[&"electric_spark_long"] = _mix_at([
+		{"stream": _noise_burst(0.11, 1.0, 2800.0, true), "delay": 0.0},
+		{"stream": _tone(3900.0, 0.045, 0.5, 0.001, 0.035, &"square"), "delay": 0.0},
+		{"stream": _noise_burst(0.05, 0.7, 5500.0, true), "delay": 0.045},
+	])
 
 
 func _metal_clink(freq: float, dur: float, amp: float) -> AudioStreamWAV:

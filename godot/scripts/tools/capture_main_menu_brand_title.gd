@@ -34,6 +34,9 @@ func _run() -> void:
 		" mag=", menu.call("get_brand_title_line1_color"),
 		" cyan=", menu.call("get_brand_title_er_color"),
 		" neon_a=", menu.call("get_neon_z_alpha"),
+		" italic=", menu.call("get_brand_title_is_italic"),
+		" bloom=", menu.call("get_brand_title_shadow_outline_size"),
+		" glow=", menu.call("get_neon_z_glow_on"),
 		" sub=", menu.call("get_subtitle_text")
 	)
 	quit(0)

@@ -39,5 +39,9 @@ func _run() -> void:
 	img_off.save_png("/opt/cursor/artifacts/screenshots/main_menu_neon_z_off.png")
 	img_off.save_png("/opt/cursor/artifacts/main_menu_neon_z_off.png")
 
-	print("[capture] neon Z OK on_a=", a_on, " off_a=", a_off, " sub=", menu.call("get_subtitle_text"))
+	print("[capture] neon Z OK on_a=", a_on, " off_a=", a_off,
+		" glow_on=", menu.call("get_neon_z_glow_on"),
+		" italic=", menu.call("get_brand_title_is_italic"),
+		" bloom=", menu.call("get_brand_title_shadow_outline_size"),
+		" sub=", menu.call("get_subtitle_text"))
 	quit(0)

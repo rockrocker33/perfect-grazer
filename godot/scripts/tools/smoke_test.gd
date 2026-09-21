@@ -3760,7 +3760,7 @@ func _run() -> void:
 		printerr("[smoke] power_up sfx not counted")
 		quit(1)
 		return
-	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter", &"time_glitch", &"heat_level_up", &"electric_spark"]:
+	for sid in [&"graze", &"plasma", &"flash", &"coin", &"ui_tick", &"power_up", &"freeze_shatter", &"massive_shatter", &"time_glitch", &"heat_level_up", &"electric_spark", &"electric_spark_long"]:
 		if not bool(sfx.call("has_stream", sid)):
 			printerr("[smoke] missing layered stream ", sid)
 			quit(1)
@@ -4758,6 +4758,23 @@ func _run() -> void:
 		"[smoke] main menu brand title OK px=", menu_q.call("get_brand_title_font_size"),
 		" mag=", brand_mag, " cyan=", brand_cyan
 	)
+	if not bool(menu_q.call("get_brand_title_is_italic")):
+		printerr("[smoke] brand title expect italic SystemFont")
+		quit(1)
+		return
+	if int(menu_q.call("get_brand_title_outline_size")) < 2:
+		printerr("[smoke] brand title outline expect >=2 got=", menu_q.call("get_brand_title_outline_size"))
+		quit(1)
+		return
+	if int(menu_q.call("get_brand_title_shadow_outline_size")) < 10:
+		printerr("[smoke] brand title neon glow shadow_outline expect >=10 got=", menu_q.call("get_brand_title_shadow_outline_size"))
+		quit(1)
+		return
+	print(
+		"[smoke] main menu cyber-title glow OK italic=", menu_q.call("get_brand_title_is_italic"),
+		" outline=", menu_q.call("get_brand_title_outline_size"),
+		" bloom=", menu_q.call("get_brand_title_shadow_outline_size")
+	)
 	# Phaser SYSTEM READY tracking-[0.8em] + rows w-3/4 / text-lg / tracking-widest.
 	if int(menu_q.call("get_subtitle_letter_spacing")) < 10:
 		printerr("[smoke] subtitle letter_spacing expect ~11 got=", menu_q.call("get_subtitle_letter_spacing"))
@@ -4866,6 +4883,16 @@ func _run() -> void:
 	await process_frame
 	if float(menu_q.call("get_neon_z_alpha")) < 0.9:
 		printerr("[smoke] neon Z force-on alpha too low ", menu_q.call("get_neon_z_alpha"))
+		quit(1)
+		return
+	if not bool(menu_q.call("get_neon_z_glow_on")):
+		printerr("[smoke] neon Z force-on expect magenta/cyan glow")
+		quit(1)
+		return
+	menu_q.call("force_neon_z", false)
+	await process_frame
+	if bool(menu_q.call("get_neon_z_glow_on")):
+		printerr("[smoke] neon Z force-off expect glow cut")
 		quit(1)
 		return
 	menu_q.call("clear_neon_z_force")

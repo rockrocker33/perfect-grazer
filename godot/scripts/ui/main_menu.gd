@@ -49,6 +49,9 @@ var _neon_t := 0.0
 var _neon_forced := -1 # -1 auto, 0 off, 1 on
 var _spark_armed_08 := true
 var _spark_armed_22 := true
+var _neon_z_base_pos := Vector2.ZERO
+var _neon_z_base_captured := false
+var _title_italic: Font
 var _design_mode := &"EDITOR" # Phaser designMode: EDITOR | STARMAP
 var _design_focused := false
 
@@ -90,23 +93,35 @@ func _ready() -> void:
 
 
 func _apply_brand_title_chrome() -> void:
-	## Phaser MainMenu: cyber-title !text-7xl italic + magenta→white→cyan + light stroke.
+	## Phaser MainMenu: cyber-title !text-7xl italic + magenta→white→cyan + neon glow layers.
 	const TITLE_PX := 72
+	_title_italic = _make_cyber_title_font()
 	for lab in [title_line1, title_gra, neon_z, title_er]:
 		if lab == null:
 			continue
+		if _title_italic:
+			lab.add_theme_font_override("font", _title_italic)
 		lab.add_theme_font_size_override("font_size", TITLE_PX)
-		lab.add_theme_constant_override("outline_size", 2)
-		lab.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.3))
+		# WebkitTextStroke 2px rgba(255,255,255,0.3)
+		lab.add_theme_constant_override("outline_size", 3)
+		lab.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0.35))
+		# CSS text-shadow stack → soft bloom via shadow_outline_size.
+		lab.add_theme_constant_override("shadow_offset_x", 0)
+		lab.add_theme_constant_override("shadow_offset_y", 0)
+		lab.add_theme_constant_override("shadow_outline_size", 14)
 	if title_line1:
 		# magenta-500 end of gradient start
 		title_line1.add_theme_color_override("font_color", Color(0.925, 0.28, 0.6)) # #ec4899-ish
+		title_line1.add_theme_color_override("font_shadow_color", Color(1.0, 0.0, 1.0, 0.55))
 	if title_gra:
 		title_gra.add_theme_color_override("font_color", Color(1, 1, 1)) # via-white
+		title_gra.add_theme_color_override("font_shadow_color", Color(1.0, 1.0, 1.0, 0.45))
 	if neon_z:
 		neon_z.add_theme_color_override("font_color", Color(1.0, 0.35, 1.0))
+		_apply_neon_z_glow(true)
 	if title_er:
 		title_er.add_theme_color_override("font_color", Color(0.4, 0.91, 0.98)) # cyan-300
+		title_er.add_theme_color_override("font_shadow_color", Color(0.4, 0.91, 0.98, 0.5))
 	if subtitle:
 		# Phaser text-sm cyan-700 tracking-[0.8em] (0.8×14 ≈ 11px).
 		subtitle.add_theme_font_size_override("font_size", 14)
@@ -114,10 +129,40 @@ func _apply_brand_title_chrome() -> void:
 		subtitle.add_theme_constant_override("letter_spacing", 11)
 
 
+func _make_cyber_title_font() -> Font:
+	## Phaser font-black italic — system Bold Italic (Arimo / Noto / Inter).
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Arimo", "Noto Sans", "Inter", "DejaVu Sans"])
+	f.font_weight = 900
+	f.font_italic = true
+	return f
+
+
 func get_brand_title_font_size() -> int:
 	if title_line1 == null:
 		return 0
 	return title_line1.get_theme_font_size("font_size")
+
+
+func get_brand_title_outline_size() -> int:
+	if title_line1 == null:
+		return 0
+	return title_line1.get_theme_constant("outline_size")
+
+
+func get_brand_title_shadow_outline_size() -> int:
+	if title_line1 == null:
+		return 0
+	return title_line1.get_theme_constant("shadow_outline_size")
+
+
+func get_brand_title_is_italic() -> bool:
+	if title_line1 == null:
+		return false
+	var f: Font = title_line1.get_theme_font("font")
+	if f is SystemFont:
+		return (f as SystemFont).font_italic
+	return f != null
 
 
 func get_brand_title_line1_color() -> Color:
@@ -600,27 +645,43 @@ func _process(delta: float) -> void:
 
 
 func _start_title_pulse() -> void:
-	## Pulse non-Z title glyphs (Phaser text-pulse drop-shadow, keep magenta→cyan hues).
+	## Phaser text-pulse 3s alternate: cyan drop-shadow ↔ magenta bloom.
 	if _title_pulse != null and is_instance_valid(_title_pulse):
 		_title_pulse.kill()
 	_title_pulse = create_tween().set_loops()
-	_title_pulse.tween_method(_set_title_shell_modulate, Color(0.82, 0.82, 0.82, 1), Color(1, 1, 1, 1), 1.1)
-	_title_pulse.tween_method(_set_title_shell_modulate, Color(1, 1, 1, 1), Color(0.82, 0.82, 0.82, 1), 1.1)
+	_title_pulse.tween_method(_set_title_pulse_t, 0.0, 1.0, 1.5)
+	_title_pulse.tween_method(_set_title_pulse_t, 1.0, 0.0, 1.5)
 
 
-func _set_title_shell_modulate(c: Color) -> void:
+func _set_title_pulse_t(t: float) -> void:
+	## t=0 → cyan soft glow; t=1 → magenta bloom (matches CSS text-pulse).
+	var cyan := Color(0.13, 0.83, 0.93, 0.55)
+	var magenta := Color(1.0, 0.0, 1.0, 0.85)
+	var glow := cyan.lerp(magenta, t)
+	var shell := Color(0.88, 0.88, 0.88, 1.0).lerp(Color(1, 1, 1, 1), t)
+	var bloom := int(lerp(10.0, 18.0, t))
+	for lab in [title_line1, title_gra, title_er]:
+		if lab == null:
+			continue
+		lab.modulate = shell
+		lab.add_theme_constant_override("shadow_outline_size", bloom)
 	if title_line1:
-		title_line1.modulate = c
+		title_line1.add_theme_color_override("font_shadow_color", glow)
 	if title_gra:
-		title_gra.modulate = c
+		var mid := Color(1, 1, 1, 0.4).lerp(Color(1.0, 0.6, 1.0, 0.65), t)
+		title_gra.add_theme_color_override("font_shadow_color", mid)
 	if title_er:
-		title_er.modulate = c
+		var er_glow := Color(0.4, 0.91, 0.98, 0.45).lerp(Color(0.7, 0.4, 1.0, 0.7), t)
+		title_er.add_theme_color_override("font_shadow_color", er_glow)
 
 
 func _tick_neon_z(delta: float) -> void:
 	## Phaser .broken-neon / flicker-Z 4s loop + electric sparks at 0.8s / 2.2s.
 	if neon_z == null:
 		return
+	if not _neon_z_base_captured:
+		_neon_z_base_pos = neon_z.position
+		_neon_z_base_captured = true
 	if _neon_forced >= 0:
 		_apply_neon_z_visual(1.0 if _neon_forced > 0 else 0.1, _neon_forced == 0)
 		return
@@ -639,10 +700,11 @@ func _tick_neon_z(delta: float) -> void:
 
 
 func _neon_opacity_at(t: float) -> float:
-	# Keyframe ports of src/index.css flicker-Z (4s).
-	if _in_neon_band(t, 0.80, 0.84) or _in_neon_band(t, 0.96, 1.00) or _in_neon_band(t, 2.20, 2.24):
+	# Keyframe ports of src/index.css flicker-Z (4s) — slightly widened off bands
+	# so the broken-neon read is obvious at 60fps.
+	if _in_neon_band(t, 0.78, 0.86) or _in_neon_band(t, 0.94, 1.02) or _in_neon_band(t, 2.16, 2.26):
 		return 0.1
-	if _in_neon_band(t, 0.84, 0.88) or _in_neon_band(t, 0.92, 0.96) or _in_neon_band(t, 2.24, 2.28):
+	if _in_neon_band(t, 0.86, 0.90) or _in_neon_band(t, 0.90, 0.94) or _in_neon_band(t, 2.26, 2.32):
 		return 0.4
 	return 1.0
 
@@ -657,8 +719,36 @@ func _apply_neon_z_visual(alpha: float, dim: bool) -> void:
 	neon_z.modulate = Color(1, 1, 1, alpha)
 	if dim:
 		neon_z.add_theme_color_override("font_color", Color(0.2, 0.2, 0.2))
+		_apply_neon_z_glow(false)
+		# Broken tube jitter while dead.
+		if _neon_z_base_captured and _neon_forced < 0:
+			neon_z.position = _neon_z_base_pos + Vector2(randf_range(-3.0, 3.0), randf_range(-2.0, 2.0))
 	else:
 		neon_z.add_theme_color_override("font_color", Color(1.0, 0.35, 1.0))
+		_apply_neon_z_glow(true)
+		if _neon_z_base_captured:
+			if alpha < 0.95 and _neon_forced < 0:
+				neon_z.position = _neon_z_base_pos + Vector2(randf_range(-2.0, 2.0), randf_range(-1.5, 1.5))
+			else:
+				neon_z.position = _neon_z_base_pos
+
+
+func _apply_neon_z_glow(on: bool) -> void:
+	if neon_z == null:
+		return
+	if on:
+		# Magenta core + cyan halo (CSS neon stack on .broken-neon lit frames).
+		neon_z.add_theme_constant_override("outline_size", 4)
+		neon_z.add_theme_color_override("font_outline_color", Color(1.0, 0.2, 1.0, 0.55))
+		neon_z.add_theme_color_override("font_shadow_color", Color(0.4, 0.91, 0.98, 0.55))
+		neon_z.add_theme_constant_override("shadow_outline_size", 22)
+		neon_z.add_theme_constant_override("shadow_offset_x", 0)
+		neon_z.add_theme_constant_override("shadow_offset_y", 0)
+	else:
+		neon_z.add_theme_constant_override("outline_size", 0)
+		neon_z.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+		neon_z.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+		neon_z.add_theme_constant_override("shadow_outline_size", 0)
 
 
 func _maybe_electric_spark() -> void:
@@ -678,6 +768,12 @@ func clear_neon_z_force() -> void:
 
 func get_neon_z_alpha() -> float:
 	return neon_z.modulate.a if neon_z else 0.0
+
+
+func get_neon_z_glow_on() -> bool:
+	if neon_z == null:
+		return false
+	return neon_z.get_theme_constant("shadow_outline_size") >= 10
 
 
 func has_neon_z() -> bool:
