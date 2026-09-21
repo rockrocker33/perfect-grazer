@@ -2881,54 +2881,77 @@ func _make_control_row(action: String, input: String, highlight: bool = false) -
 	h.mouse_entered.connect(func():
 		action_l.add_theme_color_override("font_color", Color(0.4, 0.9, 0.96)) # cyan-300
 		h.set_meta("row_hovered", true)
+		h.set_meta("action_color", Color(0.4, 0.9, 0.96))
 	)
 	h.mouse_exited.connect(func():
 		action_l.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
 		h.set_meta("row_hovered", false)
+		h.set_meta("action_color", Color(0.61, 0.64, 0.69))
 	)
 	h.set_meta("row_hovered", false)
+	h.set_meta("action_color", Color(0.61, 0.64, 0.69))
 	return h
+
+
+func _controls_rows() -> Array:
+	## Prefer InputChip parents — sibling rename (ControlRow2…) breaks exact-name find.
+	var out: Array = []
+	if _controls_panel == null:
+		return out
+	for chip in _controls_panel.find_children("InputChip", "PanelContainer", true, false):
+		var pc := chip as PanelContainer
+		if pc == null or not is_instance_valid(pc):
+			continue
+		var row := pc.get_parent() as HBoxContainer
+		if row == null or not is_instance_valid(row):
+			continue
+		if out.has(row):
+			continue
+		out.append(row)
+	return out
 
 
 func hover_controls_row_for_test(index: int = 0) -> void:
 	## Force ControlRow hover chrome for smoke/capture (group-hover cyan-300).
-	if _controls_panel == null:
-		return
-	var rows: Array = _controls_panel.find_children("ControlRow", "HBoxContainer", true, false)
+	var rows: Array = _controls_rows()
 	if index < 0 or index >= rows.size():
 		return
 	var row := rows[index] as HBoxContainer
 	if row == null:
 		return
 	var action_l := row.get_node_or_null("Action") as Label
+	var hot := Color(0.4, 0.9, 0.96)
 	if action_l:
-		action_l.add_theme_color_override("font_color", Color(0.4, 0.9, 0.96))
+		action_l.add_theme_color_override("font_color", hot)
 	row.set_meta("row_hovered", true)
+	row.set_meta("action_color", hot)
 
 
 func get_controls_row_action_color(index: int = 0) -> Color:
-	if _controls_panel == null:
-		return Color(0, 0, 0, 0)
-	var rows: Array = _controls_panel.find_children("ControlRow", "HBoxContainer", true, false)
+	var rows: Array = _controls_rows()
 	if index < 0 or index >= rows.size():
 		return Color(0, 0, 0, 0)
 	var row := rows[index] as HBoxContainer
 	if row == null:
 		return Color(0, 0, 0, 0)
+	if row.has_meta("action_color"):
+		return row.get_meta("action_color") as Color
 	var action_l := row.get_node_or_null("Action") as Label
 	if action_l == null:
 		return Color(0, 0, 0, 0)
-	return action_l.get_theme_color("font_color")
+	return action_l.get_theme_color("font_color", "Label")
 
 
 func is_controls_row_hovered(index: int = 0) -> bool:
-	if _controls_panel == null:
-		return false
-	var rows: Array = _controls_panel.find_children("ControlRow", "HBoxContainer", true, false)
+	var rows: Array = _controls_rows()
 	if index < 0 or index >= rows.size():
 		return false
 	var row := rows[index] as HBoxContainer
 	return row != null and bool(row.get_meta("row_hovered", false))
+
+
+func get_controls_row_count() -> int:
+	return _controls_rows().size()
 
 
 func get_controls_bind_chip_count() -> int:
@@ -3010,8 +3033,10 @@ func _refresh_controls_labels() -> void:
 	if pad_list:
 		pad_list = pad_list.get_node_or_null("List")
 	if kb_list:
-		for c in (kb_list as Node).get_children():
-			c.queue_free()
+		while (kb_list as Node).get_child_count() > 0:
+			var old: Node = (kb_list as Node).get_child(0)
+			(kb_list as Node).remove_child(old)
+			old.free()
 		var kb_rows := [
 			[LanguageManager.t("controls.move_up"), "W / UP ARROW", false],
 			[LanguageManager.t("controls.move_down"), "S / DOWN ARROW", false],
@@ -3023,8 +3048,10 @@ func _refresh_controls_labels() -> void:
 		for row in kb_rows:
 			(kb_list as Node).add_child(_make_control_row(str(row[0]), str(row[1]), bool(row[2])))
 	if pad_list:
-		for c in (pad_list as Node).get_children():
-			c.queue_free()
+		while (pad_list as Node).get_child_count() > 0:
+			var oldp: Node = (pad_list as Node).get_child(0)
+			(pad_list as Node).remove_child(oldp)
+			oldp.free()
 		var pad_rows := [
 			[LanguageManager.t("controls.move"), "LEFT STICK", false],
 			[LanguageManager.t("controls.precise_move"), "D-PAD", false],

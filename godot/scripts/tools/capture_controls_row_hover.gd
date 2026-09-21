@@ -29,16 +29,25 @@ func _run() -> void:
 		printerr("[capture] controls not open chip_n=", menu.call("get_controls_bind_chip_count"))
 		quit(1)
 		return
+	var row_n: int = int(menu.call("get_controls_row_count"))
+	if row_n < 4:
+		printerr("[capture] controls rows missing n=", row_n, " chips=", menu.call("get_controls_bind_chip_count"))
+		quit(1)
+		return
 	menu.call("hover_controls_row_for_test", 0)
 	for _m in 4:
 		await process_frame
+	if not bool(menu.call("is_controls_row_hovered", 0)):
+		printerr("[capture] controls row hover meta not set rows=", row_n)
+		quit(1)
+		return
 	var hover_c: Color = menu.call("get_controls_row_action_color", 0)
 	if hover_c.g < 0.75:
-		printerr("[capture] controls row hover cyan weak got=", hover_c)
+		printerr("[capture] controls row hover cyan weak got=", hover_c, " rows=", row_n)
 		quit(1)
 		return
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/controls_row_hover.png")
 	img.save_png("/opt/cursor/artifacts/controls_row_hover.png")
-	print("[capture] controls row hover OK color=", hover_c)
+	print("[capture] controls row hover OK color=", hover_c, " rows=", row_n)
 	quit(0)
