@@ -164,6 +164,7 @@ func _ensure_forge_cta_chrome(btn: Button) -> PanelContainer:
 
 func _apply_forge_cta_visual(btn: Button, focused: bool) -> void:
 	## Phaser: ring-white + scale-105 (keep base fill; no cyan-800 swap).
+	## GENERATE also: bg-cyan-600 → hover:bg-cyan-500 (+ hover:scale-105 via focus scale).
 	if btn == null:
 		return
 	var border: Color = btn.get_meta("forge_border") if btn.has_meta("forge_border") else Color(1, 1, 1)
@@ -187,6 +188,9 @@ func _apply_forge_cta_visual(btn: Button, focused: bool) -> void:
 		st.set_border_width_all(1)
 		st.shadow_size = 0
 	elif focused:
+		# Phaser GENERATE hover:bg-cyan-500 while ring-white stays.
+		if btn == gen_btn:
+			st.bg_color = Color(0.024, 0.714, 0.831) # cyan-500 #06b6d4
 		st.border_color = Color(1, 1, 1)
 		st.set_border_width_all(2)
 		st.shadow_color = Color(1, 1, 1, 0.28)
@@ -257,6 +261,11 @@ func _forge_panel_style(btn: Button) -> StyleBoxFlat:
 func get_forge_cta_border_color(which: String) -> Color:
 	var st := _forge_panel_style(_forge_cta_btn(which))
 	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_forge_cta_bg_color(which: String) -> Color:
+	var st := _forge_panel_style(_forge_cta_btn(which))
+	return st.bg_color if st else Color(0, 0, 0, 0)
 
 
 func get_forge_cta_scale(which: String) -> float:

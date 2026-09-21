@@ -6168,8 +6168,20 @@ func _run() -> void:
 		printerr("[smoke] forge gen focus expect white ring got=", forge_foc_ring)
 		quit(1)
 		return
+	var forge_gen_hot: Color = forge_ui.call("get_forge_cta_bg_color", "generate")
+	if absf(forge_gen_hot.g - 0.714) > 0.05 or absf(forge_gen_hot.b - 0.831) > 0.05:
+		printerr("[smoke] forge gen hover expect cyan-500 got=", forge_gen_hot)
+		quit(1)
+		return
 	if absf(float(forge_ui.call("get_forge_cta_scale", "back")) - 1.0) > 0.02:
 		printerr("[smoke] forge back idle expect scale-100 got=", forge_ui.call("get_forge_cta_scale", "back"))
+		quit(1)
+		return
+	forge_ui.call("clear_forge_cta_focus_for_test")
+	await process_frame
+	var forge_gen_idle: Color = forge_ui.call("get_forge_cta_bg_color", "generate")
+	if absf(forge_gen_idle.g - 0.48) > 0.08:
+		printerr("[smoke] forge gen idle expect cyan-600 got=", forge_gen_idle)
 		quit(1)
 		return
 	forge_ui.call("focus_forge_cta_for_test", "back")
@@ -6180,7 +6192,8 @@ func _run() -> void:
 		return
 	print(
 		"[smoke] forge CTA focus OK gen_scale=", forge_ui.call("get_forge_cta_scale", "generate"),
-		" back_scale=", forge_ui.call("get_forge_cta_scale", "back"), " ring=", forge_foc_ring
+		" back_scale=", forge_ui.call("get_forge_cta_scale", "back"), " ring=", forge_foc_ring,
+		" gen_hot=", forge_gen_hot, " gen_idle=", forge_gen_idle
 	)
 	forge_ui.call("clear_forge_cta_focus_for_test")
 	await process_frame
