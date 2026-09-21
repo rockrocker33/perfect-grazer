@@ -3792,6 +3792,38 @@ func _run() -> void:
 		printerr("[smoke] EDIT NODE border expect green-500 got=", en_border)
 		quit(1)
 		return
+	# Phaser EDIT NODE footer: CANCEL hover:bg-gray-700 + APPLY green-600→500.
+	if str(smap2.call("get_edit_apply_text")) != "APPLY":
+		printerr("[smoke] EDIT NODE apply expect APPLY got=", smap2.call("get_edit_apply_text"))
+		quit(1)
+		return
+	if str(smap2.call("get_edit_cancel_text")) != "CANCEL":
+		printerr("[smoke] EDIT NODE cancel expect CANCEL got=", smap2.call("get_edit_cancel_text"))
+		quit(1)
+		return
+	var en_cancel_idle: Color = smap2.call("get_edit_cancel_bg_color", false)
+	if en_cancel_idle.a > 0.05:
+		printerr("[smoke] EDIT NODE CANCEL idle expect transparent got=", en_cancel_idle)
+		quit(1)
+		return
+	var en_cancel_hot: Color = smap2.call("get_edit_cancel_bg_color", true)
+	if absf(en_cancel_hot.r - 0.216) > 0.05 or absf(en_cancel_hot.g - 0.255) > 0.05:
+		printerr("[smoke] EDIT NODE CANCEL hover expect gray-700 got=", en_cancel_hot)
+		quit(1)
+		return
+	var en_apply_idle: Color = smap2.call("get_edit_apply_bg_color", false)
+	if absf(en_apply_idle.g - 0.639) > 0.05:
+		printerr("[smoke] EDIT NODE APPLY idle expect green-600 got=", en_apply_idle)
+		quit(1)
+		return
+	var en_apply_hot: Color = smap2.call("get_edit_apply_bg_color", true)
+	if absf(en_apply_hot.g - 0.773) > 0.05:
+		printerr("[smoke] EDIT NODE APPLY hover expect green-500 got=", en_apply_hot)
+		quit(1)
+		return
+	smap2.call("hover_edit_apply_for_test")
+	await process_frame
+	print("[smoke] EDIT NODE CTA hover OK cancel=", en_cancel_hot, " apply=", en_apply_hot)
 	var base_cost := float(smap2.call("get_edit_cost_value"))
 	if base_cost < 1.0:
 		printerr("[smoke] EDIT NODE cost should load catalog got=", base_cost)

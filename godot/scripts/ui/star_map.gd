@@ -97,6 +97,8 @@ var _edit_level_hint: Label
 var _edit_cur_blue: Button
 var _edit_cur_yellow: Button
 var _edit_cur_red: Button
+var _edit_cancel_btn: Button
+var _edit_save_btn: Button
 var _edit_currency := "blue"
 var _dbl_click_id := ""
 var _dbl_click_msec := 0
@@ -1982,18 +1984,103 @@ func _build_edit_node_modal() -> void:
 	v.add_child(btn_row)
 	var cancel := Button.new()
 	cancel.name = "EditCancelBtn"
-	cancel.text = "CANCEL"
+	cancel.focus_mode = Control.FOCUS_NONE
+	cancel.text = str(LanguageManager.t("settings.cancel"))
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel.custom_minimum_size = Vector2(0, 36)
+	## Phaser: border-gray-600 text-gray-400 hover:bg-gray-700.
+	var cancel_st := StyleBoxFlat.new()
+	cancel_st.bg_color = Color(0, 0, 0, 0)
+	cancel_st.border_color = Color(0.294, 0.333, 0.388) # gray-600
+	cancel_st.set_border_width_all(1)
+	cancel_st.set_corner_radius_all(6)
+	cancel_st.content_margin_left = 12
+	cancel_st.content_margin_right = 12
+	cancel_st.content_margin_top = 8
+	cancel_st.content_margin_bottom = 8
+	cancel.add_theme_stylebox_override("normal", cancel_st)
+	var cancel_h := cancel_st.duplicate() as StyleBoxFlat
+	cancel_h.bg_color = Color(0.216, 0.255, 0.318) # gray-700
+	cancel.add_theme_stylebox_override("hover", cancel_h)
+	cancel.add_theme_stylebox_override("pressed", cancel_h)
+	cancel.add_theme_stylebox_override("focus", cancel_h)
+	cancel.add_theme_color_override("font_color", Color(0.612, 0.639, 0.686)) # gray-400
+	cancel.add_theme_color_override("font_hover_color", Color(0.612, 0.639, 0.686))
+	cancel.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	cancel.pressed.connect(_hide_edit_node_modal)
 	btn_row.add_child(cancel)
+	_edit_cancel_btn = cancel
 	var save := Button.new()
 	save.name = "EditSaveBtn"
-	save.text = "SAVE"
+	save.focus_mode = Control.FOCUS_NONE
+	save.text = str(LanguageManager.t("editor.apply"))
 	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save.custom_minimum_size = Vector2(0, 36)
+	## Phaser APPLY: bg-green-600 hover:bg-green-500.
+	var save_st := StyleBoxFlat.new()
+	save_st.bg_color = Color(0.086, 0.639, 0.290) # green-600
+	save_st.border_color = Color(0.086, 0.639, 0.290)
+	save_st.set_border_width_all(0)
+	save_st.set_corner_radius_all(6)
+	save_st.content_margin_left = 12
+	save_st.content_margin_right = 12
+	save_st.content_margin_top = 8
+	save_st.content_margin_bottom = 8
+	save_st.shadow_color = Color(0.09, 0.64, 0.29, 0.35)
+	save_st.shadow_size = 10
+	save.add_theme_stylebox_override("normal", save_st)
+	var save_h := save_st.duplicate() as StyleBoxFlat
+	save_h.bg_color = Color(0.133, 0.773, 0.369) # green-500
+	save.add_theme_stylebox_override("hover", save_h)
+	save.add_theme_stylebox_override("pressed", save_h)
+	save.add_theme_stylebox_override("focus", save_h)
+	save.add_theme_color_override("font_color", Color.WHITE)
+	save.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	save.pressed.connect(_save_edit_node_modal)
 	btn_row.add_child(save)
+	_edit_save_btn = save
+
+
+func get_edit_cancel_text() -> String:
+	return _edit_cancel_btn.text if _edit_cancel_btn else ""
+
+
+func get_edit_apply_text() -> String:
+	return _edit_save_btn.text if _edit_save_btn else ""
+
+
+func get_edit_cancel_bg_color(hot: bool = false) -> Color:
+	if _edit_cancel_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _edit_cancel_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_edit_apply_bg_color(hot: bool = false) -> Color:
+	if _edit_save_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _edit_save_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_edit_cancel_for_test() -> void:
+	if _edit_cancel_btn == null:
+		return
+	var hot := _edit_cancel_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_edit_cancel_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_edit_cancel_btn.set_meta("edit_cancel_hovered", true)
+
+
+func hover_edit_apply_for_test() -> void:
+	if _edit_save_btn == null:
+		return
+	var hot := _edit_save_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_edit_save_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_edit_save_btn.set_meta("edit_apply_hovered", true)
 
 
 func _make_edit_currency_btn(label: String, cur: String) -> Button:
@@ -2026,18 +2113,28 @@ func _style_edit_currency_btn(btn: Button, on: bool, accent: Color) -> void:
 	st.content_margin_top = 6
 	st.content_margin_bottom = 6
 	if on:
+		## Phaser selected: accent fill + border.
 		st.bg_color = Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.95)
 		st.border_color = accent
 		st.set_border_width_all(1)
 		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.add_theme_stylebox_override("normal", st)
+		btn.add_theme_stylebox_override("hover", st)
+		btn.add_theme_stylebox_override("pressed", st)
 	else:
-		st.bg_color = Color(0.07, 0.08, 0.1, 0.95)
-		st.border_color = Color(0.28, 0.32, 0.38)
+		## Phaser idle: bg-gray-700 border-gray-600 hover:bg-gray-600.
+		st.bg_color = Color(0.216, 0.255, 0.318) # gray-700
+		st.border_color = Color(0.294, 0.333, 0.388) # gray-600
 		st.set_border_width_all(1)
-		btn.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
-	btn.add_theme_stylebox_override("normal", st)
-	btn.add_theme_stylebox_override("hover", st)
-	btn.add_theme_stylebox_override("pressed", st)
+		btn.add_theme_color_override("font_color", Color(0.612, 0.639, 0.686)) # gray-400
+		btn.add_theme_stylebox_override("normal", st)
+		var hot := st.duplicate() as StyleBoxFlat
+		hot.bg_color = Color(0.294, 0.333, 0.388) # gray-600
+		btn.add_theme_stylebox_override("hover", hot)
+		btn.add_theme_stylebox_override("pressed", hot)
+	if not bool(btn.get_meta("edit_cur_hover_wired", false)):
+		btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+		btn.set_meta("edit_cur_hover_wired", true)
 
 
 func _rebuild_edit_level_btns(max_lv: int) -> void:
@@ -2081,18 +2178,25 @@ func _refresh_edit_level_btns() -> void:
 		var st := StyleBoxFlat.new()
 		st.set_corner_radius_all(4)
 		if on:
-			st.bg_color = Color(0.05, 0.45, 0.55)
-			st.border_color = Color(0.13, 0.83, 0.93)
+			## Phaser selected: bg-cyan-600 border-cyan-400 text-white.
+			st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
+			st.border_color = Color(0.133, 0.827, 0.933) # cyan-400
 			st.set_border_width_all(1)
 			b.add_theme_color_override("font_color", Color.WHITE)
+			b.add_theme_stylebox_override("normal", st)
+			b.add_theme_stylebox_override("hover", st)
+			b.add_theme_stylebox_override("pressed", st)
 		else:
-			st.bg_color = Color(0.2, 0.22, 0.26)
-			st.border_color = Color(0.35, 0.38, 0.42)
+			## Phaser idle: bg-gray-700 border-gray-600 hover:bg-gray-600.
+			st.bg_color = Color(0.216, 0.255, 0.318) # gray-700
+			st.border_color = Color(0.294, 0.333, 0.388) # gray-600
 			st.set_border_width_all(1)
-			b.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
-		b.add_theme_stylebox_override("normal", st)
-		b.add_theme_stylebox_override("hover", st)
-		b.add_theme_stylebox_override("pressed", st)
+			b.add_theme_color_override("font_color", Color(0.612, 0.639, 0.686)) # gray-400
+			b.add_theme_stylebox_override("normal", st)
+			var hot := st.duplicate() as StyleBoxFlat
+			hot.bg_color = Color(0.294, 0.333, 0.388) # gray-600
+			b.add_theme_stylebox_override("hover", hot)
+			b.add_theme_stylebox_override("pressed", hot)
 
 
 func _commit_edit_cost_to_buffer() -> void:
