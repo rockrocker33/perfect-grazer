@@ -172,6 +172,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Settings lang/resolution/fullscreen focus ring-white + scale-105 (Phaser getHighlightClass 0-9)
 - [x] Settings volume-row focus ring-white + gray-700 (Phaser getHighlightClass 10-12)
 - [x] Music-select active vinyl border-white rim when track-focused (Phaser navIndex===idx)
+- [x] Combat HUD survival timer flash cyan-300 + scale-110 + translate-x + glow (Phaser survivalFlash)
 
 ## Todo — high impact
 

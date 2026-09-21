@@ -79,6 +79,10 @@ var _target_heat := 0.0
 var _max_heat := 1000.0
 var _prev_heat_for_level := 0.0
 var _survival_flash := 0.0
+var _survival_flash_hold := false
+var _timer_host: Control
+var _timer_flash_scale := 1.0
+var _timer_flash_nudge := 0.0
 var _gear := 3
 var _gear_min := 3
 var _gear_max := 3
@@ -99,14 +103,32 @@ func _process(delta: float) -> void:
 	_animate_heat(delta)
 	_animate_skill_ready_pulse(delta)
 	_animate_status_pulse()
-	if _survival_flash > 0.0:
-		_survival_flash = maxf(0.0, _survival_flash - delta)
-		var f := clampf(_survival_flash / 0.08, 0.0, 1.0)
-		_timer_label.modulate = Color(0.55, 1.0, 1.0).lerp(Color.WHITE, 1.0 - f)
-		_timer_label.scale = Vector2.ONE * (1.0 + 0.12 * f)
+	if _survival_flash > 0.0 or _survival_flash_hold:
+		if not _survival_flash_hold:
+			_survival_flash = maxf(0.0, _survival_flash - delta)
+		var f := 1.0 if _survival_flash_hold else clampf(_survival_flash / 0.12, 0.0, 1.0)
+		# Phaser: text-cyan-300 scale-110 translate-x-1 + text-shadow 20px/40px cyan.
+		_timer_flash_scale = 1.0 + 0.10 * f
+		_timer_flash_nudge = 4.0 * f
+		_timer_label.modulate = Color(0.65, 0.95, 1.0) # cyan-300
+		_timer_label.add_theme_color_override("font_color", Color(0.65, 0.95, 1.0))
+		_timer_label.add_theme_color_override("font_outline_color", Color(0.0, 1.0, 1.0, 0.45 + 0.5 * f))
+		_timer_label.add_theme_constant_override("outline_size", int(round(4.0 + 14.0 * f)))
+		if _timer_host:
+			_timer_host.pivot_offset = _timer_host.size * 0.5 if _timer_host.size.x > 1.0 else Vector2(110, 20)
+			_timer_host.scale = Vector2(_timer_flash_scale, _timer_flash_scale)
+		_timer_label.position = Vector2(_timer_flash_nudge, 0.0) # translate-x-1
 	else:
+		_timer_flash_scale = 1.0
+		_timer_flash_nudge = 0.0
 		_timer_label.modulate = Color(1, 1, 1)
-		_timer_label.scale = Vector2.ONE
+		_timer_label.add_theme_color_override("font_color", Color(1, 1, 1))
+		# Idle soft cyan glow (Phaser text-shadow 0_0_5px cyan/50).
+		_timer_label.add_theme_color_override("font_outline_color", Color(0.05, 0.85, 0.95, 0.45))
+		_timer_label.add_theme_constant_override("outline_size", 2)
+		if _timer_host:
+			_timer_host.scale = Vector2.ONE
+		_timer_label.position = Vector2.ZERO
 
 
 func _animate_status_pulse() -> void:
@@ -154,7 +176,66 @@ func set_score(score: int, graze: int) -> void:
 
 
 func flash_survival() -> void:
-	_survival_flash = 0.08
+	## Phaser GameHUD survivalFlash: cyan-300 + scale-110 + translate-x + cyan glow.
+	_survival_flash = 0.12
+
+
+func is_survival_flashing() -> bool:
+	return _survival_flash > 0.0
+
+
+func get_survival_timer_scale() -> float:
+	return _timer_flash_scale
+
+
+func get_survival_timer_nudge_x() -> float:
+	return _timer_flash_nudge
+
+
+func get_survival_timer_font_color() -> Color:
+	if _timer_label == null:
+		return Color(0, 0, 0, 0)
+	return _timer_label.get_theme_color("font_color")
+
+
+func get_survival_timer_outline_size() -> int:
+	return _timer_label.get_theme_constant("outline_size") if _timer_label else 0
+
+
+func get_survival_timer_outline_color() -> Color:
+	if _timer_label == null:
+		return Color(0, 0, 0, 0)
+	return _timer_label.get_theme_color("font_outline_color")
+
+
+func flash_survival_for_test() -> void:
+	flash_survival()
+	_survival_flash_hold = true
+	_timer_flash_scale = 1.1
+	_timer_flash_nudge = 4.0
+	# Force peak flash chrome so captures/smoke can assert mid-flash.
+	_timer_label.modulate = Color(0.65, 0.95, 1.0)
+	_timer_label.add_theme_color_override("font_color", Color(0.65, 0.95, 1.0))
+	_timer_label.add_theme_color_override("font_outline_color", Color(0.0, 1.0, 1.0, 0.95))
+	_timer_label.add_theme_constant_override("outline_size", 18)
+	if _timer_host:
+		_timer_host.pivot_offset = _timer_host.size * 0.5 if _timer_host.size.x > 1.0 else Vector2(110, 20)
+		_timer_host.scale = Vector2(1.1, 1.1)
+	_timer_label.position = Vector2(4.0, 0.0)
+
+
+func clear_survival_flash_for_test() -> void:
+	_survival_flash = 0.0
+	_survival_flash_hold = false
+	_timer_flash_scale = 1.0
+	_timer_flash_nudge = 0.0
+	_timer_label.modulate = Color(1, 1, 1)
+	_timer_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	_timer_label.add_theme_color_override("font_outline_color", Color(0.05, 0.85, 0.95, 0.45))
+	_timer_label.add_theme_constant_override("outline_size", 2)
+	if _timer_host:
+		_timer_host.scale = Vector2.ONE
+	_timer_label.position = Vector2.ZERO
 
 
 func set_heat(heat: float, max_heat: float) -> void:
@@ -602,14 +683,22 @@ func _build() -> void:
 	_timer_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(_timer_title)
 
+	_timer_host = Control.new()
+	_timer_host.name = "TimerHost"
+	_timer_host.custom_minimum_size = Vector2(220, 40)
+	_timer_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_timer_host.clip_contents = false
+	left.add_child(_timer_host)
+
 	_timer_label = Label.new()
+	_timer_label.name = "TimerLabel"
 	_timer_label.add_theme_font_size_override("font_size", 34)
 	_timer_label.add_theme_color_override("font_color", Color(1, 1, 1))
 	_timer_label.add_theme_color_override("font_outline_color", Color(0.05, 0.85, 0.95, 0.45))
 	_timer_label.add_theme_constant_override("outline_size", 2)
 	_timer_label.pivot_offset = Vector2(80, 20)
 	_timer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_child(_timer_label)
+	_timer_host.add_child(_timer_label)
 
 	_score_title = Label.new()
 	_score_title.add_theme_font_size_override("font_size", 12)

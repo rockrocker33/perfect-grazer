@@ -1062,8 +1062,29 @@ func _run() -> void:
 	ch.call("set_skill", &"plasma", true, 1.25, 3.0, "J")
 	ch.call("set_skill", &"freeze", true, 0.0, 3.0, "L")
 	ch.call("set_skill", &"flash", true, 0.5, 2.0, "K")
-	ch.call("flash_survival")
+	ch.call("flash_survival_for_test")
 	await process_frame
+	if absf(float(ch.call("get_survival_timer_scale")) - 1.1) > 0.02:
+		printerr("[smoke] survival flash expect scale-110 got=", ch.call("get_survival_timer_scale"))
+		quit(1)
+		return
+	var flash_c: Color = ch.call("get_survival_timer_font_color")
+	if flash_c.b < 0.9 or flash_c.r > 0.8:
+		printerr("[smoke] survival flash expect cyan-300 got=", flash_c)
+		quit(1)
+		return
+	if int(ch.call("get_survival_timer_outline_size")) < 10:
+		printerr("[smoke] survival flash outline expect strong glow got=", ch.call("get_survival_timer_outline_size"))
+		quit(1)
+		return
+	if float(ch.call("get_survival_timer_nudge_x")) < 2.0:
+		printerr("[smoke] survival flash expect translate-x nudge got=", ch.call("get_survival_timer_nudge_x"))
+		quit(1)
+		return
+	print(
+		"[smoke] survival flash OK scale=", ch.call("get_survival_timer_scale"),
+		" nudge=", ch.call("get_survival_timer_nudge_x"), " outline=", ch.call("get_survival_timer_outline_size")
+	)
 	# Phaser SkillIcon: conic CD + Xs label + ready cyan border.
 	if not bool(ch.call("uses_skill_conic_shader", &"plasma")):
 		printerr("[smoke] plasma skill missing conic shader")
