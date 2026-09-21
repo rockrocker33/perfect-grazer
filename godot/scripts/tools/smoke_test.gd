@@ -1978,8 +1978,8 @@ func _run() -> void:
 		printerr("[smoke] settlement title expect RESULT got=", sett_g.call("get_result_title_text"))
 		quit(1)
 		return
-	if int(sett_g.call("get_result_title_font_size")) != 56:
-		printerr("[smoke] RESULT title font expect 56 got=", sett_g.call("get_result_title_font_size"))
+	if int(sett_g.call("get_result_title_font_size")) < 64:
+		printerr("[smoke] RESULT title font expect ~text-8xl (>=64) got=", sett_g.call("get_result_title_font_size"))
 		quit(1)
 		return
 	if str(sett_g.call("get_status_badge_text")) != "CLEAR":

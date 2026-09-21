@@ -137,6 +137,7 @@ func _ready() -> void:
 	_left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_left_panel.size_flags_stretch_ratio = 1.0
 	_left_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left_panel.clip_contents = true
 	_columns.add_child(_left_panel)
 
 	# Phaser left cyan accent line (via-cyan-500/50).
@@ -157,7 +158,7 @@ func _ready() -> void:
 	left_v.offset_top = 8.0
 	left_v.offset_bottom = -24.0
 	left_v.add_theme_constant_override("separation", 8)
-	left_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	left_v.alignment = BoxContainer.ALIGNMENT_BEGIN
 	left_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_left_panel.add_child(left_v)
 
@@ -252,6 +253,7 @@ func _ready() -> void:
 	_right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right_panel.size_flags_stretch_ratio = 1.0
 	_right_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_right_panel.clip_contents = true
 	_columns.add_child(_right_panel)
 
 	var right_v := VBoxContainer.new()
@@ -699,7 +701,8 @@ func _finish_animation() -> void:
 func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
 	_time.text = "%s  %s" % [LanguageManager.t("settlement.survival"), _fmt_time(_final_survival * time_p)]
 	var score_i := int(floor(float(_final_score) * score_p))
-	_total.text = "%s  %d" % [LanguageManager.t("settlement.total"), score_i]
+	# Phaser: TOTAL SCORE caption is separate; big label is digits only.
+	_total.text = str(score_i)
 	_refresh_total_score_chrome(score_i)
 	_splits.text = _build_breakdown_text(score_p)
 	_refresh_conversion(res_p)

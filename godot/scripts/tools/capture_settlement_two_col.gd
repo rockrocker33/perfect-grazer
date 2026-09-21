@@ -37,6 +37,15 @@ func _run() -> void:
 	var tut = game.get("_tutorial")
 	if tut:
 		tut.call("hide_overlay")
+	var hud = game.get("_combat_hud")
+	if hud and hud is CanvasItem:
+		(hud as CanvasItem).visible = false
+	var eq = game.get("_eq_hud")
+	if eq and eq is CanvasItem:
+		(eq as CanvasItem).visible = false
+	var legacy_hud := game.get_node_or_null("HUD")
+	if legacy_hud and legacy_hud is CanvasItem:
+		(legacy_hud as CanvasItem).visible = false
 	var sett = game.get("_settlement")
 	if sett == null:
 		printerr("[capture] no settlement")
