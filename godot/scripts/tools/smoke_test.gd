@@ -6471,6 +6471,39 @@ func _run() -> void:
 		printerr("[smoke] add stage CTA bad got=", editor.call("get_add_stage_text"))
 		quit(1)
 		return
+	# Phaser ADD STAGE: border-dashed gray-700 → hover cyan-500 / cyan-900/10 / cyan-400.
+	if not bool(editor.call("has_add_stage_dashed_border")):
+		printerr("[smoke] ADD STAGE expect dashed border chrome")
+		quit(1)
+		return
+	var add_idle_b: Color = editor.call("get_add_stage_border_color", false)
+	if absf(add_idle_b.r - 0.22) > 0.05 or absf(add_idle_b.g - 0.25) > 0.05:
+		printerr("[smoke] ADD STAGE idle border expect gray-700 got=", add_idle_b)
+		quit(1)
+		return
+	var add_idle_bg: Color = editor.call("get_add_stage_bg_color", false)
+	if add_idle_bg.a > 0.05:
+		printerr("[smoke] ADD STAGE idle bg expect transparent got=", add_idle_bg)
+		quit(1)
+		return
+	editor.call("hover_add_stage_for_test")
+	await process_frame
+	var add_hot_b: Color = editor.call("get_add_stage_border_color", false)
+	if absf(add_hot_b.g - 0.714) > 0.05 or absf(add_hot_b.b - 0.831) > 0.05:
+		printerr("[smoke] ADD STAGE hover border expect cyan-500 got=", add_hot_b)
+		quit(1)
+		return
+	var add_hot_bg: Color = editor.call("get_add_stage_bg_color", false)
+	if absf(add_hot_bg.a - 0.1) > 0.05:
+		printerr("[smoke] ADD STAGE hover bg expect cyan-900/10 got=", add_hot_bg)
+		quit(1)
+		return
+	var add_hot_font: Color = editor.call("get_add_stage_font_color", false)
+	if absf(add_hot_font.g - 0.83) > 0.08:
+		printerr("[smoke] ADD STAGE hover font expect cyan-400 got=", add_hot_font)
+		quit(1)
+		return
+	print("[smoke] ADD STAGE dashed hover OK border=", add_hot_b, " bg=", add_hot_bg)
 	if str(editor.call("get_delete_stage_text")) != "DELETE":
 		printerr("[smoke] delete stage CTA bad got=", editor.call("get_delete_stage_text"))
 		quit(1)

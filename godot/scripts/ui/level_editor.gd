@@ -278,7 +278,6 @@ func _setup_stage_crud_chrome() -> void:
 	vbox.add_child(_btn_add_stage)
 	vbox.move_child(_btn_add_stage, _stages_panel.get_index() + 1)
 	_style_dashed_add_btn(_btn_add_stage)
-	_btn_add_stage.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	# Keep a styled DELETE reference for smoke get_delete_stage_text().
 	_btn_del_stage = Button.new()
 	_btn_del_stage.name = "DeleteStageBtnRef"
@@ -369,24 +368,94 @@ func _style_danger_btn(btn: Button) -> void:
 
 
 func _style_dashed_add_btn(btn: Button) -> void:
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.05, 0.06, 0.08, 0.6)
-	st.border_color = Color(0.35, 0.4, 0.45)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(4)
-	st.content_margin_left = 12
-	st.content_margin_right = 12
-	st.content_margin_top = 8
-	st.content_margin_bottom = 8
-	btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.border_color = Color(0.2, 0.75, 0.85)
-	hover.bg_color = Color(0.05, 0.18, 0.22, 0.35)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_color_override("font_color", Color(0.55, 0.6, 0.65))
-	btn.add_theme_color_override("font_hover_color", Color(0.25, 0.85, 0.95))
+	## Phaser DifficultyCurveEditor: border-dashed gray-700 → hover cyan-500 / cyan-900/10 / cyan-400.
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(sk, empty)
+	btn.custom_minimum_size = Vector2(0, 40)
 	btn.add_theme_font_size_override("font_size", 13)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var dash: Control = btn.get_node_or_null("DashChrome") as Control
+	if dash == null:
+		dash = preload("res://scripts/ui/dashed_border_panel.gd").new()
+		dash.name = "DashChrome"
+		dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		dash.set("border_width", 1.0)
+		dash.set("corner_radius", 4.0)
+		dash.set("dash_len", 6.0)
+		dash.set("gap_len", 4.0)
+		btn.add_child(dash)
+		btn.move_child(dash, 0)
+	_apply_add_stage_visual(btn, false)
+	if not bool(btn.get_meta("add_stage_hover_wired", false)):
+		btn.mouse_entered.connect(func():
+			SfxManager.play_ui_hover()
+			_apply_add_stage_visual(btn, true)
+		)
+		btn.mouse_exited.connect(func(): _apply_add_stage_visual(btn, false))
+		btn.set_meta("add_stage_hover_wired", true)
+
+
+func _apply_add_stage_visual(btn: Button, hot: bool) -> void:
+	if btn == null:
+		return
+	var dash: Control = btn.get_node_or_null("DashChrome") as Control
+	if dash == null:
+		return
+	if hot:
+		dash.set("border_color", Color(0.024, 0.714, 0.831)) # cyan-500
+		dash.set("fill_color", Color(0.086, 0.306, 0.388, 0.1)) # cyan-900/10
+		btn.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93)) # cyan-400
+		btn.add_theme_color_override("font_hover_color", Color(0.13, 0.83, 0.93))
+	else:
+		dash.set("border_color", Color(0.22, 0.25, 0.29)) # gray-700
+		dash.set("fill_color", Color(0, 0, 0, 0))
+		btn.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+		btn.add_theme_color_override("font_hover_color", Color(0.13, 0.83, 0.93))
+	dash.queue_redraw()
+	btn.set_meta("add_stage_hovered", hot)
+
+
+func get_add_stage_border_color(_hot: bool = false) -> Color:
+	if _btn_add_stage == null:
+		return Color(0, 0, 0, 0)
+	var dash: Control = _btn_add_stage.get_node_or_null("DashChrome") as Control
+	if dash == null:
+		return Color(0, 0, 0, 0)
+	return dash.get("border_color") as Color
+
+
+func get_add_stage_bg_color(_hot: bool = false) -> Color:
+	if _btn_add_stage == null:
+		return Color(0, 0, 0, 0)
+	var dash: Control = _btn_add_stage.get_node_or_null("DashChrome") as Control
+	if dash == null:
+		return Color(0, 0, 0, 0)
+	return dash.get("fill_color") as Color
+
+
+func get_add_stage_font_color(_hot: bool = false) -> Color:
+	if _btn_add_stage == null:
+		return Color(0, 0, 0, 0)
+	return _btn_add_stage.get_theme_color("font_color")
+
+
+func has_add_stage_dashed_border() -> bool:
+	if _btn_add_stage == null:
+		return false
+	var dash: Control = _btn_add_stage.get_node_or_null("DashChrome") as Control
+	if dash == null or dash.get_script() == null:
+		return false
+	return str(dash.get_script().resource_path).ends_with("dashed_border_panel.gd")
+
+
+func hover_add_stage_for_test() -> void:
+	_apply_add_stage_visual(_btn_add_stage, true)
+
+
+func is_add_stage_hovered() -> bool:
+	return _btn_add_stage != null and bool(_btn_add_stage.get_meta("add_stage_hovered", false))
 
 
 func _setup_tracks_sidebar() -> void:
