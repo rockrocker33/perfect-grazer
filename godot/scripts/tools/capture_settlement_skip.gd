@@ -10,6 +10,11 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts/screenshots")
 	var lang: Node = get_root().get_node("LanguageManager")
 	lang.call("set_language", "en")
+	var sm: Node = get_root().get_node("SaveManager")
+	sm.call("mark_tutorial_seen", "introSeen")
+	sm.call("mark_tutorial_seen", "grazeTutorialSeen")
+	sm.call("mark_tutorial_seen", "grazeSeen")
+	sm.call("mark_tutorial_seen", "settlementGuideSeen")
 	var err := change_scene_to_file("res://scenes/game.tscn")
 	if err != OK:
 		printerr("[capture] game load failed")
@@ -34,6 +39,9 @@ func _run() -> void:
 		printerr("[capture] settlement missing")
 		quit(1)
 		return
+	var tut = sett.get("_tutorial")
+	if tut and tut.has_method("hide_overlay"):
+		tut.call("hide_overlay")
 	sett.call("show_result", {
 		"cleared": true,
 		"stars": 2,
@@ -46,9 +54,13 @@ func _run() -> void:
 		"next_track_id": "across_city",
 		"next_track_title": "02. ACROSS THE CITY",
 	})
-	# Let TIME phase run briefly so pulse is visible.
+	# Keep animating in TIME so skip hint stays visible; suppress guide.
+	if tut and tut.has_method("hide_overlay"):
+		tut.call("hide_overlay")
 	for _j in 30:
 		await process_frame
+		if tut and tut.has_method("hide_overlay"):
+			tut.call("hide_overlay")
 	if not bool(sett.call("is_skip_hint_visible")):
 		printerr("[capture] skip hint not visible")
 		quit(1)
@@ -57,21 +69,19 @@ func _run() -> void:
 		printerr("[capture] skip hint expect Keyboard glyph got=", sett.call("get_skip_hint_glyph"))
 		quit(1)
 		return
+	var hint_txt := str(sett.call("get_skip_hint_text"))
+	if hint_txt.find("SKIP") < 0 and hint_txt.find("skip") < 0:
+		printerr("[capture] EN skip hint expect SKIP got=", hint_txt)
+		quit(1)
+		return
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/settlement_skip_keyboard.png")
 	img.save_png("/opt/cursor/artifacts/settlement_skip_keyboard.png")
-	# Keep legacy zh capture path for continuity.
-	lang.call("set_language", "zh")
-	sett.call("_set_skip_hint_visible", true)
-	for _k in 4:
-		await process_frame
-	var img_zh: Image = get_root().get_viewport().get_texture().get_image()
-	img_zh.save_png("/opt/cursor/artifacts/screenshots/settlement_skip_hint_zh.png")
 	print(
 		"[capture] settlement skip keyboard OK glyph=",
 		sett.call("get_skip_hint_glyph"),
 		" hint=",
-		sett.call("get_skip_hint_text"),
+		hint_txt,
 		" phase=",
 		sett.call("get_phase")
 	)
