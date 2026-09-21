@@ -235,6 +235,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select empty dashed NO AUDIO chrome (Phaser border-dashed noAudio / importFile / abortSeq)
 - [x] Main-menu justify-between trailing icons (Phaser MainMenu flex justify-between caption|Play·Pen·Settings·X)
 - [x] Forge Download/Loader CTA glyphs + RETURN ArrowLeft (Phaser GenerateMusicMenu Download·Loader2·ArrowLeft)
+- [x] Settings AUDIO Music glyph + DISPLAY/AUDIO section underlines (Phaser Music icon + text-xl cyan-300 border-b)
 
 ## Todo — low / tools
 

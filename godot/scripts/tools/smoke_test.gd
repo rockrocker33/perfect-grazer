@@ -5012,6 +5012,30 @@ func _run() -> void:
 		printerr("[smoke] audio header expected AUDIO CONFIG got=", menu_q.call("get_audio_config_text"))
 		quit(1)
 		return
+	if not bool(menu_q.call("has_audio_music_glyph")):
+		printerr("[smoke] audio header expect Music ♫ glyph")
+		quit(1)
+		return
+	if int(menu_q.call("get_audio_header_font_size")) != 20:
+		printerr("[smoke] audio header font expect 20 got=", menu_q.call("get_audio_header_font_size"))
+		quit(1)
+		return
+	if int(menu_q.call("get_display_header_font_size")) != 20:
+		printerr("[smoke] display header font expect 20 got=", menu_q.call("get_display_header_font_size"))
+		quit(1)
+		return
+	if not bool(menu_q.call("has_audio_section_underline")):
+		printerr("[smoke] audio section underline missing")
+		quit(1)
+		return
+	if not bool(menu_q.call("has_display_section_underline")):
+		printerr("[smoke] display section underline missing")
+		quit(1)
+		return
+	print(
+		"[smoke] settings section headers OK audio=", menu_q.call("get_audio_config_text"),
+		" glyph=♫ display_px=", menu_q.call("get_display_header_font_size")
+	)
 	# Phaser SettingsMenu action rows: yellow ACHIEVEMENTS / cyan CONTROLS / red RESET.
 	var ach_border: Color = menu_q.call("get_settings_action_border_color", "achievements")
 	if ach_border.r < 0.7 or ach_border.g < 0.5:
