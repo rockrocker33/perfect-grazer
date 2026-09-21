@@ -383,19 +383,58 @@ func _make_zoom_btn(node_name: String, glyph: String) -> Button:
 	btn.custom_minimum_size = Vector2(32, 32)
 	btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.12, 0.14, 0.18, 0.95)
-	st.border_color = Color(0.35, 0.38, 0.42)
+	## Phaser: bg-gray-800 border-gray-600 hover:bg-gray-700 active:bg-gray-600.
+	st.bg_color = Color(0.122, 0.161, 0.216) # gray-800 #1f2937
+	st.border_color = Color(0.294, 0.333, 0.388) # gray-600
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(4)
 	btn.add_theme_stylebox_override("normal", st)
 	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.18, 0.2, 0.24, 0.98)
-	hover.border_color = Color(0.55, 0.58, 0.62)
+	hover.bg_color = Color(0.216, 0.255, 0.318) # gray-700 #374151
 	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
+	var pressed := st.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.294, 0.333, 0.388) # gray-600
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("focus", hover)
 	btn.add_theme_color_override("font_color", Color(0.92, 0.94, 0.96))
 	btn.add_theme_font_size_override("font_size", 16)
 	return btn
+
+
+func get_save_json_bg_color(hot: bool = false) -> Color:
+	if _save_json_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _save_json_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_save_json_for_test() -> void:
+	if _save_json_btn == null:
+		return
+	var hot := _save_json_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_save_json_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_save_json_btn.set_meta("save_json_hovered", true)
+
+
+func get_zoom_btn_bg_color(which: String = "in", hot: bool = false) -> Color:
+	var btn := _zoom_in_btn if which == "in" else _zoom_out_btn
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_zoom_btn_for_test(which: String = "in") -> void:
+	var btn := _zoom_in_btn if which == "in" else _zoom_out_btn
+	if btn == null:
+		return
+	var hot := btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		btn.add_theme_stylebox_override("normal", hot.duplicate())
+	btn.set_meta("zoom_hovered", true)
 
 
 func _refresh_zoom_chrome_labels() -> void:
@@ -902,8 +941,9 @@ func _build_editing_chrome() -> void:
 	_save_json_btn.custom_minimum_size = Vector2(120, 36)
 	_save_json_btn.pressed.connect(_export_config_json)
 	var sj := StyleBoxFlat.new()
-	sj.bg_color = Color(0.15, 0.35, 0.85)
-	sj.border_color = Color(0.38, 0.55, 1.0)
+	## Phaser: bg-blue-600 hover:bg-blue-500 border border-blue-400.
+	sj.bg_color = Color(0.145, 0.388, 0.922) # blue-600 #2563eb
+	sj.border_color = Color(0.376, 0.647, 0.980) # blue-400
 	sj.set_border_width_all(1)
 	sj.set_corner_radius_all(6)
 	sj.content_margin_left = 12
@@ -911,7 +951,13 @@ func _build_editing_chrome() -> void:
 	sj.content_margin_top = 6
 	sj.content_margin_bottom = 6
 	_save_json_btn.add_theme_stylebox_override("normal", sj)
+	var sj_h := sj.duplicate() as StyleBoxFlat
+	sj_h.bg_color = Color(0.231, 0.510, 0.965) # blue-500 #3b82f6
+	_save_json_btn.add_theme_stylebox_override("hover", sj_h)
+	_save_json_btn.add_theme_stylebox_override("pressed", sj_h)
+	_save_json_btn.add_theme_stylebox_override("focus", sj_h)
 	_save_json_btn.add_theme_color_override("font_color", Color.WHITE)
+	_save_json_btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	if top:
 		top.add_child(_save_json_btn)
 	else:

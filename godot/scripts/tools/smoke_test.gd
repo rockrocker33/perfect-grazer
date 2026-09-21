@@ -3049,7 +3049,20 @@ func _run() -> void:
 		printerr("[smoke] zoom_step -0.1 should restore ~", z0, " got=", z2)
 		quit(1)
 		return
-	print("[smoke] star-map zoom chrome OK hints=[R]/[E] zoom=", z1)
+	# Phaser zoom buttons: bg-gray-800 hover:bg-gray-700.
+	var zoom_idle: Color = smap2.call("get_zoom_btn_bg_color", "in", false)
+	if absf(zoom_idle.r - 0.122) > 0.05 or absf(zoom_idle.g - 0.161) > 0.05:
+		printerr("[smoke] zoom idle expect gray-800 got=", zoom_idle)
+		quit(1)
+		return
+	var zoom_hot: Color = smap2.call("get_zoom_btn_bg_color", "in", true)
+	if absf(zoom_hot.r - 0.216) > 0.05 or absf(zoom_hot.g - 0.255) > 0.05:
+		printerr("[smoke] zoom hover expect gray-700 got=", zoom_hot)
+		quit(1)
+		return
+	smap2.call("hover_zoom_btn_for_test", "in")
+	await process_frame
+	print("[smoke] star-map zoom chrome OK hints=[R]/[E] zoom=", z1, " hover=", zoom_hot)
 
 	# Play-mode yellow focus chrome (Phaser selectedNodeId border-yellow-400 + pulse glow).
 	smap2.call("select_node_for_test", "data_extractor")
@@ -3459,6 +3472,20 @@ func _run() -> void:
 		printerr("[smoke] SAVE JSON should show in editing")
 		quit(1)
 		return
+	# Phaser SAVE JSON: bg-blue-600 hover:bg-blue-500.
+	var sj_idle: Color = smap2.call("get_save_json_bg_color", false)
+	if absf(sj_idle.b - 0.922) > 0.05 or sj_idle.r > 0.25:
+		printerr("[smoke] SAVE JSON idle expect blue-600 got=", sj_idle)
+		quit(1)
+		return
+	var sj_hot: Color = smap2.call("get_save_json_bg_color", true)
+	if absf(sj_hot.b - 0.965) > 0.05 or absf(sj_hot.r - 0.231) > 0.05:
+		printerr("[smoke] SAVE JSON hover expect blue-500 got=", sj_hot)
+		quit(1)
+		return
+	smap2.call("hover_save_json_for_test")
+	await process_frame
+	print("[smoke] SAVE JSON chrome OK idle=", sj_idle, " hover=", sj_hot)
 	if bool(smap2.call("is_enable_design_visible")):
 		printerr("[smoke] ENABLE DESIGN should hide while editing")
 		quit(1)

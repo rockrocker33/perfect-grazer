@@ -190,6 +190,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Graze ACKNOWLEDGE yellow-600 idle / yellow-500 hover no scale (Phaser GameCanvas)
 - [x] Star-map EXIT DESIGN red-600/500 + SAVE CONFIG green-600/500 + Zap (Phaser StarMap)
 - [x] Star-map edit prereq badge hover:scale-110 (Phaser StarMap)
+- [x] Star-map SAVE JSON blue-600/500 + zoom hover:bg-gray-700 (Phaser StarMap)
 
 ## Todo — high impact
 
