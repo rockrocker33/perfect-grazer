@@ -2273,7 +2273,7 @@ func _run() -> void:
 		printerr("[smoke] survival caption expect '", surv_want, "' got=", surv_cap)
 		quit(1)
 		return
-	if surv_want != "SURVIVAL TIME" and lang_conv.call("get_language") == "en":
+	if surv_want != "SURVIVAL TIME" and str(lang_conv.get("current_lang")) == "en":
 		printerr("[smoke] EN survival caption expect SURVIVAL TIME got=", surv_want)
 		quit(1)
 		return
