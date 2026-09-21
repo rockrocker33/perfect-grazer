@@ -68,6 +68,7 @@ func _run() -> void:
 		" restart=", game.call("get_pause_row_text", "restart"),
 		" exit=", game.call("get_pause_row_text", "exit"),
 		" justify=", game.call("get_pause_row_is_justify_between", "resume"),
-		" icon=", icon_col, " sel=", border
+		" icon=", icon_col, " sel=", border,
+		" scale=", game.call("get_pause_row_scale", "resume")
 	)
 	quit(0)

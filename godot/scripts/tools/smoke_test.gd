@@ -1437,6 +1437,18 @@ func _run() -> void:
 		printerr("[smoke] pause selected expect yellow-900/40 bg got=", sel_bg)
 		quit(1)
 		return
+	if absf(float(root.call("get_pause_row_scale", "resume")) - 1.05) > 0.02:
+		printerr("[smoke] pause selected expect scale-105 got=", root.call("get_pause_row_scale", "resume"))
+		quit(1)
+		return
+	if absf(float(root.call("get_pause_row_scale", "restart")) - 1.0) > 0.02:
+		printerr("[smoke] pause idle restart expect scale-100 got=", root.call("get_pause_row_scale", "restart"))
+		quit(1)
+		return
+	print(
+		"[smoke] pause row scale OK selected=", root.call("get_pause_row_scale", "resume"),
+		" idle=", root.call("get_pause_row_scale", "restart")
+	)
 	var resume_accent: Color = root.call("get_pause_row_accent", "resume")
 	var restart_accent: Color = root.call("get_pause_row_accent", "restart")
 	var exit_accent: Color = root.call("get_pause_row_accent", "exit")

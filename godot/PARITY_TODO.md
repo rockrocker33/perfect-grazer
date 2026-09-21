@@ -163,6 +163,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings/Controls/Achievements full-bleed modal dim (Phaser bg-black/80)
 - [x] Main-menu selected row scale-105 + translate-x-2 + icon rotate-12 + scanline
 - [x] Music-select 3-disc carousel + cyan 48px chevrons (Phaser scale-75 neighbors)
+- [x] Pause selected row scale-105 (Phaser PauseMenu)
 
 ## Todo — high impact
 

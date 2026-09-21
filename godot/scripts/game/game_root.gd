@@ -286,8 +286,24 @@ func _ensure_pause_row_content(btn: Button) -> void:
 	host.add_child(caption)
 	host.add_child(icon)
 	margin.add_child(host)
-	btn.add_child(margin)
+	var chrome := _ensure_pause_kick_chrome(btn)
+	chrome.add_child(margin)
 	btn.set_meta("pause_row_ready", true)
+
+
+func _ensure_pause_kick_chrome(btn: Button) -> PanelContainer:
+	## Inner panel so scale-105 survives VBox layout (Button.scale resets next frame).
+	var existing := btn.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	btn.add_child(chrome)
+	btn.move_child(chrome, 0)
+	return chrome
 
 
 func _pause_row_caption_label(btn: Button) -> Label:
@@ -394,7 +410,7 @@ func _pause_title_bbcode(raw: String) -> String:
 
 
 func _style_pause_button(btn: Button, accent: Color, selected: bool = false) -> void:
-	## Phaser PauseMenu rows: idle white/5; selected yellow-900/40 + yellow-400 border.
+	## Phaser PauseMenu rows: idle white/5; selected yellow-900/40 + yellow-400 + scale-105.
 	## Caption left / icon right (justify-between); selected icon uses accent.
 	if btn == null:
 		return
@@ -426,17 +442,18 @@ func _style_pause_button(btn: Button, accent: Color, selected: bool = false) -> 
 	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
 	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
 	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.45, 0.32, 0.04, 0.4)
-	hover.border_color = Color(0.98, 0.8, 0.08)
-	hover.shadow_color = Color(0.98, 0.8, 0.08, 0.3)
-	hover.shadow_size = 12
-	var pressed := hover.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.45, 0.32, 0.04, 0.5)
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("focus", hover)
-	btn.add_theme_stylebox_override("pressed", pressed)
+	var empty := StyleBoxEmpty.new()
+	btn.add_theme_stylebox_override("normal", empty)
+	btn.add_theme_stylebox_override("hover", empty)
+	btn.add_theme_stylebox_override("focus", empty)
+	btn.add_theme_stylebox_override("pressed", empty)
+	var chrome := _ensure_pause_kick_chrome(btn)
+	chrome.add_theme_stylebox_override("panel", normal)
+	# Phaser selected scale-105 (on chrome — Button.scale is reset by containers).
+	btn.scale = Vector2.ONE
+	var pivot := btn.size * 0.5 if btn.size.x > 1.0 else Vector2(120, 24)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(1.05, 1.05) if selected else Vector2.ONE
 	var caption := _pause_row_caption_label(btn)
 	var icon := _pause_row_icon_label(btn)
 	if caption:
@@ -451,7 +468,10 @@ func get_pause_row_border_color(which: String) -> Color:
 	var btn := _pause_btn_by_name(which)
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.border_color if st else Color(0, 0, 0, 0)
 
 
@@ -459,8 +479,19 @@ func get_pause_row_bg_color(which: String) -> Color:
 	var btn := _pause_btn_by_name(which)
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_pause_row_scale(which: String) -> float:
+	var btn := _pause_btn_by_name(which)
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
 
 
 func get_pause_row_text(which: String) -> String:
