@@ -26,6 +26,10 @@ func _run() -> void:
 		quit(1)
 		return
 
+	editor.call("scroll_add_stage_into_view_for_test")
+	for _s in 6:
+		await process_frame
+
 	# Idle dashed gray-700.
 	var idle_b: Color = editor.call("get_add_stage_border_color", false)
 	if absf(idle_b.r - 0.22) > 0.05:

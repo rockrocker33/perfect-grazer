@@ -458,6 +458,16 @@ func is_add_stage_hovered() -> bool:
 	return _btn_add_stage != null and bool(_btn_add_stage.get_meta("add_stage_hovered", false))
 
 
+func scroll_add_stage_into_view_for_test() -> void:
+	## Bring DIFFICULTY CURVE ADD STAGE into the editor scroll viewport.
+	if _btn_add_stage == null:
+		return
+	if _editor_scroll:
+		_editor_scroll.ensure_control_visible(_btn_add_stage)
+	else:
+		_btn_add_stage.grab_focus()
+
+
 func _setup_tracks_sidebar() -> void:
 	## Phaser TrackSelector: w-1/4 left rail, TRACKS header, title+desc buttons.
 	var track_row := $Panel/VBox/TrackRow as Control
