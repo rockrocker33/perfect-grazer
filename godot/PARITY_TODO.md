@@ -159,6 +159,9 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Main-menu justify-between trailing icons (caption left / accent icon right)
 - [x] Forge Download/Loader CTA glyphs + RETURN ArrowLeft
 - [x] Settings AUDIO Music glyph + DISPLAY/AUDIO section underlines
+- [x] Start overlay SYSTEM READY @ 96px + press-any bounce + magenta bar glow
+- [x] Settings/Controls/Achievements full-bleed modal dim (Phaser bg-black/80)
+- [x] Main-menu selected row scale-105 + translate-x-2 + icon rotate-12 + scanline
 
 ## Todo — high impact
 

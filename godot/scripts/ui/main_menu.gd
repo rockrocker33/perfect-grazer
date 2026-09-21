@@ -473,10 +473,11 @@ func _style_all_menu_rows(selected: Button) -> void:
 		if b == null or not b.visible:
 			continue
 		var on: bool = (b == selected) or (b == editor_btn and _design_focused)
-		_style_menu_row(b, _menu_row_accent(b), on)
+		var kick: bool = b == selected
+		_style_menu_row(b, _menu_row_accent(b), on, kick)
 
 
-func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
+func _style_menu_row(btn: Button, accent: Color, selected: bool, kick: bool = false) -> void:
 	if btn == null:
 		return
 	_ensure_menu_row_content(btn)
@@ -490,17 +491,16 @@ func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
 	var caption_col := Color(0.42, 0.45, 0.5) # gray-500
 	var icon_col := accent
 	if selected:
-		## Phaser: scale-105 translate-x-2 bg-white/10 + accent border/text.
+		## Phaser: bg-white/10 + accent border. Motion (scale/nudge) is the focused row only.
 		st.bg_color = Color(1, 1, 1, 0.1)
 		st.border_color = accent
 		caption_col = Color.WHITE
 		btn.add_theme_color_override("font_color", Color.WHITE)
-		btn.modulate = Color(1.05, 1.05, 1.05, 1.0)
 	else:
 		st.bg_color = Color(0, 0, 0, 0.5)
 		st.border_color = Color(0.12, 0.14, 0.18) # gray-800
 		btn.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
-		btn.modulate = Color.WHITE
+	btn.modulate = Color.WHITE
 	btn.add_theme_stylebox_override("normal", st)
 	var hover := st.duplicate() as StyleBoxFlat
 	hover.bg_color = Color(accent.r * 0.25, accent.g * 0.25, accent.b * 0.25, 0.45)
@@ -527,6 +527,107 @@ func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
 		left_a.add_theme_color_override("font_color", caption_col)
 	if right_a:
 		right_a.add_theme_color_override("font_color", caption_col)
+	_apply_menu_row_motion(btn, kick)
+
+
+func _ensure_row_shift_wrap(btn: Button) -> MarginContainer:
+	## VBox owns child position, so translate-x lives on a margin wrapper.
+	var parent := btn.get_parent()
+	if parent is MarginContainer and str(parent.name).begins_with("RowShift"):
+		return parent as MarginContainer
+	var vbox := parent as VBoxContainer
+	if vbox == null:
+		return null
+	var wrap := MarginContainer.new()
+	wrap.name = "RowShift_%s" % btn.name
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var idx := btn.get_index()
+	vbox.remove_child(btn)
+	vbox.add_child(wrap)
+	vbox.move_child(wrap, idx)
+	wrap.add_child(btn)
+	return wrap
+
+
+func _apply_menu_row_motion(btn: Button, kick: bool) -> void:
+	## Phaser selected: scale-105 translate-x-2 + icon rotate-12 + scanline sweep.
+	var wrap := _ensure_row_shift_wrap(btn)
+	if wrap:
+		wrap.add_theme_constant_override("margin_left", 8 if kick else 0)
+		wrap.add_theme_constant_override("margin_right", 0 if kick else 8)
+	btn.pivot_offset = btn.custom_minimum_size * 0.5
+	btn.scale = Vector2(1.05, 1.05) if kick else Vector2.ONE
+	var icon := _menu_row_icon_label(btn)
+	if icon:
+		var half := icon.size * 0.5 if icon.size.x > 1.0 else Vector2(10, 12)
+		icon.pivot_offset = half
+		icon.rotation_degrees = 12.0 if kick else 0.0
+	_kick_menu_row_scan(btn, kick)
+
+
+func _kick_menu_row_scan(btn: Button, on: bool) -> void:
+	var scan := btn.find_child("Scanline", true, false) as ColorRect
+	if scan == null:
+		scan = ColorRect.new()
+		scan.name = "Scanline"
+		scan.color = Color(1, 1, 1, 0.08)
+		scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		scan.size = Vector2(btn.custom_minimum_size.x, 10)
+		btn.add_child(scan)
+		btn.move_child(scan, 0)
+	var prev: Tween = btn.get_meta("scan_tween") if btn.has_meta("scan_tween") else null
+	if prev != null and is_instance_valid(prev):
+		prev.kill()
+	if not on:
+		scan.visible = false
+		return
+	scan.visible = true
+	scan.position = Vector2(0, -12)
+	var travel := btn.custom_minimum_size.y + 12.0
+	var tw := create_tween().set_loops()
+	tw.tween_property(scan, "position:y", travel, 0.7)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(scan):
+			scan.position.y = -12.0
+	)
+	btn.set_meta("scan_tween", tw)
+
+
+func _menu_row_button(which: String) -> Button:
+	match which:
+		"start":
+			return start_btn
+		"design":
+			return editor_btn
+		"settings":
+			return settings_btn
+		"forge":
+			return forge_btn
+		"quit":
+			return quit_btn
+	return null
+
+
+func get_menu_row_nudge(which: String) -> int:
+	var btn := _menu_row_button(which)
+	if btn == null:
+		return 0
+	var wrap := btn.get_parent() as MarginContainer
+	if wrap == null:
+		return 0
+	return wrap.get_theme_constant("margin_left")
+
+
+func get_menu_row_scale(which: String) -> float:
+	var btn := _menu_row_button(which)
+	return btn.scale.x if btn else 1.0
+
+
+func get_menu_row_icon_rotation(which: String) -> float:
+	var btn := _menu_row_button(which)
+	var icon := _menu_row_icon_label(btn)
+	return icon.rotation_degrees if icon else 0.0
 
 
 func get_menu_row_border_color(which: String) -> Color:

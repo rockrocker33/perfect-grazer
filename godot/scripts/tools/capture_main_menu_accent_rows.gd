@@ -45,6 +45,9 @@ func _run() -> void:
 		" settings=", menu.call("get_menu_row_text", "settings"),
 		" quit=", menu.call("get_menu_row_text", "quit"),
 		" justify=", menu.call("get_menu_row_is_justify_between", "start"),
-		" border=", start_b
+		" border=", start_b,
+		" nudge=", menu.call("get_menu_row_nudge", "start"),
+		" scale=", menu.call("get_menu_row_scale", "start"),
+		" rot=", menu.call("get_menu_row_icon_rotation", "start")
 	)
 	quit(0)

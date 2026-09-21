@@ -4814,6 +4814,27 @@ func _run() -> void:
 		printerr("[smoke] start row expect ▶ icon got=", menu_q.call("get_menu_row_text", "start"))
 		quit(1)
 		return
+	if int(menu_q.call("get_menu_row_nudge", "start")) < 8:
+		printerr("[smoke] start row expect translate-x-2 nudge got=", menu_q.call("get_menu_row_nudge", "start"))
+		quit(1)
+		return
+	if float(menu_q.call("get_menu_row_scale", "start")) < 1.04:
+		printerr("[smoke] start row expect scale-105 got=", menu_q.call("get_menu_row_scale", "start"))
+		quit(1)
+		return
+	if absf(float(menu_q.call("get_menu_row_icon_rotation", "start")) - 12.0) > 1.0:
+		printerr("[smoke] start icon expect rotate-12 got=", menu_q.call("get_menu_row_icon_rotation", "start"))
+		quit(1)
+		return
+	if int(menu_q.call("get_menu_row_nudge", "quit")) != 0:
+		printerr("[smoke] idle quit row should not nudge got=", menu_q.call("get_menu_row_nudge", "quit"))
+		quit(1)
+		return
+	print(
+		"[smoke] main menu row motion OK nudge=", menu_q.call("get_menu_row_nudge", "start"),
+		" scale=", menu_q.call("get_menu_row_scale", "start"),
+		" rot=", menu_q.call("get_menu_row_icon_rotation", "start")
+	)
 	menu_q.call("set_design_mode_for_test", &"EDITOR")
 	menu_q.call("focus_menu_row_for_test", "design")
 	await process_frame
