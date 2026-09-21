@@ -441,6 +441,36 @@ func _apply_cta_visual(btn: Button, focused: bool) -> void:
 	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
 	btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0))
 	btn.set_meta("cta_focused", focused)
+	_sync_vinyl_rim_focus()
+
+
+func _any_cta_focused() -> bool:
+	for which in ["back", "import", "play", "delete"]:
+		var b := _cta_btn(which)
+		if b and bool(b.get_meta("cta_focused")) if b.has_meta("cta_focused") else false:
+			return true
+	return false
+
+
+func _sync_vinyl_rim_focus() -> void:
+	## Phaser: active disc border-white only while navIndex === track idx (not on CTAs).
+	if _vinyl == null:
+		return
+	_vinyl.set_rim_focused(not _is_empty_view() and not _any_cta_focused() and _vinyl.visible)
+
+
+func get_vinyl_rim_color() -> Color:
+	return _vinyl.get_rim_color() if _vinyl else Color(0, 0, 0, 0)
+
+
+func is_vinyl_rim_focused() -> bool:
+	return _vinyl != null and _vinyl.is_rim_focused()
+
+
+func focus_vinyl_for_test() -> void:
+	## Clear CTA focus so active disc shows border-white.
+	clear_cta_focus_for_test()
+	_sync_vinyl_rim_focus()
 
 
 func _on_cta_focus(btn: Button) -> void:
@@ -794,6 +824,7 @@ func _refresh_carousel_discs() -> void:
 	_vinyl.set_spinning(true)
 	_place_carousel_disc(_vinyl, Vector2(460, 170), 1.05, 1.0, true, 10)
 	_vinyl.set_accent(_ACCENTS[_index % _ACCENTS.size()])
+	_sync_vinyl_rim_focus()
 	var n := _tracks.size()
 	var show_nav := n > 1
 	if prev_btn:
@@ -807,6 +838,7 @@ func _refresh_carousel_discs() -> void:
 			_place_carousel_disc(_vinyl_left, Vector2(460 - 256, 170), 0.75, 0.4, false, 0)
 			_vinyl_left.set_accent(_ACCENTS[(_index - 1) % _ACCENTS.size()])
 			_vinyl_left.set_spinning(false)
+			_vinyl_left.set_rim_focused(false)
 		else:
 			_vinyl_left.visible = false
 	if _vinyl_right:
@@ -815,6 +847,7 @@ func _refresh_carousel_discs() -> void:
 			_place_carousel_disc(_vinyl_right, Vector2(460 + 256, 170), 0.75, 0.4, false, 0)
 			_vinyl_right.set_accent(_ACCENTS[(_index + 1) % _ACCENTS.size()])
 			_vinyl_right.set_spinning(false)
+			_vinyl_right.set_rim_focused(false)
 		else:
 			_vinyl_right.visible = false
 

@@ -4162,6 +4162,27 @@ func _run() -> void:
 		" neigh_scl=", msel.call("get_neighbor_vinyl_scale"),
 		" chevron_px=", msel.call("get_chevron_font_size")
 	)
+	# Phaser active disc border-white while track-focused (not on CTAs).
+	msel.call("focus_vinyl_for_test")
+	await process_frame
+	if not bool(msel.call("is_vinyl_rim_focused")):
+		printerr("[smoke] vinyl rim expect focused white border")
+		quit(1)
+		return
+	var vinyl_rim: Color = msel.call("get_vinyl_rim_color")
+	if vinyl_rim.r < 0.9:
+		printerr("[smoke] vinyl rim expect white got=", vinyl_rim)
+		quit(1)
+		return
+	msel.call("focus_cta_for_test", "play")
+	await process_frame
+	if bool(msel.call("is_vinyl_rim_focused")):
+		printerr("[smoke] vinyl rim should clear when CTA focused")
+		quit(1)
+		return
+	print("[smoke] music vinyl rim focus OK white=", vinyl_rim)
+	msel.call("clear_cta_focus_for_test")
+	await process_frame
 	# CLEAR! / FAILED status badge (Phaser MusicSelectMenu).
 	var lang_ms: Node = get_root().get_node("LanguageManager")
 	lang_ms.call("set_language", "en")
@@ -5357,6 +5378,24 @@ func _run() -> void:
 		" res_scale=", menu_q.call("get_resolution_pill_scale", "1280x720"),
 		" fs_ring=", fs_ring
 	)
+	# Phaser SettingsMenu volume rows getHighlightClass (indices 10-12).
+	var scroll_vol := menu_q.find_child("BodyScroll", true, false) as ScrollContainer
+	var vol_shell := menu_q.find_child("VolShell_master", true, false) as Control
+	if scroll_vol and vol_shell:
+		scroll_vol.ensure_control_visible(vol_shell)
+		await process_frame
+	menu_q.call("focus_volume_row_for_test", "master")
+	await process_frame
+	var vol_ring: Color = menu_q.call("get_volume_row_border_color", "master")
+	if vol_ring.r < 0.9:
+		printerr("[smoke] settings volume row focus expect white ring got=", vol_ring)
+		quit(1)
+		return
+	if absf(float(menu_q.call("get_volume_row_scale", "master")) - 1.05) > 0.02:
+		printerr("[smoke] settings volume row focus expect scale-105 got=", menu_q.call("get_volume_row_scale", "master"))
+		quit(1)
+		return
+	print("[smoke] settings volume row focus OK ring=", vol_ring)
 	# Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle.
 	lang_mm.call("set_language", "en")
 	await process_frame

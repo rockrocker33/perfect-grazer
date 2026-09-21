@@ -1914,12 +1914,29 @@ func _build_volume_controls() -> void:
 
 	for kind in ["master", "bgm", "sfx"]:
 		## Phaser SettingsMenu audio row: cyan mono label/% above gray track + cyan grabber.
+		## Wrapped in PanelContainer so getHighlightClass ring/fill can apply (indices 10-12).
+		var shell := PanelContainer.new()
+		shell.name = "VolShell_%s" % kind
+		var shell_st := StyleBoxFlat.new()
+		shell_st.bg_color = Color(0, 0, 0, 0)
+		shell_st.border_color = Color(0, 0, 0, 0)
+		shell_st.set_border_width_all(0)
+		shell_st.set_corner_radius_all(4)
+		shell_st.content_margin_left = 8
+		shell_st.content_margin_right = 8
+		shell_st.content_margin_top = 6
+		shell_st.content_margin_bottom = 6
+		shell.add_theme_stylebox_override("panel", shell_st)
+		shell.focus_mode = Control.FOCUS_ALL
 		var row := VBoxContainer.new()
 		row.name = "VolRow_%s" % kind
 		row.add_theme_constant_override("separation", 4)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shell.add_child(row)
 		var head := HBoxContainer.new()
 		head.name = "Head"
 		head.add_theme_constant_override("separation", 8)
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(head)
 		var lab := Label.new()
 		lab.name = "Label"
@@ -1950,9 +1967,10 @@ func _build_volume_controls() -> void:
 		)
 		row.add_child(slider)
 		val.text = "%d%%" % int(slider.value)
-		vbox.add_child(row)
-		vbox.move_child(row, lang_row.get_index() + 1)
-		_vol_sliders[kind] = {"slider": slider, "label": lab, "value": val, "row": row}
+		vbox.add_child(shell)
+		vbox.move_child(shell, lang_row.get_index() + 1)
+		_vol_sliders[kind] = {"slider": slider, "label": lab, "value": val, "row": row, "shell": shell}
+		_wire_volume_row_focus(kind, shell)
 
 	var reset_btn := Button.new()
 	reset_btn.name = "ResetBtn"
@@ -1994,6 +2012,96 @@ func _style_volume_slider(slider: HSlider) -> void:
 	slider.add_theme_icon_override("grabber", tex)
 	slider.add_theme_icon_override("grabber_highlight", tex)
 	slider.add_theme_icon_override("grabber_disabled", tex)
+
+
+func _wire_volume_row_focus(kind: String, shell: PanelContainer) -> void:
+	## Phaser volume row getHighlightClass (indices 10-12).
+	if shell == null:
+		return
+	if not shell.has_meta("nav_focus_wired"):
+		shell.focus_entered.connect(func(): _apply_volume_row_focus(kind, true))
+		shell.focus_exited.connect(func():
+			var owner := get_viewport().gui_get_focus_owner()
+			if owner == shell:
+				return
+			_apply_volume_row_focus(kind, false)
+		)
+		shell.mouse_entered.connect(func():
+			shell.grab_focus()
+			_apply_volume_row_focus(kind, true)
+		)
+		shell.mouse_exited.connect(func():
+			if shell.has_focus():
+				return
+			_apply_volume_row_focus(kind, false)
+		)
+		shell.set_meta("nav_focus_wired", true)
+	_apply_volume_row_focus(kind, false)
+
+
+func _apply_volume_row_focus(kind: String, focused: bool) -> void:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return
+	var shell := (entry as Dictionary).get("shell") as PanelContainer
+	if shell == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 8
+	st.content_margin_right = 8
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	if focused:
+		st.bg_color = Color(0.22, 0.25, 0.29) # gray-700
+		st.border_color = Color(1, 1, 1)
+		st.set_border_width_all(2)
+		st.shadow_color = Color(1, 1, 1, 0.25)
+		st.shadow_size = 8
+	else:
+		st.bg_color = Color(0, 0, 0, 0)
+		st.border_color = Color(0, 0, 0, 0)
+		st.set_border_width_all(0)
+		st.shadow_size = 0
+	shell.add_theme_stylebox_override("panel", st)
+	shell.set_meta("nav_focused", focused)
+	shell.set_meta("nav_scale", 1.05 if focused else 1.0)
+
+
+func get_volume_row_border_color(kind: String) -> Color:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return Color(0, 0, 0, 0)
+	var shell := (entry as Dictionary).get("shell") as PanelContainer
+	if shell == null:
+		return Color(0, 0, 0, 0)
+	var st := shell.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_volume_row_scale(kind: String) -> float:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return 1.0
+	var shell := (entry as Dictionary).get("shell") as PanelContainer
+	if shell == null:
+		return 1.0
+	return float(shell.get_meta("nav_scale")) if shell.has_meta("nav_scale") else 1.0
+
+
+func focus_volume_row_for_test(kind: String) -> void:
+	var entry: Variant = _vol_sliders.get(kind)
+	if entry == null:
+		return
+	var shell := (entry as Dictionary).get("shell") as PanelContainer
+	if shell == null:
+		return
+	shell.grab_focus()
+	_apply_volume_row_focus(kind, true)
+	for other in ["master", "bgm", "sfx"]:
+		if other == kind:
+			continue
+		_apply_volume_row_focus(other, false)
 
 
 func get_volume_value_text(kind: String) -> String:

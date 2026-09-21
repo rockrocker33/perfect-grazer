@@ -9,6 +9,7 @@ extends Control
 var _accent := Color(0.2, 0.75, 0.9)
 var _angle := 0.0
 var _groove_colors: Array[Color] = []
+var _rim_focused := false
 
 
 func _ready() -> void:
@@ -24,6 +25,22 @@ func set_accent(color: Color) -> void:
 
 func set_spinning(on: bool) -> void:
 	spinning = on
+
+
+func set_rim_focused(on: bool) -> void:
+	## Phaser: border-white when active+navIndex else border-gray-800 (border-8).
+	if _rim_focused == on:
+		return
+	_rim_focused = on
+	queue_redraw()
+
+
+func is_rim_focused() -> bool:
+	return _rim_focused
+
+
+func get_rim_color() -> Color:
+	return Color(1, 1, 1, 1) if _rim_focused else Color(0.12, 0.14, 0.18, 1) # white / gray-800
 
 
 func _rebuild_grooves() -> void:
@@ -48,9 +65,13 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var c := size * 0.5
 	var r := minf(size.x, size.y) * 0.5 - 2.0
-	# Outer rim
+	# Outer rim — Phaser border-8 white when focused / gray-800 idle.
 	draw_circle(c, r, Color(0.06, 0.06, 0.07, 1.0))
-	draw_arc(c, r - 1.0, 0.0, TAU, 64, Color(0.55, 0.55, 0.58, 0.85), 3.0, true)
+	var rim := get_rim_color()
+	draw_arc(c, r - 1.0, 0.0, TAU, 64, rim, 8.0 if _rim_focused else 3.0, true)
+	if _rim_focused:
+		# Soft outer bloom for ring-white read.
+		draw_arc(c, r + 1.0, 0.0, TAU, 64, Color(1, 1, 1, 0.35), 4.0, true)
 	# Grooves (concentric)
 	var n := _groove_colors.size()
 	for i in n:
