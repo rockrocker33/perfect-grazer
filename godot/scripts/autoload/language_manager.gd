@@ -291,7 +291,7 @@ var _strings := {
 		"settlement.status_clear": "CLEAR",
 		"settlement.status_failed": "FAILED",
 		"settlement.status_aborted": "ABORTED",
-		"settlement.survival": "SURVIVAL",
+		"settlement.survival": "SURVIVAL TIME",
 		"settlement.total": "TOTAL SCORE",
 		"settlement.new_record": "NEW",
 		"settlement.new_time": "NEW",

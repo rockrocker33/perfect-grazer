@@ -19,6 +19,7 @@ var _left_panel: Control
 var _right_panel: Control
 var _title: RichTextLabel
 var _stars: Label
+var _time_caption: Label
 var _time: Label
 var _total_caption: Label
 var _total: Label
@@ -208,17 +209,28 @@ func _ready() -> void:
 
 	var time_row := HBoxContainer.new()
 	time_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	time_row.add_theme_constant_override("separation", 10)
+	time_row.add_theme_constant_override("separation", 12)
 	left_v.add_child(time_row)
 
 	_badge_time = _make_new_badge()
 	_badge_time_label = _badge_time.get_node("Label") as Label
 	time_row.add_child(_badge_time)
 
+	# Phaser: gray tracking-widest SURVIVAL TIME caption + text-3xl mono clock.
+	_time_caption = Label.new()
+	_time_caption.name = "TimeCaption"
+	_time_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_time_caption.add_theme_font_size_override("font_size", 14)
+	_time_caption.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+	_time_caption.add_theme_constant_override("letter_spacing", 2) # tracking-widest
+	_time_caption.text = LanguageManager.t("settlement.survival")
+	time_row.add_child(_time_caption)
+
 	_time = Label.new()
+	_time.name = "SurvivalClock"
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_time.add_theme_font_size_override("font_size", 28)
-	_time.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85))
+	_time.add_theme_font_size_override("font_size", 30) # text-3xl
+	_time.add_theme_color_override("font_color", Color(0.75, 0.8, 0.85)) # gray-300
 	time_row.add_child(_time)
 
 	_stars = Label.new()
@@ -518,6 +530,8 @@ func show_result(data: Dictionary) -> void:
 		_title.text = "[center][font_size=64][b][i][color=#e8f4ff]%s[/color][/i][/b][/font_size][/center]" % result_txt
 	if _total_caption:
 		_total_caption.text = LanguageManager.t("settlement.total")
+	if _time_caption:
+		_time_caption.text = LanguageManager.t("settlement.survival")
 	_apply_status_badge()
 
 	var stars := clampi(int(data.get("stars", 0)), 0, 3)
@@ -730,7 +744,10 @@ func _finish_animation() -> void:
 
 
 func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
-	_time.text = "%s  %s" % [LanguageManager.t("settlement.survival"), _fmt_time(_final_survival * time_p)]
+	if _time_caption:
+		_time_caption.text = LanguageManager.t("settlement.survival")
+	# Phaser: caption + formatTime MM:SS.mm (seconds → clock).
+	_time.text = _fmt_time(_final_survival * time_p)
 	var score_i := int(floor(float(_final_score) * score_p))
 	# Phaser: TOTAL SCORE caption is separate; big label is digits only.
 	_total.text = str(score_i)
@@ -1347,7 +1364,25 @@ func _star_glyphs(n: int) -> String:
 
 
 func _fmt_time(sec: float) -> String:
-	var s := int(floor(sec))
-	var m := int(s / 60)
-	var r := s % 60
-	return "%d:%02d" % [m, r]
+	## Phaser SettlementScreen formatTime: MM:SS.mm (centiseconds).
+	var total_ms := int(floor(maxf(0.0, sec) * 1000.0))
+	var mins := int(total_ms / 60000)
+	var secs := int((total_ms % 60000) / 1000)
+	var cs := int((total_ms % 1000) / 10)
+	return "%02d:%02d.%02d" % [mins, secs, cs]
+
+
+func get_survival_caption_text() -> String:
+	return _time_caption.text if _time_caption else ""
+
+
+func get_survival_clock_text() -> String:
+	return _time.text if _time else ""
+
+
+func get_survival_clock_font_size() -> int:
+	return _time.get_theme_font_size("font_size") if _time else 0
+
+
+func get_survival_caption_letter_spacing() -> int:
+	return _time_caption.get_theme_constant("letter_spacing") if _time_caption else 0

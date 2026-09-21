@@ -2266,6 +2266,35 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement backdrop OK alpha=", dim_c.a, " hud_muted=", hud_chk == null or not bool(hud_chk.visible))
+	# Phaser SURVIVAL TIME caption + MM:SS.mm clock (formatTime).
+	var surv_cap: String = str(sett_g.call("get_survival_caption_text"))
+	var surv_want: String = str(lang_conv.call("t", "settlement.survival"))
+	if surv_cap != surv_want:
+		printerr("[smoke] survival caption expect '", surv_want, "' got=", surv_cap)
+		quit(1)
+		return
+	if surv_want != "SURVIVAL TIME" and lang_conv.call("get_language") == "en":
+		printerr("[smoke] EN survival caption expect SURVIVAL TIME got=", surv_want)
+		quit(1)
+		return
+	var clock_txt: String = str(sett_g.call("get_survival_clock_text"))
+	# Fixture survival 10.0 → 00:10.00
+	if not clock_txt.begins_with("00:10"):
+		printerr("[smoke] survival clock expect 00:10.xx got=", clock_txt)
+		quit(1)
+		return
+	if int(sett_g.call("get_survival_clock_font_size")) < 28:
+		printerr("[smoke] survival clock expect ~text-3xl (>=28) got=", sett_g.call("get_survival_clock_font_size"))
+		quit(1)
+		return
+	if int(sett_g.call("get_survival_caption_letter_spacing")) < 2:
+		printerr("[smoke] survival caption tracking expect >=2 got=", sett_g.call("get_survival_caption_letter_spacing"))
+		quit(1)
+		return
+	print(
+		"[smoke] settlement survival time chrome OK caption=", surv_cap,
+		" clock=", clock_txt, " px=", sett_g.call("get_survival_clock_font_size")
+	)
 	# Phaser secondary RETRY / ABORT chrome + divider.
 	if not bool(sett_g.call("has_cta_divider")):
 		printerr("[smoke] settlement CTA divider missing")
