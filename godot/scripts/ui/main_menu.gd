@@ -28,6 +28,7 @@ var _fullscreen_btn: Button
 var _fullscreen_label: Label
 var _controls_btn: Button
 var _controls_panel: PanelContainer
+var _controls_header_close: Button
 var _settings_title: RichTextLabel
 var _settings_header_close: Button
 var _display_header: Label
@@ -597,15 +598,15 @@ func _settings_title_bbcode(raw: String) -> String:
 
 
 func _controls_title_bbcode(raw: String) -> String:
-	## Phaser ControlsMenu: text-2xl font-black italic cyan→blue gradient.
+	## Phaser ControlsMenu: text-2xl font-black italic cyan→blue gradient (left in header).
 	if raw == "CONTROLS CONFIGURATION":
 		return (
-			"[center][font_size=22][b][i]"
+			"[font_size=22][b][i]"
 			+ "[color=#22d3ee]CONTROLS[/color]"
 			+ "[color=#3b82f6] CONFIGURATION[/color]"
-			+ "[/i][/b][/font_size][/center]"
+			+ "[/i][/b][/font_size]"
 		)
-	return "[center][font_size=20][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size][/center]" % raw
+	return "[font_size=20][b][i][color=#22d3ee]%s[/color][/i][/b][/font_size]" % raw
 
 
 func _settings_back_btn() -> Button:
@@ -1329,75 +1330,155 @@ func _build_display_and_controls() -> void:
 	_controls_panel.name = "ControlsPanel"
 	_controls_panel.visible = false
 	_controls_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_controls_panel.offset_left = -380.0
-	_controls_panel.offset_right = 380.0
-	_controls_panel.offset_top = -280.0
-	_controls_panel.offset_bottom = 280.0
+	# Phaser max-w-2xl (672) × max-h-[80vh] (~576 @ 720p).
+	_controls_panel.offset_left = -336.0
+	_controls_panel.offset_right = 336.0
+	_controls_panel.offset_top = -288.0
+	_controls_panel.offset_bottom = 288.0
+	_controls_panel.custom_minimum_size = Vector2(672, 560)
+	_controls_panel.clip_contents = true
 	var shell := StyleBoxFlat.new()
 	shell.bg_color = Color(0.08, 0.09, 0.12, 0.97)
 	shell.border_color = Color(0.15, 0.85, 0.95)
 	shell.set_border_width_all(2)
 	shell.set_corner_radius_all(10)
-	shell.content_margin_left = 18
-	shell.content_margin_right = 18
-	shell.content_margin_top = 14
-	shell.content_margin_bottom = 14
+	shell.content_margin_left = 0
+	shell.content_margin_right = 0
+	shell.content_margin_top = 0
+	shell.content_margin_bottom = 0
 	shell.shadow_color = Color(0.1, 0.7, 0.85, 0.25)
 	shell.shadow_size = 18
 	_controls_panel.add_theme_stylebox_override("panel", shell)
 	add_child(_controls_panel)
 
-	var cv := VBoxContainer.new()
-	cv.name = "VBox"
-	cv.add_theme_constant_override("separation", 12)
-	_controls_panel.add_child(cv)
+	var chrome := VBoxContainer.new()
+	chrome.name = "Chrome"
+	chrome.add_theme_constant_override("separation", 0)
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_controls_panel.add_child(chrome)
 
+	# Header: Gamepad glyph + title + X (Phaser ControlsMenu).
+	var header := PanelContainer.new()
+	header.name = "Header"
+	var header_style := StyleBoxFlat.new()
+	header_style.bg_color = Color(0.08, 0.09, 0.12, 1)
+	header_style.border_color = Color(0.08, 0.35, 0.45, 0.55) # cyan-900/50
+	header_style.border_width_bottom = 1
+	header_style.content_margin_left = 20
+	header_style.content_margin_right = 16
+	header_style.content_margin_top = 16
+	header_style.content_margin_bottom = 16
+	header.add_theme_stylebox_override("panel", header_style)
+	chrome.add_child(header)
+	var header_row := HBoxContainer.new()
+	header_row.name = "HeaderRow"
+	header_row.add_theme_constant_override("separation", 10)
+	header.add_child(header_row)
+	var pad_glyph := Label.new()
+	pad_glyph.name = "TitleGlyph"
+	pad_glyph.text = "▣"
+	pad_glyph.add_theme_font_size_override("font_size", 22)
+	pad_glyph.add_theme_color_override("font_color", Color(0.02, 0.71, 0.83)) # cyan-500
+	header_row.add_child(pad_glyph)
 	var title_l := RichTextLabel.new()
 	title_l.name = "Title"
 	title_l.bbcode_enabled = true
 	title_l.fit_content = true
 	title_l.scroll_active = false
 	title_l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_l.add_theme_font_size_override("normal_font_size", 22)
 	title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_l.text = _controls_title_bbcode(LanguageManager.t("controls.title"))
-	cv.add_child(title_l)
+	header_row.add_child(title_l)
+	_controls_header_close = Button.new()
+	_controls_header_close.name = "HeaderCloseBtn"
+	_controls_header_close.text = "✕"
+	_controls_header_close.focus_mode = Control.FOCUS_NONE
+	_controls_header_close.custom_minimum_size = Vector2(32, 32)
+	_controls_header_close.add_theme_font_size_override("font_size", 20)
+	_controls_header_close.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69))
+	_controls_header_close.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	_controls_header_close.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	var x_flat := StyleBoxEmpty.new()
+	_controls_header_close.add_theme_stylebox_override("normal", x_flat)
+	_controls_header_close.add_theme_stylebox_override("hover", x_flat)
+	_controls_header_close.add_theme_stylebox_override("pressed", x_flat)
+	_controls_header_close.add_theme_stylebox_override("focus", x_flat)
+	_controls_header_close.pressed.connect(_close_controls_panel)
+	header_row.add_child(_controls_header_close)
+	_wire_hover_sfx([_controls_header_close])
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "BodyScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	chrome.add_child(scroll)
+
+	var body := VBoxContainer.new()
+	body.name = "VBox"
+	body.add_theme_constant_override("separation", 16)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var body_host := PanelContainer.new()
+	body_host.name = "BodyHost"
+	var body_style := StyleBoxFlat.new()
+	body_style.bg_color = Color(0, 0, 0, 0)
+	body_style.content_margin_left = 24
+	body_style.content_margin_right = 24
+	body_style.content_margin_top = 20
+	body_style.content_margin_bottom = 12
+	body_host.add_theme_stylebox_override("panel", body_style)
+	body_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_host.add_child(body)
+	scroll.add_child(body_host)
 
 	var cols := HBoxContainer.new()
 	cols.name = "Columns"
 	cols.add_theme_constant_override("separation", 28)
 	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cv.add_child(cols)
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(cols)
 
 	var kb_col := VBoxContainer.new()
 	kb_col.name = "KeyboardCol"
 	kb_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kb_col.add_theme_constant_override("separation", 8)
+	kb_col.add_theme_constant_override("separation", 10)
 	cols.add_child(kb_col)
 	var kb_hdr := Label.new()
 	kb_hdr.name = "KeyboardHeader"
-	kb_hdr.add_theme_font_size_override("font_size", 16)
-	kb_hdr.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	kb_hdr.add_theme_font_size_override("font_size", 18) # text-xl
+	kb_hdr.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98)) # gray-100
 	kb_col.add_child(kb_hdr)
+	var kb_rule := ColorRect.new()
+	kb_rule.name = "KeyboardRule"
+	kb_rule.custom_minimum_size = Vector2(0, 1)
+	kb_rule.color = Color(0.22, 0.25, 0.29) # gray-700
+	kb_col.add_child(kb_rule)
 	var kb_list := VBoxContainer.new()
 	kb_list.name = "List"
-	kb_list.add_theme_constant_override("separation", 8)
+	kb_list.add_theme_constant_override("separation", 10)
 	kb_col.add_child(kb_list)
 
 	var pad_col := VBoxContainer.new()
 	pad_col.name = "GamepadCol"
 	pad_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad_col.add_theme_constant_override("separation", 8)
+	pad_col.add_theme_constant_override("separation", 10)
 	cols.add_child(pad_col)
 	var pad_hdr := Label.new()
 	pad_hdr.name = "GamepadHeader"
-	pad_hdr.add_theme_font_size_override("font_size", 16)
-	pad_hdr.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	pad_hdr.add_theme_font_size_override("font_size", 18)
+	pad_hdr.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
 	pad_col.add_child(pad_hdr)
+	var pad_rule := ColorRect.new()
+	pad_rule.name = "GamepadRule"
+	pad_rule.custom_minimum_size = Vector2(0, 1)
+	pad_rule.color = Color(0.22, 0.25, 0.29)
+	pad_col.add_child(pad_rule)
 	var pad_list := VBoxContainer.new()
 	pad_list.name = "List"
-	pad_list.add_theme_constant_override("separation", 8)
+	pad_list.add_theme_constant_override("separation", 10)
 	pad_col.add_child(pad_list)
 
 	var note := Label.new()
@@ -1405,35 +1486,60 @@ func _build_display_and_controls() -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 12)
-	note.add_theme_color_override("font_color", Color(0.5, 0.55, 0.6))
-	cv.add_child(note)
+	note.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+	body.add_child(note)
 
+	# Footer CLOSE bar.
+	var footer := PanelContainer.new()
+	footer.name = "FooterBar"
+	var footer_style := StyleBoxFlat.new()
+	footer_style.bg_color = Color(0.08, 0.09, 0.12, 1)
+	footer_style.border_color = Color(0.08, 0.35, 0.45, 0.55)
+	footer_style.border_width_top = 1
+	footer_style.content_margin_left = 20
+	footer_style.content_margin_right = 20
+	footer_style.content_margin_top = 16
+	footer_style.content_margin_bottom = 16
+	footer.add_theme_stylebox_override("panel", footer_style)
+	chrome.add_child(footer)
+	var footer_row := HBoxContainer.new()
+	footer_row.name = "FooterRow"
+	footer_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_child(footer_row)
 	var close := Button.new()
 	close.name = "CloseBtn"
-	close.custom_minimum_size = Vector2(180, 40)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.custom_minimum_size = Vector2(180, 44)
 	var close_st := StyleBoxFlat.new()
-	close_st.bg_color = Color(0.05, 0.55, 0.65)
+	close_st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
 	close_st.border_color = Color(0.25, 0.9, 1.0)
-	close_st.set_border_width_all(1)
-	close_st.set_corner_radius_all(6)
-	close_st.content_margin_left = 20
-	close_st.content_margin_right = 20
-	close_st.content_margin_top = 8
-	close_st.content_margin_bottom = 8
-	close_st.shadow_color = Color(0.1, 0.7, 0.85, 0.35)
-	close_st.shadow_size = 10
+	close_st.set_border_width_all(0)
+	close_st.set_corner_radius_all(4)
+	close_st.content_margin_left = 28
+	close_st.content_margin_right = 28
+	close_st.content_margin_top = 10
+	close_st.content_margin_bottom = 10
+	close_st.shadow_color = Color(0.1, 0.7, 0.85, 0.4)
+	close_st.shadow_size = 12
 	close.add_theme_stylebox_override("normal", close_st)
+	var close_hover := close_st.duplicate() as StyleBoxFlat
+	close_hover.bg_color = Color(0.02, 0.71, 0.83) # cyan-500
+	close.add_theme_stylebox_override("hover", close_hover)
+	close.add_theme_stylebox_override("pressed", close_hover)
 	close.add_theme_color_override("font_color", Color(1, 1, 1))
-	close.pressed.connect(func():
-		SfxManager.play_ui_click()
-		_controls_panel.visible = false
-		settings_panel.visible = true
-	)
-	cv.add_child(close)
+	close.pressed.connect(_close_controls_panel)
+	footer_row.add_child(close)
+	_wire_hover_sfx([close])
 	_refresh_controls_labels()
 	settings_panel.offset_top = -300.0
 	settings_panel.offset_bottom = 300.0
+
+
+func _close_controls_panel() -> void:
+	SfxManager.play_ui_click()
+	if _controls_panel:
+		_controls_panel.visible = false
+	if settings_panel:
+		settings_panel.visible = true
 
 
 func _refresh_fullscreen_label() -> void:
@@ -1744,14 +1850,19 @@ func get_controls_keyboard_header() -> String:
 	if _controls_panel == null:
 		return ""
 	var hdr := _controls_panel.find_child("KeyboardHeader", true, false) as Label
-	return hdr.text if hdr else ""
+	if hdr == null:
+		return ""
+	# Strip leading glyph (Phaser Keyboard icon).
+	return hdr.text.replace("⌨  ", "").strip_edges()
 
 
 func get_controls_gamepad_header() -> String:
 	if _controls_panel == null:
 		return ""
 	var hdr := _controls_panel.find_child("GamepadHeader", true, false) as Label
-	return hdr.text if hdr else ""
+	if hdr == null:
+		return ""
+	return hdr.text.replace("▣  ", "").strip_edges()
 
 
 func get_controls_close_text() -> String:
@@ -1865,29 +1976,29 @@ func _refresh_controls_labels() -> void:
 	## Phaser ControlsMenu: KEYBOARD / GAMEPAD columns + CLOSE footer.
 	if _controls_panel == null:
 		return
-	var cv := _controls_panel.get_child(0) as VBoxContainer
-	if cv == null:
-		return
-	var title_l := cv.get_node_or_null("Title") as RichTextLabel
+	var title_l := _controls_panel.find_child("Title", true, false) as RichTextLabel
 	if title_l:
 		title_l.text = _controls_title_bbcode(LanguageManager.t("controls.title"))
-	var kb_hdr := cv.find_child("KeyboardHeader", true, false) as Label
+	var kb_hdr := _controls_panel.find_child("KeyboardHeader", true, false) as Label
 	if kb_hdr:
-		kb_hdr.text = LanguageManager.t("controls.keyboard")
-	var pad_hdr := cv.find_child("GamepadHeader", true, false) as Label
+		# Phaser Keyboard icon + KEYBOARD
+		kb_hdr.text = "⌨  %s" % LanguageManager.t("controls.keyboard")
+	var pad_hdr := _controls_panel.find_child("GamepadHeader", true, false) as Label
 	if pad_hdr:
-		pad_hdr.text = LanguageManager.t("controls.gamepad")
-	var note := cv.get_node_or_null("Note") as Label
+		# Phaser Gamepad2 + GAMEPAD
+		pad_hdr.text = "▣  %s" % LanguageManager.t("controls.gamepad")
+		pad_hdr.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
+	var note := _controls_panel.find_child("Note", true, false) as Label
 	if note:
 		note.text = LanguageManager.t("controls.note")
-	var close := cv.get_node_or_null("CloseBtn") as Button
+	var close := _controls_panel.find_child("CloseBtn", true, false) as Button
 	if close:
 		close.text = LanguageManager.t("controls.close")
 
-	var kb_list := cv.find_child("KeyboardCol", true, false)
+	var kb_list := _controls_panel.find_child("KeyboardCol", true, false)
 	if kb_list:
 		kb_list = kb_list.get_node_or_null("List")
-	var pad_list := cv.find_child("GamepadCol", true, false)
+	var pad_list := _controls_panel.find_child("GamepadCol", true, false)
 	if pad_list:
 		pad_list = pad_list.get_node_or_null("List")
 	if kb_list:
@@ -1914,6 +2025,20 @@ func _refresh_controls_labels() -> void:
 		]
 		for row in pad_rows:
 			(pad_list as Node).add_child(_make_control_row(str(row[0]), str(row[1]), bool(row[2])))
+
+
+func has_controls_header_close() -> bool:
+	return _controls_header_close != null and is_instance_valid(_controls_header_close)
+
+
+func get_controls_header_close_text() -> String:
+	return _controls_header_close.text if _controls_header_close else ""
+
+
+func get_controls_panel_width() -> float:
+	if _controls_panel == null:
+		return 0.0
+	return absf(_controls_panel.offset_right - _controls_panel.offset_left)
 
 
 func _on_reset_pressed() -> void:

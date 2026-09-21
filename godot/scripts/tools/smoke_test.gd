@@ -4304,6 +4304,22 @@ func _run() -> void:
 		printerr("[smoke] controls CLOSE expected CLOSE got=", menu.call("get_controls_close_text"))
 		quit(1)
 		return
+	if not bool(menu.call("has_controls_header_close")):
+		printerr("[smoke] controls header X missing")
+		quit(1)
+		return
+	if str(menu.call("get_controls_header_close_text")) != "✕":
+		printerr("[smoke] controls header X expect ✕ got=", menu.call("get_controls_header_close_text"))
+		quit(1)
+		return
+	if float(menu.call("get_controls_panel_width")) < 650.0:
+		printerr("[smoke] controls panel expect ~672 (max-w-2xl) got=", menu.call("get_controls_panel_width"))
+		quit(1)
+		return
+	print(
+		"[smoke] controls header chrome OK x=", menu.call("get_controls_header_close_text"),
+		" w=", menu.call("get_controls_panel_width")
+	)
 	if str(menu.call("get_controls_note_text")).find("gamepad") < 0 and str(menu.call("get_controls_note_text")).find("Controller") < 0:
 		printerr("[smoke] controls note missing gamepad line got=", menu.call("get_controls_note_text"))
 		quit(1)
