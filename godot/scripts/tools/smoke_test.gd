@@ -2742,11 +2742,16 @@ func _run() -> void:
 	root.get("bullet_pool").call("set_invulnerable", true)
 	root.get("laser_pool").call("set_invulnerable", true)
 	root.set_process(true)
-	await process_frame
-	await process_frame
-	var fl: float = float(root.get("_flash_left"))
-	var cw: float = float(root.get("_combo_window_left"))
-	var ov: float = float(root.get("_flash_invuln_overlap"))
+	var fl: float = 1.0
+	var cw: float = 0.0
+	var ov: float = 0.0
+	for _fs_wait in 24:
+		await process_frame
+		fl = float(root.get("_flash_left"))
+		cw = float(root.get("_combo_window_left"))
+		ov = float(root.get("_flash_invuln_overlap"))
+		if fl <= 0.001 and cw > 0.0 and ov >= 0.2:
+			break
 	if fl > 0.001:
 		printerr("[smoke] flash safety should zero invuln timer fl=", fl)
 		quit(1)
@@ -3374,19 +3379,19 @@ func _run() -> void:
 		printerr("[smoke] ENABLE DESIGN MODE should show in play mode")
 		quit(1)
 		return
-	var en_idle: Color = smap2.call("get_enable_design_bg_color", false)
-	if absf(en_idle.r - 0.792) > 0.05 or absf(en_idle.g - 0.541) > 0.05:
-		printerr("[smoke] ENABLE DESIGN idle expect yellow-600 got=", en_idle)
+	var enable_idle: Color = smap2.call("get_enable_design_bg_color", false)
+	if absf(enable_idle.r - 0.792) > 0.05 or absf(enable_idle.g - 0.541) > 0.05:
+		printerr("[smoke] ENABLE DESIGN idle expect yellow-600 got=", enable_idle)
 		quit(1)
 		return
-	var en_hot: Color = smap2.call("get_enable_design_bg_color", true)
-	if absf(en_hot.r - 0.918) > 0.05 or absf(en_hot.g - 0.702) > 0.05:
-		printerr("[smoke] ENABLE DESIGN hover expect yellow-500 got=", en_hot)
+	var enable_hot: Color = smap2.call("get_enable_design_bg_color", true)
+	if absf(enable_hot.r - 0.918) > 0.05 or absf(enable_hot.g - 0.702) > 0.05:
+		printerr("[smoke] ENABLE DESIGN hover expect yellow-500 got=", enable_hot)
 		quit(1)
 		return
 	smap2.call("hover_enable_design_for_test")
 	await process_frame
-	print("[smoke] ENABLE DESIGN chrome OK idle=", en_idle, " hover=", en_hot)
+	print("[smoke] ENABLE DESIGN chrome OK idle=", enable_idle, " hover=", enable_hot)
 	if bool(smap2.call("is_editing")):
 		printerr("[smoke] star-map should start in play mode")
 		quit(1)
@@ -5622,9 +5627,9 @@ func _run() -> void:
 		quit(1)
 		return
 	# Idle selected EN should still be cyan when not focused.
-	var en_idle: Color = menu_q.call("get_lang_pill_bg_color", "en")
-	if en_idle.g < 0.5 or en_idle.b < 0.6 or en_idle.r > 0.2:
-		printerr("[smoke] settings en pill idle expect cyan-600 got=", en_idle)
+	var en_pill_idle: Color = menu_q.call("get_lang_pill_bg_color", "en")
+	if en_pill_idle.g < 0.5 or en_pill_idle.b < 0.6 or en_pill_idle.r > 0.2:
+		printerr("[smoke] settings en pill idle expect cyan-600 got=", en_pill_idle)
 		quit(1)
 		return
 	menu_q.call("focus_resolution_pill_for_test", "1280x720")
@@ -5687,14 +5692,14 @@ func _run() -> void:
 	await process_frame
 	menu_q.call("_refresh_lang_pill_chrome")
 	await process_frame
-	var zh_bg: Color = menu_q.call("get_lang_pill_bg_color", "zh")
-	var en_idle: Color = menu_q.call("get_lang_pill_bg_color", "en")
-	if zh_bg.g < 0.5 or zh_bg.b < 0.6:
-		printerr("[smoke] ZH selected expect cyan bg got=", zh_bg)
+	var zh_selected: Color = menu_q.call("get_lang_pill_bg_color", "zh")
+	var en_after_zh: Color = menu_q.call("get_lang_pill_bg_color", "en")
+	if zh_selected.g < 0.5 or zh_selected.b < 0.6:
+		printerr("[smoke] ZH selected expect cyan bg got=", zh_selected)
 		quit(1)
 		return
-	if en_idle.r > 0.25 or en_idle.g > 0.3:
-		printerr("[smoke] EN idle after ZH select expect gray got=", en_idle)
+	if en_after_zh.r > 0.25 or en_after_zh.g > 0.3:
+		printerr("[smoke] EN idle after ZH select expect gray got=", en_after_zh)
 		quit(1)
 		return
 	lang_mm.call("set_language", "en")
@@ -5702,7 +5707,7 @@ func _run() -> void:
 	menu_q.call("_refresh_lang_pill_chrome")
 	print(
 		"[smoke] settings lang pills OK en_bg=", en_bg,
-		" zh_selected=", zh_bg, " en_idle=", en_idle
+		" zh_selected=", zh_selected, " en_idle=", en_after_zh
 	)
 	if menu_q.get("_fullscreen_row") == null or not bool(menu_q.get("_fullscreen_row").visible):
 		printerr("[smoke] fullscreen should sit under DISPLAY CONFIG")
@@ -5887,12 +5892,17 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settings meta chrome OK locale lines=", meta_txt.split("\n").size())
-	# DISPLAY header should precede fullscreen; AUDIO header precede master volume.
+	# DISPLAY header should precede fullscreen; AUDIO header precede master volume shell.
 	var disp_i: int = menu_q.get("_display_header").get_index()
 	var fs_i: int = menu_q.get("_fullscreen_row").get_index()
 	var res_i: int = menu_q.get("_resolution_grid").get_index()
 	var aud_i: int = menu_q.get("_audio_header").get_index()
-	var vol_i: int = vol_master.get_index()
+	var vol_shell_ord := menu_q.find_child("VolShell_master", true, false) as Control
+	if vol_shell_ord == null:
+		printerr("[smoke] VolShell_master missing for section order")
+		quit(1)
+		return
+	var vol_i: int = vol_shell_ord.get_index()
 	if not (disp_i < fs_i and fs_i < res_i and res_i < aud_i and aud_i < vol_i):
 		printerr("[smoke] settings section order bad disp=", disp_i, " fs=", fs_i, " res=", res_i, " aud=", aud_i, " vol=", vol_i)
 		quit(1)

@@ -54,24 +54,6 @@ func _run() -> void:
 	img_exit.save_png("/opt/cursor/artifacts/screenshots/starmap_exit_design_hover.png")
 	img_exit.save_png("/opt/cursor/artifacts/starmap_exit_design_hover.png")
 
-	# Restore EXIT idle so SAVE hover shot isolates green-500.
-	var exit_idle_st: StyleBoxFlat = smap.call("get_exit_design_bg_color", true) # theme still has hover
-	# Re-read idle from theme "hover" sibling: apply red-600 StyleBoxFlat.
-	var exit_btn: Button = smap.get("_exit_design_btn")
-	if exit_btn:
-		var idle := StyleBoxFlat.new()
-		idle.bg_color = Color(0.863, 0.149, 0.149)
-		idle.border_color = Color(0.973, 0.443, 0.443)
-		idle.set_border_width_all(2)
-		idle.set_corner_radius_all(6)
-		idle.content_margin_left = 10
-		idle.content_margin_right = 10
-		idle.content_margin_top = 6
-		idle.content_margin_bottom = 6
-		idle.shadow_color = Color(0.86, 0.15, 0.15, 0.35)
-		idle.shadow_size = 8
-		exit_btn.add_theme_stylebox_override("normal", idle)
-
 	smap.call("hover_save_config_for_test")
 	for _c in 4:
 		await process_frame
@@ -89,5 +71,5 @@ func _run() -> void:
 	img_save.save_png("/opt/cursor/artifacts/screenshots/starmap_save_config_hover.png")
 	img_save.save_png("/opt/cursor/artifacts/starmap_save_config_hover.png")
 
-	print("[capture] EXIT/SAVE hover OK exit=", exit_bg, " save=", save_bg, " text=", save_txt, " (idle_st unused=", exit_idle_st, ")")
+	print("[capture] EXIT/SAVE hover OK exit=", exit_bg, " save=", save_bg, " text=", save_txt)
 	quit(0)
