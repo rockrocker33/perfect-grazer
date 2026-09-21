@@ -622,13 +622,14 @@ func _mute_world_hud(mute: bool) -> void:
 	if p == null:
 		return
 	for c in p.get_children():
-		if c == self:
+		if c == self or c == null:
 			continue
+		# CombatHud / BossWidget / OverloadBanner are CanvasLayers (not CanvasItem).
 		if c is CombatHud or c is BossWidget or c is OverloadBanner:
-			(c as CanvasItem).visible = not mute
+			c.visible = not mute
 	var hud := p.get_node_or_null("HUD")
-	if hud and hud is CanvasItem:
-		(hud as CanvasItem).visible = not mute
+	if hud != null:
+		hud.visible = not mute
 
 
 func _process(delta: float) -> void:
