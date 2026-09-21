@@ -30,6 +30,15 @@ var _meta_row: HBoxContainer
 var _stats_pill: PanelContainer
 var _hs_caption: Label
 var _stats_divider: ColorRect
+var _empty_host: Control
+var _empty_panel: Control
+var _empty_glyph: Label
+var _empty_title: Label
+var _empty_body: Label
+var _empty_import: Button
+var _empty_abort: Button
+var _force_empty := false
+var _empty_bounce := 0.0
 
 const _ACCENTS: Array[Color] = [
 	Color(0.15, 0.75, 0.95),
@@ -65,12 +74,191 @@ func _ready() -> void:
 	_setup_corner_chrome()
 	_setup_type_badge()
 	_setup_stats_pill()
+	_setup_empty_state()
 	_style_play_cta()
 	_style_delete_cta()
 	_vinyl = VinylDisc.new()
 	_vinyl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vinyl_host.add_child(_vinyl)
 	_reload()
+
+
+func _setup_empty_state() -> void:
+	## Phaser MusicSelectMenu tracks.length===0: dashed gray-700 card + Upload CTA + abort.
+	_empty_host = Control.new()
+	_empty_host.name = "EmptyHost"
+	_empty_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_empty_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_empty_host.visible = false
+	add_child(_empty_host)
+
+	var col := VBoxContainer.new()
+	col.name = "EmptyCol"
+	col.set_anchors_preset(Control.PRESET_CENTER)
+	col.anchor_left = 0.5
+	col.anchor_right = 0.5
+	col.anchor_top = 0.5
+	col.anchor_bottom = 0.5
+	col.offset_left = -220.0
+	col.offset_right = 220.0
+	col.offset_top = -160.0
+	col.offset_bottom = 200.0
+	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	col.grow_vertical = Control.GROW_DIRECTION_BOTH
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 32) # gap-8
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_empty_host.add_child(col)
+
+	_empty_panel = preload("res://scripts/ui/dashed_border_panel.gd").new()
+	_empty_panel.name = "EmptyDashed"
+	_empty_panel.custom_minimum_size = Vector2(400, 280)
+	_empty_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(_empty_panel)
+
+	var inner := VBoxContainer.new()
+	inner.name = "EmptyInner"
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner.offset_left = 32.0
+	inner.offset_right = -32.0
+	inner.offset_top = 32.0
+	inner.offset_bottom = -32.0
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_theme_constant_override("separation", 12)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_empty_panel.add_child(inner)
+
+	_empty_glyph = Label.new()
+	_empty_glyph.name = "UploadGlyph"
+	_empty_glyph.text = "⇪" # lucide Upload
+	_empty_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty_glyph.add_theme_font_size_override("font_size", 48)
+	_empty_glyph.add_theme_color_override("font_color", Color(0.031, 0.647, 0.722)) # cyan-600
+	_empty_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(_empty_glyph)
+
+	_empty_title = Label.new()
+	_empty_title.name = "EmptyTitle"
+	_empty_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty_title.add_theme_font_size_override("font_size", 20) # text-xl
+	_empty_title.add_theme_color_override("font_color", Color(0.82, 0.84, 0.86)) # gray-300
+	_empty_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(_empty_title)
+
+	_empty_body = Label.new()
+	_empty_body.name = "EmptyBody"
+	_empty_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_empty_body.add_theme_font_size_override("font_size", 14)
+	_empty_body.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+	_empty_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(_empty_body)
+
+	_empty_import = Button.new()
+	_empty_import.name = "EmptyImport"
+	_empty_import.custom_minimum_size = Vector2(0, 44)
+	_empty_import.focus_mode = Control.FOCUS_ALL
+	_empty_import.pressed.connect(_on_import)
+	_empty_import.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	var ist := StyleBoxFlat.new()
+	ist.bg_color = Color(0.05, 0.45, 0.5) # cyan-700
+	ist.set_corner_radius_all(6)
+	ist.content_margin_left = 24
+	ist.content_margin_right = 24
+	ist.content_margin_top = 12
+	ist.content_margin_bottom = 12
+	ist.shadow_color = Color(0.024, 0.71, 0.83, 0.3)
+	ist.shadow_size = 16
+	_empty_import.add_theme_stylebox_override("normal", ist)
+	var ih := ist.duplicate() as StyleBoxFlat
+	ih.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
+	_empty_import.add_theme_stylebox_override("hover", ih)
+	_empty_import.add_theme_stylebox_override("pressed", ih)
+	_empty_import.add_theme_stylebox_override("focus", ih)
+	_empty_import.add_theme_color_override("font_color", Color.WHITE)
+	_empty_import.add_theme_font_size_override("font_size", 14)
+	inner.add_child(_empty_import)
+
+	_empty_abort = Button.new()
+	_empty_abort.name = "EmptyAbort"
+	_empty_abort.flat = true
+	_empty_abort.focus_mode = Control.FOCUS_ALL
+	_empty_abort.pressed.connect(_on_back)
+	_empty_abort.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_empty_abort.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5))
+	_empty_abort.add_theme_color_override("font_hover_color", Color.WHITE)
+	_empty_abort.add_theme_font_size_override("font_size", 12)
+	_empty_abort.add_theme_constant_override("letter_spacing", 2)
+	col.add_child(_empty_abort)
+	_refresh_empty_labels()
+
+
+func _refresh_empty_labels() -> void:
+	if _empty_title:
+		_empty_title.text = LanguageManager.t("music.no_audio")
+	if _empty_body:
+		_empty_body.text = LanguageManager.t("music.req_audio")
+	if _empty_import:
+		_empty_import.text = "⇪  %s" % LanguageManager.t("music.import_file")
+	if _empty_abort:
+		_empty_abort.text = LanguageManager.t("music.abort_seq")
+
+
+func _is_empty_view() -> bool:
+	return _force_empty or _tracks.is_empty()
+
+
+func _set_empty_visible(on: bool) -> void:
+	if _empty_host:
+		_empty_host.visible = on
+	# Phaser empty branch hides carousel + corner chips; keep header title/system.
+	var center := get_node_or_null("Center") as Control
+	var bottom := get_node_or_null("Bottom") as Control
+	if center:
+		center.visible = not on
+	if bottom:
+		bottom.visible = not on
+	if back_btn:
+		back_btn.visible = not on
+	if import_btn:
+		import_btn.visible = not on
+
+
+func force_empty_for_test(on: bool = true) -> void:
+	_force_empty = on
+	_refresh_card()
+
+
+func is_empty_state_visible() -> bool:
+	return _empty_host != null and _empty_host.visible
+
+
+func get_empty_title_text() -> String:
+	return _empty_title.text if _empty_title else ""
+
+
+func get_empty_body_text() -> String:
+	return _empty_body.text if _empty_body else ""
+
+
+func get_empty_import_text() -> String:
+	return _empty_import.text if _empty_import else ""
+
+
+func get_empty_abort_text() -> String:
+	return _empty_abort.text if _empty_abort else ""
+
+
+func get_empty_panel_border_color() -> Color:
+	if _empty_panel == null:
+		return Color(0, 0, 0, 0)
+	return _empty_panel.get("border_color") as Color
+
+
+func has_empty_dashed_border() -> bool:
+	if _empty_panel == null or _empty_panel.get_script() == null:
+		return false
+	return str(_empty_panel.get_script().resource_path).ends_with("dashed_border_panel.gd")
 
 
 func _setup_corner_chrome() -> void:
@@ -554,6 +742,10 @@ func get_carousel_index() -> int:
 
 
 func _process(delta: float) -> void:
+	# Phaser empty Upload glyph bounce.
+	if _empty_host != null and _empty_host.visible and _empty_glyph != null:
+		_empty_bounce = fmod(_empty_bounce + delta * 4.0, TAU)
+		_empty_glyph.position.y = -4.0 * absf(sin(_empty_bounce))
 	# Phaser CLEAR! pulse glow.
 	if card_status == null or not is_track_cleared():
 		return
@@ -591,7 +783,9 @@ func _reload() -> void:
 
 
 func _refresh_card() -> void:
-	if _tracks.is_empty():
+	_refresh_empty_labels()
+	if _is_empty_view():
+		_set_empty_visible(true)
 		_apply_track_title("—")
 		card_meta.text = ""
 		if _type_badge:
@@ -609,6 +803,7 @@ func _refresh_card() -> void:
 			_vinyl.set_spinning(false)
 			_vinyl.visible = false
 		return
+	_set_empty_visible(false)
 	play_btn.disabled = false
 	if _vinyl:
 		_vinyl.visible = true

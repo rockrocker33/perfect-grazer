@@ -4285,6 +4285,49 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music tip IMPORT MP3 OK tip=", lang_ms.call("t", "music.tip"))
+	# Phaser MusicSelectMenu empty: dashed NO AUDIO DATA card + IMPORT AUDIO FILE + abort.
+	mchrome.call("force_empty_for_test", true)
+	await process_frame
+	if not bool(mchrome.call("is_empty_state_visible")):
+		printerr("[smoke] music empty state should be visible")
+		quit(1)
+		return
+	if not bool(mchrome.call("has_empty_dashed_border")):
+		printerr("[smoke] music empty expect dashed border panel")
+		quit(1)
+		return
+	if str(mchrome.call("get_empty_title_text")) != "NO AUDIO DATA":
+		printerr("[smoke] music empty title expect NO AUDIO DATA got=", mchrome.call("get_empty_title_text"))
+		quit(1)
+		return
+	if str(mchrome.call("get_empty_body_text")).find("audio") < 0:
+		printerr("[smoke] music empty body expect req audio got=", mchrome.call("get_empty_body_text"))
+		quit(1)
+		return
+	var empty_imp := str(mchrome.call("get_empty_import_text"))
+	if empty_imp.find("IMPORT AUDIO FILE") < 0:
+		printerr("[smoke] music empty import CTA bad got=", empty_imp)
+		quit(1)
+		return
+	if str(mchrome.call("get_empty_abort_text")).find("ABORT") < 0:
+		printerr("[smoke] music empty abort expect ABORT SEQUENCE got=", mchrome.call("get_empty_abort_text"))
+		quit(1)
+		return
+	var empty_b: Color = mchrome.call("get_empty_panel_border_color")
+	if empty_b.r < 0.15 or empty_b.r > 0.35:
+		printerr("[smoke] music empty border expect gray-700 got=", empty_b)
+		quit(1)
+		return
+	print(
+		"[smoke] music empty dashed chrome OK title=", mchrome.call("get_empty_title_text"),
+		" border=", empty_b, " import=", empty_imp
+	)
+	mchrome.call("force_empty_for_test", false)
+	await process_frame
+	if bool(mchrome.call("is_empty_state_visible")):
+		printerr("[smoke] music empty state should hide when tracks present")
+		quit(1)
+		return
 	var mload := MusicLoadingOverlay.new()
 	get_root().add_child(mload)
 	await process_frame

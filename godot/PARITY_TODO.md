@@ -155,6 +155,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement left cyan gradient accent + locale totals + text-8xl RESULT
 - [x] Pause justify-between trailing icons (caption left / accent icon right)
 - [x] Settlement skip-hint Keyboard glyph (lucide Keyboard + pulse)
+- [x] Music-select empty dashed NO AUDIO chrome
 
 ## Todo — high impact
 
@@ -228,6 +229,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settlement left cyan gradient accent + locale totals + text-8xl RESULT (Phaser via-cyan-500 rail / toLocaleString / text-8xl)
 - [x] Pause justify-between trailing icons (Phaser PauseMenu flex justify-between caption|Play·RotateCcw·LogOut)
 - [x] Settlement skip-hint Keyboard glyph (Phaser lucide Keyboard + gray-600 pulse)
+- [x] Music-select empty dashed NO AUDIO chrome (Phaser border-dashed noAudio / importFile / abortSeq)
 
 ## Todo — low / tools
 
