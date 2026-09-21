@@ -559,7 +559,10 @@ func has_left_accent_rail() -> bool:
 func get_left_accent_width() -> float:
 	if _left_accent == null:
 		return 0.0
-	return maxf(_left_accent.size.x, _left_accent.offset_right - _left_accent.offset_left)
+	var w := _left_accent.size.x
+	if w < 1.0:
+		w = absf(_left_accent.offset_right - _left_accent.offset_left)
+	return w
 
 
 func is_left_accent_gradient() -> bool:

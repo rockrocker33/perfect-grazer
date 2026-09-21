@@ -1399,9 +1399,26 @@ func _run() -> void:
 		printerr("[smoke] pause exit expect ⎋ got=", root.call("get_pause_row_text", "exit"))
 		quit(1)
 		return
+	if not bool(root.call("get_pause_row_is_justify_between", "resume")):
+		printerr("[smoke] pause resume expect justify-between caption|icon layout")
+		quit(1)
+		return
+	if not bool(root.call("get_pause_row_is_justify_between", "restart")):
+		printerr("[smoke] pause restart expect justify-between caption|icon layout")
+		quit(1)
+		return
+	if not bool(root.call("get_pause_row_is_justify_between", "exit")):
+		printerr("[smoke] pause exit expect justify-between caption|icon layout")
+		quit(1)
+		return
 	var idle_resume: Color = root.call("get_pause_row_border_color", "resume")
 	if idle_resume.a < 0.05 or idle_resume.a > 0.25:
 		printerr("[smoke] pause idle expect white/10 border got=", idle_resume)
+		quit(1)
+		return
+	var idle_icon: Color = root.call("get_pause_row_icon_color", "resume")
+	if idle_icon.r > 0.55 or idle_icon.g > 0.55 or idle_icon.b > 0.6:
+		printerr("[smoke] pause idle icon expect gray-500 got=", idle_icon)
 		quit(1)
 		return
 	root.call("focus_pause_row_for_test", "resume")
@@ -1431,9 +1448,21 @@ func _run() -> void:
 		printerr("[smoke] exit accent expect red got=", exit_accent)
 		quit(1)
 		return
+	var sel_icon: Color = root.call("get_pause_row_icon_color", "resume")
+	if sel_icon.r < 0.7 or sel_icon.g < 0.55 or sel_icon.b > 0.25:
+		printerr("[smoke] pause selected resume icon expect yellow accent got=", sel_icon)
+		quit(1)
+		return
+	var idle_restart_icon: Color = root.call("get_pause_row_icon_color", "restart")
+	if idle_restart_icon.r > 0.55 or idle_restart_icon.b > 0.6:
+		printerr("[smoke] pause idle restart icon expect gray-500 got=", idle_restart_icon)
+		quit(1)
+		return
 	print(
 		"[smoke] pause menu rows OK resume=", root.call("get_pause_row_text", "resume"),
-		" sel=", sel_border, " accents=", resume_accent, "/", restart_accent, "/", exit_accent
+		" justify=", root.call("get_pause_row_is_justify_between", "resume"),
+		" sel=", sel_border, " icon=", sel_icon,
+		" accents=", resume_accent, "/", restart_accent, "/", exit_accent
 	)
 	var restart_btn = root.get_node_or_null("PauseLayer/Panel/VBox/RestartBtn")
 	if restart_btn == null:

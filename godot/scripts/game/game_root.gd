@@ -225,6 +225,9 @@ func _setup_pause_chrome() -> void:
 	vbox.add_child(_pause_title_rich)
 	vbox.move_child(_pause_title_rich, title.get_index())
 
+	_ensure_pause_row_content($PauseLayer/Panel/VBox/ResumeBtn as Button)
+	_ensure_pause_row_content($PauseLayer/Panel/VBox/RestartBtn as Button)
+	_ensure_pause_row_content($PauseLayer/Panel/VBox/MenuBtn as Button)
 	_style_pause_button($PauseLayer/Panel/VBox/ResumeBtn as Button, Color(0.98, 0.8, 0.08)) # yellow icon
 	_style_pause_button($PauseLayer/Panel/VBox/RestartBtn as Button, Color(0.13, 0.83, 0.93)) # cyan icon
 	_style_pause_button($PauseLayer/Panel/VBox/MenuBtn as Button, Color(0.94, 0.27, 0.27)) # red icon
@@ -246,16 +249,80 @@ func _pause_row_icon(btn: Button) -> String:
 	return ""
 
 
+func _ensure_pause_row_content(btn: Button) -> void:
+	## Phaser: flex justify-between — caption left, trailing icon right.
+	if btn == null or btn.has_meta("pause_row_ready"):
+		return
+	btn.text = ""
+	btn.clip_text = false
+	var margin := MarginContainer.new()
+	margin.name = "RowMargin"
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	var host := HBoxContainer.new()
+	host.name = "RowHost"
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	host.alignment = BoxContainer.ALIGNMENT_CENTER
+	var caption := Label.new()
+	caption.name = "Caption"
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size", 16)
+	var icon := Label.new()
+	icon.name = "Icon"
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.add_theme_font_size_override("font_size", 18)
+	host.add_child(caption)
+	host.add_child(icon)
+	margin.add_child(host)
+	btn.add_child(margin)
+	btn.set_meta("pause_row_ready", true)
+
+
+func _pause_row_caption_label(btn: Button) -> Label:
+	if btn == null:
+		return null
+	return btn.find_child("Caption", true, false) as Label
+
+
+func _pause_row_icon_label(btn: Button) -> Label:
+	if btn == null:
+		return null
+	return btn.find_child("Icon", true, false) as Label
+
+
 func _refresh_pause_row_labels() -> void:
 	var resume := $PauseLayer/Panel/VBox/ResumeBtn as Button
 	var restart := $PauseLayer/Panel/VBox/RestartBtn as Button
 	var exit_btn := $PauseLayer/Panel/VBox/MenuBtn as Button
-	if resume:
-		resume.text = "%s  %s" % [LanguageManager.t("pause.resume"), _pause_row_icon(resume)]
-	if restart:
-		restart.text = "%s  %s" % [LanguageManager.t("pause.restart"), _pause_row_icon(restart)]
-	if exit_btn:
-		exit_btn.text = "%s  %s" % [LanguageManager.t("pause.exit"), _pause_row_icon(exit_btn)]
+	for btn in [resume, restart, exit_btn]:
+		if btn == null:
+			continue
+		_ensure_pause_row_content(btn)
+		btn.text = ""
+		var caption := _pause_row_caption_label(btn)
+		var icon := _pause_row_icon_label(btn)
+		var key := "pause.resume"
+		match btn.name:
+			"RestartBtn":
+				key = "pause.restart"
+			"MenuBtn":
+				key = "pause.exit"
+		if caption:
+			caption.text = LanguageManager.t(key)
+		if icon:
+			icon.text = _pause_row_icon(btn)
 
 
 func _wire_pause_row_selection() -> void:
@@ -328,8 +395,12 @@ func _pause_title_bbcode(raw: String) -> String:
 
 func _style_pause_button(btn: Button, accent: Color, selected: bool = false) -> void:
 	## Phaser PauseMenu rows: idle white/5; selected yellow-900/40 + yellow-400 border.
+	## Caption left / icon right (justify-between); selected icon uses accent.
+	if btn == null:
+		return
+	_ensure_pause_row_content(btn)
 	btn.custom_minimum_size = Vector2(0, 48)
-	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var normal := StyleBoxFlat.new()
 	normal.set_border_width_all(1)
 	normal.set_corner_radius_all(6)
@@ -337,11 +408,15 @@ func _style_pause_button(btn: Button, accent: Color, selected: bool = false) -> 
 	normal.content_margin_right = 16
 	normal.content_margin_top = 12
 	normal.content_margin_bottom = 12
+	var caption_col := Color(0.82, 0.84, 0.86) # gray-300
+	var icon_col := Color(0.42, 0.45, 0.5) # gray-500
 	if selected:
 		normal.bg_color = Color(0.45, 0.32, 0.04, 0.4) # yellow-900/40
 		normal.border_color = Color(0.98, 0.8, 0.08) # yellow-400
 		normal.shadow_color = Color(0.98, 0.8, 0.08, 0.3)
 		normal.shadow_size = 12
+		caption_col = Color(1, 1, 1)
+		icon_col = accent
 		btn.add_theme_color_override("font_color", Color(1, 1, 1))
 	else:
 		normal.bg_color = Color(1, 1, 1, 0.05)
@@ -362,6 +437,12 @@ func _style_pause_button(btn: Button, accent: Color, selected: bool = false) -> 
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("focus", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)
+	var caption := _pause_row_caption_label(btn)
+	var icon := _pause_row_icon_label(btn)
+	if caption:
+		caption.add_theme_color_override("font_color", caption_col)
+	if icon:
+		icon.add_theme_color_override("font_color", icon_col)
 	# Keep accent metadata for smoke (icon color intent).
 	btn.set_meta("pause_accent", accent)
 
@@ -384,7 +465,36 @@ func get_pause_row_bg_color(which: String) -> Color:
 
 func get_pause_row_text(which: String) -> String:
 	var btn := _pause_btn_by_name(which)
-	return btn.text if btn else ""
+	if btn == null:
+		return ""
+	var caption := _pause_row_caption_label(btn)
+	var icon := _pause_row_icon_label(btn)
+	if caption and icon:
+		return "%s  %s" % [caption.text, icon.text]
+	return btn.text
+
+
+func get_pause_row_is_justify_between(which: String) -> bool:
+	## Phaser flex justify-between: caption EXPAND_FILL + trailing Icon sibling.
+	var btn := _pause_btn_by_name(which)
+	if btn == null:
+		return false
+	var host := btn.find_child("RowHost", true, false) as HBoxContainer
+	if host == null or host.get_child_count() < 2:
+		return false
+	var caption := host.get_child(0) as Label
+	var icon := host.get_child(1) as Label
+	if caption == null or icon == null:
+		return false
+	return (caption.size_flags_horizontal & Control.SIZE_EXPAND) != 0
+
+
+func get_pause_row_icon_color(which: String) -> Color:
+	var btn := _pause_btn_by_name(which)
+	var icon := _pause_row_icon_label(btn)
+	if icon == null:
+		return Color(0, 0, 0, 0)
+	return icon.get_theme_color("font_color")
 
 
 func get_pause_row_accent(which: String) -> Color:
