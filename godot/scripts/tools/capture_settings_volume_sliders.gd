@@ -1,5 +1,5 @@
 extends SceneTree
-## Capture Settings AUDIO volume slider chrome (cyan mono + % + gray/cyan track).
+## Capture Settings AUDIO Music glyph + DISPLAY/AUDIO section underlines.
 
 
 func _init() -> void:
@@ -27,28 +27,27 @@ func _run() -> void:
 		quit(1)
 		return
 	menu.call("open_settings_for_test")
-	for _j in 10:
+	for _j in 12:
 		await process_frame
 	menu.call("_refresh_volume_labels")
 	for _k in 4:
 		await process_frame
-	var val: String = str(menu.call("get_volume_value_text", "master"))
-	if not val.ends_with("%"):
-		printerr("[capture] volume %% missing got=", val)
+	if not bool(menu.call("has_audio_music_glyph")):
+		printerr("[capture] audio Music glyph missing")
 		quit(1)
 		return
-	var fill: Color = menu.call("get_volume_slider_fill_color", "master")
-	if fill.g < 0.5:
-		printerr("[capture] volume fill cyan weak got=", fill)
+	if not bool(menu.call("has_audio_section_underline")):
+		printerr("[capture] audio underline missing")
 		quit(1)
 		return
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/settings_volume_sliders.png")
 	img.save_png("/opt/cursor/artifacts/settings_volume_sliders.png")
+	img.save_png("/opt/cursor/artifacts/settings_audio_music_header.png")
 	print(
-		"[capture] settings volume sliders OK master=", val,
-		" bgm=", menu.call("get_volume_value_text", "bgm"),
-		" sfx=", menu.call("get_volume_value_text", "sfx"),
-		" fill=", fill
+		"[capture] settings audio header OK title=", menu.call("get_audio_config_text"),
+		" glyph=♫ px=", menu.call("get_audio_header_font_size"),
+		" display=", menu.call("get_display_config_text"),
+		" master=", menu.call("get_volume_value_text", "master")
 	)
 	quit(0)

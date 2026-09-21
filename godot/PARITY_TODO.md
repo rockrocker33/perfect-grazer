@@ -158,6 +158,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Music-select empty dashed NO AUDIO chrome
 - [x] Main-menu justify-between trailing icons (caption left / accent icon right)
 - [x] Forge Download/Loader CTA glyphs + RETURN ArrowLeft
+- [x] Settings AUDIO Music glyph + DISPLAY/AUDIO section underlines
 
 ## Todo — high impact
 

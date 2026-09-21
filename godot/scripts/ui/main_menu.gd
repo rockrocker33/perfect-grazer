@@ -31,8 +31,11 @@ var _controls_panel: PanelContainer
 var _controls_header_close: Button
 var _settings_title: RichTextLabel
 var _settings_header_close: Button
-var _display_header: Label
-var _audio_header: Label
+var _display_header: Control
+var _display_header_label: Label
+var _audio_header: Control
+var _audio_header_label: Label
+var _audio_header_glyph: Label
 var _resolution_header: Label
 var _resolution_grid: GridContainer
 var _resolution_btns: Dictionary = {} # value -> Button
@@ -744,10 +747,10 @@ func _refresh() -> void:
 	_refresh_settings_meta()
 	if _settings_title:
 		_settings_title.text = _settings_title_bbcode(LanguageManager.t("settings.title"))
-	if _display_header:
-		_display_header.text = LanguageManager.t("settings.display_config")
-	if _audio_header:
-		_audio_header.text = LanguageManager.t("settings.audio_config")
+	if _display_header_label:
+		_display_header_label.text = LanguageManager.t("settings.display_config")
+	if _audio_header_label:
+		_audio_header_label.text = LanguageManager.t("settings.audio_config")
 	if _resolution_header:
 		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
 	_refresh_achievements_list()
@@ -805,6 +808,50 @@ func _make_settings_section_label(node_name: String, key: String) -> Label:
 	lab.add_theme_font_size_override("font_size", 15)
 	lab.add_theme_color_override("font_color", Color(0.35, 0.9, 1.0))
 	return lab
+
+
+func _make_settings_section_header(node_name: String, key: String, with_music_glyph: bool = false) -> Control:
+	## Phaser SettingsMenu section h3: text-xl cyan-300 + border-b cyan-900 (+ Music for audio).
+	var wrap := VBoxContainer.new()
+	wrap.name = node_name
+	wrap.add_theme_constant_override("separation", 8)
+	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.name = "HeaderRow"
+	row.add_theme_constant_override("separation", 8) # gap-2
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wrap.add_child(row)
+	if with_music_glyph:
+		var glyph := Label.new()
+		glyph.name = "MusicGlyph"
+		glyph.text = "♫" # lucide Music
+		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		glyph.add_theme_font_size_override("font_size", 20)
+		glyph.add_theme_color_override("font_color", Color(0.4, 0.9, 0.95)) # cyan-300
+		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(glyph)
+		_audio_header_glyph = glyph
+	var lab := Label.new()
+	lab.name = "Title"
+	lab.text = LanguageManager.t(key)
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lab.add_theme_font_size_override("font_size", 20) # text-xl
+	lab.add_theme_color_override("font_color", Color(0.4, 0.9, 0.95)) # cyan-300
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lab)
+	var rule := ColorRect.new()
+	rule.name = "Underline"
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color(0.08, 0.35, 0.45, 1.0) # cyan-900
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(rule)
+	if with_music_glyph:
+		_audio_header_label = lab
+	else:
+		_display_header_label = lab
+	return wrap
 
 
 func _finalize_settings_chrome() -> void:
@@ -873,9 +920,9 @@ func _finalize_settings_chrome() -> void:
 	header_row.add_child(_settings_header_close)
 	_wire_hover_sfx([_settings_header_close])
 
-	_display_header = _make_settings_section_label("DisplayHeader", "settings.display_config")
+	_display_header = _make_settings_section_header("DisplayHeader", "settings.display_config", false)
 	vbox.add_child(_display_header)
-	_audio_header = _make_settings_section_label("AudioHeader", "settings.audio_config")
+	_audio_header = _make_settings_section_header("AudioHeader", "settings.audio_config", true)
 	vbox.add_child(_audio_header)
 
 	_build_resolution_grid()
@@ -1257,11 +1304,31 @@ func get_settings_title_font_size() -> int:
 
 
 func get_display_config_text() -> String:
-	return _display_header.text if _display_header else ""
+	return _display_header_label.text if _display_header_label else ""
 
 
 func get_audio_config_text() -> String:
-	return _audio_header.text if _audio_header else ""
+	return _audio_header_label.text if _audio_header_label else ""
+
+
+func has_audio_music_glyph() -> bool:
+	return _audio_header_glyph != null and _audio_header_glyph.text == "♫"
+
+
+func get_audio_header_font_size() -> int:
+	return _audio_header_label.get_theme_font_size("font_size") if _audio_header_label else 0
+
+
+func get_display_header_font_size() -> int:
+	return _display_header_label.get_theme_font_size("font_size") if _display_header_label else 0
+
+
+func has_audio_section_underline() -> bool:
+	return _audio_header != null and _audio_header.find_child("Underline", true, false) != null
+
+
+func has_display_section_underline() -> bool:
+	return _display_header != null and _display_header.find_child("Underline", true, false) != null
 
 
 func get_fullscreen_label_text() -> String:
