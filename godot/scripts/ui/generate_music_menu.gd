@@ -16,12 +16,16 @@ var _nav_label: Label
 var _title_rich: RichTextLabel
 var _icon: Label
 var _pulse := 0.0
+var _gen_glyph: Label
+var _gen_caption: Label
+var _gen_spin := 0.0
 const _ProcMusic = preload("res://scripts/audio/procedural_music.gd")
 
 
 func _ready() -> void:
 	_relocate_return_btn()
 	_setup_visual_chrome()
+	_ensure_gen_cta_content()
 	_ensure_nav_label()
 	_refresh_labels()
 	LanguageManager.language_changed.connect(func(_l): _refresh_labels())
@@ -115,6 +119,7 @@ func _setup_visual_chrome() -> void:
 
 
 func _style_gen_button(disabled: bool) -> void:
+	_ensure_gen_cta_content()
 	var base := StyleBoxFlat.new()
 	base.bg_color = Color(0.04, 0.48, 0.58) if not disabled else Color(0.08, 0.18, 0.22)
 	base.border_color = Color(0.25, 0.92, 1.0, 0.55)
@@ -122,6 +127,8 @@ func _style_gen_button(disabled: bool) -> void:
 	base.set_corner_radius_all(8)
 	base.content_margin_top = 14
 	base.content_margin_bottom = 14
+	base.content_margin_left = 16
+	base.content_margin_right = 16
 	base.shadow_color = Color(0.08, 0.72, 0.85, 0.38 if not disabled else 0.1)
 	base.shadow_size = 16
 	var hover := base.duplicate() as StyleBoxFlat
@@ -132,6 +139,60 @@ func _style_gen_button(disabled: bool) -> void:
 	gen_btn.add_theme_stylebox_override("focus", hover)
 	gen_btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 	gen_btn.add_theme_font_size_override("font_size", 14)
+	_refresh_gen_cta_labels()
+
+
+func _ensure_gen_cta_content() -> void:
+	## Phaser GenerateMusicMenu CTA: Download idle / Loader2 busy + caption (gap-3).
+	if gen_btn == null or gen_btn.has_meta("gen_cta_ready"):
+		return
+	gen_btn.text = ""
+	gen_btn.clip_text = false
+	var margin := MarginContainer.new()
+	margin.name = "GenMargin"
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	var host := HBoxContainer.new()
+	host.name = "GenHost"
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.alignment = BoxContainer.ALIGNMENT_CENTER
+	host.add_theme_constant_override("separation", 12) # gap-3
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_gen_glyph = Label.new()
+	_gen_glyph.name = "GenGlyph"
+	_gen_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gen_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gen_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_gen_glyph.add_theme_font_size_override("font_size", 22)
+	_gen_glyph.add_theme_color_override("font_color", Color.WHITE)
+	_gen_glyph.pivot_offset = Vector2(11, 11)
+	host.add_child(_gen_glyph)
+	_gen_caption = Label.new()
+	_gen_caption.name = "GenCaption"
+	_gen_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gen_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_gen_caption.add_theme_font_size_override("font_size", 14)
+	_gen_caption.add_theme_color_override("font_color", Color.WHITE)
+	host.add_child(_gen_caption)
+	margin.add_child(host)
+	gen_btn.add_child(margin)
+	gen_btn.set_meta("gen_cta_ready", true)
+
+
+func _refresh_gen_cta_labels() -> void:
+	_ensure_gen_cta_content()
+	gen_btn.text = ""
+	if _gen_caption:
+		_gen_caption.text = LanguageManager.t("forge.working" if _busy else "forge.generate")
+	if _gen_glyph:
+		if _busy:
+			_gen_glyph.text = "↻" # lucide Loader2
+		else:
+			_gen_glyph.text = "⬇" # lucide Download
+			_gen_glyph.rotation = 0.0
 
 
 func _title_bbcode(raw: String) -> String:
@@ -157,7 +218,7 @@ func _relocate_return_btn() -> void:
 	back_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	back_btn.offset_left = 18.0
 	back_btn.offset_top = 16.0
-	back_btn.offset_right = 160.0
+	back_btn.offset_right = 200.0
 	back_btn.offset_bottom = 48.0
 	back_btn.focus_mode = Control.FOCUS_ALL
 
@@ -183,13 +244,11 @@ func _refresh_labels() -> void:
 	else:
 		title.text = title_txt
 	body.text = LanguageManager.t("forge.body")
-	back_btn.text = LanguageManager.t("forge.return")
+	# Phaser ArrowLeft + [ RETURN ].
+	back_btn.text = "←  %s" % LanguageManager.t("forge.return")
 	($Panel/VBox/DurRow/DurLabel as Label).text = LanguageManager.t("forge.duration")
 	($Panel/VBox/BpmRow/BpmLabel as Label).text = LanguageManager.t("forge.bpm")
-	if _busy:
-		gen_btn.text = LanguageManager.t("forge.working")
-	else:
-		gen_btn.text = LanguageManager.t("forge.generate")
+	_refresh_gen_cta_labels()
 	if not _busy:
 		status.text = LanguageManager.t("forge.hint")
 	if _nav_label:
@@ -202,7 +261,27 @@ func get_return_text() -> String:
 
 
 func get_generate_text() -> String:
+	if _gen_caption and _gen_glyph:
+		return "%s  %s" % [_gen_glyph.text, _gen_caption.text]
+	if _gen_caption:
+		return _gen_caption.text
 	return gen_btn.text if gen_btn else ""
+
+
+func get_generate_glyph() -> String:
+	return _gen_glyph.text if _gen_glyph else ""
+
+
+func has_generate_download_glyph() -> bool:
+	return get_generate_glyph() == "⬇"
+
+
+func has_generate_loader_glyph() -> bool:
+	return get_generate_glyph() == "↻"
+
+
+func has_return_arrow_glyph() -> bool:
+	return back_btn != null and back_btn.text.find("←") >= 0
 
 
 func get_hint_text() -> String:
@@ -237,21 +316,26 @@ func get_panel_border_color() -> Color:
 func set_busy_chrome_for_test(busy: bool) -> void:
 	_busy = busy
 	gen_btn.disabled = busy
+	_refresh_gen_cta_labels()
 	if busy:
-		gen_btn.text = LanguageManager.t("forge.working")
 		status.text = LanguageManager.t("forge.working")
 	else:
-		gen_btn.text = LanguageManager.t("forge.generate")
 		status.text = LanguageManager.t("forge.hint")
 	_style_gen_button(busy)
 
 
 func _process(delta: float) -> void:
-	if _icon == null:
-		return
-	_pulse += delta * 3.2
-	var a := 0.72 + 0.28 * sin(_pulse)
-	_icon.modulate = Color(0.35, 0.92, 0.98, a)
+	if _icon != null:
+		_pulse += delta * 3.2
+		var a := 0.72 + 0.28 * sin(_pulse)
+		_icon.modulate = Color(0.35, 0.92, 0.98, a)
+	# Phaser Loader2 animate-spin while synthesizing.
+	if _busy and _gen_glyph != null:
+		_gen_spin = fmod(_gen_spin + delta * 6.0, TAU)
+		_gen_glyph.pivot_offset = _gen_glyph.size * 0.5
+		_gen_glyph.rotation = _gen_spin
+	elif _gen_glyph != null:
+		_gen_glyph.rotation = 0.0
 
 
 func _on_back() -> void:
@@ -267,7 +351,7 @@ func _on_generate() -> void:
 	SfxManager.play_ui_click()
 	_busy = true
 	gen_btn.disabled = true
-	gen_btn.text = LanguageManager.t("forge.working")
+	_refresh_gen_cta_labels()
 	status.text = LanguageManager.t("forge.working")
 	_style_gen_button(true)
 	await get_tree().process_frame
@@ -278,14 +362,14 @@ func _on_generate() -> void:
 		status.text = LanguageManager.t("forge.fail")
 		_busy = false
 		gen_btn.disabled = false
-		gen_btn.text = LanguageManager.t("forge.generate")
+		_refresh_gen_cta_labels()
 		_style_gen_button(false)
 		return
 	var title_s := "FORGE %dbpm %ds" % [int(bpm), int(dur)]
 	var entry: Dictionary = MusicController.import_wav_bytes(bytes, title_s, bpm)
 	_busy = false
 	gen_btn.disabled = false
-	gen_btn.text = LanguageManager.t("forge.generate")
+	_refresh_gen_cta_labels()
 	_style_gen_button(false)
 	if entry.is_empty():
 		status.text = LanguageManager.t("forge.fail")

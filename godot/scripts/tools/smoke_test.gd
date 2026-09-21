@@ -5388,12 +5388,20 @@ func _run() -> void:
 		printerr("[smoke] forge menu missing")
 		quit(1)
 		return
-	if str(forge_ui.call("get_return_text")) != "[ RETURN ]":
+	if str(forge_ui.call("get_return_text")).find("[ RETURN ]") < 0:
 		printerr("[smoke] forge return expected [ RETURN ] got=", forge_ui.call("get_return_text"))
+		quit(1)
+		return
+	if not bool(forge_ui.call("has_return_arrow_glyph")):
+		printerr("[smoke] forge return expect ← ArrowLeft glyph got=", forge_ui.call("get_return_text"))
 		quit(1)
 		return
 	if str(forge_ui.call("get_generate_text")).find("INITIATE GENERATION SEQUENCE") < 0:
 		printerr("[smoke] forge generate chrome bad got=", forge_ui.call("get_generate_text"))
+		quit(1)
+		return
+	if not bool(forge_ui.call("has_generate_download_glyph")):
+		printerr("[smoke] forge idle CTA expect Download ⬇ got=", forge_ui.call("get_generate_glyph"))
 		quit(1)
 		return
 	if str(forge_ui.call("get_hint_text")).find("OUTPUT FORMAT: WAV") < 0:
@@ -5428,8 +5436,12 @@ func _run() -> void:
 	)
 	forge_ui.call("set_busy_chrome_for_test", true)
 	await process_frame
-	if str(forge_ui.call("get_generate_text")) != "SYNTHESIZING...":
+	if str(forge_ui.call("get_generate_text")).find("SYNTHESIZING") < 0:
 		printerr("[smoke] forge busy CTA expected SYNTHESIZING... got=", forge_ui.call("get_generate_text"))
+		quit(1)
+		return
+	if not bool(forge_ui.call("has_generate_loader_glyph")):
+		printerr("[smoke] forge busy CTA expect Loader ↻ got=", forge_ui.call("get_generate_glyph"))
 		quit(1)
 		return
 	forge_ui.call("set_busy_chrome_for_test", false)
