@@ -1925,6 +1925,14 @@ func _run() -> void:
 		printerr("[smoke] skip hint expected '", skip_want, "' got '", sett_g.call("get_skip_hint_text"), "'")
 		quit(1)
 		return
+	if not bool(sett_g.call("has_skip_hint_keyboard_glyph")):
+		printerr("[smoke] skip hint expect Keyboard glyph ⌨ got=", sett_g.call("get_skip_hint_glyph"))
+		quit(1)
+		return
+	if str(sett_g.call("get_skip_hint_glyph")) != "⌨":
+		printerr("[smoke] skip hint glyph expect ⌨ got=", sett_g.call("get_skip_hint_glyph"))
+		quit(1)
+		return
 	if bool(sett_g.get("_upgrade").disabled) != true:
 		printerr("[smoke] actions should be disabled during animation")
 		quit(1)
@@ -1939,7 +1947,10 @@ func _run() -> void:
 		printerr("[smoke] skip hint should hide after DONE")
 		quit(1)
 		return
-	print("[smoke] settlement skip hint OK text=", skip_want)
+	print(
+		"[smoke] settlement skip hint OK text=", skip_want,
+		" glyph=", sett_g.call("get_skip_hint_glyph")
+	)
 	# Phaser NEW badges: score from SCORE+, time from TIME+; EN text is "NEW".
 	sett_g.call("hide_result")
 	var lang_badge: Node = get_root().get_node("LanguageManager")

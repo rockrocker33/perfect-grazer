@@ -53,7 +53,9 @@ var _yellow_unlocked := false
 var _red_unlocked := false
 var _data_unlocked := false
 var _phase_label: Label
-var _skip_hint: Label
+var _skip_hint: HBoxContainer
+var _skip_hint_glyph: Label
+var _skip_hint_label: Label
 var _skip_pulse := 0.0
 var _next_btn: Button
 var _upgrade: Button
@@ -96,20 +98,36 @@ func _ready() -> void:
 	_dim = dim
 	_root.add_child(dim)
 
-	# Phaser SettlementScreen: skip hint while cascade phases run.
-	_skip_hint = Label.new()
+	# Phaser SettlementScreen: Keyboard glyph + skip hint (top-12 right-12, gray-600, pulse).
+	_skip_hint = HBoxContainer.new()
+	_skip_hint.name = "SkipHint"
 	_skip_hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_skip_hint.anchor_left = 1.0
 	_skip_hint.anchor_right = 1.0
-	_skip_hint.offset_left = -320.0
-	_skip_hint.offset_right = -24.0
-	_skip_hint.offset_top = 28.0
-	_skip_hint.offset_bottom = 52.0
-	_skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_skip_hint.add_theme_font_size_override("font_size", 12)
-	_skip_hint.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52))
+	_skip_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_skip_hint.offset_left = -360.0
+	_skip_hint.offset_right = -48.0 # right-12
+	_skip_hint.offset_top = 48.0 # top-12
+	_skip_hint.offset_bottom = 72.0
+	_skip_hint.alignment = BoxContainer.ALIGNMENT_END
+	_skip_hint.add_theme_constant_override("separation", 8) # gap-2
 	_skip_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_skip_hint.visible = false
+	_skip_hint_glyph = Label.new()
+	_skip_hint_glyph.name = "KeyboardGlyph"
+	_skip_hint_glyph.text = "⌨" # lucide Keyboard
+	_skip_hint_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_skip_hint_glyph.add_theme_font_size_override("font_size", 16)
+	_skip_hint_glyph.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-600
+	_skip_hint_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skip_hint.add_child(_skip_hint_glyph)
+	_skip_hint_label = Label.new()
+	_skip_hint_label.name = "SkipText"
+	_skip_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_skip_hint_label.add_theme_font_size_override("font_size", 12) # text-xs
+	_skip_hint_label.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-600
+	_skip_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_skip_hint.add_child(_skip_hint_label)
 	_root.add_child(_skip_hint)
 
 	# Phaser SettlementScreen: RESULT absolute top-center (text-8xl gradient).
@@ -436,7 +454,16 @@ func is_skip_hint_visible() -> bool:
 
 
 func get_skip_hint_text() -> String:
-	return _skip_hint.text if _skip_hint else ""
+	return _skip_hint_label.text if _skip_hint_label else ""
+
+
+func get_skip_hint_glyph() -> String:
+	return _skip_hint_glyph.text if _skip_hint_glyph else ""
+
+
+func has_skip_hint_keyboard_glyph() -> bool:
+	## Phaser lucide Keyboard leading the skip caption.
+	return _skip_hint_glyph != null and _skip_hint_glyph.text == "⌨" and _skip_hint_label != null
 
 
 func get_new_record_badge_text() -> String:
@@ -790,7 +817,8 @@ func _process(delta: float) -> void:
 func _set_skip_hint_visible(on: bool) -> void:
 	if _skip_hint == null:
 		return
-	_skip_hint.text = LanguageManager.t("settlement.skip")
+	if _skip_hint_label:
+		_skip_hint_label.text = LanguageManager.t("settlement.skip")
 	_skip_hint.visible = on
 	if on:
 		_skip_pulse = 0.0
