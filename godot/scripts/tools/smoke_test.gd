@@ -5933,8 +5933,8 @@ func _run() -> void:
 	for _mt in 6:
 		await process_frame
 	var menu_tools := current_scene
-	if menu_tools.get_node_or_null("Center/VBox/EditorBtn") == null \
-			or menu_tools.get_node_or_null("Center/VBox/ForgeBtn") == null:
+	if menu_tools.find_child("EditorBtn", true, false) == null \
+			or menu_tools.find_child("ForgeBtn", true, false) == null:
 		printerr("[smoke] main menu missing editor/forge buttons")
 		quit(1)
 		return
