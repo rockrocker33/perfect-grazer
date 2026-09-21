@@ -1,5 +1,5 @@
 extends SceneTree
-## Capture settlement skip hint during cascade (Phaser settlement.skip).
+## Capture settlement skip hint Keyboard glyph + caption (Phaser lucide Keyboard).
 
 
 func _init() -> void:
@@ -9,7 +9,7 @@ func _init() -> void:
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts/screenshots")
 	var lang: Node = get_root().get_node("LanguageManager")
-	lang.call("set_language", "zh")
+	lang.call("set_language", "en")
 	var err := change_scene_to_file("res://scenes/game.tscn")
 	if err != OK:
 		printerr("[capture] game load failed")
@@ -53,19 +53,26 @@ func _run() -> void:
 		printerr("[capture] skip hint not visible")
 		quit(1)
 		return
-	var img: Image = get_root().get_viewport().get_texture().get_image()
-	var path := "/opt/cursor/artifacts/screenshots/settlement_skip_hint_zh.png"
-	var save_err := img.save_png(path)
-	if save_err != OK:
-		printerr("[capture] save failed ", save_err)
+	if not bool(sett.call("has_skip_hint_keyboard_glyph")):
+		printerr("[capture] skip hint expect Keyboard glyph got=", sett.call("get_skip_hint_glyph"))
 		quit(1)
 		return
+	var img: Image = get_root().get_viewport().get_texture().get_image()
+	img.save_png("/opt/cursor/artifacts/screenshots/settlement_skip_keyboard.png")
+	img.save_png("/opt/cursor/artifacts/settlement_skip_keyboard.png")
+	# Keep legacy zh capture path for continuity.
+	lang.call("set_language", "zh")
+	sett.call("_set_skip_hint_visible", true)
+	for _k in 4:
+		await process_frame
+	var img_zh: Image = get_root().get_viewport().get_texture().get_image()
+	img_zh.save_png("/opt/cursor/artifacts/screenshots/settlement_skip_hint_zh.png")
 	print(
-		"[capture] wrote ",
-		path,
-		" phase=",
-		sett.call("get_phase"),
+		"[capture] settlement skip keyboard OK glyph=",
+		sett.call("get_skip_hint_glyph"),
 		" hint=",
-		sett.call("get_skip_hint_text")
+		sett.call("get_skip_hint_text"),
+		" phase=",
+		sett.call("get_phase")
 	)
 	quit(0)
