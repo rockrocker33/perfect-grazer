@@ -2838,16 +2838,19 @@ func _make_control_row(action: String, input: String, highlight: bool = false) -
 	h.name = "ControlRow"
 	h.add_theme_constant_override("separation", 12)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_STOP
 	var action_l := Label.new()
 	action_l.name = "Action"
 	action_l.text = action
 	action_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_l.add_theme_font_size_override("font_size", 12)
 	action_l.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
+	action_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(action_l)
 	var chip := PanelContainer.new()
 	chip.name = "InputChip"
 	chip.set_meta("highlight", highlight)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var st := StyleBoxFlat.new()
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(4)
@@ -2867,13 +2870,65 @@ func _make_control_row(action: String, input: String, highlight: bool = false) -
 	input_l.text = input
 	input_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	input_l.add_theme_font_size_override("font_size", 12)
+	input_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if highlight:
 		input_l.add_theme_color_override("font_color", Color(0.65, 0.92, 0.98)) # cyan-200
 	else:
 		input_l.add_theme_color_override("font_color", Color(0.82, 0.84, 0.86)) # gray-300
 	chip.add_child(input_l)
 	h.add_child(chip)
+	## Phaser ControlRow group-hover:text-cyan-300 on action label.
+	h.mouse_entered.connect(func():
+		action_l.add_theme_color_override("font_color", Color(0.4, 0.9, 0.96)) # cyan-300
+		h.set_meta("row_hovered", true)
+	)
+	h.mouse_exited.connect(func():
+		action_l.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
+		h.set_meta("row_hovered", false)
+	)
+	h.set_meta("row_hovered", false)
 	return h
+
+
+func hover_controls_row_for_test(index: int = 0) -> void:
+	## Force ControlRow hover chrome for smoke/capture (group-hover cyan-300).
+	if _controls_panel == null:
+		return
+	var rows: Array = _controls_panel.find_children("ControlRow", "HBoxContainer", true, false)
+	if index < 0 or index >= rows.size():
+		return
+	var row := rows[index] as HBoxContainer
+	if row == null:
+		return
+	var action_l := row.get_node_or_null("Action") as Label
+	if action_l:
+		action_l.add_theme_color_override("font_color", Color(0.4, 0.9, 0.96))
+	row.set_meta("row_hovered", true)
+
+
+func get_controls_row_action_color(index: int = 0) -> Color:
+	if _controls_panel == null:
+		return Color(0, 0, 0, 0)
+	var rows: Array = _controls_panel.find_children("ControlRow", "HBoxContainer", true, false)
+	if index < 0 or index >= rows.size():
+		return Color(0, 0, 0, 0)
+	var row := rows[index] as HBoxContainer
+	if row == null:
+		return Color(0, 0, 0, 0)
+	var action_l := row.get_node_or_null("Action") as Label
+	if action_l == null:
+		return Color(0, 0, 0, 0)
+	return action_l.get_theme_color("font_color")
+
+
+func is_controls_row_hovered(index: int = 0) -> bool:
+	if _controls_panel == null:
+		return false
+	var rows: Array = _controls_panel.find_children("ControlRow", "HBoxContainer", true, false)
+	if index < 0 or index >= rows.size():
+		return false
+	var row := rows[index] as HBoxContainer
+	return row != null and bool(row.get_meta("row_hovered", false))
 
 
 func get_controls_bind_chip_count() -> int:

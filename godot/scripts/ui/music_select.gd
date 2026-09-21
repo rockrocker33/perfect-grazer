@@ -161,25 +161,24 @@ func _setup_empty_state() -> void:
 	_empty_import.custom_minimum_size = Vector2(0, 44)
 	_empty_import.focus_mode = Control.FOCUS_ALL
 	_empty_import.pressed.connect(_on_import)
-	_empty_import.mouse_entered.connect(func(): SfxManager.play_ui_hover())
-	var ist := StyleBoxFlat.new()
-	ist.bg_color = Color(0.05, 0.45, 0.5) # cyan-700
-	ist.set_corner_radius_all(6)
-	ist.content_margin_left = 24
-	ist.content_margin_right = 24
-	ist.content_margin_top = 12
-	ist.content_margin_bottom = 12
-	ist.shadow_color = Color(0.024, 0.71, 0.83, 0.3)
-	ist.shadow_size = 16
-	_empty_import.add_theme_stylebox_override("normal", ist)
-	var ih := ist.duplicate() as StyleBoxFlat
-	ih.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
-	_empty_import.add_theme_stylebox_override("hover", ih)
-	_empty_import.add_theme_stylebox_override("pressed", ih)
-	_empty_import.add_theme_stylebox_override("focus", ih)
-	_empty_import.add_theme_color_override("font_color", Color.WHITE)
+	_empty_import.mouse_entered.connect(func():
+		SfxManager.play_ui_hover()
+		_apply_empty_import_visual(true)
+	)
+	_empty_import.mouse_exited.connect(func():
+		if _empty_import and _empty_import.has_focus():
+			return
+		_apply_empty_import_visual(false)
+	)
+	_empty_import.focus_entered.connect(func(): _apply_empty_import_visual(true))
+	_empty_import.focus_exited.connect(func():
+		if _empty_import and _empty_import.is_hovered():
+			return
+		_apply_empty_import_visual(false)
+	)
 	_empty_import.add_theme_font_size_override("font_size", 14)
 	inner.add_child(_empty_import)
+	_apply_empty_import_visual(false)
 
 	_empty_abort = Button.new()
 	_empty_abort.name = "EmptyAbort"
@@ -202,8 +201,108 @@ func _refresh_empty_labels() -> void:
 		_empty_body.text = LanguageManager.t("music.req_audio")
 	if _empty_import:
 		_empty_import.text = "⇪  %s" % LanguageManager.t("music.import_file")
+		# Sync KickChrome caption after i18n refresh.
+		if bool(_empty_import.get_meta("empty_import_hot", false)):
+			_apply_empty_import_visual(true)
+		else:
+			_apply_empty_import_visual(false)
 	if _empty_abort:
 		_empty_abort.text = LanguageManager.t("music.abort_seq")
+
+
+func _ensure_empty_import_chrome() -> PanelContainer:
+	## KickChrome so hover:scale-105 survives Button.scale reset by containers.
+	if _empty_import == null:
+		return null
+	var existing := _empty_import.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	var lab := Label.new()
+	lab.name = "ActionLabel"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.add_child(lab)
+	_empty_import.add_child(chrome)
+	_empty_import.move_child(chrome, 0)
+	return chrome
+
+
+func _apply_empty_import_visual(hot: bool) -> void:
+	## Phaser empty IMPORT: cyan-700 idle / hover:bg-cyan-600 hover:scale-105 + cyan glow.
+	if _empty_import == null:
+		return
+	var chrome := _ensure_empty_import_chrome()
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 24
+	st.content_margin_right = 24
+	st.content_margin_top = 12
+	st.content_margin_bottom = 12
+	st.shadow_color = Color(0.024, 0.71, 0.83, 0.3)
+	st.shadow_size = 16
+	if hot:
+		st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
+	else:
+		st.bg_color = Color(0.05, 0.45, 0.5) # cyan-700
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_empty_import.add_theme_stylebox_override(sk, empty)
+	chrome.add_theme_stylebox_override("panel", st)
+	_empty_import.scale = Vector2.ONE
+	var pivot := (
+		_empty_import.size * 0.5
+		if _empty_import.size.x > 1.0
+		else Vector2(120.0, 22.0)
+	)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(1.05, 1.05) if hot else Vector2.ONE
+	var lab := chrome.get_node_or_null("ActionLabel") as Label
+	if lab:
+		lab.text = _empty_import.text
+		lab.add_theme_color_override("font_color", Color.WHITE)
+		lab.add_theme_font_size_override("font_size", 14)
+	_empty_import.add_theme_color_override("font_color", Color(1, 1, 1, 0))
+	_empty_import.add_theme_color_override("font_hover_color", Color(1, 1, 1, 0))
+	_empty_import.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
+	_empty_import.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
+	_empty_import.set_meta("empty_import_hot", hot)
+
+
+func get_empty_import_scale() -> float:
+	if _empty_import == null:
+		return 1.0
+	var chrome := _empty_import.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else _empty_import.scale.x
+
+
+func get_empty_import_bg_color() -> Color:
+	if _empty_import == null:
+		return Color(0, 0, 0, 0)
+	var chrome := _empty_import.get_node_or_null("KickChrome") as PanelContainer
+	if chrome:
+		var st := chrome.get_theme_stylebox("panel") as StyleBoxFlat
+		return st.bg_color if st else Color(0, 0, 0, 0)
+	var st2 := _empty_import.get_theme_stylebox("normal") as StyleBoxFlat
+	return st2.bg_color if st2 else Color(0, 0, 0, 0)
+
+
+func is_empty_import_hot() -> bool:
+	return _empty_import != null and bool(_empty_import.get_meta("empty_import_hot", false))
+
+
+func focus_empty_import_for_test() -> void:
+	## Force hover/focus chrome (cyan-600 + scale-105) for smoke/capture.
+	if _empty_import == null:
+		return
+	_empty_import.grab_focus()
+	_apply_empty_import_visual(true)
 
 
 func _is_empty_view() -> bool:

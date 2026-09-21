@@ -173,6 +173,9 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Settings volume-row focus ring-white + gray-700 (Phaser getHighlightClass 10-12)
 - [x] Music-select active vinyl border-white rim when track-focused (Phaser navIndex===idx)
 - [x] Combat HUD survival timer flash cyan-300 + scale-110 + translate-x + glow (Phaser survivalFlash)
+- [x] Music-select empty IMPORT hover:scale-105 + cyan-600 (Phaser MusicSelectMenu empty CTA)
+- [x] Controls ControlRow group-hover cyan-300 action label (Phaser ControlsMenu)
+- [x] SPEED GEAR bar heights locked 6 / current 16 / other unlocked 8 (Phaser GameHUD h-1.5/h-4/h-2)
 
 ## Todo — high impact
 

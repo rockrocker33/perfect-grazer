@@ -363,13 +363,20 @@ func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
 			bar.custom_minimum_size = Vector2(12, 6)
 			bar.modulate.a = 0.45
 		elif g <= gear:
+			## Phaser: current h-4 (16), other unlocked h-2 (8) whether filled or not.
 			bar.color = Color(0.25, 0.95, 1.0)
-			bar.custom_minimum_size = Vector2(12, 16 if g == gear else 10)
+			bar.custom_minimum_size = Vector2(12, 16 if g == gear else 8)
 			bar.modulate.a = 1.0
 		else:
 			bar.color = Color(0.2, 0.22, 0.25)
 			bar.custom_minimum_size = Vector2(12, 8)
 			bar.modulate.a = 1.0
+
+
+func get_gear_bar_height(gear: int) -> float:
+	if gear < 1 or gear > _gear_bars.size():
+		return 0.0
+	return _gear_bars[gear - 1].custom_minimum_size.y
 
 
 func get_gear_panel_border_color() -> Color:

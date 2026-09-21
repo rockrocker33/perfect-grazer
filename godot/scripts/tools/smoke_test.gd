@@ -1218,6 +1218,19 @@ func _run() -> void:
 		printerr("[smoke] gear 5 should stay locked (max 4)")
 		quit(1)
 		return
+	# Phaser gear heights: locked h-1.5 (6), current h-4 (16), other unlocked h-2 (8).
+	if absf(float(ch.call("get_gear_bar_height", 4)) - 16.0) > 0.5:
+		printerr("[smoke] current gear height expect 16 got=", ch.call("get_gear_bar_height", 4))
+		quit(1)
+		return
+	if absf(float(ch.call("get_gear_bar_height", 2)) - 8.0) > 0.5:
+		printerr("[smoke] filled non-current gear height expect 8 got=", ch.call("get_gear_bar_height", 2))
+		quit(1)
+		return
+	if absf(float(ch.call("get_gear_bar_height", 5)) - 6.0) > 0.5:
+		printerr("[smoke] locked gear height expect 6 got=", ch.call("get_gear_bar_height", 5))
+		quit(1)
+		return
 	var gear_panel_border: Color = ch.call("get_gear_panel_border_color")
 	if gear_panel_border.a < 0.05:
 		printerr("[smoke] gear panel shell border missing got=", gear_panel_border)
@@ -4483,9 +4496,23 @@ func _run() -> void:
 		printerr("[smoke] music empty border expect gray-700 got=", empty_b)
 		quit(1)
 		return
+	# Phaser empty IMPORT hover:scale-105 + cyan-600.
+	mchrome.call("focus_empty_import_for_test")
+	await process_frame
+	await process_frame
+	if absf(float(mchrome.call("get_empty_import_scale")) - 1.05) > 0.02:
+		printerr("[smoke] empty import hover scale expect 1.05 got=", mchrome.call("get_empty_import_scale"))
+		quit(1)
+		return
+	var empty_imp_bg: Color = mchrome.call("get_empty_import_bg_color")
+	if empty_imp_bg.g < 0.55:
+		printerr("[smoke] empty import hover expect cyan-600 bg got=", empty_imp_bg)
+		quit(1)
+		return
 	print(
 		"[smoke] music empty dashed chrome OK title=", mchrome.call("get_empty_title_text"),
-		" border=", empty_b, " import=", empty_imp
+		" border=", empty_b, " import=", empty_imp,
+		" hover_scale=", mchrome.call("get_empty_import_scale")
 	)
 	mchrome.call("force_empty_for_test", false)
 	await process_frame
@@ -4764,9 +4791,22 @@ func _run() -> void:
 		printerr("[smoke] highlight bind expect confirm keys got=", hi_txt)
 		quit(1)
 		return
+	# Phaser ControlRow group-hover:text-cyan-300 on action label.
+	menu.call("hover_controls_row_for_test", 0)
+	await process_frame
+	if not bool(menu.call("is_controls_row_hovered", 0)):
+		printerr("[smoke] controls row hover meta missing")
+		quit(1)
+		return
+	var hover_c: Color = menu.call("get_controls_row_action_color", 0)
+	if hover_c.g < 0.75 or hover_c.b < 0.85:
+		printerr("[smoke] controls row hover expect cyan-300 got=", hover_c)
+		quit(1)
+		return
 	print(
 		"[smoke] controls bind chips OK n=", chip_n,
-		" hi=", hi_border, " idle=", idle_border, " txt=", hi_txt
+		" hi=", hi_border, " idle=", idle_border, " txt=", hi_txt,
+		" hover=", hover_c
 	)
 	print("[smoke] controls/fullscreen/gamepad OK title=", menu.call("get_controls_title_text"))
 
