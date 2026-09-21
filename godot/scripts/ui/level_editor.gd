@@ -1166,7 +1166,9 @@ func _rebuild_tracks_sidebar() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.gui_input.connect(_on_track_row_gui.bind(i))
-		row.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+		## Phaser TrackSelector: unselected border-gray-800 hover:border-gray-600.
+		row.mouse_entered.connect(_on_track_row_entered.bind(i))
+		row.mouse_exited.connect(_on_track_row_exited.bind(i))
 
 		var inner := VBoxContainer.new()
 		inner.add_theme_constant_override("separation", 2)
@@ -1206,7 +1208,30 @@ func _on_track_row_gui(event: InputEvent, idx: int) -> void:
 		_request_select_track(idx)
 
 
-func _style_track_btn(row: Control, selected: bool) -> void:
+func _on_track_row_entered(idx: int) -> void:
+	SfxManager.play_ui_hover()
+	if idx < 0 or idx >= _track_btns.size():
+		return
+	if idx == _current_idx:
+		return
+	var row: Control = _track_btns[idx]
+	if not is_instance_valid(row):
+		return
+	_style_track_btn(row, false, true)
+
+
+func _on_track_row_exited(idx: int) -> void:
+	if idx < 0 or idx >= _track_btns.size():
+		return
+	var row: Control = _track_btns[idx]
+	if not is_instance_valid(row):
+		return
+	_style_track_btn(row, idx == _current_idx, false)
+
+
+func _style_track_btn(row: Control, selected: bool, hovered: bool = false) -> void:
+	## Phaser: selected border-cyan-400 bg-cyan-900/30
+	## unselected border-gray-800 hover:border-gray-600
 	var st := StyleBoxFlat.new()
 	st.set_corner_radius_all(0)
 	st.content_margin_left = 12
@@ -1214,14 +1239,18 @@ func _style_track_btn(row: Control, selected: bool) -> void:
 	st.content_margin_top = 10
 	st.content_margin_bottom = 10
 	st.set_border_width_all(1)
+	var hot := hovered and not selected
 	if selected:
 		st.bg_color = Color(0.05, 0.22, 0.28, 0.55)
 		st.border_color = Color(0.25, 0.9, 1.0)
 	else:
 		st.bg_color = Color(0.04, 0.05, 0.07, 0.6)
-		st.border_color = Color(0.12, 0.14, 0.18)
+		st.border_color = (
+			Color(0.294, 0.333, 0.388) if hot else Color(0.12, 0.14, 0.18)
+		) # gray-600 / gray-800
 	if row is PanelContainer:
 		(row as PanelContainer).add_theme_stylebox_override("panel", st)
+	row.set_meta("track_hovered", hot)
 	var title_l := row.get_node_or_null("VBoxContainer/Title") as Label
 	# Inner VBox has no fixed name — find Title child.
 	if title_l == null:
@@ -1784,6 +1813,33 @@ func get_sidebar_track_title_at(idx: int) -> String:
 	if idx < 0 or idx >= _tracks.size():
 		return ""
 	return str(_tracks[idx].get("title", ""))
+
+
+func get_sidebar_track_border_color(idx: int) -> Color:
+	if idx < 0 or idx >= _track_btns.size():
+		return Color(0, 0, 0, 0)
+	var row: Control = _track_btns[idx]
+	if not is_instance_valid(row) or not (row is PanelContainer):
+		return Color(0, 0, 0, 0)
+	var st := (row as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func is_track_hovered(idx: int) -> bool:
+	if idx < 0 or idx >= _track_btns.size():
+		return false
+	var row: Control = _track_btns[idx]
+	return is_instance_valid(row) and bool(row.get_meta("track_hovered", false))
+
+
+func hover_track_for_test(idx: int = -1) -> void:
+	## Hover an unselected track row (Phaser hover:border-gray-600).
+	var target := idx
+	if target < 0:
+		target = 1 if _current_idx == 0 else 0
+	if target < 0 or target >= _track_btns.size() or target == _current_idx:
+		return
+	_on_track_row_entered(target)
 
 
 func is_track_row_hidden() -> bool:

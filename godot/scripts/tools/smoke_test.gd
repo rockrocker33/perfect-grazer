@@ -6580,6 +6580,25 @@ func _run() -> void:
 		printerr("[smoke] expect >=2 tracks in sidebar got=", side_n)
 		quit(1)
 		return
+	# Phaser TrackSelector: unselected border-gray-800 hover:border-gray-600.
+	var track_hover_idx: int = 1
+	var idle_track_b: Color = editor.call("get_sidebar_track_border_color", track_hover_idx)
+	if absf(idle_track_b.r - 0.12) > 0.05 or absf(idle_track_b.g - 0.14) > 0.05:
+		printerr("[smoke] track idle border expect gray-800 got=", idle_track_b)
+		quit(1)
+		return
+	editor.call("hover_track_for_test", track_hover_idx)
+	await process_frame
+	if not bool(editor.call("is_track_hovered", track_hover_idx)):
+		printerr("[smoke] track hover meta missing idx=", track_hover_idx)
+		quit(1)
+		return
+	var hot_track_b: Color = editor.call("get_sidebar_track_border_color", track_hover_idx)
+	if absf(hot_track_b.r - 0.294) > 0.05 or absf(hot_track_b.g - 0.333) > 0.05:
+		printerr("[smoke] track hover border expect gray-600 got=", hot_track_b)
+		quit(1)
+		return
+	print("[smoke] TRACKS hover OK idle=", idle_track_b, " hot=", hot_track_b)
 	editor.call("apply_clear_score_for_test", 4242)
 	await process_frame
 	if not bool(editor.call("has_unsaved_changes_for_test")):

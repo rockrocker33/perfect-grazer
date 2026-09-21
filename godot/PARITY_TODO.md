@@ -198,6 +198,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] ConfirmationModal CANCEL gray-800 + CONFIRM red-600/500 idle hover (Phaser ConfirmationModal)
 - [x] Settings ACHIEVEMENTS/CONTROLS/RESET + BACK/CONFIRM themed hover fills (Phaser SettingsMenu)
 - [x] Level editor ADD STAGE dashed gray-700 → cyan-500/900/10 hover (Phaser DifficultyCurveEditor)
+- [x] Level editor TrackSelector unselected hover:border-gray-600 (Phaser LevelEditorScreen)
 
 ## Todo — high impact
 
