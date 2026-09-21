@@ -196,6 +196,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Star-map upgrade confirm CANCEL gray-800 + CONFIRM yellow-600/500 idle hover (Phaser StarMap confirmNode)
 - [x] Forge GENERATE cyan-600 idle / cyan-500 hover + scale-105 (Phaser GenerateMusicMenu)
 - [x] ConfirmationModal CANCEL gray-800 + CONFIRM red-600/500 idle hover (Phaser ConfirmationModal)
+- [x] Settings ACHIEVEMENTS/CONTROLS/RESET + BACK/CONFIRM themed hover fills (Phaser SettingsMenu)
 
 ## Todo — high impact
 

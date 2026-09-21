@@ -5680,7 +5680,7 @@ func _run() -> void:
 		"[smoke] settings action rows OK ach=", ach_border,
 		" ctrl=", ctrl_border, " reset=", reset_border
 	)
-	# Phaser SettingsMenu getHighlightClass: ring-white + scale-105 + gray-700.
+	# Phaser SettingsMenu getHighlightClass: ring-white + scale-105 + themed hover fills.
 	menu_q.call("focus_settings_action_for_test", "achievements")
 	await process_frame
 	if absf(float(menu_q.call("get_settings_action_scale", "achievements")) - 1.05) > 0.02:
@@ -5692,15 +5692,34 @@ func _run() -> void:
 		printerr("[smoke] settings ach focus expect white ring got=", foc_border)
 		quit(1)
 		return
+	var ach_hot: Color = menu_q.call("get_settings_action_bg_color", "achievements")
+	if absf(ach_hot.r - 0.443) > 0.08 or ach_hot.a < 0.2:
+		printerr("[smoke] settings ach hover expect yellow-900/30 got=", ach_hot)
+		quit(1)
+		return
 	if absf(float(menu_q.call("get_settings_action_scale", "controls")) - 1.0) > 0.02:
 		printerr("[smoke] settings controls idle expect scale-100 got=", menu_q.call("get_settings_action_scale", "controls"))
 		quit(1)
 		return
+	menu_q.call("focus_settings_action_for_test", "controls")
+	await process_frame
+	var ctrl_hot: Color = menu_q.call("get_settings_action_bg_color", "controls")
+	if absf(ctrl_hot.g - 0.369) > 0.08:
+		printerr("[smoke] settings controls hover expect cyan-800 got=", ctrl_hot)
+		quit(1)
+		return
+	menu_q.call("focus_settings_action_for_test", "reset")
+	await process_frame
+	var reset_hot: Color = menu_q.call("get_settings_action_bg_color", "reset")
+	if absf(reset_hot.r - 0.863) > 0.08 or reset_hot.g > 0.3:
+		printerr("[smoke] settings reset hover expect red-600 got=", reset_hot)
+		quit(1)
+		return
 	print(
-		"[smoke] settings action focus OK scale=", menu_q.call("get_settings_action_scale", "achievements"),
-		" ring=", foc_border
+		"[smoke] settings action focus OK scale=", menu_q.call("get_settings_action_scale", "reset"),
+		" ring=", foc_border, " ach=", ach_hot, " ctrl=", ctrl_hot, " reset=", reset_hot
 	)
-	# Phaser SettingsMenu footer BACK/CONFIRM getHighlightClass (indices 14-15).
+	# Phaser SettingsMenu footer BACK/CONFIRM: red-900/20 · cyan-500 + ring/scale.
 	menu_q.call("focus_settings_action_for_test", "confirm")
 	await process_frame
 	if absf(float(menu_q.call("get_settings_action_scale", "confirm")) - 1.05) > 0.02:
@@ -5712,15 +5731,26 @@ func _run() -> void:
 		printerr("[smoke] settings confirm focus expect white ring got=", conf_ring)
 		quit(1)
 		return
+	var conf_hot: Color = menu_q.call("get_settings_action_bg_color", "confirm")
+	if absf(conf_hot.g - 0.714) > 0.08:
+		printerr("[smoke] settings confirm hover expect cyan-500 got=", conf_hot)
+		quit(1)
+		return
 	menu_q.call("focus_settings_action_for_test", "back")
 	await process_frame
 	if absf(float(menu_q.call("get_settings_action_scale", "back")) - 1.05) > 0.02:
 		printerr("[smoke] settings back focus expect scale-105 got=", menu_q.call("get_settings_action_scale", "back"))
 		quit(1)
 		return
+	var back_hot: Color = menu_q.call("get_settings_action_bg_color", "back")
+	if absf(back_hot.r - 0.498) > 0.08 or back_hot.a < 0.15:
+		printerr("[smoke] settings back hover expect red-900/20 got=", back_hot)
+		quit(1)
+		return
 	print(
 		"[smoke] settings footer focus OK confirm_scale=", menu_q.call("get_settings_action_scale", "confirm"),
-		" back_scale=", menu_q.call("get_settings_action_scale", "back"), " ring=", conf_ring
+		" back_scale=", menu_q.call("get_settings_action_scale", "back"), " ring=", conf_ring,
+		" conf=", conf_hot, " back=", back_hot
 	)
 	# Phaser SettingsMenu lang/resolution/fullscreen getHighlightClass (indices 0-9).
 	menu_q.call("_refresh_lang_pill_chrome")

@@ -1548,24 +1548,37 @@ func _setup_settings_action_row_chrome() -> void:
 		v.get_node_or_null("AchievementsBtn") as Button if v else null,
 		Color(0.92, 0.72, 0.12, 0.55), # yellow-500/50
 		Color(0.45, 0.32, 0.04, 0.12), # yellow-900/10
-		Color(0.92, 0.72, 0.12) # yellow-500
+		Color(0.92, 0.72, 0.12), # yellow-500
+		Color(0.443, 0.247, 0.071, 0.3), # hover:bg-yellow-900/30
+		Color(0.996, 0.941, 0.541) # hover:text-yellow-200
 	)
 	_style_settings_action_btn(
 		_controls_btn,
 		Color(0.03, 0.65, 0.72), # cyan-600
 		Color(0.05, 0.35, 0.45, 0.22), # cyan-900/20
-		Color(0.13, 0.83, 0.93) # cyan-400
+		Color(0.13, 0.83, 0.93), # cyan-400
+		Color(0.082, 0.369, 0.459), # hover:bg-cyan-800
+		Color.WHITE # hover:text-white
 	)
 	_style_settings_action_btn(
 		v.get_node_or_null("ResetBtn") as Button if v else null,
 		Color(0.86, 0.15, 0.15), # red-600
 		Color(0.45, 0.05, 0.05, 0.12), # red-900/10
-		Color(0.94, 0.27, 0.27) # red-500
+		Color(0.94, 0.27, 0.27), # red-500
+		Color(0.863, 0.149, 0.149), # hover:bg-red-600
+		Color.WHITE # hover:text-white
 	)
 	_refresh_settings_action_labels()
 
 
-func _style_settings_action_btn(btn: Button, border: Color, bg: Color, font: Color) -> void:
+func _style_settings_action_btn(
+	btn: Button,
+	border: Color,
+	bg: Color,
+	font: Color,
+	hover_bg: Color = Color(-1, -1, -1, -1),
+	hover_font: Color = Color(-1, -1, -1, -1)
+) -> void:
 	if btn == null:
 		return
 	btn.custom_minimum_size = Vector2(0, 44)
@@ -1573,6 +1586,10 @@ func _style_settings_action_btn(btn: Button, border: Color, bg: Color, font: Col
 	btn.set_meta("action_border", border)
 	btn.set_meta("action_bg", bg)
 	btn.set_meta("action_font", font)
+	if hover_bg.r >= 0.0:
+		btn.set_meta("action_hover_bg", hover_bg)
+	if hover_font.r >= 0.0:
+		btn.set_meta("action_hover_font", hover_font)
 	if not btn.has_meta("action_focus_wired"):
 		btn.focus_entered.connect(_on_settings_action_focus.bind(btn))
 		btn.focus_exited.connect(_on_settings_action_blur.bind(btn))
@@ -1606,12 +1623,16 @@ func _ensure_settings_action_chrome(btn: Button) -> PanelContainer:
 
 
 func _apply_settings_action_visual(btn: Button, focused: bool) -> void:
-	## Phaser getHighlightClass: ring-2 ring-white scale-105 bg-gray-700 when focused.
+	## Phaser getHighlightClass: ring-2 ring-white scale-105 when focused.
+	## Action rows also keep themed hover fills (yellow-900/30, cyan-800, red-600…);
+	## Tailwind hover:bg-* overrides gray-700 while :hover matches.
 	if btn == null:
 		return
 	var border: Color = btn.get_meta("action_border") if btn.has_meta("action_border") else Color(1, 1, 1)
 	var bg: Color = btn.get_meta("action_bg") if btn.has_meta("action_bg") else Color(0, 0, 0, 0.2)
 	var font: Color = btn.get_meta("action_font") if btn.has_meta("action_font") else Color(1, 1, 1)
+	var hover_bg: Color = btn.get_meta("action_hover_bg") if btn.has_meta("action_hover_bg") else Color(-1, -1, -1, -1)
+	var hover_font: Color = btn.get_meta("action_hover_font") if btn.has_meta("action_hover_font") else Color(-1, -1, -1, -1)
 	var chrome := _ensure_settings_action_chrome(btn)
 	var st := StyleBoxFlat.new()
 	st.set_corner_radius_all(4)
@@ -1619,12 +1640,17 @@ func _apply_settings_action_visual(btn: Button, focused: bool) -> void:
 	st.content_margin_right = 12
 	st.content_margin_top = 10
 	st.content_margin_bottom = 10
+	var lab_color := font
 	if focused:
-		st.bg_color = Color(0.22, 0.25, 0.29) # gray-700
+		if hover_bg.r >= 0.0:
+			st.bg_color = hover_bg
+		else:
+			st.bg_color = Color(0.22, 0.25, 0.29) # gray-700 fallback
 		st.border_color = Color(1, 1, 1)
 		st.set_border_width_all(2)
 		st.shadow_color = Color(1, 1, 1, 0.25)
 		st.shadow_size = 8
+		lab_color = hover_font if hover_font.r >= 0.0 else Color.WHITE
 	else:
 		st.bg_color = bg
 		st.border_color = border
@@ -1641,7 +1667,7 @@ func _apply_settings_action_visual(btn: Button, focused: bool) -> void:
 	var lab := chrome.get_node_or_null("ActionLabel") as Label
 	if lab:
 		lab.text = btn.text
-		lab.add_theme_color_override("font_color", Color.WHITE if focused else font)
+		lab.add_theme_color_override("font_color", lab_color)
 		lab.add_theme_font_size_override("font_size", btn.get_theme_font_size("font_size") if btn.get_theme_font_size("font_size") > 0 else 16)
 	# Hide Button's own text so KickChrome label is the visible caption.
 	btn.add_theme_color_override("font_color", Color(1, 1, 1, 0))
@@ -1716,6 +1742,17 @@ func get_settings_action_border_color(which: String) -> Color:
 	if st == null:
 		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_settings_action_bg_color(which: String) -> Color:
+	var btn := _settings_action_btn(which)
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
 
 
 func get_settings_action_font_color(which: String) -> Color:
@@ -2678,12 +2715,14 @@ func _build_settings_footer() -> void:
 	footer.add_child(back)
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.text = LanguageManager.t("settings.back")
-	# Soft red outline for cancel (Phaser border-red-500/50) + focus highlight.
+	# Soft red outline for cancel (Phaser border-red-500/50) + hover:bg-red-900/20.
 	_style_settings_action_btn(
 		back,
 		Color(0.85, 0.25, 0.3, 0.65),
-		Color(0.12, 0.08, 0.08, 0.9),
-		Color(0.95, 0.35, 0.4)
+		Color(0, 0, 0, 0), # transparent idle
+		Color(0.94, 0.27, 0.27), # red-500
+		Color(0.498, 0.114, 0.114, 0.2), # hover:bg-red-900/20
+		Color(0.94, 0.27, 0.27)
 	)
 
 	_confirm_btn = Button.new()
@@ -2692,12 +2731,14 @@ func _build_settings_footer() -> void:
 	_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_btn.pressed.connect(_on_settings_confirm)
 	footer.add_child(_confirm_btn)
-	# Phaser bg-cyan-600 + focus getHighlightClass (ring-white scale-105 gray-700).
+	# Phaser bg-cyan-600 hover:bg-cyan-500 + getHighlightClass ring/scale.
 	_style_settings_action_btn(
 		_confirm_btn,
 		Color(0.25, 0.9, 1.0),
-		Color(0.05, 0.55, 0.65),
-		Color(1, 1, 1)
+		Color(0.031, 0.569, 0.698), # cyan-600
+		Color(1, 1, 1),
+		Color(0.024, 0.714, 0.831), # cyan-500
+		Color.WHITE
 	)
 
 
