@@ -13,6 +13,7 @@ func _run() -> void:
 	var sm: Node = get_root().get_node("SaveManager")
 	sm.call("mark_tutorial_seen", "introSeen")
 	sm.call("mark_tutorial_seen", "grazeTutorialSeen")
+	sm.call("mark_tutorial_seen", "grazeSeen")
 	var err := change_scene_to_file("res://scenes/game.tscn")
 	if err != OK:
 		printerr("[capture] game load failed")
@@ -25,14 +26,18 @@ func _run() -> void:
 		printerr("[capture] no game")
 		quit(1)
 		return
-	# Clear start overlay if present.
-	if game.has_method("force_start_for_test"):
-		game.call("force_start_for_test")
-	elif game.has_method("_begin_run"):
-		game.call("_begin_run")
+	game.call("_on_run_started")
+	var gs: Node = get_root().get_node("GameState")
+	gs.set("is_paused", false)
+	var tut = game.get("_tutorial")
+	if tut:
+		tut.call("hide_overlay")
+	var start_ov = game.get("_start_overlay")
+	if start_ov:
+		start_ov.call("hide_overlay")
+	game.call("_refresh_labels")
 	for _j in 10:
 		await process_frame
-	var gs: Node = get_root().get_node("GameState")
 	gs.set("is_paused", true)
 	game.get("pause_layer").visible = true
 	for _k in 6:
