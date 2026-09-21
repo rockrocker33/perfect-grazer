@@ -882,14 +882,24 @@ func _place_carousel_disc(disc: VinylDisc, center: Vector2, scl: float, alpha: f
 
 
 func _style_carousel_chevron(btn: Button, is_prev: bool) -> void:
-	## Phaser ChevronLeft/Right size={48} text-cyan-400.
+	## Phaser ChevronLeft/Right size={48} text-cyan-400 + hover:bg-white/10 rounded-full.
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.custom_minimum_size = Vector2(64, 64)
 	btn.text = "◀" if is_prev else "▶"
 	btn.z_index = 20
-	var empty := StyleBoxEmpty.new()
-	for sk in ["normal", "hover", "pressed", "focus"]:
-		btn.add_theme_stylebox_override(sk, empty)
+	var idle := StyleBoxFlat.new()
+	idle.bg_color = Color(0, 0, 0, 0)
+	idle.set_corner_radius_all(32) # rounded-full
+	idle.content_margin_left = 8
+	idle.content_margin_right = 8
+	idle.content_margin_top = 8
+	idle.content_margin_bottom = 8
+	btn.add_theme_stylebox_override("normal", idle)
+	var hot := idle.duplicate() as StyleBoxFlat
+	hot.bg_color = Color(1, 1, 1, 0.1) # hover:bg-white/10
+	btn.add_theme_stylebox_override("hover", hot)
+	btn.add_theme_stylebox_override("pressed", hot)
+	btn.add_theme_stylebox_override("focus", hot)
 	btn.add_theme_font_size_override("font_size", 48)
 	btn.add_theme_color_override("font_color", Color(0.13, 0.83, 0.93)) # cyan-400
 	btn.add_theme_color_override("font_hover_color", Color(0.6, 0.95, 1.0))
@@ -903,6 +913,36 @@ func _style_carousel_chevron(btn: Button, is_prev: bool) -> void:
 		btn.offset_right = -8.0
 	btn.offset_top = -32.0
 	btn.offset_bottom = 32.0
+
+
+func get_chevron_hover_bg_color() -> Color:
+	if prev_btn == null:
+		return Color(0, 0, 0, 0)
+	var st := prev_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_chevron_for_test(which: String = "prev") -> void:
+	var btn := prev_btn if which == "prev" else next_btn
+	if btn == null:
+		return
+	var hot := btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		btn.add_theme_stylebox_override("normal", hot.duplicate())
+	btn.set_meta("chevron_hovered", true)
+
+
+func is_chevron_hovered(which: String = "prev") -> bool:
+	var btn := prev_btn if which == "prev" else next_btn
+	return btn != null and bool(btn.get_meta("chevron_hovered", false))
+
+
+func get_chevron_bg_color(which: String = "prev") -> Color:
+	var btn := prev_btn if which == "prev" else next_btn
+	if btn == null:
+		return Color(0, 0, 0, 0)
+	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
 
 
 func _refresh_carousel_discs() -> void:

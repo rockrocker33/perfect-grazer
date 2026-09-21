@@ -282,7 +282,7 @@ func show_intro() -> void:
 	_move_body.text = str(_lm().call("t", "tutorial.intro.movement_desc"))
 	_score_title.text = str(_lm().call("t", "tutorial.intro.scoring_title"))
 	_score_body.text = str(_lm().call("t", "tutorial.intro.scoring_desc"))
-	_style_cta(Color(0.1, 0.65, 0.85), Color(1, 1, 1))
+	_style_cta(Color(0.031, 0.647, 0.722), Color(1, 1, 1)) # cyan-600
 	_cta.text = str(_lm().call("t", "tutorial.intro.engage"))
 	_apply_cta_visual(false)
 	_activate()
@@ -305,7 +305,8 @@ func show_graze() -> void:
 	## Phaser graze tutorial: yellow shell + SYSTEM ALERT + NEW MECHANIC + colored HEAT/SCORE.
 	_kind = &"graze"
 	_apply_shell(Color(0.92, 0.75, 0.08), Color(0.92, 0.7, 0.05, 0.45), true)
-	_style_cta(Color(0.85, 0.65, 0.08), Color(0.05, 0.05, 0.08))
+	## Phaser ACKNOWLEDGE: bg-yellow-600 hover:bg-yellow-500 text-black (no scale).
+	_style_cta(Color(0.792, 0.541, 0.016), Color(0, 0, 0)) # yellow-600 / black
 	_intro_block.visible = false
 	_simple_block.visible = true
 	_title.text = str(_lm().call("t", "tutorial.graze.title"))
@@ -380,10 +381,10 @@ func _show_simple(kind: StringName, title: String, body: String, yellow: bool) -
 	_kind = kind
 	if yellow:
 		_apply_shell(Color(0.92, 0.75, 0.08), Color(0.92, 0.7, 0.05, 0.4), true)
-		_style_cta(Color(0.85, 0.65, 0.08), Color(0.05, 0.05, 0.08))
+		_style_cta(Color(0.792, 0.541, 0.016), Color(0, 0, 0)) # yellow-600 / black
 	else:
 		_apply_shell(Color(0.15, 0.85, 0.95), Color(0.05, 0.7, 0.85, 0.35), false)
-		_style_cta(Color(0.1, 0.65, 0.85), Color(1, 1, 1))
+		_style_cta(Color(0.031, 0.647, 0.722), Color(1, 1, 1)) # cyan-600
 	_intro_block.visible = false
 	_simple_block.visible = true
 	_panel.offset_left = -340.0
@@ -421,8 +422,14 @@ func _apply_shell(border: Color, glow: Color, _yellow: bool) -> void:
 func _style_cta(bg: Color, font_col: Color) -> void:
 	_cta.set_meta("cta_bg", bg)
 	_cta.set_meta("cta_font", font_col)
-	## Phaser intro ENGAGE: hover:scale-105; graze acknowledge has no scale.
+	## Phaser intro ENGAGE: hover:scale-105 + cyan-500; graze ACKNOWLEDGE: yellow-500 no scale.
 	_cta.set_meta("cta_scale_hot", _kind == &"intro")
+	if _kind == &"intro":
+		_cta.set_meta("cta_hot_bg", Color(0.024, 0.714, 0.831)) # cyan-500
+	elif _kind == &"graze":
+		_cta.set_meta("cta_hot_bg", Color(0.918, 0.702, 0.031)) # yellow-500
+	else:
+		_cta.set_meta("cta_hot_bg", bg.lightened(0.12))
 	_apply_cta_visual(bool(_cta.get_meta("cta_hot", false)))
 
 
@@ -459,6 +466,7 @@ func _apply_cta_visual(hot: bool) -> void:
 	var bg: Color = _cta.get_meta("cta_bg") if _cta.has_meta("cta_bg") else Color(0.1, 0.65, 0.85)
 	var font_col: Color = _cta.get_meta("cta_font") if _cta.has_meta("cta_font") else Color.WHITE
 	var scale_hot: bool = bool(_cta.get_meta("cta_scale_hot", false))
+	var hot_bg: Color = _cta.get_meta("cta_hot_bg") if _cta.has_meta("cta_hot_bg") else bg.lightened(0.12)
 	var chrome := _ensure_cta_chrome()
 	var st := StyleBoxFlat.new()
 	st.set_corner_radius_all(6)
@@ -466,11 +474,7 @@ func _apply_cta_visual(hot: bool) -> void:
 	st.content_margin_right = 16
 	st.content_margin_top = 10
 	st.content_margin_bottom = 10
-	if hot:
-		## Phaser: ENGAGE hover:bg-cyan-500; graze hover:bg-yellow-500.
-		st.bg_color = bg.lightened(0.12)
-	else:
-		st.bg_color = bg
+	st.bg_color = hot_bg if hot else bg
 	var empty := StyleBoxEmpty.new()
 	for sk in ["normal", "hover", "pressed", "focus", "disabled"]:
 		_cta.add_theme_stylebox_override(sk, empty)
@@ -493,6 +497,16 @@ func _apply_cta_visual(hot: bool) -> void:
 	_cta.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
 	_cta.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
 	_cta.set_meta("cta_hot", hot)
+
+
+func get_cta_bg_color() -> Color:
+	if _cta == null:
+		return Color(0, 0, 0, 0)
+	var chrome := _cta.get_node_or_null("KickChrome") as PanelContainer
+	if chrome:
+		var st := chrome.get_theme_stylebox("panel") as StyleBoxFlat
+		return st.bg_color if st else Color(0, 0, 0, 0)
+	return Color(0, 0, 0, 0)
 
 
 func get_cta_scale() -> float:

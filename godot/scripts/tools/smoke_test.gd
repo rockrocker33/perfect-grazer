@@ -809,6 +809,25 @@ func _run() -> void:
 		printerr("[smoke] graze CTA expected ACKNOWLEDGE got=", tut2.call("get_cta_text"))
 		quit(1)
 		return
+	# Phaser graze ACKNOWLEDGE: yellow-600 idle / yellow-500 hover / no scale.
+	var graze_idle: Color = tut2.call("get_cta_bg_color")
+	if absf(graze_idle.r - 0.792) > 0.05:
+		printerr("[smoke] graze ACKNOWLEDGE idle expect yellow-600 got=", graze_idle)
+		quit(1)
+		return
+	tut2.call("focus_cta_for_test")
+	await process_frame
+	await process_frame
+	var graze_hot: Color = tut2.call("get_cta_bg_color")
+	if absf(graze_hot.r - 0.918) > 0.05 or absf(graze_hot.g - 0.702) > 0.05:
+		printerr("[smoke] graze ACKNOWLEDGE hover expect yellow-500 got=", graze_hot)
+		quit(1)
+		return
+	if absf(float(tut2.call("get_cta_scale")) - 1.0) > 0.02:
+		printerr("[smoke] graze ACKNOWLEDGE should not scale got=", tut2.call("get_cta_scale"))
+		quit(1)
+		return
+	print("[smoke] graze ACKNOWLEDGE chrome OK idle=", graze_idle, " hot=", graze_hot)
 	var graze_body: String = str(tut2.call("get_rich_body_text"))
 	if graze_body.find("GRAZING") < 0 or graze_body.find("HEAT") < 0 or graze_body.find("SCORE") < 0:
 		printerr("[smoke] graze body missing GRAZING/HEAT/SCORE got=", graze_body)
@@ -4279,6 +4298,20 @@ func _run() -> void:
 		printerr("[smoke] carousel chevron expect ~48px got=", msel.call("get_chevron_font_size"))
 		quit(1)
 		return
+	# Phaser chevron hover:bg-white/10 rounded-full.
+	var chev_hover: Color = msel.call("get_chevron_hover_bg_color")
+	if absf(chev_hover.a - 0.1) > 0.02 or chev_hover.r < 0.9:
+		printerr("[smoke] chevron hover expect white/10 got=", chev_hover)
+		quit(1)
+		return
+	msel.call("hover_chevron_for_test", "prev")
+	await process_frame
+	var chev_bg: Color = msel.call("get_chevron_bg_color", "prev")
+	if absf(chev_bg.a - 0.1) > 0.02:
+		printerr("[smoke] chevron hovered bg expect white/10 got=", chev_bg)
+		quit(1)
+		return
+	print("[smoke] carousel chevron hover OK bg=", chev_bg)
 	msel.call("select_index", 0)
 	await process_frame
 	if int(msel.call("get_carousel_neighbor_count")) != 1:
@@ -6500,6 +6533,19 @@ func _run() -> void:
 		printerr("[smoke] CLOSE LINK text bad got=", smap_data.call("get_close_link_text"))
 		quit(1)
 		return
+	var close_idle: Color = smap_data.call("get_close_link_bg_color", false)
+	if absf(close_idle.r - 0.863) > 0.05:
+		printerr("[smoke] CLOSE LINK idle expect red-600 got=", close_idle)
+		quit(1)
+		return
+	var close_hot: Color = smap_data.call("get_close_link_bg_color", true)
+	if absf(close_hot.r - 0.937) > 0.05:
+		printerr("[smoke] CLOSE LINK hover expect red-500 got=", close_hot)
+		quit(1)
+		return
+	smap_data.call("hover_close_link_for_test")
+	await process_frame
+	print("[smoke] CLOSE LINK chrome OK idle=", close_idle, " hover=", close_hot)
 	if str(smap_data.call("get_title_text")) != "NEURAL NETWORK":
 		printerr("[smoke] star map title expect NEURAL NETWORK got=", smap_data.call("get_title_text"))
 		quit(1)

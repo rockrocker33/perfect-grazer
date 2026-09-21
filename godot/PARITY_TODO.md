@@ -185,6 +185,9 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Star-map ENABLE DESIGN yellow-600 idle / yellow-500 hover (Phaser StarMap)
 - [x] Achievements CLOSE yellow-600 idle / yellow-500 hover (Phaser AchievementsMenu)
 - [x] ConfirmationModal danger CONFIRM red-500 + white border + scale-105 (Phaser)
+- [x] Star-map CLOSE LINK red-600 idle / red-500 hover (Phaser StarMap)
+- [x] Music-select chevron hover:bg-white/10 rounded-full (Phaser MusicSelectMenu)
+- [x] Graze ACKNOWLEDGE yellow-600 idle / yellow-500 hover no scale (Phaser GameCanvas)
 
 ## Todo — high impact
 

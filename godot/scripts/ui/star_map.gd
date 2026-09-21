@@ -171,20 +171,28 @@ func get_title_font_size() -> int:
 
 
 func _style_close_link_btn() -> void:
-	## Phaser StarMap CLOSE LINK — red CTA under the map chrome.
+	## Phaser StarMap CLOSE LINK: bg-red-600 hover:bg-red-500.
 	if back_btn == null:
 		return
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.75, 0.12, 0.16)
-	st.border_color = Color(0.95, 0.3, 0.35)
-	st.set_border_width_all(1)
+	st.bg_color = Color(0.863, 0.149, 0.149) # red-600 #dc2626
+	st.set_border_width_all(0)
 	st.set_corner_radius_all(6)
 	st.content_margin_left = 14
 	st.content_margin_right = 14
 	st.content_margin_top = 8
 	st.content_margin_bottom = 8
 	back_btn.add_theme_stylebox_override("normal", st)
+	var hot := st.duplicate() as StyleBoxFlat
+	hot.bg_color = Color(0.937, 0.267, 0.267) # red-500 #ef4444
+	back_btn.add_theme_stylebox_override("hover", hot)
+	back_btn.add_theme_stylebox_override("pressed", hot)
+	back_btn.add_theme_stylebox_override("focus", hot)
 	back_btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	back_btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	if not back_btn.has_meta("close_link_hover_sfx"):
+		back_btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+		back_btn.set_meta("close_link_hover_sfx", true)
 	# Move to bottom-center area under map (Phaser places CLOSE LINK under the canvas).
 	var parent := back_btn.get_parent()
 	if parent and parent.name == "Top":
@@ -195,6 +203,27 @@ func _style_close_link_btn() -> void:
 		back_btn.offset_right = 70.0
 		back_btn.offset_top = -72.0
 		back_btn.offset_bottom = -36.0
+
+
+func get_close_link_bg_color(hot: bool = false) -> Color:
+	if back_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := back_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_close_link_for_test() -> void:
+	if back_btn == null:
+		return
+	var hot := back_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		back_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	back_btn.set_meta("close_link_hovered", true)
+
+
+func is_close_link_hovered() -> bool:
+	return back_btn != null and bool(back_btn.get_meta("close_link_hovered", false))
 
 
 func _build_data_panel() -> void:
