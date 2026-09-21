@@ -144,15 +144,17 @@ func get_menu_row_min_width() -> float:
 
 
 func get_menu_row_font_size() -> int:
-	if start_btn == null:
-		return 0
-	return start_btn.get_theme_font_size("font_size")
+	var caption := _menu_row_caption_label(start_btn)
+	if caption:
+		return caption.get_theme_font_size("font_size")
+	return start_btn.get_theme_font_size("font_size") if start_btn else 0
 
 
 func get_menu_row_letter_spacing() -> int:
-	if start_btn == null:
-		return 0
-	return start_btn.get_theme_constant("letter_spacing")
+	var caption := _menu_row_caption_label(start_btn)
+	if caption:
+		return caption.get_theme_constant("letter_spacing")
+	return start_btn.get_theme_constant("letter_spacing") if start_btn else 0
 
 
 func _setup_design_slot() -> void:
@@ -183,13 +185,24 @@ func _setup_design_slot() -> void:
 func _refresh_design_slot_label() -> void:
 	if editor_btn == null:
 		return
+	_ensure_menu_row_content(editor_btn)
+	editor_btn.text = ""
 	var key := "menu.level_design" if _design_mode == &"EDITOR" else "menu.starmap"
-	var label := LanguageManager.t(key)
-	var icon := _menu_row_icon(editor_btn)
-	if _design_focused:
-		editor_btn.text = "◀  %s  ▶  %s" % [label, icon]
-	else:
-		editor_btn.text = "%s  %s" % [label, icon]
+	var caption := _menu_row_caption_label(editor_btn)
+	var icon := _menu_row_icon_label(editor_btn)
+	var left_a := _menu_row_left_arrow(editor_btn)
+	var right_a := _menu_row_right_arrow(editor_btn)
+	if caption:
+		caption.text = LanguageManager.t(key)
+	if icon:
+		icon.text = _menu_row_icon(editor_btn)
+	# Phaser: ◀ / ▶ pulse arrows flank the label when the design slot is selected.
+	if left_a:
+		left_a.visible = _design_focused
+		left_a.text = "◀"
+	if right_a:
+		right_a.visible = _design_focused
+		right_a.text = "▶"
 	_style_all_menu_rows(get_viewport().gui_get_focus_owner() as Button if is_inside_tree() else null)
 
 
@@ -204,7 +217,7 @@ func get_design_mode() -> StringName:
 
 
 func get_design_slot_text() -> String:
-	return editor_btn.text if editor_btn else ""
+	return get_menu_row_text("design")
 
 
 func is_design_slot_focused() -> bool:
@@ -240,6 +253,7 @@ func _setup_menu_row_chrome() -> void:
 		b.focus_mode = Control.FOCUS_ALL
 		# Phaser w-3/4 × max-w-md (448) ≈ 336; py-3 ≈ 48h.
 		b.custom_minimum_size = Vector2(336, 48)
+		_ensure_menu_row_content(b)
 		b.focus_entered.connect(_on_menu_row_focus.bind(b))
 		b.focus_exited.connect(_on_menu_row_blur.bind(b))
 		b.mouse_entered.connect(_on_menu_row_focus.bind(b))
@@ -293,15 +307,113 @@ func _menu_row_icon(btn: Button) -> String:
 	return ""
 
 
+func _ensure_menu_row_content(btn: Button) -> void:
+	## Phaser flex justify-between: caption cluster left, trailing icon right.
+	if btn == null or btn.has_meta("menu_row_ready"):
+		return
+	btn.text = ""
+	btn.clip_text = false
+	var margin := MarginContainer.new()
+	margin.name = "RowMargin"
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 22)
+	margin.add_theme_constant_override("margin_right", 22)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	var host := HBoxContainer.new()
+	host.name = "RowHost"
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	host.alignment = BoxContainer.ALIGNMENT_CENTER
+	host.add_theme_constant_override("separation", 8)
+	var cap_host := HBoxContainer.new()
+	cap_host.name = "CaptionHost"
+	cap_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cap_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cap_host.add_theme_constant_override("separation", 8)
+	var left_a := Label.new()
+	left_a.name = "LeftArrow"
+	left_a.text = "◀"
+	left_a.visible = false
+	left_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_a.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	left_a.add_theme_font_size_override("font_size", 12)
+	cap_host.add_child(left_a)
+	var caption := Label.new()
+	caption.name = "Caption"
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size", 18)
+	caption.add_theme_constant_override("letter_spacing", 2)
+	cap_host.add_child(caption)
+	var right_a := Label.new()
+	right_a.name = "RightArrow"
+	right_a.text = "▶"
+	right_a.visible = false
+	right_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right_a.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	right_a.add_theme_font_size_override("font_size", 12)
+	cap_host.add_child(right_a)
+	host.add_child(cap_host)
+	var icon := Label.new()
+	icon.name = "Icon"
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.add_theme_font_size_override("font_size", 18)
+	host.add_child(icon)
+	margin.add_child(host)
+	btn.add_child(margin)
+	btn.set_meta("menu_row_ready", true)
+
+
+func _menu_row_caption_label(btn: Button) -> Label:
+	if btn == null:
+		return null
+	return btn.find_child("Caption", true, false) as Label
+
+
+func _menu_row_icon_label(btn: Button) -> Label:
+	if btn == null:
+		return null
+	return btn.find_child("Icon", true, false) as Label
+
+
+func _menu_row_left_arrow(btn: Button) -> Label:
+	if btn == null:
+		return null
+	return btn.find_child("LeftArrow", true, false) as Label
+
+
+func _menu_row_right_arrow(btn: Button) -> Label:
+	if btn == null:
+		return null
+	return btn.find_child("RightArrow", true, false) as Label
+
+
 func _refresh_menu_row_labels() -> void:
-	if start_btn:
-		start_btn.text = "%s  %s" % [LanguageManager.t("menu.start"), _menu_row_icon(start_btn)]
-	if settings_btn:
-		settings_btn.text = "%s  %s" % [LanguageManager.t("menu.settings"), _menu_row_icon(settings_btn)]
-	if forge_btn:
-		forge_btn.text = "%s  %s" % [LanguageManager.t("menu.forge"), _menu_row_icon(forge_btn)]
-	if quit_btn:
-		quit_btn.text = "%s  %s" % [LanguageManager.t("menu.quit"), _menu_row_icon(quit_btn)]
+	for pair in [
+		[start_btn, "menu.start"],
+		[settings_btn, "menu.settings"],
+		[forge_btn, "menu.forge"],
+		[quit_btn, "menu.quit"],
+	]:
+		var btn := pair[0] as Button
+		if btn == null:
+			continue
+		_ensure_menu_row_content(btn)
+		btn.text = ""
+		var caption := _menu_row_caption_label(btn)
+		var icon := _menu_row_icon_label(btn)
+		if caption:
+			caption.text = LanguageManager.t(str(pair[1]))
+		if icon:
+			icon.text = _menu_row_icon(btn)
 	_refresh_design_slot_label()
 
 
@@ -316,6 +428,7 @@ func _style_all_menu_rows(selected: Button) -> void:
 func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
 	if btn == null:
 		return
+	_ensure_menu_row_content(btn)
 	var st := StyleBoxFlat.new()
 	st.set_border_width_all(1)
 	st.set_corner_radius_all(0)
@@ -323,10 +436,13 @@ func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
 	st.content_margin_right = 22
 	st.content_margin_top = 12
 	st.content_margin_bottom = 12
+	var caption_col := Color(0.42, 0.45, 0.5) # gray-500
+	var icon_col := accent
 	if selected:
 		## Phaser: scale-105 translate-x-2 bg-white/10 + accent border/text.
 		st.bg_color = Color(1, 1, 1, 0.1)
 		st.border_color = accent
+		caption_col = Color.WHITE
 		btn.add_theme_color_override("font_color", Color.WHITE)
 		btn.modulate = Color(1.05, 1.05, 1.05, 1.0)
 	else:
@@ -346,7 +462,20 @@ func _style_menu_row(btn: Button, accent: Color, selected: bool) -> void:
 	btn.add_theme_constant_override("letter_spacing", 2)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_focus_color", Color.WHITE)
-	# Trailing icon hint via font color on selected stays white; accent lives in border.
+	var caption := _menu_row_caption_label(btn)
+	var icon := _menu_row_icon_label(btn)
+	var left_a := _menu_row_left_arrow(btn)
+	var right_a := _menu_row_right_arrow(btn)
+	if caption:
+		caption.add_theme_color_override("font_color", caption_col)
+		caption.add_theme_font_size_override("font_size", 18)
+		caption.add_theme_constant_override("letter_spacing", 2)
+	if icon:
+		icon.add_theme_color_override("font_color", icon_col)
+	if left_a:
+		left_a.add_theme_color_override("font_color", caption_col)
+	if right_a:
+		right_a.add_theme_color_override("font_color", caption_col)
 
 
 func get_menu_row_border_color(which: String) -> Color:
@@ -369,18 +498,59 @@ func get_menu_row_border_color(which: String) -> Color:
 
 
 func get_menu_row_text(which: String) -> String:
+	var btn: Button = null
 	match which:
 		"start":
-			return start_btn.text if start_btn else ""
+			btn = start_btn
 		"design":
-			return editor_btn.text if editor_btn else ""
+			btn = editor_btn
 		"settings":
-			return settings_btn.text if settings_btn else ""
+			btn = settings_btn
 		"forge":
-			return forge_btn.text if forge_btn else ""
+			btn = forge_btn
 		"quit":
-			return quit_btn.text if quit_btn else ""
-	return ""
+			btn = quit_btn
+	if btn == null:
+		return ""
+	var caption := _menu_row_caption_label(btn)
+	var icon := _menu_row_icon_label(btn)
+	var left_a := _menu_row_left_arrow(btn)
+	var right_a := _menu_row_right_arrow(btn)
+	var parts: PackedStringArray = []
+	if left_a and left_a.visible:
+		parts.append(left_a.text)
+	if caption:
+		parts.append(caption.text)
+	if right_a and right_a.visible:
+		parts.append(right_a.text)
+	if icon:
+		parts.append(icon.text)
+	return "  ".join(parts)
+
+
+func get_menu_row_is_justify_between(which: String) -> bool:
+	var btn: Button = null
+	match which:
+		"start":
+			btn = start_btn
+		"design":
+			btn = editor_btn
+		"settings":
+			btn = settings_btn
+		"forge":
+			btn = forge_btn
+		"quit":
+			btn = quit_btn
+	if btn == null:
+		return false
+	var host := btn.find_child("RowHost", true, false) as HBoxContainer
+	if host == null or host.get_child_count() < 2:
+		return false
+	var cap_host := host.get_child(0) as HBoxContainer
+	var icon := host.get_child(1) as Label
+	if cap_host == null or icon == null:
+		return false
+	return (cap_host.size_flags_horizontal & Control.SIZE_EXPAND) != 0
 
 
 func focus_menu_row_for_test(which: String) -> void:

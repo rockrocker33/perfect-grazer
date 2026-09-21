@@ -156,6 +156,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Pause justify-between trailing icons (caption left / accent icon right)
 - [x] Settlement skip-hint Keyboard glyph (lucide Keyboard + pulse)
 - [x] Music-select empty dashed NO AUDIO chrome
+- [x] Main-menu justify-between trailing icons (caption left / accent icon right)
 
 ## Todo — high impact
 
@@ -230,6 +231,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Pause justify-between trailing icons (Phaser PauseMenu flex justify-between caption|Play·RotateCcw·LogOut)
 - [x] Settlement skip-hint Keyboard glyph (Phaser lucide Keyboard + gray-600 pulse)
 - [x] Music-select empty dashed NO AUDIO chrome (Phaser border-dashed noAudio / importFile / abortSeq)
+- [x] Main-menu justify-between trailing icons (Phaser MainMenu flex justify-between caption|Play·Pen·Settings·X)
 
 ## Todo — low / tools
 

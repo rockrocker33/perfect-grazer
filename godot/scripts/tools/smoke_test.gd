@@ -4689,16 +4689,16 @@ func _run() -> void:
 	var lang_mm: Node = get_root().get_node("LanguageManager")
 	lang_mm.call("set_language", "en")
 	await process_frame
-	if str(menu_q.get("start_btn").text).find("START MISSION") < 0:
-		printerr("[smoke] menu.start expected START MISSION got=", menu_q.get("start_btn").text)
+	if str(menu_q.call("get_menu_row_text", "start")).find("START MISSION") < 0:
+		printerr("[smoke] menu.start expected START MISSION got=", menu_q.call("get_menu_row_text", "start"))
 		quit(1)
 		return
-	if str(menu_q.get("settings_btn").text).find("SYSTEM SETTINGS") < 0:
-		printerr("[smoke] menu.settings expected SYSTEM SETTINGS got=", menu_q.get("settings_btn").text)
+	if str(menu_q.call("get_menu_row_text", "settings")).find("SYSTEM SETTINGS") < 0:
+		printerr("[smoke] menu.settings expected SYSTEM SETTINGS got=", menu_q.call("get_menu_row_text", "settings"))
 		quit(1)
 		return
-	if str(menu_q.get("quit_btn").text).find("TERMINATE") < 0:
-		printerr("[smoke] menu.quit expected TERMINATE got=", menu_q.get("quit_btn").text)
+	if str(menu_q.call("get_menu_row_text", "quit")).find("TERMINATE") < 0:
+		printerr("[smoke] menu.quit expected TERMINATE got=", menu_q.call("get_menu_row_text", "quit"))
 		quit(1)
 		return
 	if str(menu_q.call("get_subtitle_text")) != "SYSTEM READY":
@@ -4707,8 +4707,8 @@ func _run() -> void:
 		return
 	lang_mm.call("set_language", "zh")
 	await process_frame
-	if str(menu_q.get("start_btn").text).find("開始任務") < 0:
-		printerr("[smoke] zh menu.start expected 開始任務 got=", menu_q.get("start_btn").text)
+	if str(menu_q.call("get_menu_row_text", "start")).find("開始任務") < 0:
+		printerr("[smoke] zh menu.start expected 開始任務 got=", menu_q.call("get_menu_row_text", "start"))
 		quit(1)
 		return
 	if str(menu_q.call("get_subtitle_text")) != "系統就緒":
@@ -4724,12 +4724,12 @@ func _run() -> void:
 		return
 	lang_mm.call("set_language", "ja")
 	await process_frame
-	if str(menu_q.get("start_btn").text).find("ミッション開始") < 0:
-		printerr("[smoke] ja menu.start expected ミッション開始 got=", menu_q.get("start_btn").text)
+	if str(menu_q.call("get_menu_row_text", "start")).find("ミッション開始") < 0:
+		printerr("[smoke] ja menu.start expected ミッション開始 got=", menu_q.call("get_menu_row_text", "start"))
 		quit(1)
 		return
-	if str(menu_q.get("settings_btn").text).find("システム設定") < 0:
-		printerr("[smoke] ja menu.settings bad got=", menu_q.get("settings_btn").text)
+	if str(menu_q.call("get_menu_row_text", "settings")).find("システム設定") < 0:
+		printerr("[smoke] ja menu.settings bad got=", menu_q.call("get_menu_row_text", "settings"))
 		quit(1)
 		return
 	if str(menu_q.call("get_subtitle_text")) != "システム・スタンバイ":
@@ -4738,7 +4738,7 @@ func _run() -> void:
 		return
 	lang_mm.call("set_language", "en")
 	await process_frame
-	print("[smoke] main menu chrome OK start=", menu_q.get("start_btn").text, " sub=", menu_q.call("get_subtitle_text"))
+	print("[smoke] main menu chrome OK start=", menu_q.call("get_menu_row_text", "start"), " sub=", menu_q.call("get_subtitle_text"))
 	# Phaser MainMenu cyber-title !text-7xl magenta→white→cyan.
 	if int(menu_q.call("get_brand_title_font_size")) != 72:
 		printerr("[smoke] brand title font expect 72 got=", menu_q.call("get_brand_title_font_size"))
@@ -4823,9 +4823,22 @@ func _run() -> void:
 		printerr("[smoke] quit row expect ✕ got=", menu_q.call("get_menu_row_text", "quit"))
 		quit(1)
 		return
+	if not bool(menu_q.call("get_menu_row_is_justify_between", "start")):
+		printerr("[smoke] start row expect justify-between caption|icon")
+		quit(1)
+		return
+	if not bool(menu_q.call("get_menu_row_is_justify_between", "quit")):
+		printerr("[smoke] quit row expect justify-between caption|icon")
+		quit(1)
+		return
+	if not bool(menu_q.call("get_menu_row_is_justify_between", "design")):
+		printerr("[smoke] design row expect justify-between caption|icon")
+		quit(1)
+		return
 	print(
 		"[smoke] main menu accent rows OK start=", menu_start_border,
-		" design=", design_border, " quit=", quit_row_border
+		" design=", design_border, " quit=", quit_row_border,
+		" justify=", menu_q.call("get_menu_row_is_justify_between", "start")
 	)
 	var footer_txt: String = str(menu_q.call("get_version_footer_text"))
 	if footer_txt.find("VER 0.1.0") < 0 or footer_txt.find("ALPHA_BUILD") < 0 or footer_txt.find("SYSTEM_ID: ROCKR") < 0:

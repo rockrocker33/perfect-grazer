@@ -1,5 +1,5 @@
 extends SceneTree
-## Capture main-menu accent row chrome (cyan/fuchsia/gray/red + icons).
+## Capture main-menu justify-between accent rows (caption left, trailing icon right).
 
 
 func _init() -> void:
@@ -26,6 +26,10 @@ func _run() -> void:
 	menu.call("focus_menu_row_for_test", "start")
 	for _j in 8:
 		await process_frame
+	if not bool(menu.call("get_menu_row_is_justify_between", "start")):
+		printerr("[capture] start expect justify-between")
+		quit(1)
+		return
 	var start_b: Color = menu.call("get_menu_row_border_color", "start")
 	if start_b.b < 0.7:
 		printerr("[capture] start accent weak got=", start_b)
@@ -34,11 +38,13 @@ func _run() -> void:
 	var img: Image = get_root().get_viewport().get_texture().get_image()
 	img.save_png("/opt/cursor/artifacts/screenshots/main_menu_accent_rows.png")
 	img.save_png("/opt/cursor/artifacts/main_menu_accent_rows.png")
+	img.save_png("/opt/cursor/artifacts/main_menu_justify_between.png")
 	print(
 		"[capture] accent rows OK start=", menu.call("get_menu_row_text", "start"),
 		" design=", menu.call("get_menu_row_text", "design"),
 		" settings=", menu.call("get_menu_row_text", "settings"),
 		" quit=", menu.call("get_menu_row_text", "quit"),
+		" justify=", menu.call("get_menu_row_is_justify_between", "start"),
 		" border=", start_b
 	)
 	quit(0)
