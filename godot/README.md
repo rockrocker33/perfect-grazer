@@ -4,11 +4,13 @@ High-performance Godot **4.6** port of the Phaser + React *Perfect Grazer*.
 
 ## Run
 
-Open `godot/project.godot` in Godot 4.6+, or:
+Open `godot/project.godot` in Godot 4.6+, or from the **repo root**:
 
 ```bash
 godot --path godot
 ```
+
+The original Phaser web client lives in [`../phaser/`](../phaser/).
 
 ## What's new vs Phaser
 

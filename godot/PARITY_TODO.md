@@ -1,6 +1,6 @@
 # Godot ↔ Phaser parity tracker
 
-Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping a slice.
+Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `phaser/`). Update when shipping a slice.
 
 ## Done
 
