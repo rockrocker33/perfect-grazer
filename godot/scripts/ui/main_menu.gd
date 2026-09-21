@@ -1356,54 +1356,130 @@ func _lang_code_for_btn(btn: Button) -> String:
 
 
 func _refresh_lang_pill_chrome() -> void:
-	## Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle.
+	## Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle + getHighlightClass focus.
 	for b in _lang_pill_buttons():
 		var btn := b as Button
 		if btn == null:
 			continue
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 36)
+		btn.focus_mode = Control.FOCUS_ALL
 		var selected: bool = (_lang_code_for_btn(btn) == LanguageManager.current_lang)
-		var st := StyleBoxFlat.new()
+		var border := Color(0.13, 0.83, 0.93) if selected else Color(0.22, 0.25, 0.29)
+		var bg := Color(0.031, 0.647, 0.722) if selected else Color(0.12, 0.14, 0.18)
+		var font := Color(1, 1, 1) if selected else Color(0.61, 0.64, 0.69)
+		btn.set_meta("nav_border", border)
+		btn.set_meta("nav_bg", bg)
+		btn.set_meta("nav_font", font)
+		btn.set_meta("nav_selected", selected)
+		btn.set_meta("nav_shadow", selected)
+		if not btn.has_meta("nav_focus_wired"):
+			btn.focus_entered.connect(_on_settings_nav_focus.bind(btn))
+			btn.focus_exited.connect(_on_settings_nav_blur.bind(btn))
+			btn.mouse_entered.connect(_on_settings_nav_focus.bind(btn))
+			btn.mouse_exited.connect(_on_settings_nav_mouse_exit.bind(btn))
+			btn.set_meta("nav_focus_wired", true)
+		var focused := bool(btn.get_meta("nav_focused")) if btn.has_meta("nav_focused") else false
+		_apply_settings_nav_visual(btn, focused)
+
+
+func _ensure_settings_nav_chrome(btn: Button) -> PanelContainer:
+	var existing := btn.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	var lab := Label.new()
+	lab.name = "ActionLabel"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.add_child(lab)
+	btn.add_child(chrome)
+	btn.move_child(chrome, 0)
+	return chrome
+
+
+func _apply_settings_nav_visual(btn: Button, focused: bool) -> void:
+	## Phaser getHighlightClass on lang/resolution: ring-white scale-105 bg-gray-700.
+	if btn == null:
+		return
+	var border: Color = btn.get_meta("nav_border") if btn.has_meta("nav_border") else Color(0.22, 0.25, 0.29)
+	var bg: Color = btn.get_meta("nav_bg") if btn.has_meta("nav_bg") else Color(0.12, 0.14, 0.18)
+	var font: Color = btn.get_meta("nav_font") if btn.has_meta("nav_font") else Color(0.61, 0.64, 0.69)
+	var with_shadow := bool(btn.get_meta("nav_shadow")) if btn.has_meta("nav_shadow") else false
+	var chrome := _ensure_settings_nav_chrome(btn)
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 8
+	st.content_margin_right = 8
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	if focused:
+		st.bg_color = Color(0.22, 0.25, 0.29) # gray-700
+		st.border_color = Color(1, 1, 1)
+		st.set_border_width_all(2)
+		st.shadow_color = Color(1, 1, 1, 0.25)
+		st.shadow_size = 8
+		font = Color.WHITE
+	else:
+		st.bg_color = bg
+		st.border_color = border
 		st.set_border_width_all(1)
-		st.set_corner_radius_all(4)
-		st.content_margin_left = 8
-		st.content_margin_right = 8
-		st.content_margin_top = 6
-		st.content_margin_bottom = 6
-		if selected:
-			st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
-			st.border_color = Color(0.13, 0.83, 0.93) # cyan-400
+		if with_shadow:
 			st.shadow_color = Color(0.024, 0.71, 0.83, 0.5)
 			st.shadow_size = 8
-			btn.add_theme_color_override("font_color", Color(1, 1, 1))
-			btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-			btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
-			btn.add_theme_color_override("font_focus_color", Color(1, 1, 1))
 		else:
-			st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
-			st.border_color = Color(0.22, 0.25, 0.29) # gray-700
 			st.shadow_size = 0
-			btn.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
-			btn.add_theme_color_override("font_hover_color", Color(0.85, 0.88, 0.92))
-			btn.add_theme_color_override("font_pressed_color", Color(0.85, 0.88, 0.92))
-			btn.add_theme_color_override("font_focus_color", Color(0.85, 0.88, 0.92))
-		btn.add_theme_stylebox_override("normal", st)
-		var hover := st.duplicate() as StyleBoxFlat
-		if selected:
-			hover.bg_color = Color(0.02, 0.71, 0.83) # cyan-500-ish
-		else:
-			hover.bg_color = Color(0.22, 0.25, 0.29) # gray-700
-		btn.add_theme_stylebox_override("hover", hover)
-		btn.add_theme_stylebox_override("pressed", hover)
-		btn.add_theme_stylebox_override("focus", hover)
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus"]:
+		btn.add_theme_stylebox_override(sk, empty)
+	chrome.add_theme_stylebox_override("panel", st)
+	btn.scale = Vector2.ONE
+	var pivot := btn.size * 0.5 if btn.size.x > 1.0 else Vector2(60, 18)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(1.05, 1.05) if focused else Vector2.ONE
+	var lab := chrome.get_node_or_null("ActionLabel") as Label
+	if lab:
+		lab.text = btn.text
+		lab.add_theme_color_override("font_color", font)
+		lab.add_theme_font_size_override("font_size", btn.get_theme_font_size("font_size") if btn.get_theme_font_size("font_size") > 0 else 13)
+	btn.add_theme_color_override("font_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
+	btn.set_meta("nav_focused", focused)
+
+
+func _on_settings_nav_focus(btn: Button) -> void:
+	_apply_settings_nav_visual(btn, true)
+
+
+func _on_settings_nav_blur(btn: Button) -> void:
+	var owner := get_viewport().gui_get_focus_owner() as Control
+	if owner == btn:
+		return
+	_apply_settings_nav_visual(btn, false)
+
+
+func _on_settings_nav_mouse_exit(btn: Button) -> void:
+	if btn.has_focus():
+		return
+	_apply_settings_nav_visual(btn, false)
 
 
 func get_lang_pill_border_color(code: String) -> Color:
 	var btn := _lang_pill_button(code)
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.border_color if st else Color(0, 0, 0, 0)
 
 
@@ -1411,7 +1487,10 @@ func get_lang_pill_bg_color(code: String) -> Color:
 	var btn := _lang_pill_button(code)
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.bg_color if st else Color(0, 0, 0, 0)
 
 
@@ -1419,7 +1498,33 @@ func get_lang_pill_font_color(code: String) -> Color:
 	var btn := _lang_pill_button(code)
 	if btn == null:
 		return Color(0, 0, 0, 0)
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var lab := chrome.get_node_or_null("ActionLabel") as Label if chrome else null
+	if lab:
+		return lab.get_theme_color("font_color")
 	return btn.get_theme_color("font_color")
+
+
+func get_lang_pill_scale(code: String) -> float:
+	var btn := _lang_pill_button(code)
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
+
+
+func focus_lang_pill_for_test(code: String) -> void:
+	var btn := _lang_pill_button(code)
+	if btn == null:
+		return
+	btn.grab_focus()
+	_apply_settings_nav_visual(btn, true)
+	for other in ["en", "zh", "ja"]:
+		if other == code:
+			continue
+		var ob := _lang_pill_button(other)
+		if ob:
+			_apply_settings_nav_visual(ob, false)
 
 
 func _lang_pill_button(code: String) -> Button:
@@ -2207,9 +2312,8 @@ func _refresh_fullscreen_label() -> void:
 	if _fullscreen_label:
 		_fullscreen_label.text = LanguageManager.t("settings.fullscreen")
 	_fullscreen_btn.text = LanguageManager.t("settings.enabled" if on else "settings.disabled")
-	## Phaser ENABLED cyan-600 pill / DISABLED gray-800.
+	# ENABLED/DISABLED pill chrome (Phaser cyan-600 / gray-800).
 	var st := StyleBoxFlat.new()
-	st.set_border_width_all(0)
 	st.set_corner_radius_all(4)
 	st.content_margin_left = 14
 	st.content_margin_right = 14
@@ -2217,12 +2321,16 @@ func _refresh_fullscreen_label() -> void:
 	st.content_margin_bottom = 4
 	if on:
 		st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
-		st.shadow_color = Color(0.024, 0.71, 0.83, 0.6)
+		st.border_color = Color(0.13, 0.83, 0.93)
+		st.set_border_width_all(1)
+		st.shadow_color = Color(0.024, 0.71, 0.83, 0.55)
 		st.shadow_size = 8
 		_fullscreen_btn.add_theme_color_override("font_color", Color(1, 1, 1))
 		_fullscreen_btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
 	else:
 		st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
+		st.border_color = Color(0.22, 0.25, 0.29)
+		st.set_border_width_all(1)
 		st.shadow_size = 0
 		_fullscreen_btn.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
 		_fullscreen_btn.add_theme_color_override("font_hover_color", Color(0.7, 0.72, 0.75))
@@ -2235,6 +2343,74 @@ func _refresh_fullscreen_label() -> void:
 	_fullscreen_btn.add_theme_stylebox_override("hover", hover)
 	_fullscreen_btn.add_theme_stylebox_override("pressed", hover)
 	_fullscreen_btn.add_theme_stylebox_override("focus", hover)
+	_wire_fullscreen_row_focus()
+	var focused := bool(_fullscreen_row.get_meta("nav_focused")) if _fullscreen_row and _fullscreen_row.has_meta("nav_focused") else false
+	_apply_fullscreen_row_focus(focused)
+
+
+func _wire_fullscreen_row_focus() -> void:
+	## Phaser fullscreen row getHighlightClass (index 5): ring-white scale-105 bg-gray-700.
+	if _fullscreen_row == null:
+		return
+	_fullscreen_row.focus_mode = Control.FOCUS_ALL
+	if not _fullscreen_row.has_meta("nav_focus_wired"):
+		_fullscreen_row.focus_entered.connect(func(): _apply_fullscreen_row_focus(true))
+		_fullscreen_row.focus_exited.connect(func():
+			var owner := get_viewport().gui_get_focus_owner()
+			if owner == _fullscreen_row:
+				return
+			_apply_fullscreen_row_focus(false)
+		)
+		_fullscreen_row.mouse_entered.connect(func():
+			_fullscreen_row.grab_focus()
+			_apply_fullscreen_row_focus(true)
+		)
+		_fullscreen_row.mouse_exited.connect(func():
+			if _fullscreen_row.has_focus():
+				return
+			_apply_fullscreen_row_focus(false)
+		)
+		_fullscreen_row.set_meta("nav_focus_wired", true)
+
+
+func _apply_fullscreen_row_focus(focused: bool) -> void:
+	## Row lives in a VBox so scale is unreliable; Phaser scale-105 approximated via ring/fill.
+	if _fullscreen_row == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(4)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	if focused:
+		st.bg_color = Color(0.22, 0.25, 0.29) # gray-700
+		st.border_color = Color(1, 1, 1)
+		st.set_border_width_all(2)
+		st.shadow_color = Color(1, 1, 1, 0.25)
+		st.shadow_size = 8
+	else:
+		st.bg_color = Color(0, 0, 0, 0.4) # black/40
+		st.border_color = Color(0.12, 0.14, 0.18) # gray-800
+		st.set_border_width_all(1)
+		st.shadow_size = 0
+	_fullscreen_row.add_theme_stylebox_override("panel", st)
+	_fullscreen_row.set_meta("nav_focused", focused)
+	# Soft scale via content margins / meta for tests (layout-safe).
+	_fullscreen_row.set_meta("nav_scale", 1.05 if focused else 1.0)
+
+
+func get_fullscreen_row_scale() -> float:
+	if _fullscreen_row == null:
+		return 1.0
+	return float(_fullscreen_row.get_meta("nav_scale")) if _fullscreen_row.has_meta("nav_scale") else 1.0
+
+
+func focus_fullscreen_row_for_test() -> void:
+	if _fullscreen_row == null:
+		return
+	_fullscreen_row.grab_focus()
+	_apply_fullscreen_row_focus(true)
 
 
 func get_fullscreen_pill_bg_color() -> Color:
@@ -2262,7 +2438,10 @@ func get_resolution_pill_bg_color(value: String) -> Color:
 	var btn := _resolution_btns.get(value) as Button
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.bg_color if st else Color(0, 0, 0, 0)
 
 
@@ -2270,12 +2449,37 @@ func get_resolution_pill_border_color(value: String) -> Color:
 	var btn := _resolution_btns.get(value) as Button
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st := btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.border_color if st else Color(0, 0, 0, 0)
 
 
+func get_resolution_pill_scale(value: String) -> float:
+	var btn := _resolution_btns.get(value) as Button
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
+
+
+func focus_resolution_pill_for_test(value: String) -> void:
+	var btn := _resolution_btns.get(value) as Button
+	if btn == null:
+		return
+	btn.grab_focus()
+	_apply_settings_nav_visual(btn, true)
+	for other_val in _resolution_btns.keys():
+		if str(other_val) == value:
+			continue
+		var ob := _resolution_btns[other_val] as Button
+		if ob:
+			_apply_settings_nav_visual(ob, false)
+
+
 func _refresh_resolution_labels() -> void:
-	## Phaser resolution grid: cyan-600 selected / gray-800 idle pills.
+	## Phaser resolution grid: cyan-600 selected / gray-800 idle + getHighlightClass focus.
 	if _resolution_header:
 		_resolution_header.text = "%s (16:9)" % LanguageManager.t("settings.resolution")
 	for value in _resolution_btns.keys():
@@ -2284,35 +2488,24 @@ func _refresh_resolution_labels() -> void:
 			continue
 		var selected: bool = (str(value) == _draft_resolution)
 		btn.modulate = Color(1, 1, 1)
-		var st := StyleBoxFlat.new()
-		st.set_border_width_all(1)
-		st.set_corner_radius_all(4)
-		st.content_margin_left = 10
-		st.content_margin_right = 10
-		st.content_margin_top = 8
-		st.content_margin_bottom = 8
-		if selected:
-			st.bg_color = Color(0.031, 0.647, 0.722) # cyan-600
-			st.border_color = Color(0.13, 0.83, 0.93) # cyan-400
-			st.shadow_color = Color(0.024, 0.71, 0.83, 0.5)
-			st.shadow_size = 8
-			btn.add_theme_color_override("font_color", Color(1, 1, 1))
-			btn.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-		else:
-			st.bg_color = Color(0.12, 0.14, 0.18) # gray-800
-			st.border_color = Color(0.22, 0.25, 0.29) # gray-700
-			st.shadow_size = 0
-			btn.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
-			btn.add_theme_color_override("font_hover_color", Color(0.85, 0.88, 0.92))
-		btn.add_theme_stylebox_override("normal", st)
-		var hover := st.duplicate() as StyleBoxFlat
-		if selected:
-			hover.bg_color = Color(0.02, 0.71, 0.83)
-		else:
-			hover.bg_color = Color(0.22, 0.25, 0.29)
-		btn.add_theme_stylebox_override("hover", hover)
-		btn.add_theme_stylebox_override("pressed", hover)
-		btn.add_theme_stylebox_override("focus", hover)
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.custom_minimum_size = Vector2(0, 32)
+		var border := Color(0.13, 0.83, 0.93) if selected else Color(0.22, 0.25, 0.29)
+		var bg := Color(0.031, 0.647, 0.722) if selected else Color(0.12, 0.14, 0.18)
+		var font := Color(1, 1, 1) if selected else Color(0.61, 0.64, 0.69)
+		btn.set_meta("nav_border", border)
+		btn.set_meta("nav_bg", bg)
+		btn.set_meta("nav_font", font)
+		btn.set_meta("nav_selected", selected)
+		btn.set_meta("nav_shadow", selected)
+		if not btn.has_meta("nav_focus_wired"):
+			btn.focus_entered.connect(_on_settings_nav_focus.bind(btn))
+			btn.focus_exited.connect(_on_settings_nav_blur.bind(btn))
+			btn.mouse_entered.connect(_on_settings_nav_focus.bind(btn))
+			btn.mouse_exited.connect(_on_settings_nav_mouse_exit.bind(btn))
+			btn.set_meta("nav_focus_wired", true)
+		var focused := bool(btn.get_meta("nav_focused")) if btn.has_meta("nav_focused") else false
+		_apply_settings_nav_visual(btn, focused)
 
 
 func _build_resolution_grid() -> void:

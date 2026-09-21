@@ -5314,6 +5314,49 @@ func _run() -> void:
 		"[smoke] settings footer focus OK confirm_scale=", menu_q.call("get_settings_action_scale", "confirm"),
 		" back_scale=", menu_q.call("get_settings_action_scale", "back"), " ring=", conf_ring
 	)
+	# Phaser SettingsMenu lang/resolution/fullscreen getHighlightClass (indices 0-9).
+	menu_q.call("_refresh_lang_pill_chrome")
+	await process_frame
+	menu_q.call("focus_lang_pill_for_test", "zh")
+	await process_frame
+	if absf(float(menu_q.call("get_lang_pill_scale", "zh")) - 1.05) > 0.02:
+		printerr("[smoke] settings zh pill focus expect scale-105 got=", menu_q.call("get_lang_pill_scale", "zh"))
+		quit(1)
+		return
+	var zh_ring: Color = menu_q.call("get_lang_pill_border_color", "zh")
+	if zh_ring.r < 0.9:
+		printerr("[smoke] settings zh pill focus expect white ring got=", zh_ring)
+		quit(1)
+		return
+	var zh_bg: Color = menu_q.call("get_lang_pill_bg_color", "zh")
+	if zh_bg.r < 0.15:
+		printerr("[smoke] settings zh pill focus expect gray-700 got=", zh_bg)
+		quit(1)
+		return
+	# Idle selected EN should still be cyan when not focused.
+	var en_idle: Color = menu_q.call("get_lang_pill_bg_color", "en")
+	if en_idle.g < 0.5 or en_idle.b < 0.6 or en_idle.r > 0.2:
+		printerr("[smoke] settings en pill idle expect cyan-600 got=", en_idle)
+		quit(1)
+		return
+	menu_q.call("focus_resolution_pill_for_test", "1280x720")
+	await process_frame
+	if absf(float(menu_q.call("get_resolution_pill_scale", "1280x720")) - 1.05) > 0.02:
+		printerr("[smoke] settings res pill focus expect scale-105 got=", menu_q.call("get_resolution_pill_scale", "1280x720"))
+		quit(1)
+		return
+	menu_q.call("focus_fullscreen_row_for_test")
+	await process_frame
+	var fs_ring: Color = menu_q.call("get_fullscreen_row_border_color")
+	if fs_ring.r < 0.9:
+		printerr("[smoke] settings fullscreen row focus expect white ring got=", fs_ring)
+		quit(1)
+		return
+	print(
+		"[smoke] settings nav focus OK zh_scale=", menu_q.call("get_lang_pill_scale", "zh"),
+		" res_scale=", menu_q.call("get_resolution_pill_scale", "1280x720"),
+		" fs_ring=", fs_ring
+	)
 	# Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle.
 	lang_mm.call("set_language", "en")
 	await process_frame
