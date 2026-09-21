@@ -26,11 +26,7 @@ func _run() -> void:
 	for _j in 6:
 		await process_frame
 	# Dirty so SAVE is enabled for cyan-500 hover.
-	if editor.has_method("set_clear_score_for_test"):
-		editor.call("set_clear_score_for_test", 9999)
-	elif editor.get("_clear_spin"):
-		var spin = editor.get("_clear_spin")
-		spin.value = float(spin.value) + 100.0
+	editor.call("apply_clear_score_for_test", 9999)
 	for _d in 4:
 		await process_frame
 
@@ -85,6 +81,7 @@ func _run() -> void:
 
 	print(
 		"[capture] editor CTA hover OK export=", export_bg,
-		" exit=", exit_bg, " reset=", reset_bg
+		" exit=", exit_bg, " reset=", reset_bg,
+		" save_enabled=", editor.call("is_save_enabled")
 	)
 	quit(0)
