@@ -1,5 +1,5 @@
 extends SceneTree
-## Capture PauseMenu trailing icons + yellow selected row chrome.
+## Capture PauseMenu justify-between rows (caption left, accent icon right).
 
 
 func _init() -> void:
@@ -41,9 +41,18 @@ func _run() -> void:
 	game.call("focus_pause_row_for_test", "resume")
 	for _m in 6:
 		await process_frame
+	if not bool(game.call("get_pause_row_is_justify_between", "resume")):
+		printerr("[capture] pause resume expect justify-between layout")
+		quit(1)
+		return
 	var border: Color = game.call("get_pause_row_border_color", "resume")
 	if border.r < 0.7:
 		printerr("[capture] selected yellow weak got=", border)
+		quit(1)
+		return
+	var icon_col: Color = game.call("get_pause_row_icon_color", "resume")
+	if icon_col.r < 0.7 or icon_col.g < 0.55:
+		printerr("[capture] selected resume icon expect yellow got=", icon_col)
 		quit(1)
 		return
 	var img: Image = get_root().get_viewport().get_texture().get_image()
@@ -53,6 +62,7 @@ func _run() -> void:
 		"[capture] pause menu rows OK resume=", game.call("get_pause_row_text", "resume"),
 		" restart=", game.call("get_pause_row_text", "restart"),
 		" exit=", game.call("get_pause_row_text", "exit"),
-		" sel=", border
+		" justify=", game.call("get_pause_row_is_justify_between", "resume"),
+		" icon=", icon_col, " sel=", border
 	)
 	quit(0)
