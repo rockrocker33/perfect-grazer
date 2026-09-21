@@ -129,6 +129,23 @@ func get_active_count() -> int:
 	return _active
 
 
+func snapshot_active_positions() -> Array[Vector2]:
+	## World positions of live bullets (for Overload suck-in VFX).
+	var out: Array[Vector2] = []
+	out.resize(_active)
+	var n := 0
+	for i in MAX_BULLETS:
+		if not alive[i]:
+			continue
+		out[n] = Vector2(pos_x[i], pos_y[i])
+		n += 1
+		if n >= _active:
+			break
+	if n < out.size():
+		out.resize(n)
+	return out
+
+
 func clear_all() -> void:
 	for i in MAX_BULLETS:
 		if alive[i]:
@@ -149,8 +166,14 @@ func clear_in_radius(center: Vector2, r: float) -> Array[Vector2]:
 	return out
 
 
-func freeze_all(frozen: bool) -> void:
-	time_scale = 0.0 if frozen else 1.0
+func freeze_all(frozen: bool, slow_factor: float = 0.0) -> void:
+	## When frozen, apply slow_factor as time_scale (0 = full stop, 0.8 = Phaser default).
+	time_scale = clampf(slow_factor, 0.0, 1.0) if frozen else 1.0
+
+
+func set_hit_radii(hit_r: float, graze_r: float) -> void:
+	_hit_r = hit_r
+	_graze_r = graze_r
 
 
 func fire(

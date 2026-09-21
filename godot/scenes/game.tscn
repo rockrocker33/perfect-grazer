@@ -1,8 +1,14 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/game_root.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/entities/player.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/bullets/bullet_pool.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/bullets/laser_pool.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/entities/boss_target.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/entities/orb_pool.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/entities/graze_spark_pool.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/entities/flash_meteor_pool.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/entities/survival_bolt_pool.gd" id="9"]
 
 [node name="Game" type="Node2D"]
 script = ExtResource("1")
@@ -12,6 +18,24 @@ script = ExtResource("2")
 
 [node name="BulletPool" type="Node2D" parent="."]
 script = ExtResource("3")
+
+[node name="LaserPool" type="Node2D" parent="."]
+script = ExtResource("4")
+
+[node name="OrbPool" type="Node2D" parent="."]
+script = ExtResource("6")
+
+[node name="GrazeSparkPool" type="Node2D" parent="."]
+script = ExtResource("7")
+
+[node name="FlashMeteorPool" type="Node2D" parent="."]
+script = ExtResource("8")
+
+[node name="SurvivalBoltPool" type="Node2D" parent="."]
+script = ExtResource("9")
+
+[node name="BossTarget" type="Node2D" parent="."]
+script = ExtResource("5")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -79,12 +103,52 @@ theme_override_colors/font_color = Color(0, 1, 1, 1)
 theme_override_font_sizes/font_size = 22
 text = "x1.0"
 
+[node name="BossLabel" type="Label" parent="HUD/Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -80.0
+offset_top = 10.0
+offset_right = 80.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(1, 0.45, 0.55, 1)
+text = "BOSS"
+horizontal_alignment = 1
+
+[node name="BossBar" type="ProgressBar" parent="HUD/Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -180.0
+offset_top = 36.0
+offset_right = 180.0
+offset_bottom = 56.0
+max_value = 100.0
+show_percentage = false
+modulate = Color(1, 0.4, 0.55, 1)
+
+[node name="BossValue" type="Label" parent="HUD/Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -100.0
+offset_top = 58.0
+offset_right = 100.0
+offset_bottom = 82.0
+theme_override_colors/font_color = Color(1, 0.7, 0.75, 1)
+theme_override_font_sizes/font_size = 14
+text = "10000 / 10000"
+horizontal_alignment = 1
+
 [node name="Skills" type="Label" parent="HUD/Root"]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -520.0
+offset_left = -560.0
 offset_top = 12.0
 offset_right = -20.0
 offset_bottom = 40.0
@@ -112,12 +176,12 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -320.0
+offset_left = -360.0
 offset_top = -40.0
-offset_right = 320.0
+offset_right = 360.0
 offset_bottom = -12.0
 theme_override_colors/font_color = Color(0.4, 0.5, 0.55, 1)
-text = "WASD MOVE  ·  J/K/L SKILLS  ·  ESC PAUSE  ·  GRAZE FOR HEAT"
+text = "WASD MOVE  ·  J/K/L/I SKILLS  ·  [ ] / WHEEL GEAR  ·  ESC PAUSE  ·  GRAZE FOR HEAT"
 horizontal_alignment = 1
 
 [node name="PauseLayer" type="CanvasLayer" parent="."]
@@ -135,10 +199,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -140.0
-offset_top = -100.0
-offset_right = 140.0
-offset_bottom = 100.0
+offset_left = -160.0
+offset_top = -140.0
+offset_right = 160.0
+offset_bottom = 140.0
 
 [node name="VBox" type="VBoxContainer" parent="PauseLayer/Panel"]
 layout_mode = 2
@@ -152,11 +216,15 @@ horizontal_alignment = 1
 
 [node name="ResumeBtn" type="Button" parent="PauseLayer/Panel/VBox"]
 layout_mode = 2
-text = "BACK"
+text = "RESUME"
+
+[node name="RestartBtn" type="Button" parent="PauseLayer/Panel/VBox"]
+layout_mode = 2
+text = "RESTART"
 
 [node name="MenuBtn" type="Button" parent="PauseLayer/Panel/VBox"]
 layout_mode = 2
-text = "MENU"
+text = "EXIT"
 
 [node name="GameOverLayer" type="CanvasLayer" parent="."]
 layer = 11
@@ -198,6 +266,7 @@ layout_mode = 2
 text = "MENU"
 
 [connection signal="pressed" from="PauseLayer/Panel/VBox/ResumeBtn" to="." method="_on_resume"]
+[connection signal="pressed" from="PauseLayer/Panel/VBox/RestartBtn" to="." method="_on_restart_pressed"]
 [connection signal="pressed" from="PauseLayer/Panel/VBox/MenuBtn" to="." method="_on_menu"]
 [connection signal="pressed" from="GameOverLayer/Panel/VBox/RetryBtn" to="." method="_on_retry"]
 [connection signal="pressed" from="GameOverLayer/Panel/VBox/MenuBtn" to="." method="_on_menu"]

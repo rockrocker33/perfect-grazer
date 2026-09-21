@@ -42,18 +42,46 @@ grow_vertical = 2
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Title" type="Label" parent="Center/VBox"]
+[node name="Title" type="VBoxContainer" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 1, 1)
-theme_override_font_sizes/font_size = 52
-text = "PERFECT GRAZER"
+theme_override_constants/separation = -4
+alignment = 1
+
+[node name="Line1" type="Label" parent="Center/VBox/Title"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.925, 0.28, 0.6, 1)
+theme_override_font_sizes/font_size = 72
+text = "PERFECT"
 horizontal_alignment = 1
+
+[node name="Line2" type="HBoxContainer" parent="Center/VBox/Title"]
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Gra" type="Label" parent="Center/VBox/Title/Line2"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 72
+text = "GRA"
+
+[node name="NeonZ" type="Label" parent="Center/VBox/Title/Line2"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 1, 1)
+theme_override_font_sizes/font_size = 72
+text = "Z"
+
+[node name="Er" type="Label" parent="Center/VBox/Title/Line2"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.91, 0.98, 1)
+theme_override_font_sizes/font_size = 72
+text = "ER"
 
 [node name="Subtitle" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5, 0.7, 0.85, 1)
-theme_override_font_sizes/font_size = 13
-text = "GODOT 4  ·  SPECTRUM BULLET HELL"
+theme_override_colors/font_color = Color(0.08, 0.45, 0.55, 1)
+theme_override_font_sizes/font_size = 14
+text = "SYSTEM READY"
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="Center/VBox"]
@@ -63,7 +91,7 @@ layout_mode = 2
 [node name="StartBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
-text = "START"
+text = "START MISSION"
 
 [node name="MusicBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
@@ -78,12 +106,22 @@ text = "STAR MAP"
 [node name="SettingsBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
-text = "SETTINGS"
+text = "SYSTEM SETTINGS"
+
+[node name="EditorBtn" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+text = "LEVEL DESIGN"
+
+[node name="ForgeBtn" type="Button" parent="Center/VBox"]
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+text = "AUDIO FORGE"
 
 [node name="QuitBtn" type="Button" parent="Center/VBox"]
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
-text = "QUIT"
+text = "TERMINATE"
 
 [node name="SettingsPanel" type="PanelContainer" parent="."]
 visible = false
@@ -127,10 +165,30 @@ text = "日本語"
 layout_mode = 2
 text = "BACK"
 
+[node name="Footer" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -56.0
+offset_right = -24.0
+offset_bottom = -16.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.28, 0.28, 0.32, 1)
+theme_override_font_sizes/font_size = 11
+text = "VER 0.1.0 // ALPHA_BUILD // SYSTEM_ID: ROCKR
+[ARROWS/WASD] MOVE // [J] CONFIRM // [K] BACK"
+horizontal_alignment = 1
+vertical_alignment = 2
+
 [connection signal="pressed" from="Center/VBox/StartBtn" to="." method="_on_start"]
 [connection signal="pressed" from="Center/VBox/MusicBtn" to="." method="_on_music"]
 [connection signal="pressed" from="Center/VBox/StarMapBtn" to="." method="_on_starmap"]
 [connection signal="pressed" from="Center/VBox/SettingsBtn" to="." method="_on_settings"]
+[connection signal="pressed" from="Center/VBox/EditorBtn" to="." method="_on_editor"]
+[connection signal="pressed" from="Center/VBox/ForgeBtn" to="." method="_on_forge"]
 [connection signal="pressed" from="Center/VBox/QuitBtn" to="." method="_on_quit"]
 [connection signal="pressed" from="SettingsPanel/VBox/LangRow/En" to="." method="_on_lang_en"]
 [connection signal="pressed" from="SettingsPanel/VBox/LangRow/Zh" to="." method="_on_lang_zh"]

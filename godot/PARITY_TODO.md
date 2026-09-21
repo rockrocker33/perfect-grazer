@@ -1,0 +1,296 @@
+# Godot ↔ Phaser parity tracker
+
+Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `phaser/`). Update when shipping a slice.
+
+## Done
+
+- [x] Core combat: Multimesh bullets, lasers, spectrum events, pattern library
+- [x] Heat / graze / overload scoring + difficulty rate caps
+- [x] Skills: Plasma (J), Flash (K), Freeze (L), Overload Buster (I)
+- [x] Plasma transfer orbs, flash meteors, Beat Flash, Ice & Fire, survival bolts
+- [x] Sniper salvos, silence punishment, manual gear
+- [x] Combat HUD, boss widget, player heat arc, EQ bars
+- [x] Flash combo cue, Flash Safety early COMBO handoff
+- [x] Pause Resume/Restart/Exit + confirms
+- [x] Heat-stage border + graze burst VFX, death burst, overload banner, shake
+- [x] Settlement panel (basic), ACH_FIRST_DEATH, start overlay, tutorials
+- [x] Star-map catalog (compact), paid upgrade confirm dialog
+- [x] Star-map / settlement / system unlock tutorials
+- [x] Settings: language, volume buses, achievements, reset save
+- [x] Plasma duration (Lingering Field) + Energy Recovery after buster
+- [x] Procedural combat/UI SFX (graze, plasma/flash/freeze, gear, death, menus)
+- [x] Settlement cascade economy + phased reveal (TIME/SCORE/RESOURCE) + Next Track
+- [x] CROSS_SWEEP / PAD routing (corner sweeps; SPIRAL moved to VOCAL)
+- [x] Grazer unlock gate for graze system (star-map node + combat gate + unlock tutorial)
+- [x] Per-track LevelConfig (clear score / pattern schedule / rate stages / star thresholds)
+- [x] Star-map visual graph (edges, branch icons, pan/zoom) + flash_score catalog nodes
+- [x] Music import, carousel UI, auto BPM (WAV + MP3/OGG via ffmpeg decode)
+- [x] Controls UI, fullscreen toggle, gamepad binds
+- [x] Overload suck-in particles + richer buster juice + ship visual scale
+- [x] Focus-loss pause, main-menu quit confirm, matrix-rain starfield
+- [x] Richer Tone.js-parity SFX timbres / settlement tick polish
+- [x] Level editor + procedural audio forge (tools)
+- [x] Menu hover SFX polish
+- [x] Settlement ↔ star-map return (Upgrade → Back restores settlement)
+- [x] Star-map node title/desc localization (en/zh/ja) for all catalog nodes
+- [x] Heat unlock / capacity progression (`heat_unlock`, capacity → max heat)
+- [x] Star-map idle hint i18n + music-select vinyl disc (Phaser grooves)
+- [x] Music-select CLEAR!/FAILED status + localized high-score chrome
+- [x] Music-select delete confirm modal (Phaser ConfirmationModal)
+- [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
+- [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
+- [x] Combat HUD SPEED GEAR label + clickable gear bars (Phaser speedGear)
+- [x] Settlement PRESS ANY KEY TO SKIP hint (Phaser settlement.skip)
+- [x] Settlement SCORE CONVERSION chrome + RETRY/ABORT / SPEND RESOURCES labels
+- [x] Boss clear condense → delayed shatter + massive shatter SFX (Phaser boss:condense/shattered)
+- [x] Boss shatter radial streaks + shockwave + clear white flash (Phaser clear cinematic)
+- [x] Clear hyper-dash (face → wind-up → cyan dash) + time-glitch SFX before condense
+- [x] Combat HUD SURVIVAL TIME + >>> SYSTEM OVERLOAD / MAXIMUM OVERDRIVE <<< (Phaser thresholds)
+- [x] Settlement yellow NEW badges (score/time, phase-gated) matching Phaser newRecord
+- [x] Settlement RESULT title + CLEAR/FAILED/ABORTED status badge (Phaser SettlementScreen)
+- [x] Settlement RESULT italic gradient + CLEAR badge 36px cyan glow (Phaser SettlementScreen)
+- [x] Star-map play-mode yellow focus ring + pulse glow (Phaser selectedNodeId)
+- [x] Settings + Controls italic cyan→blue gradient titles (Phaser SettingsMenu / ControlsMenu)
+- [x] Achievements + Pause italic yellow→orange gradient titles (Phaser AchievementsMenu / PauseMenu)
+- [x] Music-select italic SELECT TRACK + 48px white track title (Phaser MusicSelectMenu)
+- [x] Start overlay SYSTEM READY cyber-title magenta→white→cyan @ 96px text-8xl (Phaser GameCanvas)
+- [x] Overload BUSTER/FIRE italic gradient titles (Phaser GameHUD charge overlay)
+- [x] Intro tutorial SYSTEM INITIALIZED italic cyan @ 36px (Phaser GameCanvas)
+- [x] Star-map NEURAL NETWORK title cyan-400 @ 36px (Phaser StarMap text-4xl)
+- [x] Music loading ANALYZING AUDIO @ 24px + wait 14px / LOAD 12px (Phaser GameCanvas)
+- [x] Tutorial alert titles text-3xl @ 30px + NEW MECHANIC tag 12px (Phaser GameCanvas / StarMap)
+- [x] Forge PROCEDURAL AUDIO FORGE italic cyan→magenta @ 36px (Phaser GenerateMusicMenu text-4xl)
+- [x] Star-map DATA label text-lg @ 18px + resource counts text-xl @ 20px (Phaser StarMap)
+- [x] Star-map catalog full Phaser JSON (123 nodes / 123 edges) + StatsHelper type/prefix summing
+- [x] Pause Exit → settlement ABORTED (Phaser isManualExit + skip cascade)
+- [x] Overload Buster pierce-laser clear (extend past boss + shrink width; skip hyper-dash)
+- [x] Settlement SCORE BREAKDOWN categories (Survival / Graze / Weapons + % share)
+- [x] Main-menu START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY subtitle
+- [x] Heat level-up SFX (`playHeatLevelUp` / FM C4) on each 100-pt heat segment
+- [x] Main-menu broken-neon Z flicker + electric-spark SFX (Phaser `.broken-neon`)
+- [x] Main-menu START MISSION opens Music Select (Phaser handleStartGame → VINYL)
+- [x] Main-menu version footer (`VER 0.1.0 // ALPHA_BUILD // SYSTEM_ID: ROCKR` + nav hint)
+- [x] Achievements menu yellow shell + UNLOCKED badge + CLOSE (Phaser AchievementsMenu)
+- [x] Settings SYSTEM SETTINGS title + DISPLAY CONFIG / AUDIO CONFIG section chrome
+- [x] Main-menu LEVEL DESIGN ↔ STAR MAP toggle slot (Phaser designMode + ◀ ▶)
+- [x] Settings DISPLAY resolution grid + ENABLED/DISABLED + BACK/CONFIRM footer
+- [x] Quit/pause cancel → STAY CONNECTED (Phaser menu.cancel EN)
+- [x] ConfirmationModal chrome (danger shell + [A/D] SELECT [J] CONFIRM)
+- [x] Skill CD conic cooldown clocks (Phaser SkillIcon conic-gradient + Xs)
+- [x] SkillIcon tile chrome (black/60, white/10 border, glyph + ready cyan pulse)
+- [x] HUD multiplier chips (yellow total / red Heat / purple Overload panels)
+- [x] Boss clear-bar border chrome (yellow→orange→red + denser vinyl grooves)
+- [x] Heat gauge skewed segments + gray border/gloss (Phaser GameHUD heat bar)
+- [x] Heat header red/white glow + Ice & Fire on status row (Phaser right HUD)
+- [x] Heat segment horizontal gradients + last-bar pulse (Phaser GameHUD fills)
+- [x] EQ bars spacing 4px + dark track (Phaser MainScene renderEQBars)
+- [x] FLASH COMBO banner italic #ffaa00 @ y≈240 + shell (Phaser beatComboText)
+- [x] Forge chrome: [ RETURN ] / INITIATE GENERATION SEQUENCE / SYNTHESIZING / OUTPUT FORMAT
+- [x] Forge cyan glow panel + gradient PROCEDURAL AUDIO FORGE title (Phaser GenerateMusicMenu)
+- [x] Star-map DATA panel + CLOSE LINK + NEURAL NETWORK title (Phaser StarMap chrome)
+- [x] Controls CONFIGURATION chrome (KEYBOARD/GAMEPAD columns + CLOSE)
+- [x] Pause yellow shell + gradient PAUSED title (Phaser PauseMenu)
+- [x] Achievement toast yellow left-border chrome (Phaser AchievementToast)
+- [x] Music-select tip IMPORT MP3 copy (Phaser musicSelect.tip)
+- [x] Level editor header/CTAs (LEVEL DESIGN // id + RESET/SAVE/EXPORT/EXIT)
+- [x] Start overlay SYSTEM READY chrome (cyan frame + TARGET SCORE + press-any + scanlines)
+- [x] Combat HUD SPEED GEAR panel shell (Phaser bg-black/40 + border-white/5)
+- [x] Intro tutorial chrome (SYSTEM INITIALIZED + MOVEMENT/SCORING cards + WASD/PTS badges + ENGAGE)
+- [x] Combat HUD skill icons panel shell (Phaser skill row chrome)
+- [x] Graze tutorial yellow SYSTEM ALERT chrome (NEW MECHANIC + HEAT/SCORE accents)
+- [x] Overload Buster banner chrome (stripes + SYSTEM READY bar + FIRE rings)
+- [x] Music loading ANALYZING AUDIO overlay (Phaser GameCanvas musicLoading)
+- [x] Combat HUD: hide legacy EventLabel + Hint (Phaser GameHUD has neither)
+- [x] Star-map EDITING MODE chrome (PLAY/EDITING MODE + DESIGN MODE ACTIVE + SAVE)
+- [x] Star-map EDITING MODE link/unlink + INSPECTOR
+- [x] Star-map EDITING MODE node drag + MOVING HUD + export positions
+- [x] Star-map EDITING MODE prereq badges (edge reqLevel 0..10)
+- [x] Level editor pattern `-1` disable + START(s) / ON checkbox
+- [x] Level editor ADD/DELETE difficulty stages
+- [x] Level editor TRACKS sidebar + discard-unsaved confirm
+- [x] MP3/OGG auto BPM on import (ffmpeg → analyzeBPM)
+- [x] Level editor DEATH MODE chrome + SAVE dirty-gate + reset confirm
+- [x] Level editor BULLET PATTERNS paired Basic|Advanced grid (Phaser PatternConfigPanel)
+- [x] Star-map zoom chrome ([R]/[E] hints + −/+ buttons)
+- [x] Level editor DIFFICULTY CURVE inline TIME/MAX/DELETE rows (Phaser DifficultyCurveEditor)
+- [x] Level editor LEVEL SETTINGS panel + CLEAR SCORE helper (hide Stars UI)
+- [x] Level editor header CTAs + scrollable body (Phaser LevelEditorScreen)
+- [x] Level editor section chrome (header underlines + CLEAR SCORE: + body pad)
+- [x] Star-map play-mode node hover tip (MAXED / Cost / Lv card)
+- [x] Star-map unlock double-circle rings (Phaser getNodeIcon isUnlock)
+- [x] Star-map design cursor dashed ring + MOVING tip on cursor (Phaser)
+- [x] Star-map type modifier badges (clock/plus/up from node.type)
+- [x] Star-map locked Lock glyph (play-mode unpurchased nodes)
+- [x] Level editor pattern enable CheckBox (Phaser checkbox)
+- [x] Star-map level progress dots (maxLevel > 1 play mode)
+- [x] Star-map confirm yellow shell + currency glyphs (▲/■/⬢)
+- [x] Star-map confirm CANCEL/CONFIRM focus + A/D select
+- [x] Star-map unlocked/maxed cyan node chrome (play mode)
+- [x] Star-map richer getNodeIcon glyphs (id/type map)
+- [x] Settlement SCORE CONVERSION currency glyphs (▲/■/⬢)
+- [x] Star-map EDIT NODE modal (design double-click green shell)
+- [x] Star-map circular icon-only nodes (Phaser w-16 h-16 discs)
+- [x] Settlement primary CTA chrome (NEXT cyan + UPGRADE purple + score scale)
+- [x] Music-select START MISSION cyan pill CTA (rounded-full + ▶)
+- [x] Settlement secondary RETRY/ABORT CTA chrome (gray border + muted abort)
+- [x] Music-select corner BACK/IMPORT chips + DEFAULT_TRACK type badge
+- [x] Main-menu accent menu-row chrome (cyan/fuchsia/gray/red + icons)
+- [x] Settings ACHIEVEMENTS/CONTROLS/RESET action-row chrome (yellow/cyan/red)
+- [x] Music-select HIGH SCORE stats pill (rounded-full cyan shell)
+- [x] Settings language EN/中文/日本語 cyan selected pills
+- [x] Controls keybind input chips (cyan highlight / gray idle)
+- [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome
+- [x] Settings fullscreen ENABLED pill + resolution cyan selected pills
+- [x] Settings AUDIO volume slider chrome (cyan mono + % + gray/cyan track)
+- [x] Settings footer meta chrome (AUDIO_ENGINE / SYSTEM_RES / LOCALE)
+- [x] Achievements card chrome (max-w-4xl + 3-col grid + absolute UNLOCKED + header X)
+- [x] Main-menu brand title text-7xl magenta→white→cyan (Phaser cyber-title)
+- [x] Settings header + X + footer bar chrome (Phaser SettingsMenu shrink-0 bars)
+- [x] Main-menu SYSTEM READY tracking + row w-3/4 text-lg widest
+- [x] Controls sticky header + X + footer CLOSE chrome
+- [x] Settlement Phaser 2-col layout (left stats | right conversion+CTAs)
+- [x] Settlement bg-black/95 backdrop + mute combat HUD
+- [x] Settlement SURVIVAL TIME caption + MM:SS.mm clock
+- [x] Settlement SCORE BREAKDOWN cyan/pink/yellow category chrome
+- [x] Settlement left cyan gradient accent + locale totals + text-8xl RESULT
+- [x] Pause justify-between trailing icons (caption left / accent icon right)
+- [x] Settlement skip-hint Keyboard glyph (lucide Keyboard + pulse)
+- [x] Music-select empty dashed NO AUDIO chrome
+- [x] Main-menu justify-between trailing icons (caption left / accent icon right)
+- [x] Forge Download/Loader CTA glyphs + RETURN ArrowLeft
+- [x] Settings AUDIO Music glyph + DISPLAY/AUDIO section underlines
+- [x] Start overlay SYSTEM READY @ 96px + press-any bounce + magenta bar glow
+- [x] Settings/Controls/Achievements full-bleed modal dim (Phaser bg-black/80)
+- [x] Main-menu selected row scale-105 + translate-x-2 + icon rotate-12 + scanline
+- [x] Music-select 3-disc carousel + cyan 48px chevrons (Phaser scale-75 neighbors)
+- [x] Pause selected row scale-105 (Phaser PauseMenu)
+- [x] Settings action-row focus highlight ring-white + scale-105 (Phaser getHighlightClass)
+- [x] Music-select CTA focus ring-white + scale-110 + cyan-800 (Phaser getHighlightClass)
+- [x] Forge CTA focus ring-white + scale-105 (Phaser GenerateMusicMenu getHighlightClass)
+- [x] Settlement CTA focus rings (upgrade white/110, next cyan/105, retry/abort) (Phaser SettlementScreen)
+- [x] Settings footer BACK/CONFIRM focus ring-white + scale-105 (Phaser getHighlightClass 14-15)
+- [x] Settings lang/resolution/fullscreen focus ring-white + scale-105 (Phaser getHighlightClass 0-9)
+- [x] Settings volume-row focus ring-white + gray-700 (Phaser getHighlightClass 10-12)
+- [x] Music-select active vinyl border-white rim when track-focused (Phaser navIndex===idx)
+- [x] Combat HUD survival timer flash cyan-300 + scale-110 + translate-x + glow (Phaser survivalFlash)
+- [x] Music-select empty IMPORT hover:scale-105 + cyan-600 (Phaser MusicSelectMenu empty CTA)
+- [x] Controls ControlRow group-hover cyan-300 action label (Phaser ControlsMenu)
+- [x] SPEED GEAR bar heights locked 6 / current 16 / other unlocked 8 (Phaser GameHUD h-1.5/h-4/h-2)
+- [x] HUD mult total yellow-500 + text-2xl + no border + black text (Phaser GameHUD)
+- [x] SPEED GEAR bar hover:brightness-125 (Phaser GameHUD)
+- [x] Intro tutorial ENGAGE hover:scale-105 (Phaser GameCanvas)
+- [x] Boss vinyl plasma hit yellow-400 + brightness-150 + scale-105 (Phaser BossWidget)
+- [x] Boss vinyl normal hit white rim + brightness-125 no scale (Phaser BossWidget)
+- [x] SPEED GEAR shell hover:bg-black/60 (Phaser GameHUD)
+- [x] Star-map ENABLE DESIGN yellow-600 idle / yellow-500 hover (Phaser StarMap)
+- [x] Achievements CLOSE yellow-600 idle / yellow-500 hover (Phaser AchievementsMenu)
+- [x] ConfirmationModal danger CONFIRM red-500 + white border + scale-105 (Phaser)
+- [x] Star-map CLOSE LINK red-600 idle / red-500 hover (Phaser StarMap)
+- [x] Music-select chevron hover:bg-white/10 rounded-full (Phaser MusicSelectMenu)
+- [x] Graze ACKNOWLEDGE yellow-600 idle / yellow-500 hover no scale (Phaser GameCanvas)
+- [x] Star-map EXIT DESIGN red-600/500 + SAVE CONFIG green-600/500 + Zap (Phaser StarMap)
+- [x] Star-map edit prereq badge hover:scale-110 (Phaser StarMap)
+- [x] Star-map SAVE JSON blue-600/500 + zoom hover:bg-gray-700 (Phaser StarMap)
+- [x] Level editor header CTA hovers (RESET red-900/20, SAVE cyan-500, EXPORT blue-500, EXIT white) (Phaser LevelEditorScreen)
+- [x] Star-map EDIT NODE CANCEL gray-700 + APPLY green-600/500 + Lv/currency idle hover (Phaser StarMap)
+- [x] Star-map upgrade confirm CANCEL gray-800 + CONFIRM yellow-600/500 idle hover (Phaser StarMap confirmNode)
+- [x] Forge GENERATE cyan-600 idle / cyan-500 hover + scale-105 (Phaser GenerateMusicMenu)
+- [x] ConfirmationModal CANCEL gray-800 + CONFIRM red-600/500 idle hover (Phaser ConfirmationModal)
+- [x] Settings ACHIEVEMENTS/CONTROLS/RESET + BACK/CONFIRM themed hover fills (Phaser SettingsMenu)
+- [x] Level editor ADD STAGE dashed gray-700 → cyan-500/900/10 hover (Phaser DifficultyCurveEditor)
+- [x] Level editor TrackSelector unselected hover:border-gray-600 (Phaser LevelEditorScreen)
+
+## Todo — high impact
+
+- [x] Star-map EDITING MODE chrome (PLAY/EDIT toggle, yellow shell, ENABLE/EXIT, SAVE JSON)
+- [x] Star-map EDITING MODE link/unlink + INSPECTOR sidebar
+- [x] Star-map EDITING MODE node drag (50px snap) + MOVING HUD + export xy
+- [x] Star-map EDITING MODE prereq badges
+
+## Todo — medium
+
+- [x] Controls UI, fullscreen toggle, gamepad binds
+- [x] Overload suck-in particles, richer buster juice
+- [x] Ship visual scale tied to hitbox upgrades
+- [x] Focus-loss pause, main-menu quit confirm
+- [x] Matrix-rain starfield
+- [x] Richer Tone.js-parity SFX timbres / settlement tick polish
+- [x] Star-map node title/desc localization (en/zh/ja)
+- [x] Heat unlock / capacity progression vs Phaser (`heat_unlock`, capacity nodes)
+- [x] Star-map hint i18n + music-select vinyl visual
+- [x] Music-select CLEAR!/FAILED + high-score chrome
+- [x] Music-select delete confirm modal
+- [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
+- [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
+- [x] Level editor pattern enable/`-1` disable + START(s) label (Phaser PatternConfigPanel)
+- [x] Level editor ADD/DELETE difficulty stages (+ ADD STAGE / DELETE)
+- [x] Level editor tracks sidebar (Phaser TrackSelector left rail + discard confirm)
+- [x] MP3/OGG auto BPM on import (ffmpeg decode → analyzeBPM; WAV unchanged)
+- [x] Level editor DEATH MODE (ENDLESS RAMP) chrome + SAVE dirty-gate + reset confirm
+- [x] Level editor BULLET PATTERNS paired rows (Phaser PatternConfigPanel)
+- [x] Star-map zoom chrome ([R]/[E] + −/+)
+- [x] Level editor DIFFICULTY CURVE inline rows (TIME / MAX BULLETS / ACTION + ADD STAGE)
+- [x] Level editor LEVEL SETTINGS (CLEAR SCORE helper + hide Stars thresholds UI)
+- [x] Level editor header CTAs (RESET/SAVE/EXPORT/EXIT) + scrollable body
+- [x] Level editor section chrome (underlines + CLEAR SCORE: + padded body)
+- [x] Star-map node hover tip (Phaser MAXED / Cost / Lv card)
+- [x] Star-map unlock double-circle rings (system unlock nodes)
+- [x] Star-map design cursor (dashed ring + cursor-attached MOVING/POS tip)
+- [x] Star-map type modifier badges (Phaser getNodeIcon clock/plus/chevrons-up)
+- [x] Star-map locked Lock glyph (Phaser getNodeIcon !unlocked)
+- [x] Level editor pattern CheckBox (Phaser PatternConfigPanel checkbox)
+- [x] Star-map level progress dots (Phaser yellow/gray dots under multi-level nodes)
+- [x] Star-map confirm yellow shell + currency glyphs (Phaser confirmNode / Triangle·Square·Pentagon)
+- [x] Star-map confirm CANCEL/CONFIRM focus chrome + A/D·J (Phaser modalSelection)
+- [x] Star-map unlocked/maxed cyan node chrome (Phaser cyan-400 borders + pulse)
+- [x] Star-map richer getNodeIcon glyphs (Phaser id/type → ❄/✦/^^^/▣/…)
+- [x] Settlement SCORE CONVERSION currency glyphs (Phaser Triangle/Square/Pentagon rows)
+- [x] Star-map EDIT NODE modal (Phaser design double-click cost/currency editor)
+- [x] Star-map circular icon-only nodes (Phaser w-16 h-16 rounded-full discs)
+- [x] Settlement primary CTA chrome (Phaser NEXT cyan card + UPGRADE purple→indigo + score text-7xl scale)
+- [x] Music-select START MISSION cyan pill CTA (Phaser bg-cyan-600 rounded-full + Play)
+- [x] Settlement secondary RETRY/ABORT CTA chrome (Phaser gray bordered retry + muted abort + divider)
+- [x] Music-select corner BACK/IMPORT chips + type badge (Phaser red/green corners + cyan DEFAULT_TRACK)
+- [x] Main-menu accent menu-row chrome (Phaser cyan/fuchsia/gray/red borders + trailing icons)
+- [x] Settings ACHIEVEMENTS/CONTROLS/RESET action-row chrome (Phaser yellow/cyan/red bordered rows)
+- [x] Music-select HIGH SCORE stats pill (Phaser rounded-full cyan shell + CLEAR!/FAILED)
+- [x] Settings language EN/中文/日本語 cyan selected pills (Phaser cyan-600 / gray-800)
+- [x] Controls keybind input chips (Phaser ControlRow bordered pills + cyan highlight)
+- [x] Pause RESUME/RESTART/EXIT row icons + yellow selected chrome (Phaser PauseMenu)
+- [x] Settings fullscreen ENABLED pill + resolution cyan selected pills (Phaser SettingsMenu)
+- [x] Settings AUDIO volume slider chrome (Phaser cyan mono label/% + gray track + cyan accent)
+- [x] Settings footer meta chrome (Phaser AUDIO_ENGINE / SYSTEM_RES / LOCALE / nav hints)
+- [x] Achievements card chrome (Phaser max-w-4xl / lg:grid-cols-3 / absolute UNLOCKED / header X / Trophy·Lock)
+- [x] Main-menu brand title chrome (Phaser cyber-title !text-7xl magenta→white→cyan + stroke)
+- [x] Settings header + X + footer bar chrome (Phaser border-b/t cyan-900/50 + lucide X)
+- [x] Main-menu tracking chrome (Phaser SYSTEM READY tracking-[0.8em] + rows w-3/4 text-lg tracking-widest)
+- [x] Controls sticky header + X + footer CLOSE (Phaser ControlsMenu Gamepad2 title / cyan-900 bars)
+- [x] Settlement Phaser 2-col layout (Phaser SettlementScreen left stats | right conversion+CTAs)
+- [x] Settlement bg-black/95 backdrop + mute combat HUD (Phaser absolute inset-0 bg-black/95)
+- [x] Settlement SURVIVAL TIME caption + MM:SS.mm clock (Phaser survivalTime + formatTime)
+- [x] Settlement SCORE BREAKDOWN cyan/pink/yellow category chrome (Phaser Survival/Graze/Weapons headers)
+- [x] Settlement left cyan gradient accent + locale totals + text-8xl RESULT (Phaser via-cyan-500 rail / toLocaleString / text-8xl)
+- [x] Pause justify-between trailing icons (Phaser PauseMenu flex justify-between caption|Play·RotateCcw·LogOut)
+- [x] Settlement skip-hint Keyboard glyph (Phaser lucide Keyboard + gray-600 pulse)
+- [x] Music-select empty dashed NO AUDIO chrome (Phaser border-dashed noAudio / importFile / abortSeq)
+- [x] Main-menu justify-between trailing icons (Phaser MainMenu flex justify-between caption|Play·Pen·Settings·X)
+- [x] Forge Download/Loader CTA glyphs + RETURN ArrowLeft (Phaser GenerateMusicMenu Download·Loader2·ArrowLeft)
+- [x] Settings AUDIO Music glyph + DISPLAY/AUDIO section underlines (Phaser Music icon + text-xl cyan-300 border-b)
+
+## Todo — low / tools
+
+- [x] Level editor (clear score / schedule / stages / endless ramp)
+- [x] Procedural generate-music menu (WAV forge → Vinyl import)
+- [x] Menu hover SFX polish everywhere
+- [x] Settlement ↔ star-map return
+- [x] Music-select vinyl disc visual (Phaser MusicSelectMenu)
+- [x] Music-select CLEAR!/FAILED status badge
+- [x] Music-select delete confirm modal
+- [x] Music-select chrome: START MISSION / VINYL_SYSTEM / tip / MAX SURVIVAL
+- [x] Combat HUD HEAT SYSTEM OFFLINE when heat locked (Phaser heatOffline)
+
+## Verify
+
+```bash
+godot --headless --path godot -s res://scripts/tools/smoke_test.gd
+```

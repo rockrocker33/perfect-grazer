@@ -1,79 +1,38 @@
-# React + TypeScript + Vite
+# Perfect Grazer
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Two complete game clients live side by side. Pick whichever matches your needs.
 
-Currently, two official plugins are available:
+| Folder | Stack | When to use |
+|--------|--------|-------------|
+| [`phaser/`](./phaser/) | Phaser 3 + React + Vite + Tone.js | Original web build — full feature reference |
+| [`godot/`](./godot/) | Godot 4.6 | High-performance rewrite — check [`godot/PARITY_TODO.md`](./godot/PARITY_TODO.md) for port status |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Phaser (web)
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cd phaser
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+See [`phaser/README.md`](./phaser/README.md).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Godot
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+godot --path godot
+# or open godot/project.godot in the Godot 4.6 editor
 ```
 
----
+Smoke / captures:
 
-## Godot rewrite
+```bash
+godot --headless --path godot -s res://scripts/tools/smoke_test.gd
+```
 
-A high-performance Godot 4.6 port lives in [`godot/`](./godot/). Open `godot/project.godot` in Godot 4.6+ (or `godot --path godot`). See [`godot/README.md`](./godot/README.md) for architecture and controls.
+See [`godot/README.md`](./godot/README.md).
+
+## Choosing a build
+
+- Prefer **phaser/** if you need the shipping web experience today.
+- Prefer **godot/** once parity for the features you care about is checked off in `godot/PARITY_TODO.md`.

@@ -43,6 +43,34 @@ func set_track(id: String, title: String) -> void:
 	track_changed.emit(id, title)
 
 
+
+# Session navigation (Phaser returnToSettlement / lastSettlementResult).
+var last_settlement: Dictionary = {}
+var return_to_settlement: bool = false
+
+
+func stash_settlement(data: Dictionary) -> void:
+	last_settlement = data.duplicate(true)
+
+
+func begin_settlement_upgrade() -> void:
+	return_to_settlement = true
+
+
+func consume_settlement_return() -> Dictionary:
+	## Called when re-entering game after star-map Back. Clears the flag.
+	if not return_to_settlement or last_settlement.is_empty():
+		return_to_settlement = false
+		return {}
+	return_to_settlement = false
+	return last_settlement.duplicate(true)
+
+
+func clear_settlement_return() -> void:
+	## Opening star-map from main menu must not resume settlement.
+	return_to_settlement = false
+
+
 func reset_run() -> void:
 	heat = 0.0
 	score = 0
