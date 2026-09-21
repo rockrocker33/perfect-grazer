@@ -1573,8 +1573,13 @@ func _refresh_settings_action_labels() -> void:
 	var reset_btn := v.get_node_or_null("ResetBtn") as Button if v else null
 	if reset_btn:
 		reset_btn.text = "⌫  %s" % LanguageManager.t("settings.reset")
+	var back_btn := _settings_back_btn()
+	if back_btn:
+		back_btn.text = LanguageManager.t("settings.back")
+	if _confirm_btn:
+		_confirm_btn.text = LanguageManager.t("settings.confirm")
 	# Sync KickChrome labels after text change.
-	for which in ["achievements", "controls", "reset"]:
+	for which in ["achievements", "controls", "reset", "back", "confirm"]:
 		var b := _settings_action_btn(which)
 		if b:
 			var focused := bool(b.get_meta("action_focused")) if b.has_meta("action_focused") else false
@@ -1590,6 +1595,10 @@ func _settings_action_btn(which: String) -> Button:
 			return _controls_btn
 		"reset":
 			return v.get_node_or_null("ResetBtn") as Button if v else null
+		"back":
+			return _settings_back_btn()
+		"confirm":
+			return _confirm_btn
 	return null
 
 
@@ -1642,7 +1651,7 @@ func focus_settings_action_for_test(which: String) -> void:
 	btn.grab_focus()
 	_apply_settings_action_visual(btn, true)
 	# Clear sibling focus chrome.
-	for other in ["achievements", "controls", "reset"]:
+	for other in ["achievements", "controls", "reset", "back", "confirm"]:
 		if other == which:
 			continue
 		var ob := _settings_action_btn(other)
@@ -2368,34 +2377,27 @@ func _build_settings_footer() -> void:
 	footer.add_child(back)
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.text = LanguageManager.t("settings.back")
-	# Soft red outline for cancel (Phaser border-red-500/50).
-	var back_style := StyleBoxFlat.new()
-	back_style.bg_color = Color(0.12, 0.08, 0.08, 0.9)
-	back_style.border_color = Color(0.85, 0.25, 0.3, 0.65)
-	back_style.set_border_width_all(1)
-	back_style.set_corner_radius_all(6)
-	back_style.content_margin_top = 8
-	back_style.content_margin_bottom = 8
-	back.add_theme_stylebox_override("normal", back_style)
-	back.add_theme_color_override("font_color", Color(0.95, 0.35, 0.4))
+	# Soft red outline for cancel (Phaser border-red-500/50) + focus highlight.
+	_style_settings_action_btn(
+		back,
+		Color(0.85, 0.25, 0.3, 0.65),
+		Color(0.12, 0.08, 0.08, 0.9),
+		Color(0.95, 0.35, 0.4)
+	)
 
 	_confirm_btn = Button.new()
 	_confirm_btn.name = "ConfirmBtn"
 	_confirm_btn.text = LanguageManager.t("settings.confirm")
 	_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_btn.pressed.connect(_on_settings_confirm)
-	var conf_style := StyleBoxFlat.new()
-	conf_style.bg_color = Color(0.05, 0.55, 0.65)
-	conf_style.border_color = Color(0.25, 0.9, 1.0)
-	conf_style.set_border_width_all(1)
-	conf_style.set_corner_radius_all(6)
-	conf_style.content_margin_top = 8
-	conf_style.content_margin_bottom = 8
-	conf_style.shadow_color = Color(0.1, 0.7, 0.85, 0.35)
-	conf_style.shadow_size = 10
-	_confirm_btn.add_theme_stylebox_override("normal", conf_style)
-	_confirm_btn.add_theme_color_override("font_color", Color(1, 1, 1))
 	footer.add_child(_confirm_btn)
+	# Phaser bg-cyan-600 + focus getHighlightClass (ring-white scale-105 gray-700).
+	_style_settings_action_btn(
+		_confirm_btn,
+		Color(0.25, 0.9, 1.0),
+		Color(0.05, 0.55, 0.65),
+		Color(1, 1, 1)
+	)
 
 
 func _refresh_settings_meta() -> void:

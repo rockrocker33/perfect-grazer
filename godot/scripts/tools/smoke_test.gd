@@ -5292,6 +5292,28 @@ func _run() -> void:
 		"[smoke] settings action focus OK scale=", menu_q.call("get_settings_action_scale", "achievements"),
 		" ring=", foc_border
 	)
+	# Phaser SettingsMenu footer BACK/CONFIRM getHighlightClass (indices 14-15).
+	menu_q.call("focus_settings_action_for_test", "confirm")
+	await process_frame
+	if absf(float(menu_q.call("get_settings_action_scale", "confirm")) - 1.05) > 0.02:
+		printerr("[smoke] settings confirm focus expect scale-105 got=", menu_q.call("get_settings_action_scale", "confirm"))
+		quit(1)
+		return
+	var conf_ring: Color = menu_q.call("get_settings_action_border_color", "confirm")
+	if conf_ring.r < 0.9:
+		printerr("[smoke] settings confirm focus expect white ring got=", conf_ring)
+		quit(1)
+		return
+	menu_q.call("focus_settings_action_for_test", "back")
+	await process_frame
+	if absf(float(menu_q.call("get_settings_action_scale", "back")) - 1.05) > 0.02:
+		printerr("[smoke] settings back focus expect scale-105 got=", menu_q.call("get_settings_action_scale", "back"))
+		quit(1)
+		return
+	print(
+		"[smoke] settings footer focus OK confirm_scale=", menu_q.call("get_settings_action_scale", "confirm"),
+		" back_scale=", menu_q.call("get_settings_action_scale", "back"), " ring=", conf_ring
+	)
 	# Phaser SettingsMenu language pills: cyan-600 selected / gray-800 idle.
 	lang_mm.call("set_language", "en")
 	await process_frame
