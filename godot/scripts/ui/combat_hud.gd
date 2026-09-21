@@ -390,6 +390,38 @@ func get_gear_panel_border_color() -> Color:
 	return _panel_border_color(_gear_shell)
 
 
+func get_gear_shell_bg_color() -> Color:
+	if _gear_shell == null:
+		return Color(0, 0, 0, 0)
+	var st := _gear_shell.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func is_gear_shell_hovered() -> bool:
+	return _gear_shell != null and bool(_gear_shell.get_meta("shell_hovered", false))
+
+
+func hover_gear_shell_for_test() -> void:
+	_set_gear_shell_hover(true)
+
+
+func _set_gear_shell_hover(hot: bool) -> void:
+	## Phaser GameHUD gear panel hover:bg-black/60 (idle bg-black/40).
+	if _gear_shell == null:
+		return
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.0, 0.0, 0.0, 0.6) if hot else Color(0.0, 0.0, 0.0, 0.4)
+	st.border_color = Color(1.0, 1.0, 1.0, 0.08)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 8
+	st.content_margin_right = 8
+	st.content_margin_top = 6
+	st.content_margin_bottom = 6
+	_gear_shell.add_theme_stylebox_override("panel", st)
+	_gear_shell.set_meta("shell_hovered", hot)
+
+
 func get_skills_panel_border_color() -> Color:
 	return _panel_border_color(_skills_shell)
 
@@ -817,10 +849,11 @@ func _build() -> void:
 
 	_gear_shell = PanelContainer.new()
 	_gear_shell.name = "GearShell"
-	_gear_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gear_shell.mouse_filter = Control.MOUSE_FILTER_STOP
+	_gear_shell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var gear_style := StyleBoxFlat.new()
-	gear_style.bg_color = Color(0.0, 0.0, 0.0, 0.4)
-	gear_style.border_color = Color(1.0, 1.0, 1.0, 0.08)
+	gear_style.bg_color = Color(0.0, 0.0, 0.0, 0.4) # bg-black/40
+	gear_style.border_color = Color(1.0, 1.0, 1.0, 0.08) # border-white/5
 	gear_style.set_border_width_all(1)
 	gear_style.set_corner_radius_all(6)
 	gear_style.content_margin_left = 8
@@ -828,6 +861,9 @@ func _build() -> void:
 	gear_style.content_margin_top = 6
 	gear_style.content_margin_bottom = 6
 	_gear_shell.add_theme_stylebox_override("panel", gear_style)
+	_gear_shell.set_meta("shell_hovered", false)
+	_gear_shell.mouse_entered.connect(func(): _set_gear_shell_hover(true))
+	_gear_shell.mouse_exited.connect(func(): _set_gear_shell_hover(false))
 	bottom.add_child(_gear_shell)
 
 	_gear_root = VBoxContainer.new()

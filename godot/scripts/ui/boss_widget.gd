@@ -19,11 +19,15 @@ var _spin := 0.0
 var _hit_t := 0.0
 var _shake := Vector2.ZERO
 var _plasma_hit := false
+var _hit_hold := false ## Keep hit chrome for smoke/capture.
 var _shattered := false
 var _condensing := false
 var _condense_t := 0.0
 var _intro_t := 0.0
 var _accent := Color(0.25, 0.9, 1.0)
+## Idle vinyl rim (Phaser border-gray-800).
+var _rim_idle := Color(0.12, 0.14, 0.18)
+var _rim_color := Color(0.12, 0.14, 0.18)
 
 
 func _ready() -> void:
@@ -50,11 +54,68 @@ func flash_hit(score_amount: float, is_plasma: bool = false) -> void:
 	if _shattered or score_amount <= 0.0:
 		return
 	_hit_t = 0.12
+	_hit_hold = false
 	_plasma_hit = is_plasma
 	_shake = Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0))
+	_apply_hit_chrome(1.0)
 	_spawn_floater(score_amount, is_plasma)
 	if _vinyl:
 		_vinyl.queue_redraw()
+
+
+func hold_hit_for_test(is_plasma: bool = true) -> void:
+	## Freeze Phaser hit chrome (plasma: yellow-400 / brightness-150 / scale-105).
+	_plasma_hit = is_plasma
+	_hit_t = 0.12
+	_hit_hold = true
+	_shake = Vector2(3.0, -2.0)
+	_apply_hit_chrome(1.0)
+	if _vinyl:
+		_vinyl.queue_redraw()
+
+
+func get_vinyl_scale() -> float:
+	return _vinyl.scale.x if _vinyl else 1.0
+
+
+func get_vinyl_modulate() -> Color:
+	return _vinyl.modulate if _vinyl else Color.WHITE
+
+
+func get_vinyl_rim_color() -> Color:
+	return _rim_color
+
+
+func is_plasma_hit() -> bool:
+	return _plasma_hit and (_hit_t > 0.0 or _hit_hold)
+
+
+func _apply_hit_chrome(k: float) -> void:
+	## Phaser BossWidget isHit:
+	## plasma → border-yellow-400 brightness-150 scale-105
+	## normal → border-white brightness-125 (no scale)
+	if _vinyl == null:
+		return
+	if _plasma_hit:
+		_rim_color = Color(0.981, 0.800, 0.082) # yellow-400 #facc15
+		_vinyl.modulate = Color(1.5, 1.5, 1.5) # brightness-150
+		_vinyl.scale = Vector2(1.05, 1.05) # scale-105
+	else:
+		_rim_color = Color(1, 1, 1) # border-white
+		_vinyl.modulate = Color(1.25, 1.25, 1.25) # brightness-125
+		_vinyl.scale = Vector2.ONE # no scale on non-plasma hit
+	_vinyl.position = _shake * k
+	_vinyl.queue_redraw()
+
+
+func _clear_hit_chrome() -> void:
+	if _vinyl == null:
+		return
+	_rim_color = _rim_idle
+	_vinyl.modulate = Color.WHITE
+	_vinyl.scale = Vector2.ONE
+	_vinyl.position = Vector2.ZERO
+	_vinyl.queue_redraw()
 
 
 func play_condense() -> void:
@@ -92,6 +153,10 @@ func reset_visual() -> void:
 	_condensing = false
 	_condense_t = 0.0
 	_progress = 0.0
+	_hit_t = 0.0
+	_hit_hold = false
+	_plasma_hit = false
+	_rim_color = _rim_idle
 	_root.modulate = Color.WHITE
 	_root.scale = Vector2.ONE
 	_vinyl.modulate = Color.WHITE
@@ -111,22 +176,29 @@ func _process(delta: float) -> void:
 	if _shattered:
 		return
 	if _hit_t > 0.0 and not _condensing:
-		_hit_t = maxf(0.0, _hit_t - delta)
-		var k := _hit_t / 0.12
-		_vinyl.position = _shake * k
-		_vinyl.modulate = Color(1.45, 1.35, 0.85) if _plasma_hit else Color(1.3, 1.3, 1.3)
-		_vinyl.scale = Vector2.ONE * (1.0 + 0.07 * k)
+		if not _hit_hold:
+			_hit_t = maxf(0.0, _hit_t - delta)
+		var k := 1.0 if _hit_hold else (_hit_t / 0.12)
+		if _hit_t > 0.0 or _hit_hold:
+			_apply_hit_chrome(k)
+		else:
+			_clear_hit_chrome()
 	elif _condensing:
 		# Rapid vibrate / pulse while condensing (Phaser animate-ping core).
+		_hit_hold = false
+		_hit_t = 0.0
+		_rim_color = _rim_idle
 		var pulse := 1.0 + 0.06 * sin(_condense_t * TAU * 14.0)
 		_vinyl.position = Vector2(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5))
 		_vinyl.modulate = Color(1.35, 1.55, 1.9)
 		_vinyl.scale = Vector2.ONE * pulse
 	elif _intro_t >= 1.0:
+		if _rim_color != _rim_idle:
+			_rim_color = _rim_idle
 		_vinyl.position = Vector2.ZERO
 		_vinyl.modulate = Color.WHITE
 		_vinyl.scale = Vector2.ONE
-	if _intro_t < 1.0 and not _condensing:
+	if _intro_t < 1.0 and not _condensing and _hit_t <= 0.0 and not _hit_hold:
 		_intro_t = minf(1.0, _intro_t + delta * 1.35)
 		var s := lerpf(2.6, 1.0, ease(_intro_t, 0.4))
 		_vinyl.scale = Vector2.ONE * s
@@ -334,11 +406,8 @@ func _draw_vinyl() -> void:
 	_vinyl.draw_circle(c, 16.0, _accent)
 	_vinyl.draw_circle(c, 14.0, _accent.darkened(0.25))
 	_vinyl.draw_circle(c, 3.0, Color(0.02, 0.02, 0.03))
-	# Hit ring
-	if _hit_t > 0.0 and not _condensing:
-		var ring := Color(1, 0.95, 0.4) if _plasma_hit else Color(1, 1, 1)
-		ring.a = _hit_t / 0.12
-		_vinyl.draw_arc(c, 46.0, 0.0, TAU, 48, ring, 3.0, true)
+	# Outer rim — Phaser border-4 gray-800 idle / yellow-400|white on hit.
+	_vinyl.draw_arc(c, 46.0, 0.0, TAU, 64, _rim_color, 4.0, true)
 	# Condensing sphere overlay (Phaser BossWidget isCondensing)
 	if _condensing:
 		var ping := 0.5 + 0.5 * sin(_condense_t * TAU * 12.0)

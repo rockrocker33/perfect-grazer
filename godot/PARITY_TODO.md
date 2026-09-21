@@ -179,6 +179,9 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] HUD mult total yellow-500 + text-2xl + no border + black text (Phaser GameHUD)
 - [x] SPEED GEAR bar hover:brightness-125 (Phaser GameHUD)
 - [x] Intro tutorial ENGAGE hover:scale-105 (Phaser GameCanvas)
+- [x] Boss vinyl plasma hit yellow-400 + brightness-150 + scale-105 (Phaser BossWidget)
+- [x] Boss vinyl normal hit white rim + brightness-125 no scale (Phaser BossWidget)
+- [x] SPEED GEAR shell hover:bg-black/60 (Phaser GameHUD)
 
 ## Todo — high impact
 

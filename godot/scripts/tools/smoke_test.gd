@@ -1265,6 +1265,14 @@ func _run() -> void:
 		printerr("[smoke] gear hover meta missing")
 		quit(1)
 		return
+	# Phaser gear panel hover:bg-black/60.
+	ch.call("hover_gear_shell_for_test")
+	await process_frame
+	var shell_bg: Color = ch.call("get_gear_shell_bg_color")
+	if absf(shell_bg.a - 0.6) > 0.05:
+		printerr("[smoke] gear shell hover expect bg-black/60 got=", shell_bg)
+		quit(1)
+		return
 	var gear_panel_border: Color = ch.call("get_gear_panel_border_color")
 	if gear_panel_border.a < 0.05:
 		printerr("[smoke] gear panel shell border missing got=", gear_panel_border)
@@ -1307,6 +1315,45 @@ func _run() -> void:
 	bw.set("_progress", 0.5)
 	bw.call("_apply_bar")
 	bw.call("flash_hit", 120.0, true)
+	await process_frame
+	# Phaser plasma hit: yellow-400 rim + brightness-150 + scale-105.
+	bw.call("hold_hit_for_test", true)
+	await process_frame
+	await process_frame
+	if absf(float(bw.call("get_vinyl_scale")) - 1.05) > 0.02:
+		printerr("[smoke] plasma hit expect scale-105 got=", bw.call("get_vinyl_scale"))
+		quit(1)
+		return
+	var rim_p: Color = bw.call("get_vinyl_rim_color")
+	if rim_p.r < 0.9 or rim_p.g < 0.7 or rim_p.b > 0.2:
+		printerr("[smoke] plasma hit expect yellow-400 rim got=", rim_p)
+		quit(1)
+		return
+	var mod_p: Color = bw.call("get_vinyl_modulate")
+	if mod_p.r < 1.4:
+		printerr("[smoke] plasma hit expect brightness-150 got=", mod_p)
+		quit(1)
+		return
+	# Phaser normal hit: white rim + brightness-125 + no scale.
+	bw.call("hold_hit_for_test", false)
+	await process_frame
+	if absf(float(bw.call("get_vinyl_scale")) - 1.0) > 0.02:
+		printerr("[smoke] normal hit expect scale-100 got=", bw.call("get_vinyl_scale"))
+		quit(1)
+		return
+	var rim_n: Color = bw.call("get_vinyl_rim_color")
+	if rim_n.r < 0.9 or rim_n.g < 0.9:
+		printerr("[smoke] normal hit expect white rim got=", rim_n)
+		quit(1)
+		return
+	print(
+		"[smoke] boss hit chrome OK plasma_scale=", bw.call("get_vinyl_scale"),
+		" plasma_rim=", rim_p, " normal_rim=", rim_n
+	)
+	bw.call("reset_visual")
+	bw.call("set_clear_progress", 1500.0, 3000.0)
+	bw.set("_progress", 0.5)
+	bw.call("_apply_bar")
 	var prog := float(bw.get("_progress"))
 	root.set_process(true)
 	if absf(prog - 0.5) > 0.05:
