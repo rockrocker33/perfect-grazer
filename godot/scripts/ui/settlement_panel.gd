@@ -37,6 +37,7 @@ var _status_pulse := 0.0
 var _manual_exit := false
 var _cleared_run := false
 var _splits: Label
+var _breakdown_box: VBoxContainer
 var _gains: Label
 var _gains_box: VBoxContainer
 var _conv_panel: PanelContainer
@@ -258,11 +259,20 @@ func _ready() -> void:
 	body_scroll.add_child(body)
 
 	_splits = Label.new()
+	_splits.name = "SplitsLegacy"
+	_splits.visible = false
 	_splits.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_splits.add_theme_font_size_override("font_size", 13)
 	_splits.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	_splits.autowrap_mode = TextServer.AUTOWRAP_OFF
 	body.add_child(_splits)
+
+	# Phaser SCORE BREAKDOWN: colored category headers + indented value/% rows.
+	_breakdown_box = VBoxContainer.new()
+	_breakdown_box.name = "BreakdownBox"
+	_breakdown_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_breakdown_box.add_theme_constant_override("separation", 14)
+	body.add_child(_breakdown_box)
 
 	_right_panel = Control.new()
 	_right_panel.name = "RightPanel"
@@ -506,9 +516,44 @@ func is_conversion_on_right() -> bool:
 
 
 func is_breakdown_on_left() -> bool:
-	if _splits == null or _left_panel == null:
+	if _breakdown_box == null or _left_panel == null:
 		return false
-	return _left_panel.is_ancestor_of(_splits)
+	return _left_panel.is_ancestor_of(_breakdown_box)
+
+
+func count_breakdown_categories() -> int:
+	return _breakdown_box.get_child_count() if _breakdown_box else 0
+
+
+func get_breakdown_header_color(index: int) -> Color:
+	if _breakdown_box == null or index < 0 or index >= _breakdown_box.get_child_count():
+		return Color(0, 0, 0, 0)
+	var cat := _breakdown_box.get_child(index) as Control
+	if cat == null:
+		return Color(0, 0, 0, 0)
+	var title := cat.find_child("CatTitle", true, false) as Label
+	if title == null:
+		return Color(0, 0, 0, 0)
+	return title.get_theme_color("font_color")
+
+
+func get_breakdown_header_text(index: int) -> String:
+	if _breakdown_box == null or index < 0 or index >= _breakdown_box.get_child_count():
+		return ""
+	var cat := _breakdown_box.get_child(index) as Control
+	if cat == null:
+		return ""
+	var title := cat.find_child("CatTitle", true, false) as Label
+	return title.text if title else ""
+
+
+func has_breakdown_underline(index: int) -> bool:
+	if _breakdown_box == null or index < 0 or index >= _breakdown_box.get_child_count():
+		return false
+	var cat := _breakdown_box.get_child(index) as Control
+	if cat == null:
+		return false
+	return cat.find_child("CatRule", true, false) != null
 
 
 func show_result(data: Dictionary) -> void:
@@ -753,6 +798,7 @@ func _apply_progress(time_p: float, score_p: float, res_p: float) -> void:
 	_total.text = str(score_i)
 	_refresh_total_score_chrome(score_i)
 	_splits.text = _build_breakdown_text(score_p)
+	_refresh_breakdown_chrome(score_p)
 	_refresh_conversion(res_p)
 	_refresh_new_badges()
 
@@ -1025,6 +1071,193 @@ func _append_breakdown_row(lines: PackedStringArray, key: String, value: int, de
 		return
 	var pct := 0.0 if denom <= 0.0 else (float(value) / denom) * 100.0
 	lines.append("  %s  %d  %.1f%%" % [LanguageManager.t(key), value, pct])
+
+
+func _clear_breakdown_chrome() -> void:
+	if _breakdown_box == null:
+		return
+	while _breakdown_box.get_child_count() > 0:
+		var c: Node = _breakdown_box.get_child(0)
+		_breakdown_box.remove_child(c)
+		c.free()
+
+
+func _refresh_breakdown_chrome(score_p: float) -> void:
+	## Phaser SettlementScreen SCORE BREAKDOWN: cyan/pink/yellow category chrome.
+	_clear_breakdown_chrome()
+	if _breakdown_box == null:
+		return
+	var denom := _breakdown_denom()
+
+	var v_surv := _split_disp("survival", score_p)
+	var v_th := _split_disp("time_thunder", score_p)
+	var v_st := _split_disp("thunderstorm", score_p)
+	if v_surv + v_th + v_st > 0:
+		var surv_rows: Array = []
+		if v_surv > 0:
+			surv_rows.append({
+				"label": LanguageManager.t("settlement.base_survival"),
+				"value": v_surv,
+				"label_c": Color(0.61, 0.64, 0.69), # gray-400
+				"value_c": Color(0.82, 0.84, 0.86), # gray-300
+			})
+		if v_th > 0:
+			surv_rows.append({
+				"label": LanguageManager.t("settlement.thunder"),
+				"value": v_th,
+				"label_c": Color(0.03, 0.65, 0.75), # cyan-600
+				"value_c": Color(0.4, 0.9, 0.95), # cyan-300
+			})
+		if v_st > 0:
+			surv_rows.append({
+				"label": LanguageManager.t("settlement.storm"),
+				"value": v_st,
+				"label_c": Color(0.02, 0.71, 0.83), # cyan-500
+				"value_c": Color(0.65, 0.95, 0.98), # cyan-200
+			})
+		_add_breakdown_category(
+			LanguageManager.t("settlement.survival_score"),
+			v_surv + v_th + v_st,
+			Color(0.02, 0.71, 0.83), # cyan-500
+			Color(0.08, 0.35, 0.45, 0.55), # cyan-900/50
+			surv_rows,
+			denom
+		)
+
+	var v_gr := _split_disp("graze", score_p)
+	var v_fr := _split_disp("freeze_graze", score_p)
+	var v_fl := _split_disp("flash_graze", score_p)
+	if v_gr + v_fr + v_fl > 0:
+		var graze_rows: Array = []
+		if v_gr > 0:
+			graze_rows.append({
+				"label": LanguageManager.t("settlement.base_graze"),
+				"value": v_gr,
+				"label_c": Color(0.61, 0.64, 0.69),
+				"value_c": Color(0.98, 0.55, 0.75), # pink-300
+			})
+		if v_fr > 0:
+			graze_rows.append({
+				"label": LanguageManager.t("settlement.freeze_graze"),
+				"value": v_fr,
+				"label_c": Color(0.18, 0.85, 0.78), # teal-400
+				"value_c": Color(0.6, 0.95, 0.9), # teal-200
+			})
+		if v_fl > 0:
+			graze_rows.append({
+				"label": LanguageManager.t("settlement.flash_score"),
+				"value": v_fl,
+				"label_c": Color(0.75, 0.45, 0.95), # purple-400
+				"value_c": Color(0.9, 0.75, 0.98), # purple-200
+			})
+		_add_breakdown_category(
+			LanguageManager.t("settlement.graze_score"),
+			v_gr + v_fr + v_fl,
+			Color(0.86, 0.15, 0.5), # pink-600
+			Color(0.5, 0.08, 0.28, 0.55), # pink-900/50
+			graze_rows,
+			denom
+		)
+
+	var v_pl := _split_disp("plasma", score_p)
+	var v_bu := _split_disp("overload_buster", score_p)
+	if v_pl + v_bu > 0:
+		var weap_rows: Array = []
+		if v_pl > 0:
+			weap_rows.append({
+				"label": LanguageManager.t("settlement.plasma_score"),
+				"value": v_pl,
+				"label_c": Color(0.92, 0.7, 0.08), # yellow-500
+				"value_c": Color(0.99, 0.88, 0.4), # yellow-300
+			})
+		if v_bu > 0:
+			weap_rows.append({
+				"label": LanguageManager.t("settlement.buster"),
+				"value": v_bu,
+				"label_c": Color(0.94, 0.27, 0.27), # red-500
+				"value_c": Color(0.97, 0.45, 0.45), # red-400
+			})
+		_add_breakdown_category(
+			LanguageManager.t("settlement.weapon_scores"),
+			v_pl + v_bu,
+			Color(0.79, 0.55, 0.05), # yellow-600
+			Color(0.45, 0.3, 0.04, 0.55), # yellow-900/50
+			weap_rows,
+			denom
+		)
+
+
+func _add_breakdown_category(
+	title: String,
+	total: int,
+	title_color: Color,
+	rule_color: Color,
+	rows: Array,
+	denom: float
+) -> void:
+	if _breakdown_box == null:
+		return
+	var cat := VBoxContainer.new()
+	cat.add_theme_constant_override("separation", 4)
+	_breakdown_box.add_child(cat)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	cat.add_child(head)
+	var title_l := Label.new()
+	title_l.name = "CatTitle"
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_l.text = title
+	title_l.add_theme_font_size_override("font_size", 13)
+	title_l.add_theme_color_override("font_color", title_color)
+	title_l.add_theme_constant_override("letter_spacing", 2)
+	head.add_child(title_l)
+	var total_l := Label.new()
+	total_l.name = "CatTotal"
+	total_l.text = str(total)
+	total_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	total_l.add_theme_font_size_override("font_size", 18)
+	total_l.add_theme_color_override("font_color", Color(1, 1, 1))
+	head.add_child(total_l)
+
+	var rule := ColorRect.new()
+	rule.name = "CatRule"
+	rule.custom_minimum_size = Vector2(0, 2)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.color = rule_color
+	cat.add_child(rule)
+
+	for row_d in rows:
+		var d: Dictionary = row_d
+		var val := int(d.get("value", 0))
+		if val <= 0:
+			continue
+		var pct := 0.0 if denom <= 0.0 else (float(val) / denom) * 100.0
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		cat.add_child(row)
+		var pad := Control.new()
+		pad.custom_minimum_size = Vector2(14, 0)
+		row.add_child(pad)
+		var lab := Label.new()
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab.text = str(d.get("label", ""))
+		lab.add_theme_font_size_override("font_size", 13)
+		lab.add_theme_color_override("font_color", d.get("label_c", Color(0.7, 0.7, 0.7)))
+		row.add_child(lab)
+		var amt := Label.new()
+		amt.text = str(val)
+		amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		amt.add_theme_font_size_override("font_size", 16)
+		amt.add_theme_color_override("font_color", d.get("value_c", Color(0.9, 0.9, 0.9)))
+		row.add_child(amt)
+		var pct_l := Label.new()
+		pct_l.custom_minimum_size = Vector2(48, 0)
+		pct_l.text = "%.1f%%" % pct
+		pct_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pct_l.add_theme_font_size_override("font_size", 11)
+		pct_l.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
+		row.add_child(pct_l)
 
 
 func _refresh_new_badges() -> void:

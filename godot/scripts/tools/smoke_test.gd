@@ -2386,6 +2386,56 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] settlement SCORE BREAKDOWN OK")
+	# Phaser category chrome: cyan / pink / yellow headers + underline rules.
+	sett_g.call("show_result", {
+		"cleared": true,
+		"stars": 2,
+		"survival": 45.0,
+		"score": 1000,
+		"splits": {
+			"survival": 200,
+			"graze": 300,
+			"plasma": 200,
+			"overload_buster": 100,
+		},
+		"blue": 5,
+		"yellow": 0,
+		"red": 0,
+		"data_unlocked": true,
+	})
+	sett_g.call("skip_animation")
+	await process_frame
+	if int(sett_g.call("count_breakdown_categories")) != 3:
+		printerr("[smoke] breakdown categories expect 3 got=", sett_g.call("count_breakdown_categories"))
+		quit(1)
+		return
+	var surv_c: Color = sett_g.call("get_breakdown_header_color", 0)
+	if surv_c.g < 0.5 or surv_c.b < 0.6:
+		printerr("[smoke] survival header expect cyan got=", surv_c)
+		quit(1)
+		return
+	var graze_c: Color = sett_g.call("get_breakdown_header_color", 1)
+	if graze_c.r < 0.7 or graze_c.b < 0.35:
+		printerr("[smoke] graze header expect pink got=", graze_c)
+		quit(1)
+		return
+	var weap_c: Color = sett_g.call("get_breakdown_header_color", 2)
+	if weap_c.r < 0.6 or weap_c.g < 0.4:
+		printerr("[smoke] weapon header expect yellow got=", weap_c)
+		quit(1)
+		return
+	if not bool(sett_g.call("has_breakdown_underline", 0)) or not bool(sett_g.call("has_breakdown_underline", 1)):
+		printerr("[smoke] breakdown category underline missing")
+		quit(1)
+		return
+	if str(sett_g.call("get_breakdown_header_text", 0)).find("SURVIVAL") < 0:
+		printerr("[smoke] cat0 title bad ", sett_g.call("get_breakdown_header_text", 0))
+		quit(1)
+		return
+	print(
+		"[smoke] settlement breakdown chrome OK cats=", sett_g.call("count_breakdown_categories"),
+		" cyan=", surv_c, " pink=", graze_c, " yellow=", weap_c
+	)
 	# Restore clear fixture with next track for phases assert.
 	sett_g.call("show_result", {
 		"cleared": true,
