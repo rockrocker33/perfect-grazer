@@ -4896,7 +4896,25 @@ func _run() -> void:
 		quit(1)
 		return
 	menu_q.call("clear_neon_z_force")
-	print("[smoke] main menu neon Z OK")
+	menu_q.call("seek_neon_t_for_test", 0.82)
+	await process_frame
+	if float(menu_q.call("get_neon_z_alpha")) > 0.25:
+		printerr("[smoke] neon Z mid-flicker alpha too high ", menu_q.call("get_neon_z_alpha"))
+		quit(1)
+		return
+	if bool(menu_q.call("get_neon_z_glow_on")):
+		printerr("[smoke] neon Z mid-flicker expect glow cut")
+		quit(1)
+		return
+	var sfx_spark: Node = get_root().get_node("SfxManager")
+	var spark_before: int = int(sfx_spark.call("get_play_count", &"electric_spark")) + int(sfx_spark.call("get_play_count", &"electric_spark_long"))
+	sfx_spark.call("play_electric_spark")
+	var spark_after: int = int(sfx_spark.call("get_play_count", &"electric_spark")) + int(sfx_spark.call("get_play_count", &"electric_spark_long"))
+	if spark_after <= spark_before:
+		printerr("[smoke] electric_spark play count did not rise")
+		quit(1)
+		return
+	print("[smoke] main menu neon Z OK flicker_a=", menu_q.call("get_neon_z_alpha"), " sparks=", spark_after - spark_before)
 	# Phaser AchievementsMenu chrome: yellow shell, UNLOCKED badge, CLOSE.
 	lang_mm.call("set_language", "en")
 	var sm_ach: Node = get_root().get_node("SaveManager")

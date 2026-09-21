@@ -766,6 +766,20 @@ func clear_neon_z_force() -> void:
 	_neon_forced = -1
 
 
+func seek_neon_t_for_test(t: float) -> void:
+	## Jump the flicker-Z clock for captures / smoke (does not fire sparks).
+	_neon_forced = -1
+	_neon_t = fposmod(t, 4.0)
+	_spark_armed_08 = _neon_t < 0.8
+	_spark_armed_22 = _neon_t < 2.2
+	var a := _neon_opacity_at(_neon_t)
+	_apply_neon_z_visual(a, a <= 0.15)
+
+
+func get_neon_z_t() -> float:
+	return _neon_t
+
+
 func get_neon_z_alpha() -> float:
 	return neon_z.modulate.a if neon_z else 0.0
 
