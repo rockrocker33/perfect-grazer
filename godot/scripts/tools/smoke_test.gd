@@ -4265,6 +4265,45 @@ func _run() -> void:
 		quit(1)
 		return
 	print("[smoke] music START MISSION pill OK bg=", play_bg, " r=", play_r, " text=", play_got)
+	# Phaser MusicSelectMenu getHighlightClass: ring-white + scale-110 + cyan-800.
+	mchrome.call("focus_cta_for_test", "play")
+	await process_frame
+	if absf(float(mchrome.call("get_cta_scale", "play")) - 1.1) > 0.02:
+		printerr("[smoke] music play focus expect scale-110 got=", mchrome.call("get_cta_scale", "play"))
+		quit(1)
+		return
+	var play_foc_border: Color = mchrome.call("get_cta_border_color", "play")
+	if play_foc_border.r < 0.9 or play_foc_border.g < 0.9 or play_foc_border.b < 0.9:
+		printerr("[smoke] music play focus expect white ring got=", play_foc_border)
+		quit(1)
+		return
+	var play_foc_bg: Color = mchrome.call("get_cta_bg_color", "play")
+	if play_foc_bg.r > 0.2 or play_foc_bg.g < 0.25 or play_foc_bg.b < 0.35:
+		printerr("[smoke] music play focus expect cyan-800 bg got=", play_foc_bg)
+		quit(1)
+		return
+	if absf(float(mchrome.call("get_cta_scale", "back")) - 1.0) > 0.02:
+		printerr("[smoke] music back idle expect scale-100 got=", mchrome.call("get_cta_scale", "back"))
+		quit(1)
+		return
+	mchrome.call("focus_cta_for_test", "back")
+	await process_frame
+	if absf(float(mchrome.call("get_cta_scale", "back")) - 1.1) > 0.02:
+		printerr("[smoke] music back focus expect scale-110 got=", mchrome.call("get_cta_scale", "back"))
+		quit(1)
+		return
+	var back_foc: Color = mchrome.call("get_cta_border_color", "back")
+	if back_foc.r < 0.9:
+		printerr("[smoke] music back focus expect white ring got=", back_foc)
+		quit(1)
+		return
+	print(
+		"[smoke] music CTA focus OK play_scale=", mchrome.call("get_cta_scale", "play"),
+		" back_scale=", mchrome.call("get_cta_scale", "back"), " ring=", back_foc
+	)
+	# Restore idle chrome so subsequent red/green border checks still pass.
+	mchrome.call("clear_cta_focus_for_test")
+	await process_frame
 	# Phaser corner BACK (red) / IMPORT (green) + cyan DEFAULT_TRACK type badge.
 	var back_txt := str(mchrome.call("get_back_text"))
 	if back_txt.find("ESC") < 0 or back_txt.to_upper().find("BACK") < 0:

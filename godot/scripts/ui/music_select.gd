@@ -286,63 +286,246 @@ func _place_corner_btns() -> void:
 		back_btn.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		back_btn.position = Vector2(32, 32)
 		back_btn.z_index = 50
+		if back_btn.has_meta("cta_focused"):
+			_apply_cta_visual(back_btn, bool(back_btn.get_meta("cta_focused")))
 	if import_btn:
 		import_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		var iw := maxf(import_btn.get_combined_minimum_size().x, 140.0)
 		import_btn.position = Vector2(size.x - iw - 32.0, 32.0)
 		import_btn.z_index = 50
+		if import_btn.has_meta("cta_focused"):
+			_apply_cta_visual(import_btn, bool(import_btn.get_meta("cta_focused")))
 
 
 func _style_back_chip() -> void:
 	## Phaser: border-red-500/50 text-red-500 font-mono [ ESC / BACK ].
 	if back_btn == null:
 		return
-	back_btn.focus_mode = Control.FOCUS_NONE
 	back_btn.custom_minimum_size = Vector2(0, 36)
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0, 0, 0, 0.35)
-	st.border_color = Color(0.94, 0.27, 0.27, 0.55) # red-500/50
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(4)
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	st.content_margin_top = 6
-	st.content_margin_bottom = 6
-	back_btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.border_color = Color(0.94, 0.27, 0.27, 0.95)
-	hover.bg_color = Color(0.94, 0.27, 0.27, 0.12)
-	back_btn.add_theme_stylebox_override("hover", hover)
-	back_btn.add_theme_stylebox_override("pressed", hover)
 	back_btn.add_theme_font_size_override("font_size", 13)
-	back_btn.add_theme_color_override("font_color", Color(0.94, 0.27, 0.27))
-	back_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.45, 0.45))
+	_wire_cta_focus(
+		back_btn,
+		Color(0.94, 0.27, 0.27, 0.55), # red-500/50
+		Color(0, 0, 0, 0.35),
+		Color(0.94, 0.27, 0.27),
+		4,
+		Vector4(10, 10, 6, 6),
+		1
+	)
 
 
 func _style_import_chip() -> void:
 	## Phaser: border-green-500/50 text-green-500 + Upload.
 	if import_btn == null:
 		return
-	import_btn.focus_mode = Control.FOCUS_NONE
 	import_btn.custom_minimum_size = Vector2(0, 36)
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0, 0, 0, 0.35)
-	st.border_color = Color(0.13, 0.77, 0.37, 0.55) # green-500/50
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(4)
-	st.content_margin_left = 14
-	st.content_margin_right = 14
-	st.content_margin_top = 6
-	st.content_margin_bottom = 6
-	import_btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.border_color = Color(0.13, 0.77, 0.37, 0.95)
-	hover.bg_color = Color(0.13, 0.77, 0.37, 0.12)
-	import_btn.add_theme_stylebox_override("hover", hover)
-	import_btn.add_theme_stylebox_override("pressed", hover)
 	import_btn.add_theme_font_size_override("font_size", 13)
-	import_btn.add_theme_color_override("font_color", Color(0.13, 0.77, 0.37))
-	import_btn.add_theme_color_override("font_hover_color", Color(0.35, 0.9, 0.5))
+	_wire_cta_focus(
+		import_btn,
+		Color(0.13, 0.77, 0.37, 0.55), # green-500/50
+		Color(0, 0, 0, 0.35),
+		Color(0.13, 0.77, 0.37),
+		4,
+		Vector4(14, 14, 6, 6),
+		1
+	)
+
+
+func _wire_cta_focus(
+	btn: Button,
+	border: Color,
+	bg: Color,
+	font: Color,
+	radius: int,
+	margins: Vector4,
+	border_w: int
+) -> void:
+	## Phaser getHighlightClass: ring-2 ring-white scale-110 bg-cyan-800 when focused.
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.set_meta("cta_border", border)
+	btn.set_meta("cta_bg", bg)
+	btn.set_meta("cta_font", font)
+	btn.set_meta("cta_radius", radius)
+	btn.set_meta("cta_margins", margins)
+	btn.set_meta("cta_border_w", border_w)
+	if not btn.has_meta("cta_focus_wired"):
+		btn.focus_entered.connect(_on_cta_focus.bind(btn))
+		btn.focus_exited.connect(_on_cta_blur.bind(btn))
+		btn.mouse_entered.connect(_on_cta_focus.bind(btn))
+		btn.mouse_exited.connect(_on_cta_mouse_exit.bind(btn))
+		btn.set_meta("cta_focus_wired", true)
+	_apply_cta_visual(btn, false)
+
+
+func _ensure_cta_chrome(btn: Button) -> PanelContainer:
+	## Inner panel so scale-110 survives container layout (Button.scale is reset next frame).
+	var existing := btn.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	var lab := Label.new()
+	lab.name = "ActionLabel"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.add_child(lab)
+	btn.add_child(chrome)
+	btn.move_child(chrome, 0)
+	return chrome
+
+
+func _apply_cta_visual(btn: Button, focused: bool) -> void:
+	## Phaser MusicSelectMenu getHighlightClass: ring-white + scale-110 + cyan-800.
+	if btn == null:
+		return
+	var border: Color = btn.get_meta("cta_border") if btn.has_meta("cta_border") else Color(1, 1, 1)
+	var bg: Color = btn.get_meta("cta_bg") if btn.has_meta("cta_bg") else Color(0, 0, 0, 0.35)
+	var font: Color = btn.get_meta("cta_font") if btn.has_meta("cta_font") else Color(1, 1, 1)
+	var radius: int = int(btn.get_meta("cta_radius")) if btn.has_meta("cta_radius") else 4
+	var margins: Vector4 = btn.get_meta("cta_margins") if btn.has_meta("cta_margins") else Vector4(10, 10, 6, 6)
+	var border_w: int = int(btn.get_meta("cta_border_w")) if btn.has_meta("cta_border_w") else 1
+	var chrome := _ensure_cta_chrome(btn)
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(radius)
+	st.content_margin_left = margins.x
+	st.content_margin_right = margins.y
+	st.content_margin_top = margins.z
+	st.content_margin_bottom = margins.w
+	var lab_color := font
+	if btn.disabled:
+		focused = false
+		st.bg_color = Color(0.15, 0.22, 0.28, 0.9)
+		st.border_color = Color(0.3, 0.35, 0.4)
+		st.set_border_width_all(1)
+		st.shadow_size = 0
+		lab_color = Color(0.55, 0.6, 0.65)
+	elif focused:
+		st.bg_color = Color(0.082, 0.369, 0.459) # cyan-800
+		st.border_color = Color(1, 1, 1)
+		st.set_border_width_all(2)
+		st.shadow_color = Color(1, 1, 1, 0.28)
+		st.shadow_size = 10
+		lab_color = Color.WHITE
+	else:
+		st.bg_color = bg
+		st.border_color = border
+		st.set_border_width_all(border_w)
+		st.shadow_size = 0
+		# Keep play CTA soft cyan glow when idle.
+		if btn == play_btn:
+			st.shadow_color = Color(0.02, 0.71, 0.83, 0.35)
+			st.shadow_size = 12
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(sk, empty)
+	chrome.add_theme_stylebox_override("panel", st)
+	btn.scale = Vector2.ONE
+	var pivot := btn.size * 0.5 if btn.size.x > 1.0 else Vector2(maxf(btn.custom_minimum_size.x, 80.0) * 0.5, maxf(btn.custom_minimum_size.y, 36.0) * 0.5)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(1.1, 1.1) if focused else Vector2.ONE
+	btn.modulate = Color(1, 1, 1, 1.0) if focused else Color(1, 1, 1, 0.8) # opacity-80 idle
+	var lab := chrome.get_node_or_null("ActionLabel") as Label
+	if lab:
+		lab.text = btn.text
+		lab.add_theme_color_override("font_color", lab_color)
+		var fs := btn.get_theme_font_size("font_size")
+		lab.add_theme_font_size_override("font_size", fs if fs > 0 else 13)
+	btn.add_theme_color_override("font_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_hover_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
+	btn.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0))
+	btn.set_meta("cta_focused", focused)
+
+
+func _on_cta_focus(btn: Button) -> void:
+	_apply_cta_visual(btn, true)
+
+
+func _on_cta_blur(btn: Button) -> void:
+	var owner := get_viewport().gui_get_focus_owner() as Button
+	if owner == btn:
+		return
+	_apply_cta_visual(btn, false)
+
+
+func _on_cta_mouse_exit(btn: Button) -> void:
+	if btn.has_focus():
+		return
+	_apply_cta_visual(btn, false)
+
+
+func _cta_btn(which: String) -> Button:
+	match which:
+		"back":
+			return back_btn
+		"import":
+			return import_btn
+		"play":
+			return play_btn
+		"delete":
+			return delete_btn
+	return null
+
+
+func _cta_panel_style(btn: Button) -> StyleBoxFlat:
+	if btn == null:
+		return null
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	if chrome:
+		return chrome.get_theme_stylebox("panel") as StyleBoxFlat
+	return btn.get_theme_stylebox("normal") as StyleBoxFlat
+
+
+func get_cta_border_color(which: String) -> Color:
+	var st := _cta_panel_style(_cta_btn(which))
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_cta_bg_color(which: String) -> Color:
+	var st := _cta_panel_style(_cta_btn(which))
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_cta_scale(which: String) -> float:
+	var btn := _cta_btn(which)
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
+
+
+func is_cta_focused(which: String) -> bool:
+	var btn := _cta_btn(which)
+	if btn == null:
+		return false
+	return bool(btn.get_meta("cta_focused")) if btn.has_meta("cta_focused") else false
+
+
+func focus_cta_for_test(which: String) -> void:
+	var btn := _cta_btn(which)
+	if btn == null:
+		return
+	btn.grab_focus()
+	_apply_cta_visual(btn, true)
+	for other in ["back", "import", "play", "delete"]:
+		if other == which:
+			continue
+		var ob := _cta_btn(other)
+		if ob:
+			_apply_cta_visual(ob, false)
+
+
+func clear_cta_focus_for_test() -> void:
+	for which in ["back", "import", "play", "delete"]:
+		var btn := _cta_btn(which)
+		if btn:
+			_apply_cta_visual(btn, false)
 
 
 func _setup_type_badge() -> void:
@@ -384,17 +567,11 @@ func _setup_type_badge() -> void:
 
 
 func get_back_border_color() -> Color:
-	if back_btn == null:
-		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = back_btn.get_theme_stylebox("normal") as StyleBoxFlat
-	return st.border_color if st else Color(0, 0, 0, 0)
+	return get_cta_border_color("back")
 
 
 func get_import_border_color() -> Color:
-	if import_btn == null:
-		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = import_btn.get_theme_stylebox("normal") as StyleBoxFlat
-	return st.border_color if st else Color(0, 0, 0, 0)
+	return get_cta_border_color("import")
 
 
 func get_back_text() -> String:
@@ -646,87 +823,52 @@ func _style_play_cta() -> void:
 	## Phaser MusicSelectMenu: bg-cyan-600 rounded-full Play + START MISSION.
 	if play_btn == null:
 		return
-	play_btn.focus_mode = Control.FOCUS_NONE
 	play_btn.custom_minimum_size = Vector2(240, 52)
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.031, 0.647, 0.722, 1.0) # cyan-600
-	st.border_color = Color(0.09, 0.75, 0.82, 0.85)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(26) # rounded-full
-	st.content_margin_left = 28
-	st.content_margin_right = 28
-	st.content_margin_top = 12
-	st.content_margin_bottom = 12
-	st.shadow_color = Color(0.02, 0.71, 0.83, 0.35)
-	st.shadow_size = 12
-	play_btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.024, 0.714, 0.831, 1.0) # cyan-500
-	hover.border_color = Color(0.4, 0.9, 1.0)
-	play_btn.add_theme_stylebox_override("hover", hover)
-	play_btn.add_theme_stylebox_override("pressed", hover)
-	var dis := st.duplicate() as StyleBoxFlat
-	dis.bg_color = Color(0.15, 0.22, 0.28, 0.9)
-	dis.border_color = Color(0.3, 0.35, 0.4)
-	dis.shadow_size = 0
-	play_btn.add_theme_stylebox_override("disabled", dis)
 	play_btn.add_theme_font_size_override("font_size", 18)
-	play_btn.add_theme_color_override("font_color", Color.WHITE)
-	play_btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	play_btn.add_theme_color_override("font_disabled_color", Color(0.55, 0.6, 0.65))
+	_wire_cta_focus(
+		play_btn,
+		Color(0.09, 0.75, 0.82, 0.85),
+		Color(0.031, 0.647, 0.722, 1.0), # cyan-600
+		Color.WHITE,
+		26, # rounded-full
+		Vector4(28, 28, 12, 12),
+		1
+	)
 
 
 func _style_delete_cta() -> void:
 	## Phaser MusicSelectMenu: rounded-full red X delete chip.
 	if delete_btn == null:
 		return
-	delete_btn.focus_mode = Control.FOCUS_NONE
 	delete_btn.custom_minimum_size = Vector2(48, 48)
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.94, 0.27, 0.27, 0.22) # red-500/20
-	st.border_color = Color(0.94, 0.27, 0.27) # red-500
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(24)
-	st.content_margin_left = 8
-	st.content_margin_right = 8
-	st.content_margin_top = 8
-	st.content_margin_bottom = 8
-	delete_btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.94, 0.27, 0.27, 0.4)
-	delete_btn.add_theme_stylebox_override("hover", hover)
-	delete_btn.add_theme_stylebox_override("pressed", hover)
 	delete_btn.add_theme_font_size_override("font_size", 18)
-	delete_btn.add_theme_color_override("font_color", Color(0.94, 0.27, 0.27))
-	delete_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.45, 0.45))
+	_wire_cta_focus(
+		delete_btn,
+		Color(0.94, 0.27, 0.27), # red-500
+		Color(0.94, 0.27, 0.27, 0.22), # red-500/20
+		Color(0.94, 0.27, 0.27),
+		24,
+		Vector4(8, 8, 8, 8),
+		2
+	)
 
 
 func get_play_bg_color() -> Color:
-	if play_btn == null:
-		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = play_btn.get_theme_stylebox("normal") as StyleBoxFlat
-	return st.bg_color if st else Color(0, 0, 0, 0)
+	return get_cta_bg_color("play")
 
 
 func get_play_corner_radius() -> int:
-	if play_btn == null:
-		return -1
-	var st: StyleBoxFlat = play_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var st := _cta_panel_style(play_btn)
 	return int(st.corner_radius_top_left) if st else -1
 
 
 func get_delete_corner_radius() -> int:
-	if delete_btn == null:
-		return -1
-	var st: StyleBoxFlat = delete_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var st := _cta_panel_style(delete_btn)
 	return int(st.corner_radius_top_left) if st else -1
 
 
 func get_delete_border_color() -> Color:
-	if delete_btn == null:
-		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = delete_btn.get_theme_stylebox("normal") as StyleBoxFlat
-	return st.border_color if st else Color(0, 0, 0, 0)
+	return get_cta_border_color("delete")
 
 
 func _setup_title_chrome() -> void:
@@ -955,6 +1097,7 @@ func _refresh_card() -> void:
 			_stats_pill.visible = false
 		play_btn.disabled = true
 		delete_btn.visible = false
+		_apply_cta_visual(play_btn, false)
 		_refresh_hint()
 		if _vinyl:
 			_vinyl.set_spinning(false)
@@ -963,6 +1106,7 @@ func _refresh_card() -> void:
 		return
 	_set_empty_visible(false)
 	play_btn.disabled = false
+	_apply_cta_visual(play_btn, bool(play_btn.get_meta("cta_focused")) if play_btn.has_meta("cta_focused") else false)
 	if _vinyl:
 		_vinyl.visible = true
 		_vinyl.set_spinning(true)

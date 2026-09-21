@@ -165,6 +165,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Music-select 3-disc carousel + cyan 48px chevrons (Phaser scale-75 neighbors)
 - [x] Pause selected row scale-105 (Phaser PauseMenu)
 - [x] Settings action-row focus highlight ring-white + scale-105 (Phaser getHighlightClass)
+- [x] Music-select CTA focus ring-white + scale-110 + cyan-800 (Phaser getHighlightClass)
 
 ## Todo — high impact
 

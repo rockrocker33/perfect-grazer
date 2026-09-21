@@ -1438,7 +1438,6 @@ func _lang_pill_button(code: String) -> Button:
 
 func _setup_settings_action_row_chrome() -> void:
 	## Phaser SettingsMenu: ACHIEVEMENTS yellow / CONTROLS cyan / RESET red bordered rows.
-	_refresh_settings_action_labels()
 	var v := _settings_vbox()
 	_style_settings_action_btn(
 		v.get_node_or_null("AchievementsBtn") as Button if v else null,
@@ -1458,6 +1457,7 @@ func _setup_settings_action_row_chrome() -> void:
 		Color(0.45, 0.05, 0.05, 0.12), # red-900/10
 		Color(0.94, 0.27, 0.27) # red-500
 	)
+	_refresh_settings_action_labels()
 
 
 func _style_settings_action_btn(btn: Button, border: Color, bg: Color, font: Color) -> void:
