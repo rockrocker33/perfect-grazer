@@ -30,7 +30,12 @@ func _run() -> void:
 	for _j in 12:
 		await process_frame
 	menu.call("_refresh_volume_labels")
-	for _k in 4:
+	# Scroll body so AUDIO CONFIG (Music glyph) is in view.
+	var scroll := menu.find_child("BodyScroll", true, false) as ScrollContainer
+	var audio := menu.find_child("AudioHeader", true, false) as Control
+	if scroll and audio:
+		scroll.ensure_control_visible(audio)
+	for _k in 6:
 		await process_frame
 	if not bool(menu.call("has_audio_music_glyph")):
 		printerr("[capture] audio Music glyph missing")
