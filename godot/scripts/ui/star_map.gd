@@ -681,6 +681,44 @@ func is_save_config_visible() -> bool:
 	return _save_config_btn != null and _save_config_btn.visible
 
 
+func get_exit_design_bg_color(hot: bool = false) -> Color:
+	if _exit_design_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _exit_design_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_save_config_bg_color(hot: bool = false) -> Color:
+	if _save_config_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _save_config_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_save_config_text() -> String:
+	return _save_config_btn.text if _save_config_btn else ""
+
+
+func hover_exit_design_for_test() -> void:
+	if _exit_design_btn == null:
+		return
+	var hot := _exit_design_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_exit_design_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_exit_design_btn.set_meta("exit_hovered", true)
+
+
+func hover_save_config_for_test() -> void:
+	if _save_config_btn == null:
+		return
+	var hot := _save_config_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_save_config_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_save_config_btn.set_meta("save_hovered", true)
+
+
 func is_save_json_visible() -> bool:
 	return _save_json_btn != null and _save_json_btn.visible
 
@@ -963,39 +1001,57 @@ func _build_editing_chrome() -> void:
 	_exit_design_btn.offset_top = 96.0
 	_exit_design_btn.offset_bottom = 128.0
 	var ex := StyleBoxFlat.new()
-	ex.bg_color = Color(0.75, 0.12, 0.16)
-	ex.border_color = Color(0.95, 0.35, 0.4)
+	## Phaser: bg-red-600 hover:bg-red-500 border-2 border-red-400.
+	ex.bg_color = Color(0.863, 0.149, 0.149) # red-600
+	ex.border_color = Color(0.973, 0.443, 0.443) # red-400
 	ex.set_border_width_all(2)
 	ex.set_corner_radius_all(6)
 	ex.content_margin_left = 10
 	ex.content_margin_right = 10
 	ex.content_margin_top = 6
 	ex.content_margin_bottom = 6
+	ex.shadow_color = Color(0.86, 0.15, 0.15, 0.35)
+	ex.shadow_size = 8
 	_exit_design_btn.add_theme_stylebox_override("normal", ex)
+	var ex_h := ex.duplicate() as StyleBoxFlat
+	ex_h.bg_color = Color(0.937, 0.267, 0.267) # red-500
+	_exit_design_btn.add_theme_stylebox_override("hover", ex_h)
+	_exit_design_btn.add_theme_stylebox_override("pressed", ex_h)
+	_exit_design_btn.add_theme_stylebox_override("focus", ex_h)
 	_exit_design_btn.add_theme_color_override("font_color", Color.WHITE)
+	_exit_design_btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_exit_design_btn.pressed.connect(func(): _set_editing(false))
 	add_child(_exit_design_btn)
 
 	_save_config_btn = Button.new()
 	_save_config_btn.name = "SaveConfigBtn"
 	_save_config_btn.focus_mode = Control.FOCUS_NONE
-	_save_config_btn.text = "SAVE CONFIG"
+	_save_config_btn.text = "⚡  SAVE CONFIG"
 	_save_config_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_save_config_btn.offset_left = -148.0
-	_save_config_btn.offset_right = -56.0
+	_save_config_btn.offset_right = -20.0
 	_save_config_btn.offset_top = 96.0
 	_save_config_btn.offset_bottom = 128.0
 	var sc := StyleBoxFlat.new()
-	sc.bg_color = Color(0.12, 0.55, 0.28)
-	sc.border_color = Color(0.35, 0.9, 0.5)
+	## Phaser: bg-green-600 hover:bg-green-500 border-2 border-green-400 + Zap.
+	sc.bg_color = Color(0.086, 0.639, 0.290) # green-600 #16a34a
+	sc.border_color = Color(0.290, 0.871, 0.502) # green-400
 	sc.set_border_width_all(2)
 	sc.set_corner_radius_all(6)
 	sc.content_margin_left = 10
 	sc.content_margin_right = 10
 	sc.content_margin_top = 6
 	sc.content_margin_bottom = 6
+	sc.shadow_color = Color(0.09, 0.64, 0.29, 0.35)
+	sc.shadow_size = 8
 	_save_config_btn.add_theme_stylebox_override("normal", sc)
+	var sc_h := sc.duplicate() as StyleBoxFlat
+	sc_h.bg_color = Color(0.133, 0.773, 0.369) # green-500 #22c55e
+	_save_config_btn.add_theme_stylebox_override("hover", sc_h)
+	_save_config_btn.add_theme_stylebox_override("pressed", sc_h)
+	_save_config_btn.add_theme_stylebox_override("focus", sc_h)
 	_save_config_btn.add_theme_color_override("font_color", Color.WHITE)
+	_save_config_btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_save_config_btn.pressed.connect(_export_config_json)
 	add_child(_save_config_btn)
 
@@ -2362,12 +2418,47 @@ func _rebuild_prereq_badges(centers: Dictionary) -> void:
 		badge.add_theme_stylebox_override("pressed", st)
 		badge.add_theme_color_override("font_color", Color(0.984, 0.749, 0.141))
 		badge.add_theme_font_size_override("font_size", 10)
+		## Phaser prereq badge hover:scale-110.
+		badge.pivot_offset = Vector2(11, 11)
+		badge.mouse_entered.connect(func():
+			badge.scale = Vector2(1.1, 1.1)
+			badge.set_meta("badge_hovered", true)
+			SfxManager.play_ui_hover()
+		)
+		badge.mouse_exited.connect(func():
+			badge.scale = Vector2.ONE
+			badge.set_meta("badge_hovered", false)
+		)
 		var from_cap := fid
 		var to_cap := tid
 		badge.pressed.connect(func(): _cycle_prereq(from_cap, to_cap))
 		badge.button_down.connect(func(): pass) # absorb so map pan does not steal
 		_world.add_child(badge)
 		_prereq_badges.append(badge)
+
+
+func hover_prereq_badge_for_test(index: int = 0) -> void:
+	if index < 0 or index >= _prereq_badges.size():
+		return
+	var badge := _prereq_badges[index] as Button
+	if badge == null:
+		return
+	badge.scale = Vector2(1.1, 1.1)
+	badge.set_meta("badge_hovered", true)
+
+
+func get_prereq_badge_scale(index: int = 0) -> float:
+	if index < 0 or index >= _prereq_badges.size():
+		return 1.0
+	var badge := _prereq_badges[index] as Button
+	return badge.scale.x if badge else 1.0
+
+
+func is_prereq_badge_hovered(index: int = 0) -> bool:
+	if index < 0 or index >= _prereq_badges.size():
+		return false
+	var badge := _prereq_badges[index] as Button
+	return badge != null and bool(badge.get_meta("badge_hovered", false))
 
 
 func _cycle_prereq(from_id: String, to_id: String) -> void:

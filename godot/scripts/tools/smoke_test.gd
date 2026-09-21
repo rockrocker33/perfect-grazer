@@ -3419,6 +3419,37 @@ func _run() -> void:
 		printerr("[smoke] EXIT/SAVE CONFIG should show in editing")
 		quit(1)
 		return
+	# Phaser EXIT DESIGN: bg-red-600 hover:bg-red-500; SAVE CONFIG: bg-green-600 hover:bg-green-500 + Zap.
+	var exit_idle: Color = smap2.call("get_exit_design_bg_color", false)
+	if absf(exit_idle.r - 0.863) > 0.05:
+		printerr("[smoke] EXIT DESIGN idle expect red-600 got=", exit_idle)
+		quit(1)
+		return
+	var exit_hot: Color = smap2.call("get_exit_design_bg_color", true)
+	if absf(exit_hot.r - 0.937) > 0.05:
+		printerr("[smoke] EXIT DESIGN hover expect red-500 got=", exit_hot)
+		quit(1)
+		return
+	smap2.call("hover_exit_design_for_test")
+	await process_frame
+	var save_idle: Color = smap2.call("get_save_config_bg_color", false)
+	if absf(save_idle.g - 0.639) > 0.05:
+		printerr("[smoke] SAVE CONFIG idle expect green-600 got=", save_idle)
+		quit(1)
+		return
+	var save_hot: Color = smap2.call("get_save_config_bg_color", true)
+	if absf(save_hot.g - 0.773) > 0.05:
+		printerr("[smoke] SAVE CONFIG hover expect green-500 got=", save_hot)
+		quit(1)
+		return
+	var save_txt := str(smap2.call("get_save_config_text"))
+	if save_txt.find("SAVE CONFIG") < 0 or save_txt.find("⚡") < 0:
+		printerr("[smoke] SAVE CONFIG expect Zap glyph got=", save_txt)
+		quit(1)
+		return
+	smap2.call("hover_save_config_for_test")
+	await process_frame
+	print("[smoke] EXIT/SAVE CONFIG chrome OK exit=", exit_idle, "/", exit_hot, " save=", save_idle, "/", save_hot)
 	if not bool(smap2.call("is_save_json_visible")):
 		printerr("[smoke] SAVE JSON should show in editing")
 		quit(1)
@@ -3618,6 +3649,22 @@ func _run() -> void:
 		printerr("[smoke] expect many prereq badges in edit got=", badge_n)
 		quit(1)
 		return
+	# Phaser prereq badge hover:scale-110.
+	if absf(float(smap2.call("get_prereq_badge_scale", 0)) - 1.0) > 0.01:
+		printerr("[smoke] prereq badge idle expect scale 1 got=", smap2.call("get_prereq_badge_scale", 0))
+		quit(1)
+		return
+	smap2.call("hover_prereq_badge_for_test", 0)
+	await process_frame
+	if absf(float(smap2.call("get_prereq_badge_scale", 0)) - 1.1) > 0.01:
+		printerr("[smoke] prereq badge hover expect scale-110 got=", smap2.call("get_prereq_badge_scale", 0))
+		quit(1)
+		return
+	if not bool(smap2.call("is_prereq_badge_hovered", 0)):
+		printerr("[smoke] prereq badge hover meta missing")
+		quit(1)
+		return
+	print("[smoke] prereq badge hover scale-110 OK")
 	if int(smap2.call("get_prereq_level", "data_extractor", "Grazer")) != 0:
 		printerr("[smoke] default prereq expect 0")
 		quit(1)
