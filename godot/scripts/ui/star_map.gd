@@ -622,6 +622,28 @@ func is_enable_design_visible() -> bool:
 	return _enable_design_btn != null and _enable_design_btn.visible
 
 
+func get_enable_design_bg_color(hot: bool = false) -> Color:
+	if _enable_design_btn == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _enable_design_btn.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_enable_design_for_test() -> void:
+	## Force yellow-500 hover chrome for smoke/capture.
+	if _enable_design_btn == null:
+		return
+	var hot := _enable_design_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_enable_design_btn.add_theme_stylebox_override("normal", hot.duplicate())
+	_enable_design_btn.set_meta("design_hovered", true)
+
+
+func is_enable_design_hovered() -> bool:
+	return _enable_design_btn != null and bool(_enable_design_btn.get_meta("design_hovered", false))
+
+
 func is_exit_design_visible() -> bool:
 	return _exit_design_btn != null and _exit_design_btn.visible
 
@@ -848,19 +870,27 @@ func _build_editing_chrome() -> void:
 	_enable_design_btn.offset_right = 240.0
 	_enable_design_btn.offset_bottom = 128.0
 	var en := StyleBoxFlat.new()
-	en.bg_color = Color(0.79, 0.55, 0.05)
-	en.border_color = Color(0.98, 0.8, 0.15)
+	## Phaser: bg-yellow-600 hover:bg-yellow-500 text-black border-yellow-400.
+	en.bg_color = Color(0.792, 0.541, 0.016) # yellow-600 #ca8a04
+	en.border_color = Color(0.981, 0.800, 0.082) # yellow-400
 	en.set_border_width_all(1)
 	en.set_corner_radius_all(6)
 	en.content_margin_left = 10
 	en.content_margin_right = 10
 	en.content_margin_top = 6
 	en.content_margin_bottom = 6
-	en.shadow_color = Color(0.92, 0.7, 0.05, 0.45)
+	en.shadow_color = Color(0.918, 0.702, 0.031, 0.5)
 	en.shadow_size = 8
 	_enable_design_btn.add_theme_stylebox_override("normal", en)
-	_enable_design_btn.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
+	var en_h := en.duplicate() as StyleBoxFlat
+	en_h.bg_color = Color(0.918, 0.702, 0.031) # yellow-500 #eab308
+	_enable_design_btn.add_theme_stylebox_override("hover", en_h)
+	_enable_design_btn.add_theme_stylebox_override("pressed", en_h)
+	_enable_design_btn.add_theme_stylebox_override("focus", en_h)
+	_enable_design_btn.add_theme_color_override("font_color", Color(0, 0, 0))
+	_enable_design_btn.add_theme_color_override("font_hover_color", Color(0, 0, 0))
 	_enable_design_btn.add_theme_font_size_override("font_size", 12)
+	_enable_design_btn.mouse_entered.connect(func(): SfxManager.play_ui_hover())
 	_enable_design_btn.pressed.connect(func(): _set_editing(true))
 	add_child(_enable_design_btn)
 
@@ -1355,14 +1385,14 @@ func _style_confirm_choice(btn: Button, selected: bool, is_confirm: bool) -> voi
 	st.content_margin_right = 12
 	if is_confirm:
 		if selected:
-			st.bg_color = Color(0.92, 0.7, 0.08) # yellow-500
+			st.bg_color = Color(0.918, 0.702, 0.031) # yellow-500 #eab308
 			st.border_color = Color(1, 1, 1)
 			st.set_border_width_all(2)
-			st.shadow_color = Color(0.92, 0.7, 0.08, 0.45)
+			st.shadow_color = Color(0.918, 0.702, 0.031, 0.45)
 			st.shadow_size = 10
 			btn.add_theme_color_override("font_color", Color(0, 0, 0))
 		else:
-			st.bg_color = Color(0.79, 0.55, 0.05) # yellow-600
+			st.bg_color = Color(0.792, 0.541, 0.016) # yellow-600 #ca8a04
 			st.set_border_width_all(0)
 			btn.add_theme_color_override("font_color", Color(1, 1, 1))
 	else:

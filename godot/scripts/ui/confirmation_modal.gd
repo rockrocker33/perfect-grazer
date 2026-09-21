@@ -234,36 +234,78 @@ func _refresh_selection() -> void:
 
 
 func _style_choice_btn(btn: Button, selected: bool, is_confirm: bool) -> void:
+	## Phaser ConfirmationModal:
+	## CONFIRM selected → yellow-500/black + white border + scale-105 (danger → red-500)
+	## CONFIRM idle → yellow-600 (danger → red-600)
+	## CANCEL selected → gray-300/black + scale-105
 	var st := StyleBoxFlat.new()
 	st.set_corner_radius_all(6)
 	st.content_margin_top = 8
 	st.content_margin_bottom = 8
+	st.content_margin_left = 12
+	st.content_margin_right = 12
 	if is_confirm:
 		if is_danger:
-			st.bg_color = Color(0.85, 0.18, 0.22) if selected else Color(0.7, 0.12, 0.16)
+			st.bg_color = Color(0.937, 0.267, 0.267) if selected else Color(0.863, 0.149, 0.149) # red-500 / red-600
 		else:
-			st.bg_color = Color(0.85, 0.7, 0.12) if selected else Color(0.7, 0.55, 0.08)
+			st.bg_color = (
+				Color(0.918, 0.702, 0.031) if selected else Color(0.792, 0.541, 0.016)
+			) # yellow-500 / yellow-600
 		if selected:
 			st.border_color = Color(1, 1, 1)
 			st.set_border_width_all(2)
+			st.shadow_color = Color(0.918, 0.702, 0.031, 0.45) if not is_danger else Color(0.94, 0.27, 0.27, 0.4)
+			st.shadow_size = 10
 		else:
 			st.set_border_width_all(0)
-		btn.add_theme_color_override("font_color", Color(1, 1, 1))
+			st.shadow_size = 0
+		btn.add_theme_color_override(
+			"font_color",
+			Color(0, 0, 0) if (selected and not is_danger) else Color(1, 1, 1)
+		)
 	else:
 		if selected:
-			st.bg_color = Color(0.82, 0.84, 0.86)
-			st.border_color = Color(0.82, 0.84, 0.86)
+			st.bg_color = Color(0.820, 0.835, 0.859) # gray-300
+			st.border_color = Color(0.820, 0.835, 0.859)
 			st.set_border_width_all(1)
-			btn.add_theme_color_override("font_color", Color(0.05, 0.05, 0.08))
+			st.shadow_color = Color(0.78, 0.78, 0.78, 0.5)
+			st.shadow_size = 10
+			btn.add_theme_color_override("font_color", Color(0, 0, 0))
 		else:
 			st.bg_color = Color(0.1, 0.11, 0.13, 0.9)
-			st.border_color = Color(0.35, 0.38, 0.42)
+			st.border_color = Color(0.35, 0.38, 0.42) # gray-600
 			st.set_border_width_all(1)
-			btn.add_theme_color_override("font_color", Color(0.65, 0.68, 0.72))
+			st.shadow_size = 0
+			btn.add_theme_color_override("font_color", Color(0.61, 0.64, 0.69)) # gray-400
 	btn.add_theme_stylebox_override("normal", st)
 	btn.add_theme_stylebox_override("hover", st)
 	btn.add_theme_stylebox_override("pressed", st)
+	btn.add_theme_stylebox_override("focus", st)
 	btn.scale = Vector2(1.05, 1.05) if selected else Vector2.ONE
+
+
+func get_confirm_btn_bg_color() -> Color:
+	if _confirm_btn == null:
+		return Color(0, 0, 0, 0)
+	var st := _confirm_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func get_confirm_btn_font_color() -> Color:
+	if _confirm_btn == null:
+		return Color(0, 0, 0, 0)
+	return _confirm_btn.get_theme_color("font_color", "Button")
+
+
+func get_confirm_btn_scale() -> float:
+	return _confirm_btn.scale.x if _confirm_btn else 1.0
+
+
+func get_cancel_btn_bg_color() -> Color:
+	if _cancel_btn == null:
+		return Color(0, 0, 0, 0)
+	var st := _cancel_btn.get_theme_stylebox("normal") as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
 
 
 func _toggle_selection() -> void:

@@ -3355,6 +3355,19 @@ func _run() -> void:
 		printerr("[smoke] ENABLE DESIGN MODE should show in play mode")
 		quit(1)
 		return
+	var en_idle: Color = smap2.call("get_enable_design_bg_color", false)
+	if absf(en_idle.r - 0.792) > 0.05 or absf(en_idle.g - 0.541) > 0.05:
+		printerr("[smoke] ENABLE DESIGN idle expect yellow-600 got=", en_idle)
+		quit(1)
+		return
+	var en_hot: Color = smap2.call("get_enable_design_bg_color", true)
+	if absf(en_hot.r - 0.918) > 0.05 or absf(en_hot.g - 0.702) > 0.05:
+		printerr("[smoke] ENABLE DESIGN hover expect yellow-500 got=", en_hot)
+		quit(1)
+		return
+	smap2.call("hover_enable_design_for_test")
+	await process_frame
+	print("[smoke] ENABLE DESIGN chrome OK idle=", en_idle, " hover=", en_hot)
 	if bool(smap2.call("is_editing")):
 		printerr("[smoke] star-map should start in play mode")
 		quit(1)
@@ -4970,6 +4983,24 @@ func _run() -> void:
 		printerr("[smoke] quit modal should be danger-red border got=", quit_border)
 		quit(1)
 		return
+	# Phaser danger CONFIRM selected: red-500 + white border + scale-105.
+	var quit_dlg = menu_q.call("_find_quit_confirm")
+	if quit_dlg:
+		quit_dlg.call("select_confirm_for_test")
+		await process_frame
+		var q_bg: Color = quit_dlg.call("get_confirm_btn_bg_color")
+		if q_bg.r < 0.85 or q_bg.g > 0.4:
+			printerr("[smoke] quit CONFIRM selected expect red-500 got=", q_bg)
+			quit(1)
+			return
+		if absf(float(quit_dlg.call("get_confirm_btn_scale")) - 1.05) > 0.02:
+			printerr("[smoke] quit CONFIRM expect scale-105 got=", quit_dlg.call("get_confirm_btn_scale"))
+			quit(1)
+			return
+		print(
+			"[smoke] quit confirm selection OK bg=", q_bg,
+			" scale=", quit_dlg.call("get_confirm_btn_scale")
+		)
 	print("[smoke] quit confirm OK cancel=", menu_q.call("get_quit_cancel_text"), " footer=", menu_q.call("get_quit_footer_text"))
 
 	# Main-menu Phaser chrome: START MISSION / SYSTEM SETTINGS / TERMINATE + SYSTEM READY.
@@ -5251,6 +5282,19 @@ func _run() -> void:
 		printerr("[smoke] achievements close expected CLOSE got=", menu_q.call("get_achievements_close_text"))
 		quit(1)
 		return
+	var ach_close_idle: Color = menu_q.call("get_achievements_close_bg_color", false)
+	if absf(ach_close_idle.r - 0.792) > 0.05:
+		printerr("[smoke] achievements CLOSE idle expect yellow-600 got=", ach_close_idle)
+		quit(1)
+		return
+	var ach_close_hot: Color = menu_q.call("get_achievements_close_bg_color", true)
+	if absf(ach_close_hot.r - 0.918) > 0.05 or absf(ach_close_hot.g - 0.702) > 0.05:
+		printerr("[smoke] achievements CLOSE hover expect yellow-500 got=", ach_close_hot)
+		quit(1)
+		return
+	menu_q.call("hover_achievements_close_for_test")
+	await process_frame
+	print("[smoke] achievements CLOSE chrome OK idle=", ach_close_idle, " hover=", ach_close_hot)
 	if str(menu_q.call("get_achievements_title_text")) != "ACHIEVEMENTS":
 		printerr("[smoke] achievements title expect ACHIEVEMENTS got=", menu_q.call("get_achievements_title_text"))
 		quit(1)

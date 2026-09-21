@@ -182,6 +182,9 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Boss vinyl plasma hit yellow-400 + brightness-150 + scale-105 (Phaser BossWidget)
 - [x] Boss vinyl normal hit white rim + brightness-125 no scale (Phaser BossWidget)
 - [x] SPEED GEAR shell hover:bg-black/60 (Phaser GameHUD)
+- [x] Star-map ENABLE DESIGN yellow-600 idle / yellow-500 hover (Phaser StarMap)
+- [x] Achievements CLOSE yellow-600 idle / yellow-500 hover (Phaser AchievementsMenu)
+- [x] ConfirmationModal danger CONFIRM red-500 + white border + scale-105 (Phaser)
 
 ## Todo — high impact
 

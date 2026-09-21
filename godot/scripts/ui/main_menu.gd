@@ -3241,19 +3241,21 @@ func _build_achievements_panel() -> void:
 	_ach_close.text = LanguageManager.t("achievements.close")
 	_ach_close.add_theme_color_override("font_color", Color(1, 1, 1))
 	var close_style := StyleBoxFlat.new()
-	close_style.bg_color = Color(0.8, 0.55, 0.05)
+	## Phaser AchievementsMenu CLOSE: bg-yellow-600 hover:bg-yellow-500 + yellow glow.
+	close_style.bg_color = Color(0.792, 0.541, 0.016) # yellow-600
 	close_style.set_corner_radius_all(4)
 	close_style.content_margin_left = 16
 	close_style.content_margin_right = 16
 	close_style.content_margin_top = 8
 	close_style.content_margin_bottom = 8
-	close_style.shadow_color = Color(0.9, 0.7, 0.1, 0.35)
-	close_style.shadow_size = 10
+	close_style.shadow_color = Color(0.918, 0.702, 0.031, 0.4)
+	close_style.shadow_size = 12
 	_ach_close.add_theme_stylebox_override("normal", close_style)
-	var close_hover := close_style.duplicate()
-	close_hover.bg_color = Color(0.92, 0.65, 0.1)
+	var close_hover := close_style.duplicate() as StyleBoxFlat
+	close_hover.bg_color = Color(0.918, 0.702, 0.031) # yellow-500
 	_ach_close.add_theme_stylebox_override("hover", close_hover)
 	_ach_close.add_theme_stylebox_override("pressed", close_hover)
+	_ach_close.add_theme_stylebox_override("focus", close_hover)
 	_ach_close.pressed.connect(_close_achievements_panel)
 	footer_row.add_child(_ach_close)
 	_wire_hover_sfx([_ach_close])
@@ -3427,6 +3429,27 @@ func _achievements_title_bbcode(raw: String) -> String:
 
 func get_achievements_close_text() -> String:
 	return _ach_close.text if _ach_close else ""
+
+
+func get_achievements_close_bg_color(hot: bool = false) -> Color:
+	if _ach_close == null:
+		return Color(0, 0, 0, 0)
+	var sk := "hover" if hot else "normal"
+	var st := _ach_close.get_theme_stylebox(sk) as StyleBoxFlat
+	return st.bg_color if st else Color(0, 0, 0, 0)
+
+
+func hover_achievements_close_for_test() -> void:
+	if _ach_close == null:
+		return
+	var hot := _ach_close.get_theme_stylebox("hover") as StyleBoxFlat
+	if hot:
+		_ach_close.add_theme_stylebox_override("normal", hot.duplicate())
+	_ach_close.set_meta("close_hovered", true)
+
+
+func is_achievements_close_hovered() -> bool:
+	return _ach_close != null and bool(_ach_close.get_meta("close_hovered", false))
 
 
 func get_achievements_header_close_text() -> String:
