@@ -5659,6 +5659,34 @@ func _run() -> void:
 		quit(1)
 		return
 	forge_ui.call("set_busy_chrome_for_test", false)
+	# Phaser GenerateMusicMenu getHighlightClass: ring-white + scale-105.
+	forge_ui.call("focus_forge_cta_for_test", "generate")
+	await process_frame
+	if absf(float(forge_ui.call("get_forge_cta_scale", "generate")) - 1.05) > 0.02:
+		printerr("[smoke] forge gen focus expect scale-105 got=", forge_ui.call("get_forge_cta_scale", "generate"))
+		quit(1)
+		return
+	var forge_foc_ring: Color = forge_ui.call("get_forge_cta_border_color", "generate")
+	if forge_foc_ring.r < 0.9 or forge_foc_ring.g < 0.9 or forge_foc_ring.b < 0.9:
+		printerr("[smoke] forge gen focus expect white ring got=", forge_foc_ring)
+		quit(1)
+		return
+	if absf(float(forge_ui.call("get_forge_cta_scale", "back")) - 1.0) > 0.02:
+		printerr("[smoke] forge back idle expect scale-100 got=", forge_ui.call("get_forge_cta_scale", "back"))
+		quit(1)
+		return
+	forge_ui.call("focus_forge_cta_for_test", "back")
+	await process_frame
+	if absf(float(forge_ui.call("get_forge_cta_scale", "back")) - 1.05) > 0.02:
+		printerr("[smoke] forge back focus expect scale-105 got=", forge_ui.call("get_forge_cta_scale", "back"))
+		quit(1)
+		return
+	print(
+		"[smoke] forge CTA focus OK gen_scale=", forge_ui.call("get_forge_cta_scale", "generate"),
+		" back_scale=", forge_ui.call("get_forge_cta_scale", "back"), " ring=", forge_foc_ring
+	)
+	forge_ui.call("clear_forge_cta_focus_for_test")
+	await process_frame
 	print("[smoke] forge chrome OK return=", forge_ui.call("get_return_text"), " gen=", forge_ui.call("get_generate_text"))
 
 	sm.call("clear_level_config", "neon_space")

@@ -98,47 +98,219 @@ func _setup_visual_chrome() -> void:
 
 	body.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72))
 
-	var back_style := StyleBoxFlat.new()
-	back_style.bg_color = Color(0.02, 0.04, 0.06, 0.65)
-	back_style.border_color = Color(0.15, 0.85, 0.95, 0.35)
-	back_style.set_border_width_all(1)
-	back_style.set_corner_radius_all(6)
-	back_style.content_margin_left = 10
-	back_style.content_margin_right = 12
-	back_style.content_margin_top = 6
-	back_style.content_margin_bottom = 6
-	back_btn.add_theme_stylebox_override("normal", back_style)
-	back_btn.add_theme_stylebox_override("hover", back_style)
-	back_btn.add_theme_stylebox_override("focus", back_style)
-	back_btn.add_theme_color_override("font_color", Color(0.2, 0.88, 0.95))
-	back_btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0))
-
+	_wire_forge_cta_focus(
+		back_btn,
+		Color(0.15, 0.85, 0.95, 0.35), # cyan-500/30
+		Color(0.02, 0.04, 0.06, 0.65),
+		Color(0.2, 0.88, 0.95),
+		6,
+		Vector4(10, 12, 6, 6),
+		1
+	)
 	_style_gen_button(false)
 
 	status.add_theme_color_override("font_color", Color(0.12, 0.42, 0.48))
 
 
+func _wire_forge_cta_focus(
+	btn: Button,
+	border: Color,
+	bg: Color,
+	font: Color,
+	radius: int,
+	margins: Vector4,
+	border_w: int
+) -> void:
+	## Phaser GenerateMusicMenu getHighlightClass: ring-2 ring-white scale-105.
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.set_meta("forge_border", border)
+	btn.set_meta("forge_bg", bg)
+	btn.set_meta("forge_font", font)
+	btn.set_meta("forge_radius", radius)
+	btn.set_meta("forge_margins", margins)
+	btn.set_meta("forge_border_w", border_w)
+	if not btn.has_meta("forge_focus_wired"):
+		btn.focus_entered.connect(_on_forge_cta_focus.bind(btn))
+		btn.focus_exited.connect(_on_forge_cta_blur.bind(btn))
+		btn.mouse_entered.connect(_on_forge_cta_focus.bind(btn))
+		btn.mouse_exited.connect(_on_forge_cta_mouse_exit.bind(btn))
+		btn.set_meta("forge_focus_wired", true)
+	_apply_forge_cta_visual(btn, false)
+
+
+func _ensure_forge_cta_chrome(btn: Button) -> PanelContainer:
+	## Inner panel so scale-105 survives container layout.
+	var existing := btn.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	# RETURN uses KickChrome label; GENERATE keeps GenMargin glyph+caption.
+	if btn != gen_btn:
+		var lab := Label.new()
+		lab.name = "ActionLabel"
+		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chrome.add_child(lab)
+	btn.add_child(chrome)
+	btn.move_child(chrome, 0)
+	return chrome
+
+
+func _apply_forge_cta_visual(btn: Button, focused: bool) -> void:
+	## Phaser: ring-white + scale-105 (keep base fill; no cyan-800 swap).
+	if btn == null:
+		return
+	var border: Color = btn.get_meta("forge_border") if btn.has_meta("forge_border") else Color(1, 1, 1)
+	var bg: Color = btn.get_meta("forge_bg") if btn.has_meta("forge_bg") else Color(0, 0, 0, 0.35)
+	var font: Color = btn.get_meta("forge_font") if btn.has_meta("forge_font") else Color(1, 1, 1)
+	var radius: int = int(btn.get_meta("forge_radius")) if btn.has_meta("forge_radius") else 6
+	var margins: Vector4 = btn.get_meta("forge_margins") if btn.has_meta("forge_margins") else Vector4(10, 12, 6, 6)
+	var border_w: int = int(btn.get_meta("forge_border_w")) if btn.has_meta("forge_border_w") else 1
+	var chrome := _ensure_forge_cta_chrome(btn)
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(radius)
+	st.content_margin_left = margins.x
+	st.content_margin_right = margins.y
+	st.content_margin_top = margins.z
+	st.content_margin_bottom = margins.w
+	st.bg_color = bg
+	if btn.disabled:
+		focused = false
+		st.bg_color = Color(0.08, 0.18, 0.22)
+		st.border_color = Color(0.25, 0.92, 1.0, 0.25)
+		st.set_border_width_all(1)
+		st.shadow_size = 0
+	elif focused:
+		st.border_color = Color(1, 1, 1)
+		st.set_border_width_all(2)
+		st.shadow_color = Color(1, 1, 1, 0.28)
+		st.shadow_size = 10
+	else:
+		st.border_color = border
+		st.set_border_width_all(border_w)
+		st.shadow_size = 0
+		if btn == gen_btn:
+			st.shadow_color = Color(0.08, 0.72, 0.85, 0.38)
+			st.shadow_size = 16
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(sk, empty)
+	chrome.add_theme_stylebox_override("panel", st)
+	btn.scale = Vector2.ONE
+	var pivot := btn.size * 0.5 if btn.size.x > 1.0 else Vector2(maxf(btn.custom_minimum_size.x, 120.0) * 0.5, maxf(btn.custom_minimum_size.y, 40.0) * 0.5)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(1.05, 1.05) if focused else Vector2.ONE
+	var lab := chrome.get_node_or_null("ActionLabel") as Label
+	if lab:
+		lab.text = btn.text
+		lab.add_theme_color_override("font_color", Color.WHITE if focused else font)
+		var fs := btn.get_theme_font_size("font_size")
+		lab.add_theme_font_size_override("font_size", fs if fs > 0 else 13)
+		btn.add_theme_color_override("font_color", Color(1, 1, 1, 0))
+		btn.add_theme_color_override("font_hover_color", Color(1, 1, 1, 0))
+		btn.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
+		btn.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
+	btn.set_meta("forge_focused", focused)
+
+
+func _on_forge_cta_focus(btn: Button) -> void:
+	_apply_forge_cta_visual(btn, true)
+
+
+func _on_forge_cta_blur(btn: Button) -> void:
+	var owner := get_viewport().gui_get_focus_owner() as Button
+	if owner == btn:
+		return
+	_apply_forge_cta_visual(btn, false)
+
+
+func _on_forge_cta_mouse_exit(btn: Button) -> void:
+	if btn.has_focus():
+		return
+	_apply_forge_cta_visual(btn, false)
+
+
+func _forge_cta_btn(which: String) -> Button:
+	match which:
+		"back", "return":
+			return back_btn
+		"generate", "gen":
+			return gen_btn
+	return null
+
+
+func _forge_panel_style(btn: Button) -> StyleBoxFlat:
+	if btn == null:
+		return null
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	if chrome:
+		return chrome.get_theme_stylebox("panel") as StyleBoxFlat
+	return btn.get_theme_stylebox("normal") as StyleBoxFlat
+
+
+func get_forge_cta_border_color(which: String) -> Color:
+	var st := _forge_panel_style(_forge_cta_btn(which))
+	return st.border_color if st else Color(0, 0, 0, 0)
+
+
+func get_forge_cta_scale(which: String) -> float:
+	var btn := _forge_cta_btn(which)
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
+
+
+func is_forge_cta_focused(which: String) -> bool:
+	var btn := _forge_cta_btn(which)
+	if btn == null:
+		return false
+	return bool(btn.get_meta("forge_focused")) if btn.has_meta("forge_focused") else false
+
+
+func focus_forge_cta_for_test(which: String) -> void:
+	var btn := _forge_cta_btn(which)
+	if btn == null:
+		return
+	btn.grab_focus()
+	_apply_forge_cta_visual(btn, true)
+	for other in ["back", "generate"]:
+		var ob := _forge_cta_btn(other)
+		if ob == null or ob == btn:
+			continue
+		_apply_forge_cta_visual(ob, false)
+
+
+func clear_forge_cta_focus_for_test() -> void:
+	for which in ["back", "generate"]:
+		var btn := _forge_cta_btn(which)
+		if btn:
+			_apply_forge_cta_visual(btn, false)
+
+
 func _style_gen_button(disabled: bool) -> void:
 	_ensure_gen_cta_content()
-	var base := StyleBoxFlat.new()
-	base.bg_color = Color(0.04, 0.48, 0.58) if not disabled else Color(0.08, 0.18, 0.22)
-	base.border_color = Color(0.25, 0.92, 1.0, 0.55)
-	base.set_border_width_all(1)
-	base.set_corner_radius_all(8)
-	base.content_margin_top = 14
-	base.content_margin_bottom = 14
-	base.content_margin_left = 16
-	base.content_margin_right = 16
-	base.shadow_color = Color(0.08, 0.72, 0.85, 0.38 if not disabled else 0.1)
-	base.shadow_size = 16
-	var hover := base.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.08, 0.58, 0.68)
-	gen_btn.add_theme_stylebox_override("normal", base)
-	gen_btn.add_theme_stylebox_override("hover", hover)
-	gen_btn.add_theme_stylebox_override("disabled", base)
-	gen_btn.add_theme_stylebox_override("focus", hover)
-	gen_btn.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	gen_btn.custom_minimum_size = Vector2(0, 56)
 	gen_btn.add_theme_font_size_override("font_size", 14)
+	var bg := Color(0.04, 0.48, 0.58) if not disabled else Color(0.08, 0.18, 0.22)
+	var border := Color(0.25, 0.92, 1.0, 0.55)
+	_wire_forge_cta_focus(
+		gen_btn,
+		border,
+		bg,
+		Color.WHITE,
+		8,
+		Vector4(16, 16, 14, 14),
+		1
+	)
+	var focused := bool(gen_btn.get_meta("forge_focused")) if gen_btn.has_meta("forge_focused") else false
+	_apply_forge_cta_visual(gen_btn, focused and not disabled)
 	_refresh_gen_cta_labels()
 
 
@@ -246,6 +418,8 @@ func _refresh_labels() -> void:
 	body.text = LanguageManager.t("forge.body")
 	# Phaser ArrowLeft + [ RETURN ].
 	back_btn.text = "←  %s" % LanguageManager.t("forge.return")
+	if back_btn.has_meta("forge_focused"):
+		_apply_forge_cta_visual(back_btn, bool(back_btn.get_meta("forge_focused")))
 	($Panel/VBox/DurRow/DurLabel as Label).text = LanguageManager.t("forge.duration")
 	($Panel/VBox/BpmRow/BpmLabel as Label).text = LanguageManager.t("forge.bpm")
 	_refresh_gen_cta_labels()
