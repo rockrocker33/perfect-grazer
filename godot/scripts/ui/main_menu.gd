@@ -419,8 +419,24 @@ func _ensure_menu_row_content(btn: Button) -> void:
 	icon.add_theme_font_size_override("font_size", 18)
 	host.add_child(icon)
 	margin.add_child(host)
-	btn.add_child(margin)
+	var chrome := _ensure_kick_chrome(btn)
+	chrome.add_child(margin)
 	btn.set_meta("menu_row_ready", true)
+
+
+func _ensure_kick_chrome(btn: Button) -> PanelContainer:
+	## Inner panel so scale-105 survives container layout (Button.scale is reset next frame).
+	var existing := btn.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	btn.add_child(chrome)
+	btn.move_child(chrome, 0)
+	return chrome
 
 
 func _menu_row_caption_label(btn: Button) -> Label:
@@ -501,13 +517,13 @@ func _style_menu_row(btn: Button, accent: Color, selected: bool, kick: bool = fa
 		st.border_color = Color(0.12, 0.14, 0.18) # gray-800
 		btn.add_theme_color_override("font_color", Color(0.42, 0.45, 0.5)) # gray-500
 	btn.modulate = Color.WHITE
-	btn.add_theme_stylebox_override("normal", st)
-	var hover := st.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(accent.r * 0.25, accent.g * 0.25, accent.b * 0.25, 0.45)
-	hover.border_color = accent
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	btn.add_theme_stylebox_override("focus", hover)
+	var empty := StyleBoxEmpty.new()
+	btn.add_theme_stylebox_override("normal", empty)
+	btn.add_theme_stylebox_override("hover", empty)
+	btn.add_theme_stylebox_override("pressed", empty)
+	btn.add_theme_stylebox_override("focus", empty)
+	var chrome := _ensure_kick_chrome(btn)
+	chrome.add_theme_stylebox_override("panel", st)
 	# Phaser text-lg (18) tracking-widest (~0.1em ≈ 2px).
 	btn.add_theme_font_size_override("font_size", 18)
 	btn.add_theme_constant_override("letter_spacing", 2)
@@ -557,7 +573,10 @@ func _apply_menu_row_motion(btn: Button, kick: bool) -> void:
 		wrap.add_theme_constant_override("margin_left", 8 if kick else 0)
 		wrap.add_theme_constant_override("margin_right", 0 if kick else 8)
 	btn.pivot_offset = btn.custom_minimum_size * 0.5
-	btn.scale = Vector2(1.05, 1.05) if kick else Vector2.ONE
+	btn.scale = Vector2.ONE
+	var chrome := _ensure_kick_chrome(btn)
+	chrome.pivot_offset = btn.custom_minimum_size * 0.5
+	chrome.scale = Vector2(1.05, 1.05) if kick else Vector2.ONE
 	var icon := _menu_row_icon_label(btn)
 	if icon:
 		var half := icon.size * 0.5 if icon.size.x > 1.0 else Vector2(10, 12)
@@ -574,8 +593,9 @@ func _kick_menu_row_scan(btn: Button, on: bool) -> void:
 		scan.color = Color(1, 1, 1, 0.08)
 		scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		scan.size = Vector2(btn.custom_minimum_size.x, 10)
-		btn.add_child(scan)
-		btn.move_child(scan, 0)
+		var chrome := _ensure_kick_chrome(btn)
+		chrome.add_child(scan)
+		chrome.move_child(scan, 0)
 	var prev: Tween = btn.get_meta("scan_tween") if btn.has_meta("scan_tween") else null
 	if prev != null and is_instance_valid(prev):
 		prev.kill()
@@ -621,7 +641,10 @@ func get_menu_row_nudge(which: String) -> int:
 
 func get_menu_row_scale(which: String) -> float:
 	var btn := _menu_row_button(which)
-	return btn.scale.x if btn else 1.0
+	if btn == null:
+		return 1.0
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else btn.scale.x
 
 
 func get_menu_row_icon_rotation(which: String) -> float:
@@ -645,7 +668,10 @@ func get_menu_row_border_color(which: String) -> Color:
 			btn = quit_btn
 	if btn == null:
 		return Color(0, 0, 0, 0)
-	var st: StyleBoxFlat = btn.get_theme_stylebox("normal") as StyleBoxFlat
+	var chrome := btn.get_node_or_null("KickChrome") as PanelContainer
+	var st: StyleBoxFlat = chrome.get_theme_stylebox("panel") as StyleBoxFlat if chrome else null
+	if st == null:
+		st = btn.get_theme_stylebox("normal") as StyleBoxFlat
 	return st.border_color if st else Color(0, 0, 0, 0)
 
 
