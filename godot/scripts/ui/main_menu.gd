@@ -31,6 +31,7 @@ var _controls_panel: PanelContainer
 var _controls_header_close: Button
 var _settings_title: RichTextLabel
 var _settings_header_close: Button
+var _modal_dim: ColorRect
 var _display_header: Control
 var _display_header_label: Label
 var _audio_header: Control
@@ -57,6 +58,7 @@ var _design_focused := false
 
 
 func _ready() -> void:
+	_ensure_modal_dim()
 	_refresh()
 	LanguageManager.language_changed.connect(func(_l): _refresh())
 	settings_panel.visible = false
@@ -72,6 +74,7 @@ func _ready() -> void:
 	_build_display_and_controls()
 	_build_achievements_panel()
 	_finalize_settings_chrome()
+	_raise_modal_panels()
 	_wire_hover_sfx([start_btn, music_btn, starmap_btn, settings_btn, editor_btn, forge_btn, quit_btn])
 	_wire_hover_sfx([
 		_settings_vbox().get_node_or_null("LangRow/En") as Button,
@@ -1475,6 +1478,56 @@ func is_resolution_grid_present() -> bool:
 	return _resolution_grid != null and _resolution_btns.size() >= 4
 
 
+func _ensure_modal_dim() -> void:
+	## Phaser Settings/Controls/Achievements: absolute inset-0 bg-black/80–90.
+	if _modal_dim != null and is_instance_valid(_modal_dim):
+		return
+	_modal_dim = ColorRect.new()
+	_modal_dim.name = "ModalDim"
+	_modal_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modal_dim.color = Color(0, 0, 0, 0.82)
+	_modal_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_dim.visible = false
+	_modal_dim.z_index = 40
+	add_child(_modal_dim)
+
+
+func _raise_modal_panels() -> void:
+	## Keep modal cards above the full-bleed dim.
+	if settings_panel:
+		settings_panel.z_index = 50
+	if _controls_panel:
+		_controls_panel.z_index = 50
+	if _ach_panel:
+		_ach_panel.z_index = 50
+
+
+func _sync_modal_dim() -> void:
+	_ensure_modal_dim()
+	var any := false
+	if settings_panel != null and settings_panel.visible:
+		any = true
+	if _controls_panel != null and _controls_panel.visible:
+		any = true
+	if _ach_panel != null and _ach_panel.visible:
+		any = true
+	_modal_dim.visible = any
+
+
+func has_modal_dim() -> bool:
+	return _modal_dim != null and is_instance_valid(_modal_dim)
+
+
+func is_modal_dim_visible() -> bool:
+	return has_modal_dim() and _modal_dim.visible
+
+
+func get_modal_dim_alpha() -> float:
+	if not has_modal_dim():
+		return 0.0
+	return _modal_dim.color.a
+
+
 func open_settings_for_test() -> void:
 	_on_settings()
 
@@ -1887,6 +1940,7 @@ func _close_controls_panel() -> void:
 		_controls_panel.visible = false
 	if settings_panel:
 		settings_panel.visible = true
+	_sync_modal_dim()
 
 
 func _refresh_fullscreen_label() -> void:
@@ -2171,6 +2225,7 @@ func _on_controls() -> void:
 	_refresh_controls_labels()
 	_controls_panel.visible = true
 	settings_panel.visible = false
+	_sync_modal_dim()
 
 
 func is_controls_open() -> bool:
@@ -2579,6 +2634,7 @@ func _close_achievements_panel() -> void:
 	SfxManager.play_ui_click()
 	if _ach_panel:
 		_ach_panel.visible = false
+	_sync_modal_dim()
 
 
 func _refresh_achievements_list() -> void:
@@ -2815,6 +2871,7 @@ func _on_achievements() -> void:
 	_refresh_achievements_list()
 	_ach_panel.visible = true
 	settings_panel.visible = false
+	_sync_modal_dim()
 
 
 func _on_start() -> void:
@@ -2838,6 +2895,7 @@ func _on_settings() -> void:
 	SfxManager.play_ui_click()
 	_begin_settings_draft()
 	settings_panel.visible = true
+	_sync_modal_dim()
 
 
 func _on_editor() -> void:
@@ -2869,6 +2927,7 @@ func _on_settings_back() -> void:
 	SfxManager.play_ui_click()
 	_restore_settings_snapshot()
 	settings_panel.visible = false
+	_sync_modal_dim()
 
 
 func _on_settings_confirm() -> void:
@@ -2877,6 +2936,7 @@ func _on_settings_confirm() -> void:
 	SaveManager.set_resolution(_draft_resolution)
 	_settings_snapshot.clear()
 	settings_panel.visible = false
+	_sync_modal_dim()
 
 
 func _on_lang_en() -> void:

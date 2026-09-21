@@ -961,8 +961,8 @@ func _run() -> void:
 		printerr("[smoke] start title expected SYSTEM READY got=", start2.call("get_title_text"))
 		quit(1)
 		return
-	if int(start2.call("get_title_font_size")) != 72:
-		printerr("[smoke] start title font expect 72 got=", start2.call("get_title_font_size"))
+	if int(start2.call("get_title_font_size")) != 96:
+		printerr("[smoke] start title font expect 96 (text-8xl) got=", start2.call("get_title_font_size"))
 		quit(1)
 		return
 	if str(start2.call("get_target_label_text")) != "TARGET SCORE:":
@@ -990,7 +990,11 @@ func _run() -> void:
 		printerr("[smoke] start overlay scanlines missing")
 		quit(1)
 		return
-	print("[smoke] start overlay chrome OK title=", start2.call("get_title_text"), " title_px=72 target=", start2.call("get_target_value_text"))
+	if not bool(start2.call("has_hint_bounce_wrap")):
+		printerr("[smoke] start hint bounce wrap missing")
+		quit(1)
+		return
+	print("[smoke] start overlay chrome OK title=", start2.call("get_title_text"), " title_px=96 target=", start2.call("get_target_value_text"))
 	print("[smoke] start overlay active")
 	start2.emit_signal("started")
 	root.call("_on_run_started")
@@ -4898,6 +4902,7 @@ func _run() -> void:
 	menu_q.call("clear_neon_z_force")
 	menu_q.call("seek_neon_t_for_test", 0.82)
 	await process_frame
+	menu_q.call("seek_neon_t_for_test", 0.82)
 	if float(menu_q.call("get_neon_z_alpha")) > 0.25:
 		printerr("[smoke] neon Z mid-flicker alpha too high ", menu_q.call("get_neon_z_alpha"))
 		quit(1)
@@ -5025,6 +5030,15 @@ func _run() -> void:
 		printerr("[smoke] settings panel did not open")
 		quit(1)
 		return
+	if not bool(menu_q.call("is_modal_dim_visible")):
+		printerr("[smoke] settings expect Phaser bg-black/80 modal dim")
+		quit(1)
+		return
+	if float(menu_q.call("get_modal_dim_alpha")) < 0.75:
+		printerr("[smoke] settings modal dim alpha expect >=0.75 got=", menu_q.call("get_modal_dim_alpha"))
+		quit(1)
+		return
+	print("[smoke] settings modal dim OK alpha=", menu_q.call("get_modal_dim_alpha"))
 	if str(menu_q.call("get_settings_title_text")) != "SYSTEM SETTINGS":
 		printerr("[smoke] settings title expected SYSTEM SETTINGS got=", menu_q.call("get_settings_title_text"))
 		quit(1)

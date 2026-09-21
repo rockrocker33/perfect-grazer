@@ -13,6 +13,7 @@ var _title: RichTextLabel
 var _target_label: Label
 var _target_value: Label
 var _hint: Label
+var _hint_margin: MarginContainer
 var _pulse := 0.0
 var _clear_score := 3000
 
@@ -36,11 +37,11 @@ func _ready() -> void:
 	var host := Control.new()
 	host.name = "FrameHost"
 	host.set_anchors_preset(Control.PRESET_CENTER)
-	host.offset_left = -420.0
-	host.offset_right = 420.0
-	# Slightly taller frame for cyber-title 72px.
-	host.offset_top = -160.0
-	host.offset_bottom = 160.0
+	host.offset_left = -480.0
+	host.offset_right = 480.0
+	# Taller frame for cyber-title !text-8xl (96px).
+	host.offset_top = -190.0
+	host.offset_bottom = 190.0
 	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(host)
 
@@ -90,9 +91,9 @@ func _ready() -> void:
 	_title.scroll_active = false
 	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("normal_font_size", 72)
-	_title.add_theme_constant_override("outline_size", 3)
-	_title.add_theme_color_override("font_outline_color", Color(1.0, 0.0, 1.0, 0.35))
+	_title.add_theme_font_size_override("normal_font_size", 96)
+	_title.add_theme_constant_override("outline_size", 4)
+	_title.add_theme_color_override("font_outline_color", Color(1.0, 0.0, 1.0, 0.4))
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_title)
 
@@ -117,12 +118,19 @@ func _ready() -> void:
 	_target_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	target_row.add_child(_target_value)
 
+	var hint_wrap := MarginContainer.new()
+	hint_wrap.name = "HintWrap"
+	hint_wrap.add_theme_constant_override("margin_top", 6)
+	hint_wrap.add_theme_constant_override("margin_bottom", 6)
+	hint_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(hint_wrap)
+	_hint_margin = hint_wrap
 	var hint_row := HBoxContainer.new()
 	hint_row.name = "HintRow"
 	hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	hint_row.add_theme_constant_override("separation", 14)
 	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(hint_row)
+	hint_wrap.add_child(hint_row)
 	hint_row.add_child(_make_magenta_bar("HintLeft"))
 	_hint = Label.new()
 	_hint.name = "Hint"
@@ -182,15 +190,24 @@ func _add_corner(host: Control, cname: String, left: bool, top: bool) -> void:
 
 
 func _make_magenta_bar(bname: String) -> Control:
-	## Thin magenta dash flanking the press-any hint (Phaser w-12 h-[2px]).
+	## Thin magenta dash + neon glow (Phaser w-12 h-[2px] shadow-[0_0_10px_#ff00ff]).
 	var wrap := Control.new()
 	wrap.name = bname
-	wrap.custom_minimum_size = Vector2(48, 2)
+	wrap.custom_minimum_size = Vector2(48, 8)
 	wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glow := ColorRect.new()
+	glow.name = "Glow"
+	glow.color = Color(1.0, 0.0, 1.0, 0.35)
+	glow.position = Vector2(-4, 0)
+	glow.size = Vector2(56, 8)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(glow)
 	var bar := ColorRect.new()
-	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bar.name = "Bar"
 	bar.color = Color(1.0, 0.15, 1.0)
+	bar.position = Vector2(0, 3)
+	bar.size = Vector2(48, 2)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrap.add_child(bar)
 	return wrap
@@ -228,13 +245,13 @@ func _title_bbcode(raw: String) -> String:
 	var safe := raw.replace("[", "(").replace("]", ")")
 	if raw == "SYSTEM READY":
 		return (
-			"[center][font_size=72][b][i]"
+			"[center][font_size=96][b][i]"
 			+ "[color=#d946ef]SYS[/color]"
 			+ "[color=#ffffff]TEM [/color]"
 			+ "[color=#67e8f9]READY[/color]"
 			+ "[/i][/b][/font_size][/center]"
 		)
-	return "[center][font_size=64][b][i][color=#d946ef]%s[/color][/i][/b][/font_size][/center]" % safe
+	return "[center][font_size=80][b][i][color=#d946ef]%s[/color][/i][/b][/font_size][/center]" % safe
 
 
 func _lm() -> Node:
@@ -296,6 +313,10 @@ func has_magenta_hint_bars() -> bool:
 	return _frame != null and _frame.find_child("HintLeft", true, false) != null
 
 
+func has_hint_bounce_wrap() -> bool:
+	return _hint_margin != null and is_instance_valid(_hint_margin)
+
+
 func has_scanlines() -> bool:
 	return _frame != null and _frame.find_child("Scanlines", true, false) != null
 
@@ -319,6 +340,11 @@ func _process(delta: float) -> void:
 	_title.modulate.a = 0.85 + 0.15 * absf(sin(_pulse * 0.7))
 	if _target_value:
 		_target_value.modulate.a = 0.75 + 0.25 * absf(sin(_pulse * 0.9))
+	# Phaser animate-bounce on press-any row (margin wobble survives BoxContainer layout).
+	if _hint_margin:
+		var bounce := int(round(5.0 * sin(_pulse * 0.85)))
+		_hint_margin.add_theme_constant_override("margin_top", 6 + bounce)
+		_hint_margin.add_theme_constant_override("margin_bottom", 6 - bounce)
 
 
 func _on_gui_input(event: InputEvent) -> void:

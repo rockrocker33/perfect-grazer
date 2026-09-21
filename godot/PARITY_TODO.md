@@ -53,7 +53,7 @@ Living checklist for the Godot 4.6 rewrite under `godot/`. Update when shipping 
 - [x] Settings + Controls italic cyan→blue gradient titles (Phaser SettingsMenu / ControlsMenu)
 - [x] Achievements + Pause italic yellow→orange gradient titles (Phaser AchievementsMenu / PauseMenu)
 - [x] Music-select italic SELECT TRACK + 48px white track title (Phaser MusicSelectMenu)
-- [x] Start overlay SYSTEM READY cyber-title magenta→white→cyan @ 72px (Phaser GameCanvas)
+- [x] Start overlay SYSTEM READY cyber-title magenta→white→cyan @ 96px text-8xl (Phaser GameCanvas)
 - [x] Overload BUSTER/FIRE italic gradient titles (Phaser GameHUD charge overlay)
 - [x] Intro tutorial SYSTEM INITIALIZED italic cyan @ 36px (Phaser GameCanvas)
 - [x] Star-map NEURAL NETWORK title cyan-400 @ 36px (Phaser StarMap text-4xl)
