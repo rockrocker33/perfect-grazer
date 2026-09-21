@@ -362,15 +362,22 @@ func set_gear(gear: int, gear_min: int, gear_max: int, unlocked: bool) -> void:
 			bar.color = Color(0.12, 0.12, 0.14)
 			bar.custom_minimum_size = Vector2(12, 6)
 			bar.modulate.a = 0.45
+			bar.set_meta("base_color", bar.color)
 		elif g <= gear:
 			## Phaser: current h-4 (16), other unlocked h-2 (8) whether filled or not.
 			bar.color = Color(0.25, 0.95, 1.0)
 			bar.custom_minimum_size = Vector2(12, 16 if g == gear else 8)
 			bar.modulate.a = 1.0
+			bar.set_meta("base_color", bar.color)
 		else:
 			bar.color = Color(0.2, 0.22, 0.25)
 			bar.custom_minimum_size = Vector2(12, 8)
 			bar.modulate.a = 1.0
+			bar.set_meta("base_color", bar.color)
+		if not bar.has_meta("gear_hover_wired"):
+			bar.mouse_entered.connect(_on_gear_bar_hover.bind(bar, true))
+			bar.mouse_exited.connect(_on_gear_bar_hover.bind(bar, false))
+			bar.set_meta("gear_hover_wired", true)
 
 
 func get_gear_bar_height(gear: int) -> float:
@@ -720,10 +727,10 @@ func _build() -> void:
 	left.add_child(_score_value)
 
 	_mult_total = _chip(
-		Color(0.12, 0.12, 0.14),
-		Color(0.55, 0.55, 0.6),
-		Color(0.2, 0.2, 0.22, 0.4),
-		22
+		Color(0.122, 0.161, 0.216), # gray-800
+		Color(0.612, 0.639, 0.686), # gray-400
+		Color(0, 0, 0, 0),
+		24 # text-2xl
 	)
 	_style_total_chip(false)
 	left.add_child(_mult_total)
@@ -904,25 +911,49 @@ func _chip(bg: Color, fg: Color, border: Color, font_size: int) -> PanelContaine
 
 
 func _style_total_chip(active: bool) -> void:
+	## Phaser GameHUD total chip: yellow-500/black when >1, gray-800/gray-400 idle; no border.
 	if _mult_total == null:
 		return
 	var st := StyleBoxFlat.new()
 	if active:
-		st.bg_color = Color(0.92, 0.72, 0.08)
-		st.border_color = Color(0.95, 0.8, 0.2, 0.65)
+		st.bg_color = Color(0.918, 0.702, 0.031) # yellow-500 #eab308
 	else:
-		st.bg_color = Color(0.12, 0.12, 0.14)
-		st.border_color = Color(0.22, 0.22, 0.24, 0.5)
-	st.set_border_width_all(1)
-	st.set_corner_radius_all(4)
-	st.content_margin_left = 10
-	st.content_margin_right = 10
-	st.content_margin_top = 4
-	st.content_margin_bottom = 4
+		st.bg_color = Color(0.122, 0.161, 0.216) # gray-800
+	st.set_border_width_all(0)
+	st.set_corner_radius_all(4) # rounded
+	st.content_margin_left = 8 # px-2
+	st.content_margin_right = 8
+	st.content_margin_top = 2 # py-0.5
+	st.content_margin_bottom = 2
 	_mult_total.add_theme_stylebox_override("panel", st)
 	var lab := _mult_total.get_node_or_null("Label") as Label
 	if lab:
-		lab.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05) if active else Color(0.55, 0.55, 0.6))
+		lab.add_theme_font_size_override("font_size", 24) # text-2xl
+		lab.add_theme_color_override(
+			"font_color",
+			Color(0, 0, 0) if active else Color(0.612, 0.639, 0.686) # black / gray-400
+		)
+
+
+func get_mult_total_border_width() -> int:
+	if _mult_total == null:
+		return -1
+	var st := _mult_total.get_theme_stylebox("panel") as StyleBoxFlat
+	return st.get_border_width(SIDE_LEFT) if st else -1
+
+
+func get_mult_total_font_size() -> int:
+	if _mult_total == null:
+		return 0
+	var lab := _mult_total.get_node_or_null("Label") as Label
+	return lab.get_theme_font_size("font_size") if lab else 0
+
+
+func get_mult_total_font_color() -> Color:
+	if _mult_total == null:
+		return Color(0, 0, 0, 0)
+	var lab := _mult_total.get_node_or_null("Label") as Label
+	return lab.get_theme_color("font_color", "Label") if lab else Color(0, 0, 0, 0)
 
 
 func _set_chip_text(chip: PanelContainer, text: String) -> void:
@@ -1061,3 +1092,40 @@ func _on_gear_bar_gui_input(event: InputEvent, gear: int) -> void:
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			if is_gear_bar_clickable(gear):
 				gear_clicked.emit(gear)
+
+
+func _on_gear_bar_hover(bar: ColorRect, hot: bool) -> void:
+	## Phaser GameHUD gear segment hover:brightness-125.
+	if bar == null or not is_instance_valid(bar):
+		return
+	if bar.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		hot = false
+	var base: Color = bar.get_meta("base_color") if bar.has_meta("base_color") else bar.color
+	if hot:
+		bar.color = Color(
+			minf(base.r * 1.25, 1.0),
+			minf(base.g * 1.25, 1.0),
+			minf(base.b * 1.25, 1.0),
+			base.a
+		)
+	else:
+		bar.color = base
+	bar.set_meta("gear_hovered", hot)
+
+
+func hover_gear_bar_for_test(gear: int) -> void:
+	if gear < 1 or gear > _gear_bars.size():
+		return
+	_on_gear_bar_hover(_gear_bars[gear - 1], true)
+
+
+func get_gear_bar_color(gear: int) -> Color:
+	if gear < 1 or gear > _gear_bars.size():
+		return Color(0, 0, 0, 0)
+	return _gear_bars[gear - 1].color
+
+
+func is_gear_bar_hovered(gear: int) -> bool:
+	if gear < 1 or gear > _gear_bars.size():
+		return false
+	return bool(_gear_bars[gear - 1].get_meta("gear_hovered", false))

@@ -72,7 +72,21 @@ func _ready() -> void:
 	_cta = Button.new()
 	_cta.name = "CtaBtn"
 	_cta.custom_minimum_size = Vector2(0, 48)
-	_cta.mouse_entered.connect(func(): SfxManager.play_ui_hover())
+	_cta.mouse_entered.connect(func():
+		SfxManager.play_ui_hover()
+		_apply_cta_hover(true)
+	)
+	_cta.mouse_exited.connect(func():
+		if _cta and _cta.has_focus():
+			return
+		_apply_cta_hover(false)
+	)
+	_cta.focus_entered.connect(func(): _apply_cta_hover(true))
+	_cta.focus_exited.connect(func():
+		if _cta and _cta.is_hovered():
+			return
+		_apply_cta_hover(false)
+	)
 	_cta.pressed.connect(_on_cta_pressed)
 	_content.add_child(_cta)
 
@@ -270,6 +284,7 @@ func show_intro() -> void:
 	_score_body.text = str(_lm().call("t", "tutorial.intro.scoring_desc"))
 	_style_cta(Color(0.1, 0.65, 0.85), Color(1, 1, 1))
 	_cta.text = str(_lm().call("t", "tutorial.intro.engage"))
+	_apply_cta_visual(false)
 	_activate()
 
 
@@ -315,6 +330,7 @@ func show_graze() -> void:
 		% [graze_word, online, d1, pre, heat, mid, score, post, d3]
 	)
 	_cta.text = str(_lm().call("t", "tutorial.acknowledge"))
+	_apply_cta_visual(false)
 	_panel.offset_left = -300.0
 	_panel.offset_right = 300.0
 	_panel.offset_top = -200.0
@@ -392,6 +408,7 @@ func _show_simple(kind: StringName, title: String, body: String, yellow: bool) -
 		_tag_badge.get_parent().visible = false
 		_body.text = body
 	_cta.text = str(_lm().call("t", "tutorial.acknowledge"))
+	_apply_cta_visual(false)
 	_activate()
 
 
@@ -402,24 +419,98 @@ func _apply_shell(border: Color, glow: Color, _yellow: bool) -> void:
 
 
 func _style_cta(bg: Color, font_col: Color) -> void:
-	_cta.add_theme_color_override("font_color", font_col)
-	_cta.add_theme_color_override("font_hover_color", font_col)
-	_cta.add_theme_color_override("font_pressed_color", font_col)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = bg
-	normal.set_corner_radius_all(6)
-	normal.content_margin_left = 16
-	normal.content_margin_right = 16
-	normal.content_margin_top = 10
-	normal.content_margin_bottom = 10
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = bg.lightened(0.12)
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = bg.darkened(0.1)
-	_cta.add_theme_stylebox_override("normal", normal)
-	_cta.add_theme_stylebox_override("hover", hover)
-	_cta.add_theme_stylebox_override("focus", hover)
-	_cta.add_theme_stylebox_override("pressed", pressed)
+	_cta.set_meta("cta_bg", bg)
+	_cta.set_meta("cta_font", font_col)
+	## Phaser intro ENGAGE: hover:scale-105; graze acknowledge has no scale.
+	_cta.set_meta("cta_scale_hot", _kind == &"intro")
+	_apply_cta_visual(bool(_cta.get_meta("cta_hot", false)))
+
+
+func _ensure_cta_chrome() -> PanelContainer:
+	if _cta == null:
+		return null
+	var existing := _cta.get_node_or_null("KickChrome") as PanelContainer
+	if existing:
+		return existing
+	var chrome := PanelContainer.new()
+	chrome.name = "KickChrome"
+	chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chrome.clip_contents = false
+	var lab := Label.new()
+	lab.name = "ActionLabel"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chrome.add_child(lab)
+	_cta.add_child(chrome)
+	_cta.move_child(chrome, 0)
+	return chrome
+
+
+func _apply_cta_hover(hot: bool) -> void:
+	_apply_cta_visual(hot)
+
+
+func _apply_cta_visual(hot: bool) -> void:
+	if _cta == null:
+		return
+	var bg: Color = _cta.get_meta("cta_bg") if _cta.has_meta("cta_bg") else Color(0.1, 0.65, 0.85)
+	var font_col: Color = _cta.get_meta("cta_font") if _cta.has_meta("cta_font") else Color.WHITE
+	var scale_hot: bool = bool(_cta.get_meta("cta_scale_hot", false))
+	var chrome := _ensure_cta_chrome()
+	var st := StyleBoxFlat.new()
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	if hot:
+		## Phaser: ENGAGE hover:bg-cyan-500; graze hover:bg-yellow-500.
+		st.bg_color = bg.lightened(0.12)
+	else:
+		st.bg_color = bg
+	var empty := StyleBoxEmpty.new()
+	for sk in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_cta.add_theme_stylebox_override(sk, empty)
+	chrome.add_theme_stylebox_override("panel", st)
+	_cta.scale = Vector2.ONE
+	var pivot := (
+		_cta.size * 0.5
+		if _cta.size.x > 1.0
+		else Vector2(280.0, 24.0)
+	)
+	chrome.pivot_offset = pivot
+	chrome.scale = Vector2(1.05, 1.05) if (hot and scale_hot) else Vector2.ONE
+	var lab := chrome.get_node_or_null("ActionLabel") as Label
+	if lab:
+		lab.text = _cta.text
+		lab.add_theme_color_override("font_color", font_col)
+		lab.add_theme_font_size_override("font_size", 18) # text-xl-ish
+	_cta.add_theme_color_override("font_color", Color(1, 1, 1, 0))
+	_cta.add_theme_color_override("font_hover_color", Color(1, 1, 1, 0))
+	_cta.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0))
+	_cta.add_theme_color_override("font_focus_color", Color(1, 1, 1, 0))
+	_cta.set_meta("cta_hot", hot)
+
+
+func get_cta_scale() -> float:
+	if _cta == null:
+		return 1.0
+	var chrome := _cta.get_node_or_null("KickChrome") as PanelContainer
+	return chrome.scale.x if chrome else _cta.scale.x
+
+
+func is_cta_hot() -> bool:
+	return _cta != null and bool(_cta.get_meta("cta_hot", false))
+
+
+func focus_cta_for_test() -> void:
+	if _cta == null:
+		return
+	_cta.grab_focus()
+	_apply_cta_visual(true)
 
 
 func _activate() -> void:

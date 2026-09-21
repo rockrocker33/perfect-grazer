@@ -772,7 +772,15 @@ func _run() -> void:
 		printerr("[smoke] intro PTS badge missing got=", tut2.call("get_intro_badge_text", "ScoreCard"))
 		quit(1)
 		return
-	print("[smoke] intro tutorial chrome OK cta=", tut2.call("get_cta_text"))
+	# Phaser intro ENGAGE hover:scale-105.
+	tut2.call("focus_cta_for_test")
+	await process_frame
+	await process_frame
+	if absf(float(tut2.call("get_cta_scale")) - 1.05) > 0.02:
+		printerr("[smoke] intro ENGAGE hover expect scale-105 got=", tut2.call("get_cta_scale"))
+		quit(1)
+		return
+	print("[smoke] intro tutorial chrome OK cta=", tut2.call("get_cta_text"), " scale=", tut2.call("get_cta_scale"))
 	# Phaser graze tutorial: yellow SYSTEM ALERT + NEW MECHANIC + colored HEAT/SCORE.
 	lang_tut.call("set_language", "en")
 	tut2.call("show_graze")
@@ -1023,8 +1031,21 @@ func _run() -> void:
 		quit(1)
 		return
 	var total_bg: Color = ch.call("get_mult_total_bg_color")
-	if total_bg.r < 0.7 or total_bg.g < 0.5:
-		printerr("[smoke] mult total chip should be yellow when >1 got=", total_bg)
+	if absf(total_bg.r - 0.918) > 0.05 or absf(total_bg.g - 0.702) > 0.05:
+		printerr("[smoke] mult total expect yellow-500 #eab308 got=", total_bg)
+		quit(1)
+		return
+	if int(ch.call("get_mult_total_border_width")) != 0:
+		printerr("[smoke] mult total expect no border got=", ch.call("get_mult_total_border_width"))
+		quit(1)
+		return
+	if int(ch.call("get_mult_total_font_size")) != 24:
+		printerr("[smoke] mult total expect text-2xl 24 got=", ch.call("get_mult_total_font_size"))
+		quit(1)
+		return
+	var total_fg: Color = ch.call("get_mult_total_font_color")
+	if total_fg.r > 0.08 or total_fg.g > 0.08:
+		printerr("[smoke] mult total active expect text-black got=", total_fg)
 		quit(1)
 		return
 	if str(ch.call("get_mult_heat_text")).find("Heat x1.5") < 0:
@@ -1229,6 +1250,19 @@ func _run() -> void:
 		return
 	if absf(float(ch.call("get_gear_bar_height", 5)) - 6.0) > 0.5:
 		printerr("[smoke] locked gear height expect 6 got=", ch.call("get_gear_bar_height", 5))
+		quit(1)
+		return
+	# Phaser gear hover:brightness-125.
+	var gear_base: Color = ch.call("get_gear_bar_color", 3)
+	ch.call("hover_gear_bar_for_test", 3)
+	await process_frame
+	var gear_hot: Color = ch.call("get_gear_bar_color", 3)
+	if gear_hot.r <= gear_base.r + 0.01 and gear_hot.g <= gear_base.g + 0.01:
+		printerr("[smoke] gear hover expect brightness-125 got base=", gear_base, " hot=", gear_hot)
+		quit(1)
+		return
+	if not bool(ch.call("is_gear_bar_hovered", 3)):
+		printerr("[smoke] gear hover meta missing")
 		quit(1)
 		return
 	var gear_panel_border: Color = ch.call("get_gear_panel_border_color")

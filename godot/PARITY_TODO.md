@@ -176,6 +176,9 @@ Living checklist for the Godot 4.6 rewrite under `godot/` (Phaser reference: `ph
 - [x] Music-select empty IMPORT hover:scale-105 + cyan-600 (Phaser MusicSelectMenu empty CTA)
 - [x] Controls ControlRow group-hover cyan-300 action label (Phaser ControlsMenu)
 - [x] SPEED GEAR bar heights locked 6 / current 16 / other unlocked 8 (Phaser GameHUD h-1.5/h-4/h-2)
+- [x] HUD mult total yellow-500 + text-2xl + no border + black text (Phaser GameHUD)
+- [x] SPEED GEAR bar hover:brightness-125 (Phaser GameHUD)
+- [x] Intro tutorial ENGAGE hover:scale-105 (Phaser GameCanvas)
 
 ## Todo — high impact
 
