@@ -1,19 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import clsx from 'clsx';
-import { Play, PenTool, Settings, XCircle, Grid } from 'lucide-react';
+import { Play, Settings, XCircle } from 'lucide-react';
 import { musicManager } from '../game/audio/MusicManager';
 import { useMenuNavigation } from '../hooks/useMenuNavigation';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 
 interface MainMenuProps {
     onStart: () => void;
-    onLevelEditor: () => void;
-    onOpenStarMap: () => void;
     onSettings: () => void;
     onQuit: () => void;
 }
 
-export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOpenStarMap, onSettings, onQuit }) => {
+export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onSettings, onQuit }) => {
 
     // Sync Audio to CSS Animation (4s loop)
     // CSS Keyframes: 20% (0.8s) off, 55% (2.2s) off
@@ -84,16 +82,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
 
     const { t } = useLanguageStore();
 
-    // Toggle State for Index 1 (Level Design <-> Star Map)
-    const [designMode, setDesignMode] = useState<'EDITOR' | 'STARMAP'>('EDITOR');
-
     const menuItems = [
         { label: t.menu.start, icon: Play, action: () => handleAction(onStart), color: 'text-cyan-400', border: 'border-cyan-400', hover: 'hover:bg-cyan-900/50' },
-        // Dynamic Slot
-        designMode === 'EDITOR'
-            ? { label: t.menu.levelDesign, icon: PenTool, action: () => handleAction(onLevelEditor), color: 'text-fuchsia-400', border: 'border-fuchsia-400', hover: 'hover:bg-fuchsia-900/50' }
-            : { label: t.menu.starMap, icon: Grid, action: () => handleAction(onOpenStarMap), color: 'text-purple-400', border: 'border-purple-400', hover: 'hover:bg-purple-900/50' },
-
         { label: t.menu.settings, icon: Settings, action: () => { musicManager.init().then(() => { musicManager.playUIClick(); onSettings(); }); }, color: 'text-gray-400', border: 'border-gray-400', hover: 'hover:bg-gray-800/50' },
         { label: t.menu.quit, icon: XCircle, action: () => handleAction(onQuit), color: 'text-red-500', border: 'border-red-500', hover: 'hover:bg-red-900/50' },
     ];
@@ -103,26 +93,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
         onConfirm: (index) => menuItems[index].action(),
         onCancel: () => handleAction(onQuit),
         initialIndex: -1,
-        axis: 'vertical' // Lock vertical so we can use Left/Right for toggle
+        axis: 'vertical'
     });
-
-    // Handle Toggle Logic
-    useEffect(() => {
-        const handleToggle = (e: KeyboardEvent) => {
-            if (selectedIndex !== 1) return; // Only for Design slot
-
-            const k = e.key.toLowerCase();
-            const code = e.code;
-            if (['arrowright', 'd', 'arrowleft', 'a'].includes(k) || ['ArrowRight', 'ArrowLeft', 'KeyA', 'KeyD'].includes(code)) {
-                // Toggle
-                setDesignMode(prev => prev === 'EDITOR' ? 'STARMAP' : 'EDITOR');
-                musicManager.playUIHover(); // Feedback
-            }
-        };
-
-        window.addEventListener('keydown', handleToggle);
-        return () => window.removeEventListener('keydown', handleToggle);
-    }, [selectedIndex]);
 
     return (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/90 backdrop-blur-sm">
@@ -149,9 +121,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
                         const Icon = item.icon;
                         const isSelected = idx === selectedIndex;
 
-                        // Special rendering for Toggleable Item (Index 1)
-                        const isToggleable = idx === 1;
-
                         return (
                             <button
                                 key={idx}
@@ -170,17 +139,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
                                 )} />
 
                                 <div className="flex items-center space-x-2">
-                                    {/* Left Arrow Indicator for Toggle */}
-                                    {isToggleable && isSelected && (
-                                        <span className="animate-pulse text-xs">◀</span>
-                                    )}
                                     <span className={clsx("font-mono font-bold text-lg tracking-widest", isSelected ? "text-white" : "")}>
                                         {item.label}
                                     </span>
-                                    {/* Right Arrow Indicator for Toggle */}
-                                    {isToggleable && isSelected && (
-                                        <span className="animate-pulse text-xs">▶</span>
-                                    )}
                                 </div>
 
                                 <Icon size={20} className={clsx("transition-transform", isSelected ? "rotate-12" : "group-hover:rotate-12", item.color)} />

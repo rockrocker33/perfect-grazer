@@ -78,9 +78,6 @@ export default class MainScene extends Phaser.Scene {
     private stars: { x: number; y: number; z: number; baseSpeed: number }[] = [];
 
     // EQ Bars Info
-    private eqGraphics!: Phaser.GameObjects.Graphics;
-    private eqTargets = [0, 0, 0, 0];
-    private eqCurrent = [0, 0, 0, 0];
 
     // private pulseTimer = 0; // Removed unused
 
@@ -232,7 +229,6 @@ export default class MainScene extends Phaser.Scene {
                 });
             }
 
-            this.eqGraphics = this.add.graphics().setDepth(99); // Top layer UI above bullets
 
             // Init Graphics
             this.plasmaGraphics = this.add.graphics().setDepth(10);
@@ -390,6 +386,7 @@ export default class MainScene extends Phaser.Scene {
             this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
                 const { width, height } = gameSize;
                 this.physics.world.setBounds(0, 0, width, height);
+                this.BOSS_TARGET_X = width / 2;
                 Bullet.updateBounds(width, height); // Keep bullet bounds cache in sync
                 console.log(`Game Resized to: ${width}x${height}`);
             });
@@ -780,16 +777,6 @@ export default class MainScene extends Phaser.Scene {
                 // SAFETY CHECK: No bullets in first 1 second OR if game hasn't really started
                 if (this.isSafetyActive || this._gameStartTime < 0) return;
 
-                // Update EQ Targets
-                for (let i = 0; i < 4; i++) {
-                    const noise = Math.random() * 0.4 + 0.6; // 0.6 to 1.0 variation
-                    const val = intensity * noise;
-                    if (val > this.eqTargets[i]) {
-                        this.eqTargets[i] = val; // Pop up instantly
-                    }
-                }
-
-
                 // DIFFICULTY SCALING LOGIC (Config Based)
                 // ------------------------
                 const now = this.time.now;
@@ -944,7 +931,6 @@ export default class MainScene extends Phaser.Scene {
         // --- Render Background Grid ---
         this.renderBackgroundGrid(delta);
         // --- Render EQ Bars ---
-        this.renderEQBars(delta);
 
         // 0. WAITING FOR START CHECK or CLEARING ANIMATION
         if (this.isWaitingForStart || this.isLevelClearing) {
@@ -1194,11 +1180,9 @@ export default class MainScene extends Phaser.Scene {
         if (!this.isSafetyActive && time - this.lastSurvivalScoreTime > 1000) {
             const scoreRate = StatsHelper.getSurvivalScoreRate();
 
-            // --- SURVIVAL PROJECTILE (Shoots to Boss) ---
-            // Spawn from Top-Left (Survival UI position) and fly to Boss
-            // Shifted to the RIGHT edge and MIDDLE of the timer text
-            // X: 170, Y: 75
-            this.spawnSurvivalProjectile(170, 75, scoreRate);
+            // --- SURVIVAL PROJECTILE (Shoots from Right Telemetry Edge -> Boss Right Edge) ---
+            // Spawn from Top-Right edge of the CRT playfield (aligned with the right-side Survival Time panel)
+            this.spawnSurvivalProjectile(Math.max(120, this.scale.width - 14), 76, scoreRate);
 
             // Dispatch event to React HUD to trigger flash
             window.dispatchEvent(new CustomEvent('survival:projectile'));
@@ -1303,9 +1287,10 @@ export default class MainScene extends Phaser.Scene {
                 this.lastGrazeVfxTime = now;
             }
 
-            // Rate Limit Audio (Every 50ms) - Prevents audio thread lock
+            // Rate Limit Audio & Mascot Snap Trigger (Every 50ms) - Prevents audio/DOM lock
             if (now - this.lastGrazeSfxTime > 50) {
                 musicManager.playGrazeSound();
+                window.dispatchEvent(new CustomEvent('mascot:graze'));
                 this.lastGrazeSfxTime = now;
             }
 
@@ -1585,6 +1570,7 @@ export default class MainScene extends Phaser.Scene {
 
         // Unlock Achievement: Bon Voyage! (First Death)
         useGameSaveStore.getState().unlockAchievement('ACH_FIRST_DEATH');
+        window.dispatchEvent(new CustomEvent('mascot:death'));
 
         // Game Over Text removed - handled by React Overlay
         const survivalTime = this.getSurvivalTime(); // Use the robust survival time calculation
@@ -1593,14 +1579,16 @@ export default class MainScene extends Phaser.Scene {
 
         // SAVE SCORE & CHECK NEW RECORD
         const trackId = musicManager.getCurrentTrackId();
-        useGameSaveStore.getState().unlockAchievement('ACH_FIRST_CLEAR');
-        if (trackId.startsWith('10')) {
-            useGameSaveStore.getState().unlockAchievement('ACH_STAGE_10_CLEAR');
-        }
         const savedScores = useGameSaveStore.getState().scores;
         // Track isCleared state
         const configClearScore = useLevelConfigStore.getState().getConfig(trackId)?.clearScore || 10000;
         const isCleared = this.heatManager.getIsCleared() || score >= configClearScore;
+        if (isCleared) {
+            useGameSaveStore.getState().unlockAchievement('ACH_FIRST_CLEAR');
+            if (trackId.startsWith('10')) {
+                useGameSaveStore.getState().unlockAchievement('ACH_STAGE_10_CLEAR');
+            }
+        }
         const currentHighScore = savedScores[trackId]?.highScore || 0;
         const currentMaxTime = savedScores[trackId]?.maxSurvivalTime || 0;
 
@@ -1660,6 +1648,7 @@ export default class MainScene extends Phaser.Scene {
         useGameSaveStore.getState().saveScore(trackId, score, survivalTime, true);
         useGameSaveStore.getState().unlockAchievement('ACH_FIRST_CLEAR');
         useGameSaveStore.getState().unlockAchievement('ACH_STAGE_20_CLEAR');
+        window.dispatchEvent(new CustomEvent('mascot:celebrate', { detail: { durationMs: 3000 } }));
         musicManager.playPowerUp();
         musicManager.playFreezeShatter();
         console.log(`[MainScene] Endless Clear saved for ${trackId} at ${score}! Gameplay continues.`);
@@ -1736,6 +1725,7 @@ export default class MainScene extends Phaser.Scene {
 
         const trackId = musicManager.getCurrentTrackId();
         useGameSaveStore.getState().unlockAchievement('ACH_FIRST_CLEAR');
+        window.dispatchEvent(new CustomEvent('mascot:celebrate', { detail: { durationMs: 3000 } }));
         if (trackId.startsWith('10')) {
             useGameSaveStore.getState().unlockAchievement('ACH_STAGE_10_CLEAR');
         }
@@ -2432,8 +2422,9 @@ export default class MainScene extends Phaser.Scene {
 
         console.log("PLASMA TRIGGERED! Heat consumed.");
 
-        // Audio
+        // Audio & Mascot Reaction
         musicManager.playPlasmaSound(); // New Louder Sound
+        window.dispatchEvent(new CustomEvent('mascot:plasma'));
 
         // Clear Bullets - Use Dynamic Radius AND Capture Positions
         const radius = StatsHelper.getPlasmaRadius();
@@ -2587,6 +2578,7 @@ export default class MainScene extends Phaser.Scene {
         // Consumables
         this.heatManager.addHeat(-baseCost);
         this.isFlashActive = true;
+        window.dispatchEvent(new CustomEvent('mascot:flash'));
         useGameSaveStore.getState().unlockAchievement('ACH_FIRST_FLASH');
         if (this.beatFlashCombo >= 3) {
             useGameSaveStore.getState().unlockAchievement('ACH_BEAT_FLASH_3');
@@ -2885,8 +2877,8 @@ export default class MainScene extends Phaser.Scene {
         let strikeX = this.BOSS_TARGET_X;
         let strikeY = this.BOSS_TARGET_Y;
         if (scoreType === 'SURVIVAL') {
-            strikeX = this.BOSS_TARGET_X - 45; // Hit left edge
-            strikeY = this.BOSS_TARGET_Y - 36; // Hit left edge at center height (100 - 36 = 64)
+            strikeX = this.BOSS_TARGET_X + 45; // Hit right edge (from right-side Survival panel)
+            strikeY = this.BOSS_TARGET_Y - 36; // Hit right edge at center height (100 - 36 = 64)
         }
 
         // 2. Play Particles
@@ -2938,9 +2930,9 @@ export default class MainScene extends Phaser.Scene {
         projectile.lineStyle(1, 0xffffff, 0.8);
         projectile.strokeCircle(0, 0, 4);
 
-        // Calculate flight using a slight Bezier Curve
-        const targetX = this.BOSS_TARGET_X - 45;
-        const targetY = this.BOSS_TARGET_Y - 36; // Left edge center
+        // Calculate flight using a slight Bezier Curve (Right -> Boss Right Edge)
+        const targetX = this.BOSS_TARGET_X + 45;
+        const targetY = this.BOSS_TARGET_Y - 36; // Right edge center
 
         const dist = Phaser.Math.Distance.Between(startX, startY, targetX, targetY);
         const duration = dist * 1.5; // Fixed speed
@@ -3083,7 +3075,7 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private spawnTimeThunder(startX: number, startY: number, scoreAward: number) {
-        const targetX = this.BOSS_TARGET_X - 45; // Hit left edge
+        const targetX = this.BOSS_TARGET_X + 45; // Hit right edge (from right-side Survival panel)
         const targetY = this.BOSS_TARGET_Y - 36;
 
         this.pushThunderBolt(startX, startY, targetX, targetY, 40, 0x00ffff, 6, 0.7, 2, 180);
@@ -3106,7 +3098,7 @@ export default class MainScene extends Phaser.Scene {
             callback: () => {
                 if (!this.player || !this.player.active) return; // Safety check
 
-                const tx = this.BOSS_TARGET_X + Phaser.Math.Between(-45, 10);
+                const tx = this.BOSS_TARGET_X + Phaser.Math.Between(-10, 45);
                 const ty = this.BOSS_TARGET_Y - 36 + Phaser.Math.Between(-30, 30); // Centered on record (Y-36), +/- 30px spread
 
                 this.pushThunderBolt(startX, startY, tx, ty, 60, 0xff0000, 12, 0.8, 3, 180);
@@ -3137,6 +3129,7 @@ export default class MainScene extends Phaser.Scene {
         this.isDischargeActive = true;
         useGameSaveStore.getState().unlockAchievement('ACH_MEGA_LASER');
         window.dispatchEvent(new CustomEvent('discharge:fire'));
+        window.dispatchEvent(new CustomEvent('mascot:buster', { detail: { durationMs: 2500 } }));
         this.isSafetyActive = true; // Stop enemy fire
         this.isInvulnerable = true; // Player is invincible
 
@@ -3690,6 +3683,7 @@ export default class MainScene extends Phaser.Scene {
 
         // Schedule End of *this instance* of Freeze
         const duration = StatsHelper.getFreezeDuration();
+        window.dispatchEvent(new CustomEvent('mascot:freeze', { detail: { durationMs: duration } }));
         this.time.delayedCall(duration, () => {
             this.endFreeze();
         });
@@ -3702,6 +3696,7 @@ export default class MainScene extends Phaser.Scene {
             if (this.freezeStack <= 0) {
                 this.freezeStack = 0;
                 this.isFreezeActive = false;
+                window.dispatchEvent(new CustomEvent('mascot:freeze-end'));
                 console.log("[FREEZE] All Stacks Ended");
                 // Play shatter sound precisely when freeze effect ends
                 if (this.player.active) {
@@ -3845,49 +3840,6 @@ export default class MainScene extends Phaser.Scene {
                 g.fillStyle(0x00ff88, alpha * 0.2);
                 g.fillRect(star.x, star.y - (trailSpacing * 2), rectWidth, rectHeight);
             }
-        }
-    }
-
-    private renderEQBars(delta: number) {
-        if (!this.eqGraphics) return;
-
-        const g = this.eqGraphics;
-        g.clear();
-
-        const { width, height } = this.scale;
-
-        const barWidth = 10;
-        const spacing = 4;
-        const maxBarHeight = 60;
-        const numBars = 4;
-
-        // Bottom Right alignment
-        const startX = width - 40 - ((barWidth + spacing) * numBars);
-        const startY = height - 40; // Above target widget
-
-        // Base color
-        g.fillStyle(0x00ff88, 0.8);
-
-        for (let i = 0; i < numBars; i++) {
-            // Target decays over time
-            this.eqTargets[i] = Math.max(0, this.eqTargets[i] - (delta * 0.002));
-
-            // Current smooths to target
-            if (this.eqTargets[i] > this.eqCurrent[i]) {
-                this.eqCurrent[i] = this.eqTargets[i]; // Instant jump up
-            } else {
-                this.eqCurrent[i] = Phaser.Math.Linear(this.eqCurrent[i], this.eqTargets[i], delta * 0.02); // Gradual fall
-            }
-
-            const h = Math.max(2, this.eqCurrent[i] * maxBarHeight);
-
-            // Fill Rect
-            g.fillRect(startX + i * (barWidth + spacing), startY - h, barWidth, h);
-
-            // Glow cap
-            g.fillStyle(0xffffff, 1);
-            g.fillRect(startX + i * (barWidth + spacing), startY - h - 2, barWidth, 2);
-            g.fillStyle(0x00ff88, 0.8);
         }
     }
 

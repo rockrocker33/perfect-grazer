@@ -1,15 +1,14 @@
 import { useGameStore } from '../game/managers/HeatManager';
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import clsx from 'clsx';
-import { Play, ChevronLeft, ChevronRight, Upload, X } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, Triangle, Square, Pentagon, Sparkles } from 'lucide-react';
+import { CyberDeckShell } from './CyberDeckShell';
 import { musicManager } from '../game/audio/MusicManager';
-import { musicStorage } from '../game/managers/MusicStorageManager';
 import * as Tone from 'tone';
 import { useMenuNavigation } from '../hooks/useMenuNavigation';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { StatsHelper } from '../game/data/StatsHelper';
-import { ConfirmationModal } from './common/ConfirmationModal';
 
 // Define available tracks
 interface Track {
@@ -31,24 +30,18 @@ export const DEFAULT_TRACKS: Track[] = [
 interface MusicSelectMenuProps {
     onStart: () => void;
     onClose: () => void;
+    onOpenStarMap?: () => void;
 }
 
-export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClose }) => {
+export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClose, onOpenStarMap }) => {
     const [tracks, setTracks] = useState<Track[]>(DEFAULT_TRACKS);
     const [carouselIndex, setCarouselIndex] = useState(0); // Visual Track State
-    const [showDeleteModal, setShowDeleteModal] = useState(false);
-
-    const fileInputRef = useRef<HTMLInputElement>(null);
 
     // --- NAVIGATION LOGIC ---
     const N = tracks.length;
-    const IMPORT_IDX = N;
-    const PLAY_IDX = N + 1;
-    const DELETE_IDX = N + 2;
-    const BACK_IDX = N + 3;
-
-    // Helper: Check if delete is available for current track
-    const canDelete = (idx: number) => tracks[idx]?.type === 'LOCAL_IMPORT';
+    const PLAY_IDX = N;
+    const STARMAP_IDX = N + 1;
+    const BACK_IDX = N + 2;
 
     // Dynamic Neighbors Map
     const neighbors = React.useMemo(() => {
@@ -59,58 +52,37 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
             map[i] = {
                 left: (i - 1 + N) % N,
                 right: (i + 1) % N,
-                up: IMPORT_IDX,   // Up -> Import
-                down: PLAY_IDX    // Down -> Play
+                up: onOpenStarMap ? STARMAP_IDX : BACK_IDX,
+                down: PLAY_IDX
             };
         }
 
-        // 2. Import Button (Top Right)
-        map[IMPORT_IDX] = {
-            down: carouselIndex, // Return to track
-            left: BACK_IDX,      // Move Left -> Back
-            right: undefined     // Clamp
-        };
-
-        // 3. Play Button (Bottom Center)
+        // 2. Play Button (Bottom Center)
         map[PLAY_IDX] = {
-            up: carouselIndex,   // Return to track
-            right: canDelete(carouselIndex) ? DELETE_IDX : undefined, // Right -> Delete (if exists)
+            up: carouselIndex,
+            right: onOpenStarMap ? STARMAP_IDX : BACK_IDX,
             left: undefined
         };
 
-        // 4. Delete Button (Bottom Right)
-        if (canDelete(carouselIndex)) {
-            map[DELETE_IDX] = {
-                left: PLAY_IDX, // Left -> Play
-                up: carouselIndex
-            };
-        }
+        // 3. StarMap Button (Right Console)
+        map[STARMAP_IDX] = {
+            down: BACK_IDX,
+            left: carouselIndex,
+            up: undefined
+        };
 
-        // 5. Back Button (Top Left)
+        // 4. Back Button (Right Console)
         map[BACK_IDX] = {
-            right: IMPORT_IDX, // Right -> Import
-            down: carouselIndex
+            up: onOpenStarMap ? STARMAP_IDX : carouselIndex,
+            left: carouselIndex,
+            down: undefined
         };
 
         return map;
-    }, [N, carouselIndex, tracks]);
-
-    // Actions Forward Declaration for Hook
-    // We delegate to a handler function that we will define below (or hoist here)
-    // To avoid circular dependency with 'handleConfirmAction' if we define it later, 
-    // we can use a Ref or just define the stub here?
-    // Actually, I can put 'handleConfirmAction' logic here if I lift 'onClose' usage etc.
-    // Simpler: Just define the hook here, and call a function 'handleConfirm' that I define as a variable?
-    // No, variables are block scoped.
-
-    // Solution: useMenuNavigation calls a function 'onConfirm'.
-    // I can define 'onConfirm' logic inside the Hook options using a closure over 'tracks / carouselIndex'.
-    // But I need to call 'triggerSelection', 'handleImportClick', etc.
-    // I should define those helpers FIRST.
+    }, [N, carouselIndex, onOpenStarMap]);
 
     // Actions helpers
     const triggerSelection = async (index: number) => {
-
         const track = tracks[index];
         if (!track) return;
 
@@ -129,60 +101,20 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
 
             // Navigate to Game
             onStart();
-
         } catch (e) {
             console.error(e);
             alert(`FAILED: ${e}`);
-
         }
     };
-
-    const handleImportClick = () => {
-        musicManager.playUIClick();
-        fileInputRef.current?.click();
-    };
-
-
-
-    // Placeholder for confirm logic (to be filled by closure if we define hook after interactions?)
-    // No, standard React pattern: Define Hook -> Returns { setSelectedIndex }.
-    // Then define handlers that use setSelectedIndex.
-    // Then pass handlers to Hook? 
-    // Wait, Hook needs onConfirm.
-    // onConfirm needs to call actions.
-    // Actions need setSelectedIndex?
-    // Circular?
-    // 'handleDeleteClick' needs setSelectedIndex.
-    // But 'handleConfirmAction' calls 'handleDeleteClick'.
-    // And Hook calls 'handleConfirmAction'.
-    // So Hook -> onConfirm -> handleDelete -> setSelectedIndex.
-    // This is fine, setSelectedIndex comes from Hook return value which is available in closure... wait, const { setSelectedIndex } = ...
-    // variable is not initialized when defining options object passed to function.
-
-    // Fix: onConfirm calls a Mutable Ref? Or just a function defined *inside* the component scope?
-    // 'handleConfirmAction' can be defined *before* the hook?
-    // Yes, but it can't use 'setNavIndex' (from hook) inside it?
-    // Does it need to? 
-    // 'handleDelete' needs it.
-    // 'triggerSelection' doesn't.
-    // 'handleImport' doesn't.
-
-    // So 'handleDelete' is the problem.
-    // We can use a ref to hold 'setNavIndex' after hook init?
-    // Or just ignore refocusing on delete for now? Explicitly handle it via Ref.
-
-    const setNavIndexRef = useRef<any>(null);
 
     const handleConfirmAction = (index: number) => {
         if (index < N) {
             triggerSelection(index);
-        } else if (index === IMPORT_IDX) {
-            handleImportClick();
         } else if (index === PLAY_IDX) {
             triggerSelection(carouselIndex);
-        } else if (index === DELETE_IDX) {
-            // Open Custom Modal
-            setShowDeleteModal(true);
+        } else if (index === STARMAP_IDX && onOpenStarMap) {
+            musicManager.playUIClick();
+            onOpenStarMap();
         } else if (index === BACK_IDX) {
             musicManager.playUIClick();
             onClose();
@@ -190,15 +122,12 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
     };
 
     const { selectedIndex: navIndex, setSelectedIndex: setNavIndex } = useMenuNavigation({
-        itemsLength: N + 4,
+        itemsLength: N + 3,
         onConfirm: (index) => handleConfirmAction(index),
         onCancel: () => { musicManager.playUIClick(); onClose(); },
         initialIndex: 0,
         neighbors
     });
-
-    // Update Ref
-    setNavIndexRef.current = setNavIndex;
 
     // Sync Carousel to Nav ONLY when navigating tracks
     React.useEffect(() => {
@@ -207,11 +136,10 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
         }
     }, [navIndex, N]);
 
-    // Auto-Fetch Music (Manifest + IndexedDB)
+    // Auto-Fetch Campaign Music Manifest
     React.useEffect(() => {
         const loadMusic = async () => {
             try {
-                // 1. Load System Manifest
                 let systemTracks: Track[] = [];
                 try {
                     const manifestRes = await fetch('/music_manifest.json?t=' + Date.now());
@@ -219,7 +147,6 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                         const manifestData = await manifestRes.json();
                         systemTracks = manifestData.map((t: any) => ({
                             ...t,
-                            // Fallback color and type if missing
                             color: t.color || 'from-purple-500 to-pink-600',
                             type: t.type || 'FILE_PLAYBACK'
                         }));
@@ -228,43 +155,21 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                     console.warn("Manifest load failed (dev mode?):", e);
                 }
 
-                // 2. Load User Imports from DB
-                const storedTracks = await musicStorage.getAllTracks();
-                const userTracks: Track[] = storedTracks.map(t => ({
-                    id: t.id,
-                    title: t.title,
-                    type: t.type,
-                    desc: t.desc,
-                    color: t.color,
-                    file: URL.createObjectURL(t.blob) // Create Blob URL from stored Blob
-                }));
-
                 setTracks((_) => {
-                    // Prefer manifest entries (rich metadata & exact file paths); fallback to DEFAULT_TRACKS if manifest empty
                     const baseSystemTracks = systemTracks.length > 0 ? systemTracks : DEFAULT_TRACKS;
-                    let allTracks = [...baseSystemTracks, ...userTracks];
-
-                    // --- UNLOCK FILTER ---
                     const unlockedIds = useGameSaveStore.getState().unlockedTracks;
                     const stage20Unlocked = StatsHelper.isStage20Unlocked();
 
-                    allTracks = allTracks.filter(t => {
+                    return baseSystemTracks.filter(t => {
                         // 1. Always show Stage 01
                         if (t.title.startsWith('01')) return true;
-                        // 2. Always show User Imports
-                        if (t.type === 'LOCAL_IMPORT') return true;
-                        // 3. Stage 20 Endless Finale requires the final StarMap capstone node (`unlock_stage_20`)
+                        // 2. Stage 20 Endless Finale requires the final StarMap capstone node (`unlock_stage_20`)
                         if (t.isEndless || t.title.startsWith('20.')) {
                             return stage20Unlocked;
                         }
-                        // 4. Stages 02-19 show once unlocked by clearing the previous stage
-                        if (unlockedIds.includes(t.id)) return true;
-
-                        // Hide otherwise
-                        return false;
+                        // 3. Stages 02-19 show once unlocked by clearing the previous stage
+                        return unlockedIds.includes(t.id);
                     });
-
-                    return allTracks;
                 });
             } catch (err) {
                 console.warn("Failed to load music:", err);
@@ -282,240 +187,228 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
         setNavIndex((prev) => (prev - 1 + N) % N);
     };
 
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        try {
-            const storedTrack = await musicStorage.saveTrack(file);
-            const objectUrl = URL.createObjectURL(storedTrack.blob);
-            const newTrack: Track = {
-                id: storedTrack.id, title: storedTrack.title, type: storedTrack.type, desc: storedTrack.desc, color: storedTrack.color, file: objectUrl
-            };
-            setTracks(prev => [...prev, newTrack]);
-            const newIdx = tracks.length; // Index of new track
-            setCarouselIndex(newIdx);
-            setNavIndex(newIdx);
-        } catch (err) {
-            console.error("Failed to save imported track:", err);
-            alert("Failed to save track to storage.");
-        }
-    };
-
     const getHighlightClass = (idx: number) => {
         return navIndex === idx ? "ring-2 ring-white scale-110 shadow-lg bg-cyan-800" : "opacity-80 hover:opacity-100";
     };
 
     const { t } = useLanguageStore();
     const scores = useGameSaveStore(state => state.scores);
+    const resources = useGameSaveStore(state => state.resources);
 
     // Safe Access for Empty State
     const currentTrack = tracks[carouselIndex]; // Can be undefined
     const trackStats = currentTrack ? (scores[currentTrack.id] || { highScore: 0, isCleared: false }) : { highScore: 0, isCleared: false };
 
-    return (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/95 text-white overflow-hidden">
-
-            <input type="file" ref={fileInputRef} className="hidden" accept="audio/*" onChange={handleFileChange} />
-
-            {/* Header */}
-            <div className="absolute top-8 left-0 right-0 text-center pointer-events-none">
-                <h2 className="text-4xl font-black italic tracking-tighter text-cyan-500">{t.musicSelect.title}</h2>
-                <div className="text-xs font-mono text-gray-500 mt-2 flex justify-center gap-4">
-                    <span>{t.musicSelect.systemText}</span>
+    const musicSidePanel = (
+        <div className="flex flex-col gap-2.5 font-mono">
+            {/* Card 1: Track Telemetry */}
+            <div className="rounded-xl bg-[#0b101b]/95 border border-cyan-500/40 p-3 shadow-[0_0_16px_rgba(34,211,238,0.12)]">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[10px] font-bold tracking-[0.2em] text-cyan-400 uppercase">SELECTED TRACK</span>
+                    {currentTrack && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 border border-emerald-400/40 text-emerald-300">
+                            {currentTrack.bpm || 128} BPM
+                        </span>
+                    )}
                 </div>
+
+                {currentTrack ? (
+                    <>
+                        <div className="text-base xl:text-lg font-black text-white truncate" title={currentTrack.title}>
+                            {currentTrack.title}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate mt-0.5">{currentTrack.desc}</div>
+
+                        <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-white/10">
+                            <div className="rounded-lg bg-black/45 border border-cyan-900/50 px-2.5 py-1.5">
+                                <div className="text-[9px] text-slate-400 uppercase">{t.musicSelect.highScore}</div>
+                                <div className="text-sm xl:text-base font-black text-cyan-300 tabular-nums truncate">
+                                    {trackStats.highScore.toLocaleString()}
+                                </div>
+                            </div>
+                            <div className="rounded-lg bg-black/45 border border-cyan-900/50 px-2.5 py-1.5 flex flex-col justify-center items-center">
+                                <div className="text-[9px] text-slate-400 uppercase">STATUS</div>
+                                {trackStats.isCleared ? (
+                                    <span className="text-sm font-black text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]">CLEAR!</span>
+                                ) : (
+                                    <span className="text-sm font-bold text-slate-500">READY</span>
+                                )}
+                            </div>
+                        </div>
+                    </>
+                ) : (
+                    <div className="text-xs text-slate-500 py-3">{t.musicSelect.noAudio}</div>
+                )}
             </div>
 
-            {tracks.length === 0 ? (
-                <div className="flex flex-col items-center gap-8 animate-in fade-in zoom-in duration-500 mt-32">
-                    <div className="p-8 border-2 border-dashed border-gray-700 rounded-xl bg-gray-900/50 flex flex-col items-center text-center max-w-md">
-                        <Upload size={48} className="text-cyan-600 mb-4 animate-bounce" />
-                        <h3 className="text-xl font-bold text-gray-300 mb-2">{t.musicSelect.noAudio}</h3>
-                        <p className="text-sm text-gray-500 mb-6 font-mono">
-                            {t.musicSelect.reqAudio}
-                        </p>
+            {/* Card 2: Data Totals & Quick Actions */}
+            <div className="rounded-xl bg-[#0b101b]/95 border border-slate-700/80 p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between text-xs bg-black/40 border border-white/5 rounded-lg px-2.5 py-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 tracking-wider">DATA</span>
+                    <div className="flex items-center gap-3 tabular-nums">
+                        <span className="flex items-center gap-1 text-blue-300 font-bold">
+                            <Triangle size={11} className="text-blue-400 fill-blue-500" />
+                            {(resources?.blue || 0).toLocaleString()}
+                        </span>
+                        {(resources?.yellow || 0) > 0 && (
+                            <span className="flex items-center gap-1 text-yellow-300 font-bold">
+                                <Square size={10} className="text-yellow-400 fill-yellow-500" />
+                                {(resources?.yellow || 0).toLocaleString()}
+                            </span>
+                        )}
+                        {(resources?.red || 0) > 0 && (
+                            <span className="flex items-center gap-1 text-red-300 font-bold">
+                                <Pentagon size={11} className="text-red-400 fill-red-500" />
+                                {(resources?.red || 0).toLocaleString()}
+                            </span>
+                        )}
+                    </div>
+                </div>
+
+                {onOpenStarMap && (
+                    <button
+                        onClick={() => handleConfirmAction(STARMAP_IDX)}
+                        onMouseEnter={() => {
+                            setNavIndex(STARMAP_IDX);
+                            musicManager.playUIHover();
+                        }}
+                        className={clsx(
+                            "w-full py-2.5 px-3 border border-yellow-400/50 text-yellow-200 bg-yellow-500/15 hover:bg-yellow-500/30 rounded-lg font-mono text-xs font-bold flex items-center justify-center gap-2 transition-all",
+                            navIndex === STARMAP_IDX && "ring-2 ring-white"
+                        )}
+                    >
+                        <Sparkles size={14} />
+                        {t.menu.starMap}
+                    </button>
+                )}
+
+                <button
+                    onClick={() => handleConfirmAction(BACK_IDX)}
+                    onMouseEnter={() => setNavIndex(BACK_IDX)}
+                    className={clsx(
+                        "w-full py-2 border border-red-500/50 text-red-400 bg-red-950/30 hover:bg-red-900/40 rounded-lg font-mono text-xs font-bold transition-all",
+                        navIndex === BACK_IDX && "ring-2 ring-white"
+                    )}
+                >
+                    [ ESC / {t.musicSelect.back} ]
+                </button>
+            </div>
+        </div>
+    );
+
+    return (
+        <CyberDeckShell
+            mode="MUSIC_SELECT"
+            modeLabel="TRACK SELECT"
+            mascotBpm={currentTrack?.bpm || 128}
+            statusHint="[A / D / ARROWS] SELECT TRACK   |   [ENTER] START   |   [ESC] MAIN MENU"
+            sidePanel={musicSidePanel}
+        >
+            <div className="relative w-full h-full flex flex-col items-center justify-between py-6 px-4 bg-gradient-to-b from-[#070b14] via-black to-[#070a12] text-white overflow-hidden">
+                {/* Header */}
+                <div className="text-center pointer-events-none z-20 shrink-0">
+                    <h2 className="text-3xl xl:text-4xl font-black italic tracking-tighter text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.4)]">
+                        {t.musicSelect.title}
+                    </h2>
+                    <div className="text-[11px] font-mono text-slate-500 mt-1">
+                        {t.musicSelect.systemText}
+                    </div>
+                </div>
+
+                {tracks.length === 0 ? (
+                    <div className="flex flex-col items-center gap-6 my-auto">
+                        <div className="text-lg font-bold text-gray-300">{t.musicSelect.noAudio}</div>
                         <button
-                            onClick={() => fileInputRef.current?.click()}
-                            className="px-6 py-3 bg-cyan-700 hover:bg-cyan-600 text-white font-bold rounded flex items-center gap-2 transition-all hover:scale-105 shadow-[0_0_20px_rgba(6,182,212,0.3)]"
+                            onClick={onClose}
+                            className="text-gray-400 hover:text-white font-mono text-xs tracking-widest transition-colors"
                         >
-                            <Upload size={20} />
-                            {t.musicSelect.importFile}
+                            {t.musicSelect.abortSeq}
                         </button>
                     </div>
-                    <button
-                        onClick={onClose}
-                        className="text-gray-500 hover:text-white flex items-center gap-2 font-mono text-xs tracking-widest mt-8 transition-colors"
-                    >
-                        {t.musicSelect.abortSeq}
-                    </button>
-                </div>
-            ) : (
-                <>
+                ) : (
+                    <>
+                        {/* Vinyl Carousel */}
+                        <div className="relative w-full flex-1 min-h-0 flex items-center justify-center">
+                            <button onClick={handlePrev} className="absolute left-3 z-20 p-3 hover:bg-white/10 rounded-full transition-colors">
+                                <ChevronLeft size={44} className="text-cyan-400" />
+                            </button>
 
-                    {/* UPPER LEFT BUTTON (BACK) */}
-                    <button
-                        onClick={() => handleConfirmAction(BACK_IDX)}
-                        onMouseEnter={() => setNavIndex(BACK_IDX)}
-                        className={`absolute top-8 left-8 p-2 border border-red-500/50 text-red-500 rounded z-50 font-mono text-sm transition-all ${getHighlightClass(BACK_IDX)}`}
-                    >
-                        [ ESC / {t.musicSelect.back} ]
-                    </button>
-
-                    {/* UPPER RIGHT BUTTON (IMPORT) */}
-                    <button
-                        onClick={() => handleConfirmAction(IMPORT_IDX)}
-                        onMouseEnter={() => setNavIndex(IMPORT_IDX)}
-                        className={`absolute top-8 right-8 px-4 py-2 border border-green-500/50 text-green-500 rounded z-50 font-mono text-sm flex items-center gap-2 transition-all ${getHighlightClass(IMPORT_IDX)}`}
-                    >
-                        <Upload size={16} />
-                        {t.musicSelect.import}
-                    </button>
-
-                    {/* Carousel - Tweaked Scale/Pos */}
-                    {/* Added -translate-y-12 to move UP. Reduced width/height via scale-90 on wrapper below */}
-                    <div className="relative w-full max-w-4xl h-[400px] flex items-center justify-center mb-32 -translate-y-12">
-                        <button onClick={handlePrev} className="absolute left-4 z-20 p-4 hover:bg-white/10 rounded-full transition-colors">
-                            <ChevronLeft size={48} className="text-cyan-400" />
-                        </button>
-
-                        {tracks.map((track, idx) => {
-                            if (idx < carouselIndex - 1 || idx > carouselIndex + 1) return null;
-                            const isActive = idx === carouselIndex;
-                            return (
-                                <div
-                                    key={track.id}
-                                    className={clsx(
-                                        "transition-all duration-500 ease-out absolute transform",
-                                        isActive ? "scale-105 opacity-100 z-10" : "scale-75 opacity-40 z-0", // Magnified Active Track (105%)
-                                        idx < carouselIndex ? "-translate-x-64" : "",
-                                        idx > carouselIndex ? "translate-x-64" : "",
-                                        isActive ? "translate-x-0" : ""
-                                    )}
-                                >
-                                    <div className="relative group cursor-pointer" onClick={() => handleConfirmAction(idx)}>
-                                        <div className={clsx(
-                                            "w-80 h-80 rounded-full bg-gray-900 border-8 flex items-center justify-center shadow-[0_0_50px_rgba(0,0,0,0.8)] transition-colors",
-                                            isActive && navIndex === idx ? "border-white" : "border-gray-800",
-                                            isActive ? "animate-[spin_4s_linear_infinite]" : ""
-                                        )}>
-                                            {/* Realistic Vinyl Grooves */}
-                                            {Array.from({ length: 40 }).map((_, gi) => {
-                                                const insetPx = 4 + gi * 2.5;
-                                                const isLight = gi % 3 === 0;
-                                                const isMid = gi % 3 === 1;
-                                                const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
-                                                return (
-                                                    <div
-                                                        key={gi}
-                                                        className="absolute rounded-full"
-                                                        style={{
-                                                            inset: `${insetPx}px`,
-                                                            border: `0.5px solid ${borderColor}`,
-                                                        }}
-                                                    />
-                                                );
-                                            })}
-                                            <div className={clsx("absolute w-32 h-32 rounded-full flex items-center justify-center bg-gradient-to-br", track.color)}>
-                                                <div className="w-4 h-4 rounded-full bg-black" />
+                            {tracks.map((track, idx) => {
+                                if (idx < carouselIndex - 1 || idx > carouselIndex + 1) return null;
+                                const isActive = idx === carouselIndex;
+                                return (
+                                    <div
+                                        key={track.id}
+                                        className={clsx(
+                                            "transition-all duration-500 ease-out absolute transform",
+                                            isActive ? "scale-100 opacity-100 z-10" : "scale-75 opacity-35 z-0",
+                                            idx < carouselIndex ? "-translate-x-56 xl:-translate-x-64" : "",
+                                            idx > carouselIndex ? "translate-x-56 xl:translate-x-64" : "",
+                                            isActive ? "translate-x-0" : ""
+                                        )}
+                                    >
+                                        <div className="relative group cursor-pointer" onClick={() => handleConfirmAction(idx)}>
+                                            <div className={clsx(
+                                                "w-64 h-64 xl:w-72 xl:h-72 rounded-full bg-gray-900 border-8 flex items-center justify-center shadow-[0_0_50px_rgba(0,0,0,0.85)] transition-colors",
+                                                isActive && navIndex === idx ? "border-white" : "border-gray-800",
+                                                isActive ? "animate-[spin_4s_linear_infinite]" : ""
+                                            )}>
+                                                {Array.from({ length: 36 }).map((_, gi) => {
+                                                    const insetPx = 4 + gi * 2.4;
+                                                    const isLight = gi % 3 === 0;
+                                                    const isMid = gi % 3 === 1;
+                                                    const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
+                                                    return (
+                                                        <div
+                                                            key={gi}
+                                                            className="absolute rounded-full"
+                                                            style={{
+                                                                inset: `${insetPx}px`,
+                                                                border: `0.5px solid ${borderColor}`,
+                                                            }}
+                                                        />
+                                                    );
+                                                })}
+                                                <div className={clsx("absolute w-28 h-28 rounded-full flex items-center justify-center bg-gradient-to-br", track.color)}>
+                                                    <div className="w-4 h-4 rounded-full bg-black" />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
 
-                        <button onClick={handleNext} className="absolute right-4 z-20 p-4 hover:bg-white/10 rounded-full transition-colors">
-                            <ChevronRight size={48} className="text-cyan-400" />
-                        </button>
-                    </div>
-
-                    {/* Info Panel & Bottom Buttons */}
-                    <div className="absolute bottom-12 text-center animate-fade-in-up flex flex-col items-center gap-2 w-full pointer-events-none">
-
-                        {/* STATS DISPLAY */}
-                        <div className="flex gap-8 text-cyan-500 font-mono text-sm tracking-widest bg-black/50 px-6 py-2 rounded-full border border-cyan-900/50 backdrop-blur-sm mb-2">
-                            <div className="flex flex-col items-center">
-                                <span className="text-[10px] text-gray-500">{t.musicSelect.highScore}</span>
-                                <span className="text-xl font-bold">{trackStats.highScore.toLocaleString()}</span>
-                            </div>
-                            <div className="w-px bg-cyan-900/50" />
-                            <div className="flex flex-col items-center justify-center">
-                                <div className="flex items-center gap-2">
-                                    {trackStats.isCleared ? (
-                                        <span className="text-xl font-bold text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)] animate-pulse">CLEAR!</span>
-                                    ) : (
-                                        <span className="text-xl font-bold text-gray-500">FAILED</span>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        <h1 className="text-5xl font-black italic mb-1 tracking-tight text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">
-                            {currentTrack.title}
-                        </h1>
-                        <div className="flex items-center justify-center gap-4 text-cyan-400 font-mono">
-                            <span className="px-2 py-1 border border-cyan-500/50 rounded bg-cyan-900/20 text-xs">
-                                {currentTrack.type}
-                            </span>
-                            <span>{currentTrack.desc}</span>
-                        </div>
-
-                        {/* BOTTOM BUTTONS CONTAINER */}
-                        <div className="relative w-full flex justify-center items-center mt-4 h-16 gap-4 pointer-events-auto">
-                            {/* PLAY BUTTON (N+1) */}
-                            <button
-                                onClick={() => handleConfirmAction(PLAY_IDX)}
-                                onMouseEnter={() => setNavIndex(PLAY_IDX)}
-                                className={`px-8 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-full shadow-lg transition-all flex items-center gap-2 z-10 ${getHighlightClass(PLAY_IDX)}`}
-                            >
-                                <Play size={24} fill="currentColor" />
-                                {t.musicSelect.play}
+                            <button onClick={handleNext} className="absolute right-3 z-20 p-3 hover:bg-white/10 rounded-full transition-colors">
+                                <ChevronRight size={44} className="text-cyan-400" />
                             </button>
+                        </div>
 
-                            {/* DELETE BUTTON (N+2) - Conditional */}
-                            {canDelete(carouselIndex) && (
+                        {/* Track Title & Play Controls */}
+                        <div className="text-center flex flex-col items-center gap-2 w-full z-20 shrink-0 pb-2">
+                            <h1 className="text-3xl xl:text-5xl font-black italic tracking-tight text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.45)] max-w-full truncate px-4">
+                                {currentTrack.title}
+                            </h1>
+                            <div className="flex items-center justify-center gap-3 text-cyan-400 font-mono text-xs xl:text-sm">
+                                <span className="px-2 py-0.5 border border-cyan-500/50 rounded bg-cyan-900/20 text-[11px]">
+                                    {currentTrack.type}
+                                </span>
+                                <span>{currentTrack.desc}</span>
+                            </div>
+
+                            <div className="flex justify-center items-center mt-2 gap-4">
                                 <button
-                                    onClick={() => handleConfirmAction(DELETE_IDX)}
-                                    onMouseEnter={() => setNavIndex(DELETE_IDX)}
-                                    className={`p-3 rounded-full bg-red-500/20 border-2 border-red-500 text-red-500 transition-all z-20 ${getHighlightClass(DELETE_IDX)}`}
-                                    title={t.musicSelect.delete}
+                                    onClick={() => handleConfirmAction(PLAY_IDX)}
+                                    onMouseEnter={() => setNavIndex(PLAY_IDX)}
+                                    className={`px-9 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-full shadow-lg transition-all flex items-center gap-2 z-10 ${getHighlightClass(PLAY_IDX)}`}
                                 >
-                                    <X size={20} />
+                                    <Play size={22} fill="currentColor" />
+                                    {t.musicSelect.play}
                                 </button>
-                            )}
+                            </div>
                         </div>
-                    </div>
-
-                    {tracks.length === 1 && (
-                        <div className="absolute bottom-4 text-gray-500 text-xs font-mono animate-pulse">
-                            {t.musicSelect.tip}
-                        </div>
-                    )}
-
-                    <ConfirmationModal
-                        isOpen={showDeleteModal}
-                        title={t.musicSelect.confirmDelete}
-                        message={t.musicSelect.confirmDeleteMessage}
-                        confirmLabel={t.musicSelect.delete}
-                        isDanger={true}
-                        onCancel={() => setShowDeleteModal(false)}
-                        onConfirm={() => {
-                            const track = tracks[carouselIndex];
-                            if (track) {
-                                musicStorage.deleteTrack(track.id).then(() => {
-                                    const newTracks = tracks.filter(t => t.id !== track.id);
-                                    setTracks(newTracks);
-                                    const newIdx = Math.min(carouselIndex, newTracks.length - 1);
-                                    setCarouselIndex(newIdx);
-                                    // Also update navigation index
-                                    if (setNavIndexRef.current) setNavIndexRef.current(newIdx);
-                                });
-                            }
-                            setShowDeleteModal(false);
-                        }}
-                    />
-                </>
-            )}
-        </div >
+                    </>
+                )}
+            </div>
+        </CyberDeckShell>
     );
 };

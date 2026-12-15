@@ -85,7 +85,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     2: {
         // 02. Across the city (46.9s, 122 BPM) — Adds MANDALA (rhythmic rings)
-        clearScore: 28000,
+        clearScore: 26000,
         allowedResources: ['blue'],
         bpm: 122,
         beatOffset: 0,
@@ -113,7 +113,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     3: {
         // 03. Tokkun99 (54.4s, 132 BPM) — Rhythm Training: Adds WAVE
-        clearScore: 95000,
+        clearScore: 58000,
         allowedResources: ['blue'],
         bpm: 132,
         beatOffset: 0,
@@ -142,7 +142,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     4: {
         // 04. Slightly (101.5s, 124 BPM) — Breezy Electro: Introduces LOTUS
-        clearScore: 250000,
+        clearScore: 165000,
         allowedResources: ['blue'],
         bpm: 124,
         beatOffset: 0,
@@ -173,7 +173,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     5: {
         // 05. Driving with you (98.5s, 126 BPM) — Highway Synthwave: Introduces LASER + LOCK_ON_LASER
-        clearScore: 750000,
+        clearScore: 540000,
         allowedResources: ['blue'],
         bpm: 126,
         beatOffset: 0,
@@ -205,7 +205,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     6: {
         // 06. Let's Dance (124.9s, 128 BPM) — Act I Boss: Introduces DNA + Disco Choreography
-        clearScore: 2200000,
+        clearScore: 2000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 128,
         beatOffset: 0,
@@ -243,7 +243,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
     // ═══════════════════════════════════════════════════════════════════════
     7: {
         // 07. Relight your feeling (111.1s, 128 BPM) — Act II Opener: Introduces BOUNCE
-        clearScore: 6000000,
+        clearScore: 7000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 128,
         beatOffset: 0,
@@ -277,7 +277,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     8: {
         // 08. Let's Dance -Take 2 (109.3s, 130 BPM) — Electro Groove: Introduces HOMING
-        clearScore: 15000000,
+        clearScore: 18000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 130,
         beatOffset: 0,
@@ -311,7 +311,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     9: {
         // 09. Flotation (119.4s, 120 BPM) — Deep Sea Drift: Introduces PRISM (rainbow bursts!)
-        clearScore: 30000000,
+        clearScore: 44000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 120,
         beatOffset: 0,
@@ -345,7 +345,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     10: {
         // 10. Overdrive (80.0s, 142 BPM) — Turbo Ignition: Introduces SWEEP
-        clearScore: 45000000,
+        clearScore: 100000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 142,
         beatOffset: 0,
@@ -379,7 +379,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     11: {
         // 11. Getting High (120.0s, 136 BPM) — Euphoric Rave: Introduces RING
-        clearScore: 75000000,
+        clearScore: 210000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 136,
         beatOffset: 0,
@@ -414,7 +414,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     12: {
         // 12. Match My Speed (103.6s, 146 BPM) — High-Speed Pursuit: Introduces SNIPER
-        clearScore: 110000000,
+        clearScore: 400000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 146,
         beatOffset: 0,
@@ -450,7 +450,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     13: {
         // 13. Final Racing (121.9s, 150 BPM) — Act II Boss: Introduces SPIRAL
-        clearScore: 170000000,
+        clearScore: 720000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 150,
         beatOffset: 0,
@@ -492,7 +492,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
     // ═══════════════════════════════════════════════════════════════════════
     14: {
         // 14. Beat Them (120.2s, 148 BPM) — Act III Opener: Introduces CHAOTIC_RAIN
-        clearScore: 320000000,
+        clearScore: 1300000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 148,
         beatOffset: 0,
@@ -528,7 +528,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     15: {
         // 15. Drifting (128.7s, 144 BPM) — Midnight Touge: Introduces CROSSFIRE (Chaos)
-        clearScore: 550000000,
+        clearScore: 2300000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 144,
         beatOffset: 0,
@@ -564,7 +564,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     16: {
         // 16. Emerge (62.0s, 140 BPM) — Awakening Surge: Introduces CROSS_SWEEP
-        clearScore: 900000000,
+        clearScore: 4400000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 140,
         beatOffset: 0,
@@ -598,7 +598,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     17: {
         // 17. Fearless (60.0s, 154 BPM) — Relentless Assault: Introduces MULTI_LASER
-        clearScore: 2200000000,
+        clearScore: 8200000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 154,
         beatOffset: 0,
@@ -634,7 +634,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     18: {
         // 18. Odyssey (51.9s, 152 BPM) — Cosmic Epic: Introduces GALAXY (Starfield Vortex!)
-        clearScore: 5500000000,
+        clearScore: 15500000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 152,
         beatOffset: 0,
@@ -669,7 +669,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     19: {
         // 19. The Final Show (132.4s, 158 BPM) — Grand Finale Boss: ALL 20 Patterns Symphony!
-        clearScore: 12000000000,
+        clearScore: 30000000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 158,
         beatOffset: 0,
@@ -722,7 +722,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
     // ═══════════════════════════════════════════════════════════════════════
     20: {
         // 20. The End of the world (480.0s, 160 BPM) — Endless Mode
-        clearScore: 25000000000,
+        clearScore: 60000000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 160,
         beatOffset: 0,

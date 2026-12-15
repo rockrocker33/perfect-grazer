@@ -2,7 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import { gameConfig } from '../game/config';
 import MainScene from '../game/scenes/MainScene';
-import { GameHUD } from './GameHUD';
+import { GamePlayfieldOverlay, GameSidePanel } from './GameHUD';
+import { CyberDeckShell } from './CyberDeckShell';
+import { AudioBorder } from './AudioBorder';
 import { PauseMenu } from './PauseMenu';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
@@ -450,7 +452,22 @@ export const GameCanvas: React.FC<{
             gameRef.current = new Phaser.Game(config);
         }
 
-        // 2. Beat Sync Listener
+        // 2. Sync Phaser scale cleanly to the Left CRT container size
+        let resizeObs: ResizeObserver | null = null;
+        if (containerRef.current && typeof ResizeObserver !== 'undefined') {
+            resizeObs = new ResizeObserver((entries) => {
+                const entry = entries[0];
+                if (!entry || !gameRef.current) return;
+                const w = Math.max(320, Math.floor(entry.contentRect.width));
+                const h = Math.max(240, Math.floor(entry.contentRect.height));
+                if (gameRef.current.scale.width !== w || gameRef.current.scale.height !== h) {
+                    gameRef.current.scale.resize(w, h);
+                }
+            });
+            resizeObs.observe(containerRef.current);
+        }
+
+        // 3. Beat Sync Listener
         const handleAudioEvent = (type: string, _intensity: number) => {
             if (type === 'BEAT') {
                 setBeatPulse(true);
@@ -461,6 +478,7 @@ export const GameCanvas: React.FC<{
         musicManager.onAudioEvent(handleAudioEvent);
 
         return () => {
+            if (resizeObs) resizeObs.disconnect();
             musicManager.removeAudioListener(handleAudioEvent);
             // STOP MUSIC if leaving game view
             musicManager.stop();
@@ -479,6 +497,12 @@ export const GameCanvas: React.FC<{
         if (isVisible) {
             console.log("[GameCanvas] Waking Engine...");
             gameRef.current.loop.wake();
+            if (containerRef.current) {
+                const rect = containerRef.current.getBoundingClientRect();
+                if (rect.width > 100 && rect.height > 100) {
+                    gameRef.current.scale.resize(Math.floor(rect.width), Math.floor(rect.height));
+                }
+            }
             setRestartKey(prev => prev + 1); // Remount HUD for Animations
 
             if (initialMode === 'SETTLEMENT') {
@@ -524,198 +548,209 @@ export const GameCanvas: React.FC<{
     const clearScore = customClearScore ?? getBuiltInLevelConfig(currentTrackId)?.clearScore ?? 10000;
     const progress = Math.min(1.0, score / clearScore);
 
-    const getBorderClass = () => {
-        let base = "transition-all duration-75 ";
+    const getBorderOverlayClass = () => {
+        let base = "pointer-events-none absolute inset-0 z-20 rounded-2xl transition-all duration-100 ";
 
-        // Color Stage
-        if (progress >= 1.0) base += "border-red-600 shadow-[inset_0_0_20px_rgba(220,38,38,0.5)] ";
-        else if (progress >= 0.8) base += "border-orange-600 shadow-[inset_0_0_15px_rgba(234,88,12,0.4)] ";
-        else if (progress >= 0.5) base += "border-yellow-500 shadow-[inset_0_0_10px_rgba(234,179,8,0.3)] ";
-        else if (progress > 0) base += "border-yellow-900/50 ";
-        else base += "border-gray-800 ";
+        // Color Stage (pure visual overlay — never shifts layout or flashes canvas brightness)
+        if (progress >= 1.0) base += "border-2 border-red-500/80 shadow-[inset_0_0_24px_rgba(220,38,38,0.45)] ";
+        else if (progress >= 0.8) base += "border-2 border-orange-500/70 shadow-[inset_0_0_18px_rgba(234,88,12,0.35)] ";
+        else if (progress >= 0.5) base += "border-2 border-yellow-400/60 shadow-[inset_0_0_14px_rgba(234,179,8,0.25)] ";
+        else if (progress > 0) base += "border border-yellow-900/40 ";
+        else base += "border border-transparent ";
 
-        // Pulse Effect
         if (beatPulse) {
-            base += "border-[4px] brightness-150 shadow-[0_0_30px_rgba(255,255,255,0.2)]";
-        } else {
-            base += "border-[2px]";
+            base += "shadow-[inset_0_0_26px_rgba(34,211,238,0.28)]";
         }
         return base;
     };
 
     return (
-        <div className="relative w-full h-full">
-            {/* VISUAL DEBUGGER - REMOVED */}
-            <div
-                ref={containerRef}
-                className={`w-full h-full flex justify-center items-center bg-black focus:outline-none ${getBorderClass()} ${isDashing ? 'relative z-[60] mix-blend-screen' : ''}`}
-                tabIndex={0}
-                onClick={() => {
-                    if (containerRef.current) containerRef.current.focus();
-                }}
-                onMouseEnter={() => {
-                    if (containerRef.current) containerRef.current.focus();
-                }}
-            />
-            <div key={restartKey}>
-                <GameHUD gameRef={gameRef} />
-            </div>
-
-            {/* STAGE 20 ENDLESS CLEAR NON-BLOCKING BANNER */}
-            {showEndlessClearBanner && (
-                <div className="pointer-events-none fixed inset-x-0 top-36 z-[80] flex flex-col items-center animate-in fade-in zoom-in duration-500">
-                    <div className="px-10 py-4 bg-black/80 border-y-2 border-amber-400 shadow-[0_0_40px_rgba(251,191,36,0.6)] text-center backdrop-blur-sm">
-                        <div className="text-4xl font-black italic tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-white to-cyan-300 drop-shadow-[0_0_15px_rgba(251,191,36,0.9)]">
-                            WORLD CLEARED!
-                        </div>
-                        <div className="text-xs font-mono tracking-[0.35em] text-cyan-300 mt-1 uppercase animate-pulse">
-                            ENDLESS OVERDRIVE ENGAGED — PUSH FOR HIGH SCORE
-                        </div>
+        <>
+            <CyberDeckShell
+                mode="GAME"
+                modeLabel="LIVE COMBAT"
+                statusHint="[WASD / ARROWS] MOVE   |   [J] PLASMA   [K] FLASH   [L] FREEZE   [I] BUSTER   |   [ESC] PAUSE"
+                sidePanel={<GameSidePanel key={restartKey} gameRef={gameRef} />}
+            >
+                <div className="relative w-full h-full">
+                    <div
+                        ref={containerRef}
+                        className={`w-full h-full flex justify-center items-center bg-black focus:outline-none ${isDashing ? 'relative z-[35] mix-blend-screen' : ''}`}
+                        tabIndex={0}
+                        onClick={() => {
+                            if (containerRef.current) containerRef.current.focus();
+                        }}
+                        onMouseEnter={() => {
+                            if (containerRef.current) containerRef.current.focus();
+                        }}
+                    />
+                    <div className={getBorderOverlayClass()} />
+                    {isVisible && <AudioBorder />}
+                    <div key={restartKey}>
+                        <GamePlayfieldOverlay />
                     </div>
-                </div>
-            )}
 
-            {/* SETTLEMENT SCREEN */}
+                    {/* STAGE 20 ENDLESS CLEAR NON-BLOCKING BANNER */}
+                    {showEndlessClearBanner && (
+                        <div className="pointer-events-none absolute inset-x-0 top-32 z-[60] flex flex-col items-center animate-in fade-in zoom-in duration-500">
+                            <div className="px-10 py-4 bg-black/80 border-y-2 border-amber-400 shadow-[0_0_40px_rgba(251,191,36,0.6)] text-center backdrop-blur-sm">
+                                <div className="text-4xl font-black italic tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-white to-cyan-300 drop-shadow-[0_0_15px_rgba(251,191,36,0.9)]">
+                                    WORLD CLEARED!
+                                </div>
+                                <div className="text-xs font-mono tracking-[0.35em] text-cyan-300 mt-1 uppercase animate-pulse">
+                                    ENDLESS OVERDRIVE ENGAGED — PUSH FOR HIGH SCORE
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Start Overlay */}
+                    {waitingForStart && showStartOverlay && !grazeTutorialActive && !introTutorialActive && (
+                        <div
+                            onClick={handleStartGame}
+                            className="absolute inset-0 z-[50] flex flex-col items-center justify-center cursor-pointer bg-black/40 backdrop-blur-[2px]"
+                        >
+                            {/* Decorative Box */}
+                            <div className="relative border-y-2 border-cyan-500/50 bg-black/60 p-10 w-full max-w-2xl flex flex-col items-center shadow-[0_0_50px_rgba(6,182,212,0.2)]">
+                                {/* Scanline BG */}
+                                <div className="absolute inset-0 bg-[linear-gradient(transparent_50%,rgba(6,182,212,0.1)_50%)] bg-[length:100%_4px] pointer-events-none" />
+
+                                <h1 className="cyber-title !text-6xl xl:!text-7xl mb-2 animate-pulse">
+                                    SYSTEM READY
+                                </h1>
+
+                                <div className="mb-6 flex items-center justify-center gap-3">
+                                    <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">TARGET SCORE:</span>
+                                    <span className="text-yellow-400 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(250,204,21,0.6)] animate-pulse">
+                                        {clearScore.toLocaleString()}
+                                    </span>
+                                </div>
+
+                                <div className="flex items-center gap-4 mt-2">
+                                    <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />
+                                    <p className="font-mono text-cyan-400 tracking-[0.3em] text-sm animate-bounce">
+                                        [ PRESS ANY KEY TO INITIALIZE ]
+                                    </p>
+                                    <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />
+                                </div>
+
+                                {/* Corner Accents */}
+                                <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-white/50" />
+                                <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-white/50" />
+                                <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-white/50" />
+                                <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-white/50" />
+                            </div>
+                        </div>
+                    )}
+
+                    {introTutorialActive && (
+                        <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/95 backdrop-blur-md animate-fade-in p-4">
+                            <div className="bg-gray-900 border-2 border-cyan-500 rounded-lg p-8 max-w-2xl w-full shadow-[0_0_50px_rgba(6,182,212,0.4)] text-center">
+                                <h2 className="text-4xl font-black text-cyan-400 mb-6 font-mono border-b border-gray-700 pb-4 tracking-tighter italic">
+                                    {t.tutorial.intro.title}
+                                </h2>
+
+                                <div className="grid grid-cols-2 gap-8 mb-8 text-left">
+                                    <div className="bg-black/50 p-6 rounded border border-gray-800">
+                                        <h3 className="text-xl font-bold text-yellow-400 mb-4 flex items-center gap-2">
+                                            <span className="w-8 h-8 rounded bg-yellow-900/50 flex items-center justify-center text-sm border border-yellow-500">WASD</span>
+                                            {t.tutorial.intro.movementTitle}
+                                        </h3>
+                                        <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">
+                                            {t.tutorial.intro.movementDesc}
+                                        </p>
+                                    </div>
+
+                                    <div className="bg-black/50 p-6 rounded border border-gray-800">
+                                        <h3 className="text-xl font-bold text-magenta-500 mb-4 flex items-center gap-2">
+                                            <span className="w-8 h-8 rounded bg-magenta-900/50 flex items-center justify-center text-sm border border-magenta-500">PTS</span>
+                                            {t.tutorial.intro.scoringTitle}
+                                        </h3>
+                                        <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">
+                                            {t.tutorial.intro.scoringDesc}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <button
+                                    onClick={() => {
+                                        setIntroTutorialActive(false);
+                                        markTutorialSeen('introSeen');
+                                        window.dispatchEvent(new CustomEvent('game:tutorial-close'));
+                                    }}
+                                    className="px-8 py-4 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded shadow-lg text-xl w-full transition-all hover:scale-105"
+                                >
+                                    {t.tutorial.intro.engage}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Graze Tutorial Overlay */}
+                    {grazeTutorialActive && (
+                        <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in p-4">
+                            <div className="bg-gray-900 border-2 border-yellow-500 p-8 rounded max-w-lg shadow-[0_0_50px_rgba(234,179,8,0.5)]">
+                                <h2 className="text-3xl text-yellow-400 font-black font-mono mb-4 flex items-center gap-4">
+                                    {t.tutorial.alert} <span className="text-xs border border-yellow-500 px-2 py-1 rounded">{t.tutorial.tag}</span>
+                                </h2>
+                                <div className="text-white space-y-4 font-mono text-lg">
+                                    <p>
+                                        <strong className="text-cyan-400">{t.tutorial.graze}</strong>{t.tutorial.online}
+                                    </p>
+                                    <p>
+                                        {t.tutorial.desc1}
+                                    </p>
+                                    <p>
+                                        {t.tutorial.desc2_pre}<span className="text-orange-400">{t.tutorial.desc2_heat}</span>{t.tutorial.desc2_mid}<span className="text-magenta-500">{t.tutorial.desc2_score}</span>{t.tutorial.desc2_post}
+                                        <br />{t.tutorial.desc3}
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        setGrazeTutorialActive(false);
+                                        window.dispatchEvent(new CustomEvent('game:tutorial-close'));
+                                    }}
+                                    className="mt-8 w-full py-4 bg-yellow-600 hover:bg-yellow-500 text-black font-bold text-xl rounded transition-colors"
+                                >
+                                    {t.tutorial.acknowledge}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* MUSIC LOADING OVERLAY */}
+                    {musicLoading && (
+                        <div className="absolute inset-0 z-[80] bg-black/95 flex flex-col items-center justify-center font-mono">
+                            <div className="relative">
+                                <div className="w-20 h-20 border-4 border-t-cyan-500 border-r-cyan-500/30 border-b-cyan-500/10 border-l-cyan-500/50 rounded-full animate-spin"></div>
+                                <div className="absolute inset-0 flex items-center justify-center text-cyan-400 font-bold text-xs animate-pulse">
+                                    LOAD
+                                </div>
+                            </div>
+                            <h2 className="text-2xl mt-6 text-white tracking-widest font-bold">ANALYZING AUDIO</h2>
+                            <p className="text-cyan-500/70 text-sm mt-2 animate-pulse uppercase">Please wait implicitly</p>
+                        </div>
+                    )}
+                </div>
+            </CyberDeckShell>
+
+            {/* FULL-SCREEN MODALS (Settlement & Pause) */}
             {settlementData && (
-                <SettlementScreen
-                    scoreDetails={settlementData} // Pass the entire object containing all 8 scores and clear logic
-                    onRetry={handleRetry}
-                    onMainMenu={handleMainMenu}
-                    onUpgrade={handleUpgrade}
-                    onNextLevel={nextLevelCallback}
-                    initialSkipped={restoredSettlement || settlementData.isManualExit}
-                />
-            )}
-
-            <PauseMenu />
-
-
-
-            {/* Start Overlay */}
-            {waitingForStart && showStartOverlay && !grazeTutorialActive && !introTutorialActive && (
-                <div
-                    onClick={handleStartGame}
-                    className="absolute inset-0 z-[50] flex flex-col items-center justify-center cursor-pointer bg-black/40 backdrop-blur-[2px]"
-                >
-                    {/* Decorative Box */}
-                    <div className="relative border-y-2 border-cyan-500/50 bg-black/60 p-12 w-full max-w-3xl flex flex-col items-center shadow-[0_0_50px_rgba(6,182,212,0.2)]">
-                        {/* Scanline BG */}
-                        <div className="absolute inset-0 bg-[linear-gradient(transparent_50%,rgba(6,182,212,0.1)_50%)] bg-[length:100%_4px] pointer-events-none" />
-
-                        <h1 className="cyber-title !text-8xl mb-2 animate-pulse">
-                            SYSTEM READY
-                        </h1>
-
-                        <div className="mb-8 flex items-center justify-center gap-3">
-                            <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">TARGET SCORE:</span>
-                            <span className="text-yellow-400 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(250,204,21,0.6)] animate-pulse">
-                                {clearScore.toLocaleString()}
-                            </span>
-                        </div>
-
-                        <div className="flex items-center gap-4 mt-2">
-                            <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />
-                            <p className="font-mono text-cyan-400 tracking-[0.3em] text-sm animate-bounce">
-                                [ PRESS ANY KEY TO INITIALIZE ]
-                            </p>
-                            <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />
-                        </div>
-
-                        {/* Corner Accents */}
-                        <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-white/50" />
-                        <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-white/50" />
-                        <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-white/50" />
-                        <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-white/50" />
-                    </div>
-                </div>
-            )}
-            {introTutorialActive && (
-                <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/95 backdrop-blur-md animate-fade-in">
-                    <div className="bg-gray-900 border-2 border-cyan-500 rounded-lg p-8 max-w-2xl w-full shadow-[0_0_50px_rgba(6,182,212,0.4)] text-center">
-                        <h2 className="text-4xl font-black text-cyan-400 mb-6 font-mono border-b border-gray-700 pb-4 tracking-tighter italic">
-                            {t.tutorial.intro.title}
-                        </h2>
-
-                        <div className="grid grid-cols-2 gap-8 mb-8 text-left">
-                            <div className="bg-black/50 p-6 rounded border border-gray-800">
-                                <h3 className="text-xl font-bold text-yellow-400 mb-4 flex items-center gap-2">
-                                    <span className="w-8 h-8 rounded bg-yellow-900/50 flex items-center justify-center text-sm border border-yellow-500">WASD</span>
-                                    {t.tutorial.intro.movementTitle}
-                                </h3>
-                                <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">
-                                    {t.tutorial.intro.movementDesc}
-                                </p>
-                            </div>
-
-                            <div className="bg-black/50 p-6 rounded border border-gray-800">
-                                <h3 className="text-xl font-bold text-magenta-500 mb-4 flex items-center gap-2">
-                                    <span className="w-8 h-8 rounded bg-magenta-900/50 flex items-center justify-center text-sm border border-magenta-500">PTS</span>
-                                    {t.tutorial.intro.scoringTitle}
-                                </h3>
-                                <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">
-                                    {t.tutorial.intro.scoringDesc}
-                                </p>
-                            </div>
-                        </div>
-
-                        <button
-                            onClick={() => {
-                                setIntroTutorialActive(false);
-                                markTutorialSeen('introSeen');
-                                window.dispatchEvent(new CustomEvent('game:tutorial-close'));
-                            }}
-                            className="px-8 py-4 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded shadow-lg text-xl w-full transition-all hover:scale-105"
-                        >
-                            {t.tutorial.intro.engage}
-                        </button>
-                    </div>
+                <div className="fixed inset-0 z-[90]">
+                    <SettlementScreen
+                        scoreDetails={settlementData}
+                        onRetry={handleRetry}
+                        onMainMenu={handleMainMenu}
+                        onUpgrade={handleUpgrade}
+                        onNextLevel={nextLevelCallback}
+                        initialSkipped={restoredSettlement || settlementData.isManualExit}
+                    />
                 </div>
             )}
 
-            {/* Graze Tutorial Overlay */}
-            {grazeTutorialActive && (
-                <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
-                    <div className="bg-gray-900 border-2 border-yellow-500 p-8 rounded max-w-lg shadow-[0_0_50px_rgba(234,179,8,0.5)]">
-                        <h2 className="text-3xl text-yellow-400 font-black font-mono mb-4 flex items-center gap-4">
-                            {t.tutorial.alert} <span className="text-xs border border-yellow-500 px-2 py-1 rounded">{t.tutorial.tag}</span>
-                        </h2>
-                        <div className="text-white space-y-4 font-mono text-lg">
-                            <p>
-                                <strong className="text-cyan-400">{t.tutorial.graze}</strong>{t.tutorial.online}
-                            </p>
-                            <p>
-                                {t.tutorial.desc1}
-                            </p>
-                            <p>
-                                {t.tutorial.desc2_pre}<span className="text-orange-400">{t.tutorial.desc2_heat}</span>{t.tutorial.desc2_mid}<span className="text-magenta-500">{t.tutorial.desc2_score}</span>{t.tutorial.desc2_post}
-                                <br />{t.tutorial.desc3}
-                            </p>
-                        </div>
-                        <button
-                            onClick={() => {
-                                setGrazeTutorialActive(false);
-                                window.dispatchEvent(new CustomEvent('game:tutorial-close'));
-                            }}
-                            className="mt-8 w-full py-4 bg-yellow-600 hover:bg-yellow-500 text-black font-bold text-xl rounded transition-colors"
-                        >
-                            {t.tutorial.acknowledge}
-                        </button>
-                    </div>
-                </div>
-            )}
-            {/* MUSIC LOADING OVERLAY */}
-            {musicLoading && (
-                <div className="absolute inset-0 z-[120] bg-black/95 flex flex-col items-center justify-center font-mono">
-                    <div className="relative">
-                        <div className="w-20 h-20 border-4 border-t-cyan-500 border-r-cyan-500/30 border-b-cyan-500/10 border-l-cyan-500/50 rounded-full animate-spin"></div>
-                        <div className="absolute inset-0 flex items-center justify-center text-cyan-400 font-bold text-xs animate-pulse">
-                            LOAD
-                        </div>
-                    </div>
-                    <h2 className="text-2xl mt-6 text-white tracking-widest font-bold">ANALYZING AUDIO</h2>
-                    <p className="text-cyan-500/70 text-sm mt-2 animate-pulse uppercase">Please wait implicitly</p>
-                </div>
-            )}
-        </div>
+            <div className="relative z-[95]">
+                <PauseMenu />
+            </div>
+        </>
     );
 };

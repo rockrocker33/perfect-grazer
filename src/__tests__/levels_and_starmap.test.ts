@@ -31,7 +31,7 @@ describe('20-Stage Built-In Level Progression & Manifest Integrity', () => {
         }
         const s20 = BUILT_IN_LEVELS_BY_STAGE[20];
         expect(s20.isEndless).toBe(true);
-        expect(s20.clearScore).toBe(25000000000);
+        expect(s20.clearScore).toBe(60000000000);
         expect(s20.choreographyEvents?.length).toBe(32);
     });
 
@@ -86,7 +86,7 @@ describe('20-Stage Built-In Level Progression & Manifest Integrity', () => {
     it('resolves built-in level configs regardless of spacing in trackId', () => {
         expect(getBuiltInLevelConfig('01_ Neon Space_mp3')?.clearScore).toBe(10000);
         expect(getBuiltInLevelConfig('01_Neon Space_mp3')?.clearScore).toBe(10000);
-        expect(getBuiltInLevelConfig('14_ Beat Them_mp3')?.clearScore).toBe(320000000);
+        expect(getBuiltInLevelConfig('14_ Beat Them_mp3')?.clearScore).toBe(1300000000);
         expect(getBuiltInLevelConfig('20_ The End of the world_mp3')?.isEndless).toBe(true);
         expect(getBuiltInLevelConfig('custom_user_song_mp3')).toBeNull();
     });

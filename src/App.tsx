@@ -5,7 +5,6 @@ import { StarMap } from './components/StarMap';
 import { MainMenu } from './components/MainMenu';
 import { MusicSelectMenu } from './components/MusicSelectMenu';
 import { SettingsMenu } from './components/SettingsMenu';
-import { AudioBorder } from './components/AudioBorder';
 import { useGameSaveStore } from './game/managers/GameSaveStore';
 import { useLanguageStore } from './game/managers/LanguageManager';
 import { useGameStore } from './game/managers/HeatManager';
@@ -62,6 +61,7 @@ function App() {
   const [bootPhase, setBootPhase] = useState<'WAITING' | 'CRT_ON' | 'REVEALING' | 'DONE'>('WAITING');
   const [showQuitModal, setShowQuitModal] = useState(false);
   const [returnToSettlement, setReturnToSettlement] = useState(false); // Navigation State
+  const [starMapReturnView, setStarMapReturnView] = useState<'MENU' | 'MUSIC_SELECT' | 'GAME'>('MENU');
 
   // Audio sync with heat
   const heat = useGameStore(state => state.heat);
@@ -142,19 +142,23 @@ function App() {
     setView('MUSIC_SELECT');
   };
 
-  const handleUpgradeFromMenu = () => {
+  const handleUpgradeFromMusicSelect = () => {
     setReturnToSettlement(false);
+    setStarMapReturnView('MUSIC_SELECT');
     setView('UPGRADE');
   };
 
   const handleUpgradeFromGame = () => {
     setReturnToSettlement(true);
+    setStarMapReturnView('GAME');
     setView('UPGRADE');
   };
 
   const handleCloseUpgrade = () => {
-    if (returnToSettlement) {
+    if (returnToSettlement || starMapReturnView === 'GAME') {
       setView('GAME'); // Will use 'initialMode' prop to restore
+    } else if (starMapReturnView === 'MUSIC_SELECT') {
+      setView('MUSIC_SELECT');
     } else {
       setView('MENU');
     }
@@ -179,10 +183,6 @@ function App() {
   };
 
   const handleBackToMenu = () => setView('MENU');
-
-  const handleLevelEditor = () => {
-    setView('LEVEL_EDITOR');
-  };
 
   const { t } = useLanguageStore();
 
@@ -213,7 +213,6 @@ function App() {
               setTimeout(() => setIsLoading(false), 500);
             }}
           />
-          {view === 'GAME' && <AudioBorder />}
         </div>
 
         {/* MENU VIEW (Mounted only once CRT begins revealing so AudioContext is already unlocked) */}
@@ -224,8 +223,6 @@ function App() {
 
             <MainMenu
               onStart={handleStartGame}
-              onLevelEditor={handleLevelEditor}
-              onOpenStarMap={handleUpgradeFromMenu}
               onSettings={handleSettings}
               onQuit={handleQuit}
             />
@@ -260,7 +257,11 @@ function App() {
 
         {/* MUSIC SELECTION VIEW */}
         {view === 'MUSIC_SELECT' && (
-          <MusicSelectMenu onStart={() => setView('GAME')} onClose={() => setView('MENU')} />
+          <MusicSelectMenu
+            onStart={() => setView('GAME')}
+            onClose={() => setView('MENU')}
+            onOpenStarMap={handleUpgradeFromMusicSelect}
+          />
         )}
 
         {/* SETTINGS VIEW */}

@@ -6,6 +6,7 @@ import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import clsx from 'clsx';
 import { Lock, Zap, Triangle, Square, Pentagon, AlertTriangle, Flame, Cpu, Activity, Gauge, Sparkles, Hexagon, Snowflake, Bomb, ChevronsUp, Clock, Plus, ChevronsRight } from 'lucide-react';
+import { CyberDeckShell } from './CyberDeckShell';
 
 const getNodeCost = (node: StarNode) => {
     // If levelCosts exists, use it for the current cost to UPGRADE
@@ -596,6 +597,9 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             if (unlockedFinite >= Math.floor(finiteNodes.length / 2)) unlockAch('ACH_HALF_STARMAP');
             if (unlockedFinite >= finiteNodes.length) unlockAch('ACH_ALL_STARMAP');
 
+            // Celebrate upgrade on the bottom-right Mascot Stage!
+            window.dispatchEvent(new CustomEvent('mascot:celebrate', { detail: { durationMs: 1400 } }));
+
             // TUTORIAL TRIGGER
             if (node.id === 'Grazer') {
                 setTutorialInfo({
@@ -700,91 +704,169 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
     // getPrereqText removed
 
-    return (
-        <div className="absolute inset-0 bg-black/95 text-white flex flex-col items-center justify-center p-8 z-50 animate-fade-in relative">
+    const upgradeableVisible = localNodes.filter(n => {
+        if (!isNodeVisible(n)) return false;
+        const maxLv = n.maxLevel || 1;
+        return (n.level || 0) < maxLv;
+    });
+    const affordableVisible = upgradeableVisible.filter(n => {
+        const cost = getNodeCost(n);
+        const avail = n.currencyType === 'blue' ? (resources?.blue || 0)
+            : n.currencyType === 'yellow' ? (resources?.yellow || 0)
+                : n.currencyType === 'red' ? (resources?.red || 0)
+                    : score;
+        return avail >= cost;
+    });
+    const locateTargets = affordableVisible.length > 0 ? affordableVisible : upgradeableVisible;
+    const unlockedCount = localNodes.filter(n => n.unlocked).length;
 
-            {/* EDITOR SIDEBAR */}
-            {isEditing && selectedNodeId && (
-                <div className="absolute right-8 top-24 w-64 bg-gray-900 border border-yellow-500/50 p-4 rounded z-50 shadow-xl">
-                    <h3 className="text-yellow-400 font-bold mb-2">INSPECTOR</h3>
-                    <div className="text-xs text-gray-400 mb-4">Node: {selectedNodeId}</div>
-                    <div className="text-xs">
-                        <div>Max Level: {localNodes.find(n => n.id === selectedNodeId)?.maxLevel || 1}</div>
-                        <div className="mt-2 text-gray-500">Edit properties in code/JSON</div>
+    const starMapSidePanel = (
+        <div className="flex flex-col gap-2.5 font-mono">
+            {/* Card 1: Resources & Network Progress */}
+            <div className="rounded-xl bg-[#0b101b]/95 border border-cyan-500/40 p-3 shadow-[0_0_16px_rgba(34,211,238,0.12)]">
+                <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-bold tracking-[0.2em] text-cyan-400 uppercase">DATA RESOURCES</span>
+                    <span className="text-[11px] font-bold text-slate-400 tabular-nums">
+                        {unlockedCount} / {localNodes.length}
+                    </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                    {/* Blue Data */}
+                    <div className="rounded-lg bg-blue-950/45 border border-blue-500/35 px-2.5 py-2 flex flex-col items-center justify-center">
+                        <div className="flex items-center gap-1.5">
+                            <Triangle className="text-blue-400 fill-blue-500 drop-shadow-[0_0_6px_rgba(59,130,246,0.8)]" size={14} />
+                            <span className="text-[10px] text-blue-300/80 font-bold">BLUE</span>
+                        </div>
+                        <span className="text-base xl:text-lg font-black text-blue-300 tabular-nums mt-0.5">
+                            {(resources?.blue || 0).toLocaleString()}
+                        </span>
                     </div>
-                </div>
-            )}
 
-            <div className="flex items-center justify-between w-full max-w-4xl mb-4">
-                <div>
-                    <h2 className="text-4xl font-bold text-cyan-400 font-mono">NEURAL NETWORK</h2>
-                    {/* Available Data Removed */}
-                </div>
+                    {/* Yellow Data */}
+                    <div className={clsx(
+                        "rounded-lg px-2.5 py-2 flex flex-col items-center justify-center border",
+                        (resources?.yellow || 0) > 0
+                            ? "bg-yellow-950/40 border-yellow-500/35"
+                            : "bg-slate-900/50 border-slate-800 opacity-50"
+                    )}>
+                        <div className="flex items-center gap-1.5">
+                            <Square className="text-yellow-400 fill-yellow-500 drop-shadow-[0_0_6px_rgba(234,179,8,0.8)]" size={13} />
+                            <span className="text-[10px] text-yellow-300/80 font-bold">YLW</span>
+                        </div>
+                        <span className="text-base xl:text-lg font-black text-yellow-300 tabular-nums mt-0.5">
+                            {(resources?.yellow || 0).toLocaleString()}
+                        </span>
+                    </div>
 
-                <div className="flex gap-3">
-                    {(() => {
-                        const upgradeableVisible = localNodes.filter(n => {
-                            if (!isNodeVisible(n)) return false;
-                            const maxLv = n.maxLevel || 1;
-                            return (n.level || 0) < maxLv;
-                        });
-                        const affordableVisible = upgradeableVisible.filter(n => {
-                            const cost = getNodeCost(n);
-                            const avail = n.currencyType === 'blue' ? (resources?.blue || 0)
-                                : n.currencyType === 'yellow' ? (resources?.yellow || 0)
-                                    : n.currencyType === 'red' ? (resources?.red || 0)
-                                        : score;
-                            return avail >= cost;
-                        });
-                        const targets = affordableVisible.length > 0 ? affordableVisible : upgradeableVisible;
-
-                        return (
-                            <>
-                                {targets.length > 0 && (
-                                    <button
-                                        onClick={() => {
-                                            musicManager.playUIClick();
-                                            const target = targets[upgradeCycleIdx % targets.length];
-                                            setUpgradeCycleIdx((upgradeCycleIdx + 1) % targets.length);
-                                            focusOnNode(target.id);
-                                        }}
-                                        className={clsx(
-                                            "px-4 py-2 rounded font-bold font-mono text-xs border transition-all flex items-center gap-2",
-                                            affordableVisible.length > 0
-                                                ? "bg-yellow-500/20 border-yellow-400 text-yellow-200 hover:bg-yellow-500/35 shadow-[0_0_12px_rgba(250,204,21,0.35)]"
-                                                : "bg-gray-800 border-yellow-700/60 text-yellow-400/90 hover:bg-gray-700"
-                                        )}
-                                    >
-                                        <Sparkles size={14} />
-                                        {t.starmapUI?.locateUpgradeable || 'LOCATE UPGRADE'} ({affordableVisible.length > 0 ? affordableVisible.length : upgradeableVisible.length})
-                                    </button>
-                                )}
-                                <button
-                                    onClick={() => {
-                                        musicManager.playUIClick();
-                                        focusOnNode('data_extractor');
-                                    }}
-                                    className="px-4 py-2 rounded font-bold font-mono text-xs border bg-gray-800 border-cyan-700/60 text-cyan-300 hover:bg-gray-700 transition-all"
-                                >
-                                    {t.starmapUI?.resetOrigin || 'ORIGIN'}
-                                </button>
-                            </>
-                        );
-                    })()}
+                    {/* Red Data */}
+                    <div className={clsx(
+                        "rounded-lg px-2.5 py-2 flex flex-col items-center justify-center border",
+                        (resources?.red || 0) > 0
+                            ? "bg-red-950/40 border-red-500/35"
+                            : "bg-slate-900/50 border-slate-800 opacity-50"
+                    )}>
+                        <div className="flex items-center gap-1.5">
+                            <Pentagon className="text-red-400 fill-red-500 drop-shadow-[0_0_6px_rgba(239,68,68,0.8)]" size={14} />
+                            <span className="text-[10px] text-red-300/80 font-bold">RED</span>
+                        </div>
+                        <span className="text-base xl:text-lg font-black text-red-300 tabular-nums mt-0.5">
+                            {(resources?.red || 0).toLocaleString()}
+                        </span>
+                    </div>
                 </div>
             </div>
 
-            <div
-                className={clsx(
-                    "relative w-full max-w-4xl h-[600px] border rounded-xl overflow-hidden shadow-2xl user-select-none",
-                    isEditing ? "border-yellow-500/50 bg-gray-900" : "border-cyan-900 bg-gray-900/50 shadow-cyan-900/20"
+            {/* Card 2: Quick Navigation & Zoom Shortcuts */}
+            <div className="rounded-xl bg-[#0b101b]/95 border border-yellow-500/35 p-3 shadow-[0_0_16px_rgba(250,204,21,0.08)] flex flex-col gap-2">
+                {locateTargets.length > 0 && (
+                    <button
+                        onClick={() => {
+                            musicManager.playUIClick();
+                            const target = locateTargets[upgradeCycleIdx % locateTargets.length];
+                            setUpgradeCycleIdx((upgradeCycleIdx + 1) % locateTargets.length);
+                            focusOnNode(target.id);
+                        }}
+                        onMouseEnter={() => musicManager.playUIHover()}
+                        className={clsx(
+                            "w-full py-2.5 px-3 rounded-lg font-bold font-mono text-xs border transition-all flex items-center justify-center gap-2",
+                            affordableVisible.length > 0
+                                ? "bg-yellow-500/20 border-yellow-400 text-yellow-200 hover:bg-yellow-500/35 shadow-[0_0_14px_rgba(250,204,21,0.3)]"
+                                : "bg-slate-800/80 border-yellow-700/60 text-yellow-400/90 hover:bg-slate-700"
+                        )}
+                    >
+                        <Sparkles size={14} />
+                        {t.starmapUI?.locateUpgradeable || 'LOCATE UPGRADE'} ({affordableVisible.length > 0 ? affordableVisible.length : upgradeableVisible.length})
+                    </button>
                 )}
+
+                <div className="grid grid-cols-2 gap-2">
+                    <button
+                        onClick={() => {
+                            musicManager.playUIClick();
+                            focusOnNode('data_extractor');
+                        }}
+                        onMouseEnter={() => musicManager.playUIHover()}
+                        className="py-2 px-3 rounded-lg font-bold font-mono text-xs border bg-slate-800/80 border-cyan-600/50 text-cyan-300 hover:bg-slate-700 transition-all"
+                    >
+                        {t.starmapUI?.resetOrigin || 'ORIGIN'}
+                    </button>
+
+                    <div className="flex items-center justify-between rounded-lg bg-slate-900/80 border border-slate-700 px-1.5 py-1">
+                        <button
+                            onClick={() => { musicManager.playUIClick(); handleZoomOut(); }}
+                            onMouseEnter={() => musicManager.playUIHover()}
+                            title="Zoom Out [E]"
+                            className="w-7 h-7 rounded bg-slate-800 border border-slate-600 flex items-center justify-center hover:bg-slate-700 font-bold text-sm"
+                        >-</button>
+                        <span className="text-[11px] font-bold text-slate-300 tabular-nums">
+                            {Math.round(zoom * 100)}%
+                        </span>
+                        <button
+                            onClick={() => { musicManager.playUIClick(); handleZoomIn(); }}
+                            onMouseEnter={() => musicManager.playUIHover()}
+                            title="Zoom In [R]"
+                            className="w-7 h-7 rounded bg-slate-800 border border-slate-600 flex items-center justify-center hover:bg-slate-700 font-bold text-sm"
+                        >+</button>
+                    </div>
+                </div>
+
+                <button
+                    onClick={() => { musicManager.playUIClick(); onClose(); }}
+                    onMouseEnter={() => musicManager.playUIHover()}
+                    className="w-full py-2 px-4 bg-red-600/85 hover:bg-red-500 border border-red-400/60 rounded-lg text-white font-bold text-xs tracking-widest transition-all"
+                >
+                    [ ESC ] CLOSE LINK
+                </button>
+            </div>
+        </div>
+    );
+
+    return (
+        <CyberDeckShell
+            mode="STARMAP"
+            modeLabel="NEURAL STARMAP"
+            statusHint="[DRAG / WASD] PAN   |   [WHEEL / E / R] ZOOM   |   [CLICK / ENTER] UPGRADE   |   [ESC] BACK"
+            subtleScanlines={true}
+            sidePanel={starMapSidePanel}
+        >
+            <div
+                className="relative w-full h-full bg-gray-950/90 text-white overflow-hidden select-none"
                 onMouseDown={handleContainerMouseDown}
                 onMouseMove={handleContainerMouseMove}
                 onMouseUp={handleContainerMouseUp}
                 onMouseLeave={handleContainerMouseUp}
                 onClick={handleBackgroundClick}
             >
+                {/* Top-Left Subtle Watermark Title */}
+                <div className="pointer-events-none absolute top-4 left-5 z-20">
+                    <h2 className="text-2xl font-black tracking-widest text-cyan-400/90 font-mono drop-shadow-[0_0_10px_rgba(34,211,238,0.4)]">
+                        NEURAL NETWORK
+                    </h2>
+                    <div className="text-[10px] font-mono text-slate-400 tracking-widest">
+                        YELLOW = UPGRADEABLE  •  CYAN = MAXED
+                    </div>
+                </div>
                 {/* Camera Container */}
                 <div
                     className="absolute inset-0 transition-transform duration-500 ease-out origin-center"
@@ -1039,61 +1121,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     </div>
                 </div>
 
-                <div className="absolute bottom-4 right-4 flex gap-2 items-center">
-                    <div className="flex flex-col items-end justify-center mr-2 text-[10px] text-gray-500 font-mono">
-                        <div>[R] Zoom +</div>
-                        <div>[E] Zoom -</div>
-                    </div>
-                    <button
-                        onClick={() => { musicManager.playUIClick(); handleZoomOut(); }}
-                        onMouseEnter={() => musicManager.playUIHover()}
-                        className="w-8 h-8 rounded bg-gray-800 border border-gray-600 flex items-center justify-center hover:bg-gray-700 active:bg-gray-600 font-bold"
-                    >-</button>
-                    <button
-                        onClick={() => { musicManager.playUIClick(); handleZoomIn(); }}
-                        onMouseEnter={() => musicManager.playUIHover()}
-                        className="w-8 h-8 rounded bg-gray-800 border border-gray-600 flex items-center justify-center hover:bg-gray-700 active:bg-gray-600 font-bold"
-                    >+</button>
-                </div>
-            </div>
-
-            <button
-                onClick={() => { musicManager.playUIClick(); onClose(); }}
-                onMouseEnter={() => musicManager.playUIHover()}
-                className="mt-8 px-6 py-2 bg-red-600 hover:bg-red-500 rounded text-white font-bold"
-            >
-                CLOSE LINK
-            </button>
-
-            {/* Resources Panel (Bottom-Right) */}
-            <div className="absolute bottom-8 right-8 flex items-center gap-6 p-4 bg-gray-900 border border-cyan-500/50 rounded shadow-[0_0_20px_rgba(6,182,212,0.3)]">
-                <span className="text-white font-bold font-mono tracking-widest text-lg">DATA</span>
-
-                {/* Blue Triangle */}
-                <div className="flex items-center gap-2">
-                    <span className="text-blue-400 font-mono text-xl">{resources?.blue || 0}</span>
-                    <Triangle className="text-blue-500 fill-blue-500 drop-shadow-[0_0_5px_rgba(59,130,246,0.8)]" size={20} />
-                </div>
-
-                {/* Yellow Square (Hidden if 0, logic per request) */}
-                {(resources?.yellow || 0) > 0 && (
-                    <div className="flex items-center gap-2 border-l border-gray-700 pl-4">
-                        <span className="text-yellow-400 font-mono text-xl">{resources?.yellow || 0}</span>
-                        <Square className="text-yellow-500 fill-yellow-500 drop-shadow-[0_0_5px_rgba(234,179,8,0.8)]" size={18} />
-                    </div>
-                )}
-
-                {/* Red Pentagon (Hidden if 0) */}
-                {(resources?.red || 0) > 0 && (
-                    <div className="flex items-center gap-2 border-l border-gray-700 pl-4">
-                        <span className="text-red-400 font-mono text-xl">{resources?.red || 0}</span>
-                        <Pentagon className="text-red-500 fill-red-500 drop-shadow-[0_0_5px_rgba(239,68,68,0.8)]" size={20} />
-                    </div>
-                )}
-            </div>
-
-
-            {/* CONFIRMATION MODAL */}
+                {/* CONFIRMATION MODAL */}
             {confirmNode && (
                 <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
                     <div className="bg-gray-900 border-2 border-yellow-500 rounded-lg p-6 max-w-sm w-full shadow-[0_0_30px_rgba(234,179,8,0.3)]">
@@ -1301,6 +1329,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     </div>
                 </div>
             )}
-        </div >
+            </div>
+        </CyberDeckShell>
     );
 };

@@ -165,3 +165,80 @@
 .crt-menu-reveal {
   animation: crt-menu-reveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* Subtle BPM-synced Mascot Squash & Stretch Pulse */
+@keyframes mascot-beat-pulse {
+  0% {
+    transform: translateY(0px) scale(1.03, 0.97);
+  }
+  22% {
+    transform: translateY(-4px) scale(0.985, 1.03);
+  }
+  55% {
+    transform: translateY(-1px) scale(1.01, 0.995);
+  }
+  100% {
+    transform: translateY(0px) scale(1.03, 0.97);
+  }
+}
+
+@keyframes mascot-hype-pulse {
+  0% {
+    transform: translateY(1px) scale(1.045, 0.955);
+  }
+  25% {
+    transform: translateY(-6px) scale(0.97, 1.045);
+  }
+  60% {
+    transform: translateY(-1px) scale(1.015, 0.99);
+  }
+  100% {
+    transform: translateY(1px) scale(1.045, 0.955);
+  }
+}
+
+@keyframes mascot-freeze-shiver {
+  0%, 100% { transform: translateX(0px) scale(1); }
+  25% { transform: translateX(-2px) scale(1.008, 0.994); }
+  75% { transform: translateX(2px) scale(0.994, 1.008); }
+}
+
+@keyframes mascot-breathe {
+  0%, 100% {
+    transform: translateY(0.5px) scale(1.008, 0.991);
+  }
+  42% {
+    transform: translateY(-0.5px) scale(0.994, 1.011);
+  }
+  58% {
+    transform: translateY(-0.3px) scale(0.996, 1.008);
+  }
+}
+
+.mascot-beat-pulse {
+  transform-origin: center bottom;
+  animation-name: mascot-beat-pulse;
+  animation-timing-function: cubic-bezier(0.25, 0.85, 0.35, 1);
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.mascot-hype-pulse {
+  transform-origin: center bottom;
+  animation-name: mascot-hype-pulse;
+  animation-timing-function: cubic-bezier(0.25, 0.85, 0.35, 1);
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.mascot-freeze-shiver {
+  transform-origin: center bottom;
+  animation: mascot-freeze-shiver 0.14s linear infinite;
+  will-change: transform;
+}
+
+.mascot-breathe {
+  transform-origin: center bottom;
+  animation: mascot-breathe 3.0s ease-in-out infinite;
+  will-change: transform;
+}
