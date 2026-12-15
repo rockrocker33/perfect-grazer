@@ -6,7 +6,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Synth Ambience • Act I",
     "color": "from-purple-500 to-pink-500",
-    "file": "/music/01. Neon Space.mp3",
+    "file": "./music/01. Neon Space.mp3",
     "bpm": 118,
     "beatOffset": 0
   },
@@ -17,7 +17,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Urban Night Drive • Act I",
     "color": "from-blue-500 to-cyan-500",
-    "file": "/music/02. Across the city.mp3",
+    "file": "./music/02. Across the city.mp3",
     "bpm": 122,
     "beatOffset": 0
   },
@@ -28,7 +28,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Rhythm Training • Act I",
     "color": "from-orange-500 to-red-500",
-    "file": "/music/03. Tokkun99.mp3",
+    "file": "./music/03. Tokkun99.mp3",
     "bpm": 132,
     "beatOffset": 0
   },
@@ -39,7 +39,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Breezy Electro • Act I",
     "color": "from-teal-400 to-emerald-500",
-    "file": "/music/04. Slightly.mp3",
+    "file": "./music/04. Slightly.mp3",
     "bpm": 124,
     "beatOffset": 0
   },
@@ -50,7 +50,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Highway Synthwave • Act I",
     "color": "from-amber-400 to-purple-600",
-    "file": "/music/05. Driving with you.mp3",
+    "file": "./music/05. Driving with you.mp3",
     "bpm": 126,
     "beatOffset": 0
   },
@@ -61,7 +61,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Act I Boss • Neon Disco",
     "color": "from-fuchsia-500 to-cyan-400",
-    "file": "/music/06. Let's Dance.mp3",
+    "file": "./music/06. Let's Dance.mp3",
     "bpm": 128,
     "beatOffset": 0
   },
@@ -72,7 +72,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Soulful Ignition • Act II",
     "color": "from-orange-400 to-yellow-400",
-    "file": "/music/07. Relight your feeling.mp3",
+    "file": "./music/07. Relight your feeling.mp3",
     "bpm": 128,
     "beatOffset": 0
   },
@@ -83,7 +83,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Electro Groove • Act II",
     "color": "from-violet-500 to-fuchsia-500",
-    "file": "/music/08. Let's Dance -Take 2.mp3",
+    "file": "./music/08. Let's Dance -Take 2.mp3",
     "bpm": 130,
     "beatOffset": 0
   },
@@ -94,7 +94,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Deep Sea Drift • Act II",
     "color": "from-blue-600 to-indigo-400",
-    "file": "/music/09. Flotation.mp3",
+    "file": "./music/09. Flotation.mp3",
     "bpm": 120,
     "beatOffset": 0
   },
@@ -105,7 +105,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Turbo Ignition • Act II",
     "color": "from-red-600 to-orange-500",
-    "file": "/music/10. Overdrive.mp3",
+    "file": "./music/10. Overdrive.mp3",
     "bpm": 142,
     "beatOffset": 0
   },
@@ -116,7 +116,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Euphoric Rave • Act II",
     "color": "from-pink-500 to-yellow-400",
-    "file": "/music/11. Getting High.mp3",
+    "file": "./music/11. Getting High.mp3",
     "bpm": 136,
     "beatOffset": 0
   },
@@ -127,7 +127,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "High-Speed Pursuit • Act II",
     "color": "from-cyan-400 to-sky-200",
-    "file": "/music/12. Match My Speed.mp3",
+    "file": "./music/12. Match My Speed.mp3",
     "bpm": 146,
     "beatOffset": 0
   },
@@ -138,7 +138,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Act II Boss • Grand Prix",
     "color": "from-yellow-400 to-red-600",
-    "file": "/music/13. Final Racing.mp3",
+    "file": "./music/13. Final Racing.mp3",
     "bpm": 150,
     "beatOffset": 0
   },
@@ -149,7 +149,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Hardcore Strike • Act III",
     "color": "from-red-700 to-rose-500",
-    "file": "/music/14. Beat Them.mp3",
+    "file": "./music/14. Beat Them.mp3",
     "bpm": 148,
     "beatOffset": 0
   },
@@ -160,7 +160,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Midnight Touge • Act III",
     "color": "from-cyan-500 to-purple-600",
-    "file": "/music/15. Drifting.mp3",
+    "file": "./music/15. Drifting.mp3",
     "bpm": 144,
     "beatOffset": 0
   },
@@ -171,7 +171,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Awakening Surge • Act III",
     "color": "from-sky-300 to-amber-300",
-    "file": "/music/16. Emerge.mp3",
+    "file": "./music/16. Emerge.mp3",
     "bpm": 140,
     "beatOffset": 0
   },
@@ -182,7 +182,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Relentless Assault • Act III",
     "color": "from-amber-500 to-red-600",
-    "file": "/music/17. Fearless.mp3",
+    "file": "./music/17. Fearless.mp3",
     "bpm": 154,
     "beatOffset": 0
   },
@@ -193,7 +193,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Cosmic Epic • Act III",
     "color": "from-indigo-600 to-amber-400",
-    "file": "/music/18. Odyssey.mp3",
+    "file": "./music/18. Odyssey.mp3",
     "bpm": 152,
     "beatOffset": 0
   },
@@ -204,7 +204,7 @@
     "type": "FILE_PLAYBACK",
     "desc": "Final Boss • Grand Finale",
     "color": "from-rose-500 to-amber-300",
-    "file": "/music/19. The Final Show.mp3",
+    "file": "./music/19. The Final Show.mp3",
     "bpm": 158,
     "beatOffset": 0
   },
@@ -215,7 +215,7 @@
     "type": "ENDLESS_FINALE",
     "desc": "ENDLESS FINALE • Infinite",
     "color": "from-red-600 via-purple-600 to-cyan-400",
-    "file": "/music/20. The End of the world.mp3",
+    "file": "./music/20. The End of the world.mp3",
     "bpm": 160,
     "beatOffset": 0,
     "isEndless": true

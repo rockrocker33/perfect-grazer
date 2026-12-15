@@ -286,13 +286,13 @@ export const GameCanvas: React.FC<{
             try {
                 // 1. Defaults (Fallback if manifest unavailable)
                 const defaults = [
-                    { id: '01_ Neon Space_mp3', title: '01. Neon Space', file: '/music/01. Neon Space.mp3', bpm: 118 },
+                    { id: '01_ Neon Space_mp3', title: '01. Neon Space', file: './music/01. Neon Space.mp3', bpm: 118 },
                 ];
 
                 // 2. Manifest (Authoritative 20-track campaign)
                 let manifest: any[] = [];
                 try {
-                    const res = await fetch('/music_manifest.json');
+                    const res = await fetch('./music_manifest.json');
                     if (res.ok) manifest = await res.json();
                 } catch (e) { console.warn("Manifest miss", e); }
 

@@ -1359,7 +1359,8 @@ class MusicManager {
                     // Notify UI to show Loading Screen since it will take time
                     window.dispatchEvent(new CustomEvent('game:music-loading'));
 
-                    const response = await fetch(urlOrBuffer);
+                    const fetchUrl = urlOrBuffer.startsWith('/music/') ? `.${urlOrBuffer}` : urlOrBuffer;
+                    const response = await fetch(fetchUrl);
                     if (!response.ok) throw new Error(`Fetch failed: ${response.statusText}`);
 
                     const arrayBuffer = await response.arrayBuffer();

@@ -59,7 +59,7 @@ const files = fs.readdirSync(PUBLIC_MUSIC_DIR)
             type: meta.isEndless ? 'ENDLESS_FINALE' : 'FILE_PLAYBACK',
             desc: meta.desc || `Local File: ${file}`,
             color: meta.color || 'from-purple-500 to-pink-500',
-            file: `/music/${file}`,
+            file: `./music/${file}`,
             bpm: meta.bpm || 128,
             beatOffset: meta.beatOffset ?? 0,
             ...(meta.isEndless ? { isEndless: true } : {}),

@@ -258,7 +258,7 @@ export const LevelEditorScreen = ({ onClose }: { onClose: () => void }) => {
         // Fetch real tracks from manifest
         const loadTracks = async () => {
             try {
-                const res = await fetch('/music_manifest.json');
+                const res = await fetch('./music_manifest.json');
                 const manifest = await res.json();
 
                 // Also add default fallback just in case

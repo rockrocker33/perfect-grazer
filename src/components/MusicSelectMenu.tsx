@@ -24,7 +24,7 @@ interface Track {
 
 // Fallback track if manifest fetch fails; full 20-track campaign loads from /music_manifest.json
 export const DEFAULT_TRACKS: Track[] = [
-    { id: '01_ Neon Space_mp3', title: '01. Neon Space', type: 'DEFAULT_TRACK', desc: 'Synth Ambience • Act I', color: 'from-purple-500 to-pink-500', file: '/music/01. Neon Space.mp3', bpm: 118 },
+    { id: '01_ Neon Space_mp3', title: '01. Neon Space', type: 'DEFAULT_TRACK', desc: 'Synth Ambience • Act I', color: 'from-purple-500 to-pink-500', file: './music/01. Neon Space.mp3', bpm: 118 },
 ];
 
 interface MusicSelectMenuProps {
@@ -142,7 +142,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
             try {
                 let systemTracks: Track[] = [];
                 try {
-                    const manifestRes = await fetch('/music_manifest.json?t=' + Date.now());
+                    const manifestRes = await fetch('./music_manifest.json?t=' + Date.now());
                     if (manifestRes.ok) {
                         const manifestData = await manifestRes.json();
                         systemTracks = manifestData.map((t: any) => ({

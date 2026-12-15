@@ -340,7 +340,7 @@ export default class MainScene extends Phaser.Scene {
             // ENSURE DEFAULT TRACK (If reset/first load) - Force "01. Neon Space" if nothing selected
             if (musicManager.getCurrentTrackId() === 'procedural') {
                 console.log("Defaulting to Neon Space...");
-                musicManager.setPendingTrack('01_ Neon Space_mp3', '/music/01. Neon Space.mp3', 118);
+                musicManager.setPendingTrack('01_ Neon Space_mp3', './music/01. Neon Space.mp3', 118);
             }
 
             if (!introSeen) {
