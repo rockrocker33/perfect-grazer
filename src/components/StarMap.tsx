@@ -9,11 +9,14 @@ import { Lock, Zap, Triangle, Square, Pentagon, AlertTriangle, Flame, Cpu, Activ
 
 const getNodeCost = (node: StarNode) => {
     // If levelCosts exists, use it for the current cost to UPGRADE
-    // Example: Current Level 0 (Locked) cost to L1 is levelCosts[0] or cost
-    // Example: Current Level 1 cost to L2 is levelCosts[1] or cost * 2
     const levelIndex = node.level || 0;
     if (node.levelCosts && node.levelCosts[levelIndex] !== undefined) {
         return node.levelCosts[levelIndex];
+    }
+
+    // Infinite post-game nodes use smooth exponential scaling (x1.18 per level)
+    if (node.scalingCost && (node.maxLevel || 1) >= 999) {
+        return Math.round(node.cost * Math.pow(1.18, levelIndex));
     }
 
     if (node.scalingCost) {
@@ -22,12 +25,14 @@ const getNodeCost = (node: StarNode) => {
     return node.cost;
 };
 
-const getNodeIcon = (node: StarNode, isEditing: boolean): { icon: React.ReactNode, modifier?: React.ReactNode, isUnlock?: boolean, isLargeModifier?: boolean } => {
-    if (!node.unlocked && !isEditing) {
-        return { icon: <Lock size={20} className="text-gray-400" /> };
+const getNodeIcon = (node: StarNode, isUpgradeable: boolean, canAfford: boolean): { icon: React.ReactNode, modifier?: React.ReactNode, isUnlock?: boolean, isLargeModifier?: boolean } => {
+    if (!node.unlocked) {
+        return { icon: <Lock size={20} className={canAfford ? "text-yellow-300" : "text-yellow-500/80"} /> };
     }
 
-    const className = isEditing ? "text-yellow-500" : "text-cyan-400";
+    const className = isUpgradeable
+        ? (canAfford ? "text-yellow-300" : "text-yellow-400/90")
+        : "text-cyan-400";
     const size = 24;
     const modSize = 16;
     const modClass = "text-yellow-300 drop-shadow-[0_0_2px_rgba(253,224,71,1)]";
@@ -107,7 +112,8 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     // State
     const [localNodes, setLocalNodes] = React.useState<StarNode[]>(starMapNodes);
     const [localEdges, setLocalEdges] = React.useState(starMapEdges);
-    const [isEditing, setIsEditing] = React.useState(false);
+    const isEditing = false;
+    const [upgradeCycleIdx, setUpgradeCycleIdx] = React.useState(0);
     const [dragNodeId, setDragNodeId] = React.useState<string | null>(null);
     const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
     const [hoveredNodeId, setHoveredNodeId] = React.useState<string | null>(null);
@@ -487,24 +493,6 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         handleMouseUp();
     };
 
-    // SAVE CONFIGURATION
-    const handleSaveConfig = () => {
-        const config = {
-            nodes: localNodes,
-            edges: localEdges
-        };
-        const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'star-map-config.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        musicManager.playCoinSound(); // Success sound
-    };
-
     // Node Interaction
     const handleNodeClick = (e: React.MouseEvent, node: StarNode) => {
         e.stopPropagation();
@@ -598,10 +586,20 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             setLocalNodes(newNodes);
             updateStarmapNodes(newNodes, node.id);
 
+            // ACHIEVEMENT TRIGGERS (StarMap milestones)
+            const unlockAch = useGameSaveStore.getState().unlockAchievement;
+            if (node.id === 'data_extractor_yellow') unlockAch('ACH_YELLOW_AGE');
+            if (node.id === 'data_extractor_red') unlockAch('ACH_RED_AGE');
+            const finiteNodes = newNodes.filter(n => (n.maxLevel || 1) < 100);
+            const unlockedFinite = finiteNodes.filter(n => n.unlocked).length;
+            if (unlockedFinite >= 10) unlockAch('ACH_FIRST_TEN_NODES');
+            if (unlockedFinite >= Math.floor(finiteNodes.length / 2)) unlockAch('ACH_HALF_STARMAP');
+            if (unlockedFinite >= finiteNodes.length) unlockAch('ACH_ALL_STARMAP');
+
             // TUTORIAL TRIGGER
             if (node.id === 'Grazer') {
                 setTutorialInfo({
-                    title: `SYSTEM UNLOCKED: ${t.starmapNodes['Grazer'].title}`,
+                    title: `${t.tutorial.graze}`,
                     desc: `${t.tutorial.desc1}\n${t.tutorial.desc2_pre}${t.tutorial.desc2_heat}${t.tutorial.desc2_mid}${t.tutorial.desc2_score}${t.tutorial.desc2_post}`
                 });
             } else if (node.id === 'burst_unlock') {
@@ -609,10 +607,20 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     title: t.tutorial.systems.plasmaTitle,
                     desc: t.tutorial.systems.plasmaDesc
                 });
+            } else if (node.id === 'plasma_unlock_transfer') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.plasmaTransferTitle,
+                    desc: t.tutorial.systems.plasmaTransferDesc
+                });
             } else if (node.id === 'flash_unlock') {
                 setTutorialInfo({
                     title: t.tutorial.systems.flashTitle,
                     desc: t.tutorial.systems.flashDesc
+                });
+            } else if (node.id === 'flash_meteor') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.flashMeteorTitle,
+                    desc: t.tutorial.systems.flashMeteorDesc
                 });
             } else if (node.id === 'heat_unlock') {
                 setTutorialInfo({
@@ -634,26 +642,56 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     title: t.tutorial.systems.overloadTitle,
                     desc: t.tutorial.systems.overloadDesc
                 });
+            } else if (node.id === 'overload_buster') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.overloadBusterTitle,
+                    desc: t.tutorial.systems.overloadBusterDesc
+                });
+            } else if (node.id === 'unlock_beat_flash') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.beatFlashTitle,
+                    desc: t.tutorial.systems.beatFlashDesc
+                });
+            } else if (node.id === 'unlock_ice_fire') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.iceFireTitle,
+                    desc: t.tutorial.systems.iceFireDesc
+                });
+            } else if (node.id === 'synchro_converter') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.synchroConverterTitle,
+                    desc: t.tutorial.systems.synchroConverterDesc
+                });
+            } else if (node.id === 'data_extractor_yellow') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.dataExtractorYellowTitle,
+                    desc: t.tutorial.systems.dataExtractorYellowDesc
+                });
+            } else if (node.id === 'data_extractor_red') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.dataExtractorRedTitle,
+                    desc: t.tutorial.systems.dataExtractorRedDesc
+                });
+            } else if (node.id === 'time_thunder') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.timeThunderTitle,
+                    desc: t.tutorial.systems.timeThunderDesc
+                });
+            } else if (node.id === 'thunderstorm_unlock') {
+                setTutorialInfo({
+                    title: t.tutorial.systems.thunderstormTitle,
+                    desc: t.tutorial.systems.thunderstormDesc
+                });
+            } else if (node.id === 'unlock_stage_20') {
+                useGameSaveStore.getState().unlockTrack('20_ The End of the world_mp3');
+                const nodeText = t.starmapNodes['unlock_stage_20'];
+                setTutorialInfo({
+                    title: nodeText ? nodeText.title : 'FINAL GATE OPEN: THE END OF THE WORLD',
+                    desc: nodeText?.desc || 'Stage 20 Endless Mode & Infinite Upgrades are now unlocked!'
+                });
             }
         }
         setConfirmNode(null);
-    };
-
-    // Export Tool
-    const handleExport = () => {
-        const data = { nodes: localNodes, edges: localEdges };
-        const json = JSON.stringify(data, null, 2);
-
-        // Trigger Download
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'star-map-config.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
     };
 
     const handleBackgroundClick = () => {
@@ -683,18 +721,56 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     {/* Available Data Removed */}
                 </div>
 
-                <div className="flex gap-4">
-                    <button
-                        onClick={() => setIsEditing(!isEditing)}
-                        className={clsx("px-4 py-2 rounded font-bold border", isEditing ? "bg-yellow-600 border-yellow-400 text-white" : "bg-gray-800 border-gray-600 text-gray-400")}
-                    >
-                        {isEditing ? "EDITING MODE" : "PLAY MODE"}
-                    </button>
-                    {isEditing && (
-                        <button onClick={handleExport} className="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded font-bold border border-blue-400">
-                            SAVE JSON
-                        </button>
-                    )}
+                <div className="flex gap-3">
+                    {(() => {
+                        const upgradeableVisible = localNodes.filter(n => {
+                            if (!isNodeVisible(n)) return false;
+                            const maxLv = n.maxLevel || 1;
+                            return (n.level || 0) < maxLv;
+                        });
+                        const affordableVisible = upgradeableVisible.filter(n => {
+                            const cost = getNodeCost(n);
+                            const avail = n.currencyType === 'blue' ? (resources?.blue || 0)
+                                : n.currencyType === 'yellow' ? (resources?.yellow || 0)
+                                    : n.currencyType === 'red' ? (resources?.red || 0)
+                                        : score;
+                            return avail >= cost;
+                        });
+                        const targets = affordableVisible.length > 0 ? affordableVisible : upgradeableVisible;
+
+                        return (
+                            <>
+                                {targets.length > 0 && (
+                                    <button
+                                        onClick={() => {
+                                            musicManager.playUIClick();
+                                            const target = targets[upgradeCycleIdx % targets.length];
+                                            setUpgradeCycleIdx((upgradeCycleIdx + 1) % targets.length);
+                                            focusOnNode(target.id);
+                                        }}
+                                        className={clsx(
+                                            "px-4 py-2 rounded font-bold font-mono text-xs border transition-all flex items-center gap-2",
+                                            affordableVisible.length > 0
+                                                ? "bg-yellow-500/20 border-yellow-400 text-yellow-200 hover:bg-yellow-500/35 shadow-[0_0_12px_rgba(250,204,21,0.35)]"
+                                                : "bg-gray-800 border-yellow-700/60 text-yellow-400/90 hover:bg-gray-700"
+                                        )}
+                                    >
+                                        <Sparkles size={14} />
+                                        {t.starmapUI?.locateUpgradeable || 'LOCATE UPGRADE'} ({affordableVisible.length > 0 ? affordableVisible.length : upgradeableVisible.length})
+                                    </button>
+                                )}
+                                <button
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        focusOnNode('data_extractor');
+                                    }}
+                                    className="px-4 py-2 rounded font-bold font-mono text-xs border bg-gray-800 border-cyan-700/60 text-cyan-300 hover:bg-gray-700 transition-all"
+                                >
+                                    {t.starmapUI?.resetOrigin || 'ORIGIN'}
+                                </button>
+                            </>
+                        );
+                    })()}
                 </div>
             </div>
 
@@ -751,69 +827,21 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                 if (!isVisible) return null;
 
                                 const isUnlocked = !isEditing && (from.unlocked && to.unlocked);
-
-                                // Logic for Badge
                                 const midX = (from.x + to.x) / 2;
-                                const midY = (from.y + to.y) / 2;
-                                const prereq = to.prerequisites?.find(p => p.nodeId === edge.from);
-                                const reqLevel = prereq ? prereq.reqLevel : 0; // Default to 0
 
-                                const handleBadgeClick = (e: React.MouseEvent) => {
-                                    if (!isEditing) return;
-                                    e.stopPropagation();
-                                    // Cycle 0 -> 10 -> 0
-                                    const nextLevel = reqLevel >= 10 ? 0 : reqLevel + 1;
-
-                                    setLocalNodes(prev => prev.map(n => {
-                                        if (n.id === to.id) {
-                                            const existingPrereqs = n.prerequisites || [];
-                                            const hasPrereq = existingPrereqs.some(p => p.nodeId === from.id);
-
-                                            let newPrereqs;
-                                            if (hasPrereq) {
-                                                newPrereqs = existingPrereqs.map(p =>
-                                                    p.nodeId === from.id ? { ...p, reqLevel: nextLevel } : p
-                                                );
-                                            } else {
-                                                newPrereqs = [...existingPrereqs, { nodeId: from.id, reqLevel: nextLevel }];
-                                            }
-                                            return { ...n, prerequisites: newPrereqs };
-                                        }
-                                        return n;
-                                    }));
-                                };
+                                const isNextFrontier = from.unlocked && !to.unlocked;
+                                const edgePath = `M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`;
 
                                 return (
                                     <g key={`${edge.from}-${edge.to}-${idx}`}>
-                                        <line
-                                            x1={from.x} y1={from.y}
-                                            x2={to.x} y2={to.y}
-                                            stroke={isEditing ? '#fbbf24' : (isUnlocked ? '#00ffff' : '#334155')}
-                                            strokeWidth={isEditing ? "2" : "2"}
-                                            strokeDasharray={isEditing ? "5,5" : "0"}
+                                        <path
+                                            d={edgePath}
+                                            fill="none"
+                                            stroke={isUnlocked ? '#00ffff' : (isNextFrontier ? '#eab308' : '#334155')}
+                                            strokeWidth={isUnlocked ? 2.5 : (isNextFrontier ? 2.2 : 2)}
+                                            strokeOpacity={isUnlocked ? 0.9 : (isNextFrontier ? 0.75 : 0.5)}
                                             className="transition-colors duration-300"
-                                            markerEnd={isEditing ? "url(#arrow)" : undefined}
                                         />
-                                        {isEditing && (
-                                            <g
-                                                transform={`translate(${midX}, ${midY})`}
-                                                onClick={handleBadgeClick}
-                                                className="cursor-pointer hover:scale-110 transition-transform"
-                                                onMouseDown={(e) => e.stopPropagation()} // Prevent drag
-                                            >
-                                                <circle r="10" fill="#000" stroke="#fbbf24" strokeWidth="1.5" />
-                                                <text
-                                                    textAnchor="middle"
-                                                    dy=".35em"
-                                                    fill="#fbbf24"
-                                                    fontSize="10"
-                                                    fontWeight="bold"
-                                                    pointerEvents="none"
-                                                >
-                                                    {reqLevel}
-                                                </text>
-                                            </g>
-                                        )}
                                     </g>
                                 );
                             })}
@@ -822,11 +850,17 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         {localNodes.map(node => {
                             if (!isNodeVisible(node)) return null;
 
-                            const isSelected = isEditing && selectedNodeId === node.id;
                             const isFocused = !isEditing && selectedNodeId === node.id; // New focus state for play mode
                             const currentLevel = node.level || 0;
                             const maxLevel = node.maxLevel || 1;
                             const isMaxed = currentLevel >= maxLevel;
+                            const isUpgradeable = !isMaxed;
+                            const nodeCost = getNodeCost(node);
+                            const availRes = node.currencyType === 'blue' ? (resources?.blue || 0)
+                                : node.currencyType === 'yellow' ? (resources?.yellow || 0)
+                                    : node.currencyType === 'red' ? (resources?.red || 0)
+                                        : score;
+                            const canAffordNode = isUpgradeable && availRes >= nodeCost;
 
                             return (
                                 <div
@@ -859,7 +893,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                         </div>
                                     )}
 
-                                    {!isEditing && maxLevel > 1 && (
+                                    {!isEditing && maxLevel > 1 && maxLevel < 100 && (
                                         <div className={clsx("absolute flex flex-col items-center gap-1", maxLevel > 5 ? "-bottom-7" : "-bottom-6")}>
                                             {/* ROW 1 */}
                                             <div className="flex gap-1">
@@ -893,29 +927,29 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                         onDoubleClick={(e) => handleNodeDoubleClick(e, node)}
                                         className={clsx(
                                             "w-16 h-16 rounded-full border-2 flex items-center justify-center transition-all duration-200 relative",
-                                            isEditing
-                                                ? (isSelected ? "bg-yellow-900/80 border-yellow-400 scale-110 z-20" : "bg-gray-800 border-gray-600 hover:border-yellow-600 z-10")
-                                                : (node.unlocked
-                                                    ? (isMaxed ? "bg-cyan-900/80 border-cyan-400" : "bg-cyan-900/40 border-cyan-400/50 animate-pulse-slow")
-                                                    : "bg-gray-800 border-gray-600 opacity-60 hover:opacity-100"),
+                                            isMaxed
+                                                ? "bg-cyan-900/75 border-cyan-400"
+                                                : canAffordNode
+                                                    ? "bg-yellow-500/25 border-yellow-400 shadow-[0_0_18px_rgba(250,204,21,0.55)] animate-pulse-slow"
+                                                    : "bg-yellow-950/55 border-yellow-600/80 opacity-85 hover:opacity-100 hover:border-yellow-400",
                                             // Highlight border if selected in play mode
-                                            isFocused ? "border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.5)]" : ""
+                                            isFocused ? "ring-2 ring-yellow-300 shadow-[0_0_20px_rgba(250,204,21,0.65)]" : ""
                                         )}
                                     >
                                         {/* Dynamic Icon Generation */}
                                         {(() => {
-                                            const { icon, modifier, isUnlock, isLargeModifier } = getNodeIcon(node, isEditing);
+                                            const { icon, modifier, isUnlock, isLargeModifier } = getNodeIcon(node, isUpgradeable, canAffordNode);
                                             return (
                                                 <>
                                                     {/* Double Circle Effect for Unlocks */}
                                                     {isUnlock && (
                                                         <div className={clsx(
                                                             "absolute inset-[-8px] rounded-full border-[3px] pointer-events-none",
-                                                            isEditing
-                                                                ? "border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.6),inset_0_0_10px_rgba(234,179,8,0.4)]"
-                                                                : (node.unlocked
-                                                                    ? "border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.6),inset_0_0_10px_rgba(34,211,238,0.4)]"
-                                                                    : "border-gray-500/50 shadow-[0_0_10px_rgba(107,114,128,0.4)]")
+                                                            isMaxed
+                                                                ? "border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.6),inset_0_0_10px_rgba(34,211,238,0.4)]"
+                                                                : canAffordNode
+                                                                    ? "border-yellow-400 shadow-[0_0_18px_rgba(250,204,21,0.7),inset_0_0_10px_rgba(250,204,21,0.45)]"
+                                                                    : "border-yellow-600/70 shadow-[0_0_10px_rgba(202,138,4,0.35)]"
                                                         )} />
                                                     )}
                                                     {icon}
@@ -940,22 +974,35 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                             <div className="font-bold text-cyan-300 text-sm mb-1">{t.starmapNodes[node.id]?.title || node.label}</div>
                                             <div className="text-gray-300 italic mb-2">{t.starmapNodes[node.id]?.desc || node.description}</div>
 
-                                            <div className="grid grid-cols-2 gap-2 text-[10px] border-t border-gray-700 pt-2">
-                                                <div className={isMaxed ? "text-green-400" : ((node.currencyType === 'blue' ? (resources?.blue || 0) : score) >= node.cost ? "text-yellow-500" : "text-red-500")}>
-                                                    {isMaxed ? "MAXED" : (
-                                                        <span className="flex items-center gap-1">
-                                                            Cost: {node.cost}
-                                                            {node.currencyType === 'blue' ? <Triangle size={8} className="fill-blue-500 text-blue-500" /> :
-                                                                node.currencyType === 'yellow' ? <Square size={8} className="fill-yellow-500 text-yellow-500" /> :
-                                                                    node.currencyType === 'red' ? <Pentagon size={8} className="fill-red-500 text-red-500" /> :
-                                                                        " Data"}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="text-right text-gray-400">
-                                                    Lv {currentLevel}/{maxLevel}
-                                                </div>
-                                            </div>
+                                            {(() => {
+                                                const nextCost = getNodeCost(node);
+                                                const available = node.currencyType === 'blue'
+                                                    ? (resources?.blue || 0)
+                                                    : node.currencyType === 'yellow'
+                                                        ? (resources?.yellow || 0)
+                                                        : node.currencyType === 'red'
+                                                            ? (resources?.red || 0)
+                                                            : score;
+                                                const affordable = available >= nextCost;
+                                                return (
+                                                    <div className="grid grid-cols-2 gap-2 text-[10px] border-t border-gray-700 pt-2">
+                                                        <div className={isMaxed ? "text-green-400" : (affordable ? "text-yellow-500" : "text-red-500")}>
+                                                            {isMaxed ? "MAXED" : (
+                                                                <span className="flex items-center gap-1">
+                                                                    Cost: {nextCost.toLocaleString()}
+                                                                    {node.currencyType === 'blue' ? <Triangle size={8} className="fill-blue-500 text-blue-500" /> :
+                                                                        node.currencyType === 'yellow' ? <Square size={8} className="fill-yellow-500 text-yellow-500" /> :
+                                                                            node.currencyType === 'red' ? <Pentagon size={8} className="fill-red-500 text-red-500" /> :
+                                                                                " Data"}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="text-right text-gray-400">
+                                                            Lv {currentLevel}/{maxLevel >= 999 ? '∞' : maxLevel}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })()}
 
                                             {/* Requirements hidden per request */}
                                         </div>
@@ -991,46 +1038,6 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         )}
                     </div>
                 </div>
-
-                {/* DESIGN MODE TOGGLE */}
-                {!isEditing && (
-                    <button
-                        onClick={() => {
-                            musicManager.playUIClick();
-                            setDesignCursor({ x: viewportPos.x, y: viewportPos.y });
-                            setIsEditing(true);
-                        }}
-                        className="absolute top-4 left-4 bg-yellow-600 hover:bg-yellow-500 text-black font-bold font-mono text-xs border border-yellow-400 px-3 py-2 rounded shadow-[0_0_10px_rgba(234,179,8,0.5)] transition-all z-[200]"
-                    >
-                        ENABLE DESIGN MODE
-                    </button>
-                )}
-
-                {isEditing && (
-                    <>
-                        <div className="absolute top-40 left-1/2 -translate-x-1/2 bg-red-600/90 text-white font-black px-4 py-1 rounded border-2 border-white shadow-lg z-[200] animate-pulse">
-                            DESIGN MODE ACTIVE
-                        </div>
-                        {/* SAVE & EXIT BUTTONS */}
-                        <div className="absolute top-4 right-4 flex gap-2 z-[200]">
-                            <button
-                                onClick={() => {
-                                    musicManager.playUIClick();
-                                    setIsEditing(false);
-                                }}
-                                className="bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-4 rounded border-2 border-red-400 shadow-lg flex items-center gap-2"
-                            >
-                                EXIT DESIGN
-                            </button>
-                            <button
-                                onClick={handleSaveConfig}
-                                className="bg-green-600 hover:bg-green-500 text-white font-bold py-2 px-4 rounded border-2 border-green-400 shadow-lg flex items-center gap-2"
-                            >
-                                <Zap size={16} /> SAVE CONFIG
-                            </button>
-                        </div>
-                    </>
-                )}
 
                 <div className="absolute bottom-4 right-4 flex gap-2 items-center">
                     <div className="flex flex-col items-end justify-center mr-2 text-[10px] text-gray-500 font-mono">
@@ -1106,7 +1113,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                         confirmNode.currencyType === 'blue' ? "text-blue-400" :
                                             confirmNode.currencyType === 'yellow' ? "text-yellow-400" :
                                                 confirmNode.currencyType === 'red' ? "text-red-400" : "text-gray-400")}>
-                                        {getNodeCost(confirmNode)}
+                                        {getNodeCost(confirmNode).toLocaleString()}
                                     </span>
                                     {confirmNode.currencyType === 'blue' ? <Triangle size={16} className="text-blue-500 fill-blue-500" /> :
                                         confirmNode.currencyType === 'yellow' ? <Square size={16} className="text-yellow-500 fill-yellow-500" /> :
@@ -1152,7 +1159,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
                         <div className="space-y-4">
                             {/* Level Selector */}
-                            {(editingNode.maxLevel > 1) && (
+                            {(editingNode.maxLevel > 1 && editingNode.maxLevel < 100) && (
                                 <div>
                                     <label className="block text-gray-400 text-xs mb-1">Editing Cost for Level:</label>
                                     <div className="flex gap-1 flex-wrap">

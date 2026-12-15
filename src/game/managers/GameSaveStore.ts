@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { starMapNodes, type StarNode } from '../data/StarMapData';
+import { SteamBridge } from './SteamBridge';
 
 export interface ScoreData {
     highScore: number;
@@ -18,6 +19,7 @@ export interface GameSaveState {
         sfxVolume: number; // Sound Effects
         resolution: string;
         fullscreen: boolean;
+        bulletStyle?: 'glyph' | 'classic';
     };
     scores: Record<string, ScoreData>; // Keyed by Track ID (title)
     starmap: {
@@ -81,11 +83,12 @@ export const useGameSaveStore = create<GameSaveState>()(
         (set) => ({
             settings: {
                 language: 'en',
-                masterVolume: 100,
-                bgmVolume: 80,
-                sfxVolume: 100,
+                masterVolume: 50,
+                bgmVolume: 50,
+                sfxVolume: 50,
                 resolution: '1920x1080',
                 fullscreen: false,
+                bulletStyle: 'glyph',
             },
             scores: {},
             starmap: { nodes: [], currentPosition: null, lastUnlockedNodeId: null },
@@ -93,7 +96,7 @@ export const useGameSaveStore = create<GameSaveState>()(
             tutorials: { grazeSeen: false, introSeen: false, dataIntroSeen: false, settlementGuideSeen: false, starMapGuideSeen: false },
             achievements: [],
             unlockedTracks: [],
-            lastSelectedGear: 3,
+            lastSelectedGear: 2,
             lastSettlementResult: null,
 
             // ... (settings actions)
@@ -149,27 +152,30 @@ export const useGameSaveStore = create<GameSaveState>()(
             })),
 
             syncWithDefinitions: () => set((state) => {
-                if (!state.starmap || !Array.isArray(state.starmap.nodes)) {
-                    console.warn("starmap.nodes missing or invalid, resetting initialization...");
-                    return { starmap: { nodes: [...starMapNodes], currentPosition: null, lastUnlockedNodeId: null } };
+                if (!state.starmap || !Array.isArray(state.starmap.nodes) || state.starmap.nodes.length === 0) {
+                    return { starmap: { nodes: starMapNodes.map(n => ({ ...n })), currentPosition: null, lastUnlockedNodeId: null } };
                 }
-                const currentNodes = state.starmap.nodes;
-                const newNodes = [...currentNodes];
-                let changed = false;
-
-                starMapNodes.forEach(def => {
-                    const exists = currentNodes.find(n => n.id === def.id);
-                    if (!exists) {
-                        console.log(`[GameSaveStore] Migrating new node: ${def.id}`);
-                        newNodes.push(def);
-                        changed = true;
+                const currentById = new Map(state.starmap.nodes.map(n => [n.id, n]));
+                const mergedNodes = starMapNodes.map(def => {
+                    const existing = currentById.get(def.id);
+                    if (existing) {
+                        return {
+                            ...def,
+                            unlocked: existing.unlocked,
+                            level: Math.min(existing.level || 0, def.maxLevel || 1),
+                        };
                     }
+                    console.log(`[GameSaveStore] Migrating new node: ${def.id}`);
+                    return { ...def };
                 });
 
-                if (changed) {
-                    return { starmap: { ...state.starmap, nodes: newNodes, lastUnlockedNodeId: state.starmap.lastUnlockedNodeId ?? null } };
-                }
-                return {};
+                return {
+                    starmap: {
+                        ...state.starmap,
+                        nodes: mergedNodes,
+                        lastUnlockedNodeId: state.starmap.lastUnlockedNodeId ?? null
+                    }
+                };
             }),
 
             addResources: (type, amount) => set((state) => {
@@ -201,8 +207,9 @@ export const useGameSaveStore = create<GameSaveState>()(
             unlockAchievement: (id) => set((state) => {
                 if (state.achievements.includes(id)) return {};
 
-                // Dispatch Event for Notification
+                // Dispatch Event for Notification & sync to Steam if running as desktop build
                 window.dispatchEvent(new CustomEvent('achievement-unlocked', { detail: { id } }));
+                SteamBridge.unlockAchievement(id);
 
                 return { achievements: [...state.achievements, id] };
             }),
@@ -230,7 +237,8 @@ export const useGameSaveStore = create<GameSaveState>()(
                 tutorials: { grazeSeen: false, introSeen: false, dataIntroSeen: false, settlementGuideSeen: false, starMapGuideSeen: false },
 
                 achievements: [],
-                unlockedTracks: []
+                unlockedTracks: [],
+                lastSelectedGear: 2
             })
         }),
         {

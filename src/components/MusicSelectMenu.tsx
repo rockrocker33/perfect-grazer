@@ -8,6 +8,7 @@ import * as Tone from 'tone';
 import { useMenuNavigation } from '../hooks/useMenuNavigation';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
+import { StatsHelper } from '../game/data/StatsHelper';
 import { ConfirmationModal } from './common/ConfirmationModal';
 
 // Define available tracks
@@ -19,13 +20,12 @@ interface Track {
     color: string;
     file: string | null;
     bpm?: number; // Pre-analyzed BPM
+    isEndless?: boolean;
 }
 
-// We start with the procedural option, then load others from manifest
+// Fallback track if manifest fetch fails; full 20-track campaign loads from /music_manifest.json
 export const DEFAULT_TRACKS: Track[] = [
-    { id: '01_Neon Space_mp3', title: '01.Neon Space', type: 'DEFAULT_TRACK', desc: 'Synthesized Ambience', color: 'from-purple-500 to-pink-500', file: '/music/01.Neon Space.mp3' },
-    { id: '02_Across the city_mp3', title: '02.Across the city', type: 'DEFAULT_TRACK', desc: 'Urban Night Drive', color: 'from-blue-500 to-cyan-500', file: '/music/02.Across the city.mp3' },
-    { id: '03_Tokkun99_mp3', title: '03.Tokkun99', type: 'DEFAULT_TRACK', desc: 'High Intensity Training', color: 'from-orange-500 to-red-500', file: '/music/03.Tokkun99.mp3' },
+    { id: '01_ Neon Space_mp3', title: '01. Neon Space', type: 'DEFAULT_TRACK', desc: 'Synth Ambience • Act I', color: 'from-purple-500 to-pink-500', file: '/music/01. Neon Space.mp3', bpm: 118 },
 ];
 
 interface MusicSelectMenuProps {
@@ -230,7 +230,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
 
                 // 2. Load User Imports from DB
                 const storedTracks = await musicStorage.getAllTracks();
-                const userTracks = storedTracks.map(t => ({
+                const userTracks: Track[] = storedTracks.map(t => ({
                     id: t.id,
                     title: t.title,
                     type: t.type,
@@ -240,26 +240,24 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                 }));
 
                 setTracks((_) => {
-                    // Create a set of existing file paths from DEFAULT_TRACKS to prevent duplicates
-                    const defaultFiles = new Set(DEFAULT_TRACKS.map(t => t.file));
-
-                    // Filter system tracks that are already in defaults
-                    const uniqueSystemTracks = systemTracks.filter(st => {
-                        if (st.file && defaultFiles.has(st.file)) return false;
-                        if (st.file && Array.from(defaultFiles).some(df => df && df.endsWith(st.file || ''))) return false;
-                        return true;
-                    });
-
-                    let allTracks = [...DEFAULT_TRACKS, ...uniqueSystemTracks, ...userTracks];
+                    // Prefer manifest entries (rich metadata & exact file paths); fallback to DEFAULT_TRACKS if manifest empty
+                    const baseSystemTracks = systemTracks.length > 0 ? systemTracks : DEFAULT_TRACKS;
+                    let allTracks = [...baseSystemTracks, ...userTracks];
 
                     // --- UNLOCK FILTER ---
                     const unlockedIds = useGameSaveStore.getState().unlockedTracks;
+                    const stage20Unlocked = StatsHelper.isStage20Unlocked();
+
                     allTracks = allTracks.filter(t => {
-                        // 1. Always show '01'
+                        // 1. Always show Stage 01
                         if (t.title.startsWith('01')) return true;
-                        // 2. Always show Imports
+                        // 2. Always show User Imports
                         if (t.type === 'LOCAL_IMPORT') return true;
-                        // 3. Show if in unlocked list
+                        // 3. Stage 20 Endless Finale requires the final StarMap capstone node (`unlock_stage_20`)
+                        if (t.isEndless || t.title.startsWith('20.')) {
+                            return stage20Unlocked;
+                        }
+                        // 4. Stages 02-19 show once unlocked by clearing the previous stage
                         if (unlockedIds.includes(t.id)) return true;
 
                         // Hide otherwise

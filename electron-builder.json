@@ -1,0 +1,39 @@
+{
+  "appId": "com.perfectgrazer.game",
+  "productName": "Perfect Grazer",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "steam/steam_appid.txt",
+      "to": "steam_appid.txt"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "dir",
+        "arch": ["x64"]
+      },
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
+  },
+  "mac": {
+    "category": "public.app-category.arcade-games",
+    "target": ["dmg"]
+  },
+  "linux": {
+    "category": "Game",
+    "target": ["AppImage"]
+  }
+}

@@ -1,10 +1,20 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import type { ChoreographyEvent } from '../patterns/GeometricChoreographyPattern';
+import { getBuiltInLevelConfig } from '../data/BuiltInLevels';
 
 export interface LevelConfig {
     trackId: string;
-    clearScore?: number; // Added to match DEFAULT_LEVEL_CONFIG
+    clearScore?: number;
+    allowedResources?: ('blue' | 'yellow' | 'red')[];
 
+    // Beat Sync & Special Mode Metadata
+    bpm?: number;
+    beatOffset?: number;
+    isEndless?: boolean; // Stage 20: Reaching clearScore awards Clear without stopping the run!
+
+    // Fixed-Timestamp Geometric Danmaku Choreography
+    choreographyEvents?: ChoreographyEvent[];
 
     // Star Thresholds (Survival Time in ms)
     starThresholds: {
@@ -17,14 +27,10 @@ export interface LevelConfig {
     // If a pattern is not in this map or value is -1, it is DISABLED.
     // If value is >= 0, it starts becoming available after that many seconds.
     patternSchedule: {
-        [patternId: string]: number;
+        [patternId: string]: number | { start: number; end?: number };
     };
 
     // Time Difficulty Curve (Rate Cap)
-    // Defined as stages. Engine interpolates or steps between them?
-    // User requested "Set [Seconds] -> Cap [Amount]".
-    // MainScene currently steps: <10s: 8, <20s: 20...
-    // We will use a list of stages sorted by time.
     difficultyStages: {
         time: number; // Seconds
         rateCap: number; // Max bullets spawning per second
@@ -36,7 +42,11 @@ export interface LevelConfig {
 }
 
 export const DEFAULT_LEVEL_CONFIG: Omit<LevelConfig, 'trackId'> = {
-    clearScore: 3000,
+    clearScore: 10000,
+    allowedResources: ['blue', 'yellow', 'red'],
+    bpm: 128,
+    beatOffset: 0,
+    isEndless: false,
     starThresholds: {
         bronze: 30000,
         silver: 60000,
@@ -44,41 +54,38 @@ export const DEFAULT_LEVEL_CONFIG: Omit<LevelConfig, 'trackId'> = {
     },
     patternSchedule: {
         'BASIC': 0,
-        'ADVANCED': 30, // Default logic was >30s for KICK variant
-        'BOSS': 60,     // Default logic was >60s for PAD variant
-        // Specific Internal Patterns (Mapped in DifficultyManager)
-        'HOMING': 30,
         'RAIN': 0,
-        'CHAOTIC_RAIN': 50,
-        'LASER': 20,    // "Laser" (Basic Crossfire)
-        'CROSSFIRE': 60, // "Crossfire" (Chaos Crossfire)
-        'SNIPER': 45,
-        'MANDALA': 20,  // Basic: Available early
-        'SPIRAL': 60,   // Advanced/Upper: Late game
-        'SWEEP': 30,    // New Sweep
-        'CROSS_SWEEP': 60,
-        'LOTUS': 15,    // Creative
-        'DNA': 25,
+        'MANDALA': 15,
+        'WAVE': 20,
+        'LOTUS': 25,
+        'LASER': 25,
+        'LOCK_ON_LASER': 30,
+        'DNA': 30,
+        'BOUNCE': 35,
+        'HOMING': 35,
         'PRISM': 40,
-        'GALAXY': 70,
-        'WAVE': 35,
-        'LOCK_ON_LASER': 25,
-        'MULTI_LASER': 60,
-        'RING': 50,
-        'BOUNCE': 25
+        'SWEEP': 45,
+        'RING': 45,
+        'SNIPER': 50,
+        'SPIRAL': 55,
+        'CHAOTIC_RAIN': 60,
+        'CROSSFIRE': 65,
+        'CROSS_SWEEP': 70,
+        'MULTI_LASER': 75,
+        'GALAXY': 80,
     },
     difficultyStages: [
-        { time: 0, rateCap: 8 },
-        { time: 10, rateCap: 20 },
-        { time: 20, rateCap: 40 },
-        { time: 30, rateCap: 80 }
+        { time: 0, rateCap: 10 },
+        { time: 20, rateCap: 25 },
+        { time: 40, rateCap: 50 },
+        { time: 60, rateCap: 80 }
     ],
-    endlessRampStart: 40,
-    endlessRampRate: 1
+    endlessRampStart: 70,
+    endlessRampRate: 1.5
 };
 
 interface LevelConfigState {
-    configs: Record<string, LevelConfig>; // trackId -> Config
+    configs: Record<string, LevelConfig>; // trackId -> Custom User Override Config
 
     getConfig: (trackId: string) => LevelConfig;
     saveConfig: (trackId: string, config: LevelConfig) => void;
@@ -94,7 +101,11 @@ export const useLevelConfigStore = create<LevelConfigState>()(
                 const stored = get().configs[trackId];
                 if (stored) return stored;
 
-                // Return Default
+                // Use Built-In 20-Stage Campaign Preset if available
+                const builtIn = getBuiltInLevelConfig(trackId);
+                if (builtIn) return builtIn;
+
+                // Fallback for custom imported MP3s
                 return {
                     trackId,
                     ...DEFAULT_LEVEL_CONFIG

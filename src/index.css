@@ -52,48 +52,116 @@
   .broken-neon {
     animation: flicker-Z 4s infinite;
     transform-origin: center;
+    padding-right: 0.08em;
+  }
+}
+
+@keyframes text-pulse {
+  0% {
+    filter: drop-shadow(0 0 2px rgba(34, 211, 238, 0.5));
   }
 
-  @keyframes text-pulse {
-    0% {
-      filter: drop-shadow(0 0 2px rgba(34, 211, 238, 0.5));
-    }
+  100% {
+    filter: drop-shadow(0 0 8px rgba(255, 0, 255, 0.8));
+  }
+}
 
-    100% {
-      filter: drop-shadow(0 0 8px rgba(255, 0, 255, 0.8));
-    }
+@keyframes flicker-Z {
+  0%,
+  18%,
+  22%,
+  25%,
+  53%,
+  57%,
+  100% {
+    opacity: 1;
+    text-shadow:
+      0 0 5px rgba(255, 0, 255, 0.5),
+      0 0 10px rgba(255, 0, 255, 0.3),
+      0 0 20px rgba(103, 232, 249, 0.3),
+      0 0 40px rgba(103, 232, 249, 0.2);
   }
 
-  @keyframes flicker-Z {
-
-    0%,
-    18%,
-    22%,
-    25%,
-    53%,
-    57%,
-    100% {
-      opacity: 1;
-      text-shadow:
-        0 0 5px rgba(255, 0, 255, 0.5),
-        0 0 10px rgba(255, 0, 255, 0.3),
-        0 0 20px rgba(103, 232, 249, 0.3),
-        0 0 40px rgba(103, 232, 249, 0.2);
-    }
-
-    20%,
-    24%,
-    55% {
-      opacity: 0.1;
-      text-shadow: none;
-      color: #333;
-      /* Dark gray when "off" */
-    }
-
-    21%,
-    23%,
-    56% {
-      opacity: 0.4;
-    }
+  20%,
+  24%,
+  55% {
+    opacity: 0.1;
+    text-shadow: none;
+    color: #333;
   }
+
+  21%,
+  23%,
+  56% {
+    opacity: 0.4;
+  }
+}
+
+/* Retro CRT Power-On Boot Sequence */
+@keyframes crt-line-flash {
+  0% {
+    transform: scaleX(0) scaleY(0.5);
+    opacity: 0.4;
+    filter: brightness(2);
+  }
+  38% {
+    transform: scaleX(1) scaleY(1);
+    opacity: 1;
+    filter: brightness(2.6);
+  }
+  62% {
+    transform: scaleX(1.02) scaleY(18);
+    opacity: 0.55;
+    filter: brightness(1.8);
+  }
+  100% {
+    transform: scaleX(1.04) scaleY(80);
+    opacity: 0;
+    filter: brightness(1);
+  }
+}
+
+@keyframes crt-center-dot {
+  0% {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(1.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+@keyframes crt-menu-reveal {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.94);
+    filter: brightness(1.5) blur(2px);
+  }
+  35% {
+    opacity: 0.45;
+    transform: scaleY(1);
+    filter: brightness(1.15) blur(0.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+    filter: brightness(1) blur(0px);
+  }
+}
+
+.crt-line-flash {
+  animation: crt-line-flash 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.crt-center-dot {
+  animation: crt-center-dot 0.22s ease-out forwards;
+}
+
+.crt-menu-reveal {
+  animation: crt-menu-reveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

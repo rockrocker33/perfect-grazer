@@ -34,8 +34,8 @@ export const AchievementToast: React.FC = () => {
             setCurrentId(nextId);
             setIsVisible(true);
             
-            // Play Sound
-            // musicManager.playSuccess(); // Optional if exists
+            // Play Achievement Unlock Chime
+            musicManager.playBeatFlashSuccess();
 
             // Wait Display Time (3s)
             await new Promise(r => setTimeout(r, 3000));

@@ -39,8 +39,8 @@ export class BasicSpreadPattern implements BulletPattern {
             const angleToCenter = Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(x, y, width / 2, height / 2));
             const angle = angleToCenter + Phaser.Math.Between(-60, 60);
 
-            // Yellow-Green (0xADFF2F), 4px Radius (Scale 0.5)
-            manager.fireBullet(x, y, angle, speed, 'bullet', 0xADFF2F, 'NORMAL', null, {
+            // Bright Yellow (0xFFF033) for crisp visibility on dark background, 4px Radius (Scale 0.5)
+            manager.fireBullet(x, y, angle, speed, 'bullet', 0xFFF033, 'NORMAL', null, {
                 scale: 0.5,
                 hitbox: { type: 'circle', radius: 4 }
             });

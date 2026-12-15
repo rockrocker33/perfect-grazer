@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import Player from './Player';
 import { musicManager } from '../audio/MusicManager';
 import HeatManager from '../managers/HeatManager'; // Kept for method signature just in case
+import { StatsHelper } from '../data/StatsHelper';
 
 export default class GemOrb extends Phaser.Physics.Arcade.Image {
     private player: Player | null = null;
@@ -17,8 +18,8 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
 
     spawn(x: number, y: number, player: Player, _heatManager: HeatManager) {
         this.player = player;
-        // Fixed score of 50000
-        this.scoreValue = 50000;
+        // Dynamic 5x Gold Orb jackpot (min 150,000)
+        this.scoreValue = StatsHelper.getPlasmaGemScore();
 
         this.setActive(true);
         this.setVisible(true);

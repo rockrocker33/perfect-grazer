@@ -1,4 +1,4 @@
-import { Snowflake, Gauge, Bomb } from 'lucide-react';
+import { Snowflake, Gauge, Bomb, ChevronsRight } from 'lucide-react';
 import { useGameStore } from '../game/managers/HeatManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useLanguageStore } from '../game/managers/LanguageManager';
@@ -13,12 +13,11 @@ interface GameHUDProps {
 }
 
 export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
-    const { heat, totalMultiplier, heatMultiplier, overloadMultiplier, iceFireMultiplier } = useGameStore();
-
-    // DEBUG HUD
-    useEffect(() => {
-        if (heat > 0) console.log(`[GameHUD] Received Heat: ${heat}`);
-    }, [heat]);
+    const heat = useGameStore(state => state.heat);
+    const totalMultiplier = useGameStore(state => state.totalMultiplier);
+    const heatMultiplier = useGameStore(state => state.heatMultiplier);
+    const overloadMultiplier = useGameStore(state => state.overloadMultiplier);
+    const iceFireMultiplier = useGameStore(state => state.iceFireMultiplier);
 
     const { t } = useLanguageStore();
     const [prevHeat, setPrevHeat] = useState(0);
@@ -37,9 +36,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
     // Timer & Skill State Logic
     const [timeStr, setTimeStr] = useState("00:00.00");
     const [currentTime, setCurrentTime] = useState(0);
-    const [freezeState, setFreezeState] = useState({ lastUsed: 0, total: 3000, unlocked: false });
-    const [plasmaState, setPlasmaState] = useState({ lastUsed: 0, total: 3000, unlocked: false });
-    const [gear, setGear] = useState(3);
+    const [freezeState, setFreezeState] = useState({ lastUsed: 0, total: 3000, unlocked: false, heatCost: 70 });
+    const [plasmaState, setPlasmaState] = useState({ lastUsed: 0, total: 3000, unlocked: false, heatCost: 50 });
+    const [flashState, setFlashState] = useState({ unlocked: false, cost: 30, isActive: false, inComboWindow: false, maxHeat: 0 });
+    const [gear, setGear] = useState(2);
     const [gearState, setGearState] = useState({ unlocked: false, min: 3, max: 3 });
     const reqRef = useRef<number | null>(null);
 
@@ -114,49 +114,124 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
     }, []);
 
     useEffect(() => {
-        const updateTimer = () => {
-            if (gameRef.current) {
-                const scene = gameRef.current.scene.getScene('MainScene') as any;
-                if (scene) {
-                    const now = scene.time?.now || 0;
-                    setCurrentTime(now);
+        let lastPollPerf = 0;
+        let lastTimeStr = "00:00.00";
+        let lastCurrentTimeSent = 0;
+        let lastGear = 2;
+        let lastFreeze = { lastUsed: 0, total: 3000, unlocked: false, heatCost: 70 };
+        let lastPlasma = { lastUsed: 0, total: 3000, unlocked: false, heatCost: 50 };
+        let lastFlash = { unlocked: false, cost: 30, isActive: false, inComboWindow: false, maxHeat: 0 };
+        let lastGearLim = { unlocked: false, min: 3, max: 3 };
 
-                    // Poll Skills
-                    if (scene.getSurvivalTime) {
-                        const ms = scene.getSurvivalTime();
-                        if (ms > 0) {
-                            const minutes = Math.floor(ms / 60000);
-                            const seconds = Math.floor((ms % 60000) / 1000);
-                            const centis = Math.floor((ms % 1000) / 10);
-                            setTimeStr(`${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${centis.toString().padStart(2, '0')}`);
+        const updateTimer = (perfNow: number) => {
+            // Throttle HUD polling to ~20Hz (50ms) to avoid 60fps React re-render overhead
+            if (perfNow - lastPollPerf >= 50) {
+                lastPollPerf = perfNow;
+                if (gameRef.current) {
+                    const scene = gameRef.current.scene.getScene('MainScene') as any;
+                    if (scene) {
+                        const now = scene.time?.now || 0;
+
+                        // Poll Survival Timer
+                        if (scene.getSurvivalTime) {
+                            const ms = scene.getSurvivalTime();
+                            if (ms > 0) {
+                                const minutes = Math.floor(ms / 60000);
+                                const seconds = Math.floor((ms % 60000) / 1000);
+                                const centis = Math.floor((ms % 1000) / 10);
+                                const nextStr = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${centis.toString().padStart(2, '0')}`;
+                                if (nextStr !== lastTimeStr) {
+                                    lastTimeStr = nextStr;
+                                    setTimeStr(nextStr);
+                                }
+                            }
+                        }
+
+                        // Poll Freeze State (only setState on actual change)
+                        const nextFreeze = {
+                            lastUsed: scene.lastFreezeTime || 0,
+                            total: StatsHelper.getFreezeCooldown(),
+                            unlocked: StatsHelper.isFreezeUnlocked(),
+                            heatCost: StatsHelper.getFreezeHeatCost()
+                        };
+                        if (
+                            nextFreeze.lastUsed !== lastFreeze.lastUsed ||
+                            nextFreeze.total !== lastFreeze.total ||
+                            nextFreeze.unlocked !== lastFreeze.unlocked ||
+                            nextFreeze.heatCost !== lastFreeze.heatCost
+                        ) {
+                            lastFreeze = nextFreeze;
+                            setFreezeState(nextFreeze);
+                        }
+
+                        // Poll Plasma State (only setState on actual change)
+                        const nextPlasma = {
+                            lastUsed: scene.lastPlasmaTime || 0,
+                            total: scene.PLASMA_COOLDOWN || StatsHelper.getPlasmaCooldown(),
+                            unlocked: StatsHelper.isPlasmaUnlocked(),
+                            heatCost: StatsHelper.getPlasmaHeatCost()
+                        };
+                        if (
+                            nextPlasma.lastUsed !== lastPlasma.lastUsed ||
+                            nextPlasma.total !== lastPlasma.total ||
+                            nextPlasma.unlocked !== lastPlasma.unlocked ||
+                            nextPlasma.heatCost !== lastPlasma.heatCost
+                        ) {
+                            lastPlasma = nextPlasma;
+                            setPlasmaState(nextPlasma);
+                        }
+
+                        // Only update currentTime while a skill cooldown is actively ticking
+                        const freezeCooling = nextFreeze.unlocked && (now - nextFreeze.lastUsed < nextFreeze.total);
+                        const plasmaCooling = nextPlasma.unlocked && (now - nextPlasma.lastUsed < nextPlasma.total);
+                        if (freezeCooling || plasmaCooling || lastCurrentTimeSent < Math.max(nextFreeze.lastUsed + nextFreeze.total, nextPlasma.lastUsed + nextPlasma.total)) {
+                            lastCurrentTimeSent = now;
+                            setCurrentTime(now);
+                        }
+
+                        // Poll Flash State (only setState on actual change)
+                        const flashHud = scene.getFlashHudState
+                            ? scene.getFlashHudState()
+                            : { isActive: false, cost: StatsHelper.getFlashCost(), inComboWindow: false, combo: 0 };
+                        const nextFlash = {
+                            unlocked: StatsHelper.isFlashUnlocked(),
+                            cost: flashHud.cost,
+                            isActive: flashHud.isActive,
+                            inComboWindow: flashHud.inComboWindow,
+                            maxHeat: StatsHelper.getMaxHeat()
+                        };
+                        if (
+                            nextFlash.unlocked !== lastFlash.unlocked ||
+                            nextFlash.cost !== lastFlash.cost ||
+                            nextFlash.isActive !== lastFlash.isActive ||
+                            nextFlash.inComboWindow !== lastFlash.inComboWindow ||
+                            nextFlash.maxHeat !== lastFlash.maxHeat
+                        ) {
+                            lastFlash = nextFlash;
+                            setFlashState(nextFlash);
+                        }
+
+                        // Poll Gear
+                        if (scene.currentGear !== undefined && scene.currentGear !== lastGear) {
+                            lastGear = scene.currentGear;
+                            setGear(scene.currentGear);
+                        }
+
+                        // Poll Gear Limits
+                        const nextGearLim = {
+                            unlocked: StatsHelper.isGearSystemUnlocked(),
+                            min: StatsHelper.getMinGear(),
+                            max: StatsHelper.getMaxGear()
+                        };
+                        if (
+                            nextGearLim.unlocked !== lastGearLim.unlocked ||
+                            nextGearLim.min !== lastGearLim.min ||
+                            nextGearLim.max !== lastGearLim.max
+                        ) {
+                            lastGearLim = nextGearLim;
+                            setGearState(nextGearLim);
                         }
                     }
-
-                    // Poll Freeze State
-                    setFreezeState({
-                        lastUsed: scene.lastFreezeTime || 0,
-                        total: scene.FREEZE_COOLDOWN || 3000,
-                        unlocked: StatsHelper.isFreezeUnlocked()
-                    });
-
-                    // Poll Plasma State
-                    setPlasmaState({
-                        lastUsed: scene.lastPlasmaTime || 0,
-                        total: scene.PLASMA_COOLDOWN || 3000,
-                        unlocked: StatsHelper.isPlasmaUnlocked()
-                    });
-
-                    // Poll Gear
-                    if (scene.currentGear !== undefined) {
-                        setGear(scene.currentGear);
-                    }
-
-                    // Poll Gear Limits
-                    setGearState({
-                        unlocked: StatsHelper.isGearSystemUnlocked(),
-                        min: StatsHelper.getMinGear(),
-                        max: StatsHelper.getMaxGear()
-                    });
                 }
             }
             reqRef.current = requestAnimationFrame(updateTimer);
@@ -252,9 +327,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
                             </div>
 
                             {/* Subtext */}
-                            <div className="relative flex items-center gap-2 text-red-200 font-mono text-xs tracking-[0.3em] font-bold bg-black/80 border-y border-red-500/50 px-6 py-0.5 shadow-[0_0_8px_rgba(255,0,0,0.5)]">
+                            <div className="relative flex items-center gap-2 text-red-200 font-mono text-xs tracking-[0.25em] font-bold bg-black/80 border-y border-red-500/50 px-6 py-0.5 shadow-[0_0_8px_rgba(255,0,0,0.5)]">
                                 <span className="w-1 h-1 bg-red-500 animate-ping rotate-45" />
                                 <span>SYSTEM READY</span>
+                                <kbd className="px-1.5 py-0.5 text-[10px] tracking-normal font-black text-red-100 bg-red-950/90 border border-red-400/80 border-b-2 rounded shadow-[0_0_8px_rgba(239,68,68,0.6)]">
+                                    I
+                                </kbd>
                                 <span className="w-1 h-1 bg-red-500 animate-ping rotate-45" />
                             </div>
                         </>
@@ -375,63 +453,131 @@ export const GameHUD: React.FC<GameHUDProps> = ({ gameRef }) => {
             </div>
 
             {/* Bottom Left Skills & Gear */}
-            <div className="absolute top-[calc(100vh-80px)] left-4 flex items-end gap-3 pointer-events-none">
+            <div className="fixed bottom-4 left-4 flex items-end gap-3 pointer-events-none z-20">
                 {/* Gear Display */}
                 {gearState.unlocked && (
-                    <div className="flex flex-col gap-1 items-start bg-black/40 p-2 rounded border border-white/5 backdrop-blur-sm pointer-events-auto cursor-pointer hover:bg-black/60 transition-colors">
-                        <div className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tighter">
-                            <Gauge size={10} /> {t.hud.speedGear}
+                    <div className="flex flex-col items-stretch gap-1">
+                        {/* Gear Down (Left) / Gear Up (Right) Keycap Badges */}
+                        <div className="flex items-center justify-between px-0.5 pointer-events-auto">
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    const scene = gameRef.current?.scene.getScene('MainScene') as any;
+                                    if (scene?.changeGear) scene.changeGear(-1);
+                                }}
+                                disabled={gear <= gearState.min}
+                                title="-"
+                                className={clsx(
+                                    "inline-flex items-center justify-center min-w-[20px] h-[17px] px-1.5 rounded text-[9px] font-mono font-bold leading-none border border-b-2 transition-all duration-150 select-none",
+                                    gear > gearState.min
+                                        ? "border-cyan-400/50 text-cyan-200 bg-black/80 hover:border-cyan-300 hover:bg-cyan-950/70 cursor-pointer"
+                                        : "border-white/10 text-gray-600 bg-black/60 cursor-not-allowed"
+                                )}
+                            >
+                                [
+                            </button>
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    const scene = gameRef.current?.scene.getScene('MainScene') as any;
+                                    if (scene?.changeGear) scene.changeGear(1);
+                                }}
+                                disabled={gear >= gearState.max}
+                                title="+"
+                                className={clsx(
+                                    "inline-flex items-center justify-center min-w-[20px] h-[17px] px-1.5 rounded text-[9px] font-mono font-bold leading-none border border-b-2 transition-all duration-150 select-none",
+                                    gear < gearState.max
+                                        ? "border-cyan-400/50 text-cyan-200 bg-black/80 hover:border-cyan-300 hover:bg-cyan-950/70 cursor-pointer"
+                                        : "border-white/10 text-gray-600 bg-black/60 cursor-not-allowed"
+                                )}
+                            >
+                                ]
+                            </button>
                         </div>
-                        <div className="flex gap-1.5 h-3 items-end">
-                            {[1, 2, 3, 4, 5].map(g => {
-                                const isLocked = g < gearState.min || g > gearState.max;
-                                return (
-                                    <div
-                                        key={g}
-                                        onClick={(e) => {
-                                            if (isLocked) return;
-                                            e.stopPropagation(); // Avoid click-through if necessary
-                                            if (gameRef.current) {
-                                                const scene = gameRef.current.scene.getScene('MainScene') as any;
-                                                if (scene && scene.setGear) {
-                                                    scene.setGear(g);
+
+                        <div className="flex flex-col gap-1 items-start bg-black/40 p-2 rounded border border-white/5 backdrop-blur-sm pointer-events-auto cursor-pointer hover:bg-black/60 transition-colors">
+                            <div className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-tighter">
+                                <Gauge size={10} /> {t.hud.speedGear}
+                            </div>
+                            <div className="flex gap-1.5 h-3 items-end">
+                                {[1, 2, 3, 4, 5].map(g => {
+                                    const isLocked = g < gearState.min || g > gearState.max;
+                                    return (
+                                        <div
+                                            key={g}
+                                            onClick={(e) => {
+                                                if (isLocked) return;
+                                                e.stopPropagation(); // Avoid click-through if necessary
+                                                if (gameRef.current) {
+                                                    const scene = gameRef.current.scene.getScene('MainScene') as any;
+                                                    if (scene && scene.setGear) {
+                                                        scene.setGear(g);
+                                                    }
                                                 }
-                                            }
-                                        }}
-                                        className={clsx(
-                                            "w-3 rounded-t-sm transition-all duration-300",
-                                            isLocked ? "bg-gray-900 border border-gray-800 opacity-50 cursor-not-allowed h-1.5" : "hover:brightness-125",
-                                            !isLocked && g <= gear ? "bg-cyan-400" : !isLocked && "bg-gray-800",
-                                            !isLocked && g === gear ? "h-4" : !isLocked && "h-2"
-                                        )}
-                                    />
-                                );
-                            })}
+                                            }}
+                                            className={clsx(
+                                                "w-3 rounded-t-sm transition-all duration-300",
+                                                isLocked ? "bg-gray-900 border border-gray-800 opacity-50 cursor-not-allowed h-1.5" : "hover:brightness-125",
+                                                !isLocked && g <= gear ? "bg-cyan-400" : !isLocked && "bg-gray-800",
+                                                !isLocked && g === gear ? "h-4" : !isLocked && "h-2"
+                                            )}
+                                        />
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
                 )}
 
-                {/* Skill Icons Container */}
-                <div className="flex gap-2">
+                {/* Skill Icons Container (Keyboard order: J -> K -> L) */}
+                <div className="flex items-end gap-2">
+                    {plasmaState.unlocked && (
+                        <SkillIcon
+                            label={t.hud.skillPlasma || "PLASMA"}
+                            keyLabel="J"
+                            icon={<Bomb size={24} />}
+                            cooldownTotal={plasmaState.total}
+                            lastUsed={plasmaState.lastUsed}
+                            currentTime={currentTime}
+                            isUnlocked={plasmaState.unlocked}
+                            heatCost={plasmaState.heatCost}
+                            currentHeat={heat}
+                            accent="yellow"
+                        />
+                    )}
+
+                    {flashState.unlocked && (
+                        <SkillIcon
+                            label={t.hud.skillFlash || "FLASH"}
+                            keyLabel="K"
+                            icon={<ChevronsRight size={24} />}
+                            cooldownTotal={0}
+                            lastUsed={0}
+                            currentTime={currentTime}
+                            isUnlocked={flashState.unlocked}
+                            heatCost={flashState.cost}
+                            currentHeat={heat}
+                            heatDisabled={flashState.maxHeat <= 0}
+                            isActive={flashState.isActive}
+                            isComboWindow={flashState.inComboWindow}
+                            accent="cyan"
+                        />
+                    )}
+
                     {freezeState.unlocked && (
                         <SkillIcon
                             label={t.hud.skillFreeze || "FREEZE"}
+                            keyLabel="L"
                             icon={<Snowflake size={24} />}
                             cooldownTotal={freezeState.total}
                             lastUsed={freezeState.lastUsed}
                             currentTime={currentTime}
                             isUnlocked={freezeState.unlocked}
-                        />
-                    )}
-
-                    {plasmaState.unlocked && (
-                        <SkillIcon
-                            label={t.hud.skillPlasma || "PLASMA"}
-                            icon={<Bomb size={24} className="text-yellow-400" />}
-                            cooldownTotal={plasmaState.total}
-                            lastUsed={plasmaState.lastUsed}
-                            currentTime={currentTime}
-                            isUnlocked={plasmaState.unlocked}
+                            heatCost={heat >= 1000 && StatsHelper.isOverloadUnlocked() ? 0 : freezeState.heatCost}
+                            currentHeat={heat}
+                            accent="sky"
                         />
                     )}
                 </div>

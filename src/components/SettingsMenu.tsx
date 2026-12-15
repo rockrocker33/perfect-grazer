@@ -13,6 +13,8 @@ interface SettingsMenuProps {
 // Facade Hook: Wraps GameSaveStore logic
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { ConfirmationModal } from './common/ConfirmationModal';
+import BulletManager, { type BulletVisualStyle } from '../game/managers/BulletManager';
+import { SteamBridge } from '../game/managers/SteamBridge';
 
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     const { currentLanguage, setLanguage, t } = useLanguageStore();
@@ -23,8 +25,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     const [bgmVol, setBgmVol] = useState(settings.bgmVolume);
     const [sfxVol, setSfxVol] = useState(settings.sfxVolume);
 
-    // Resolution State
+    // Resolution & Bullet Visual Style State
     const [resolution, setResolution] = useState(settings.resolution);
+    const [bulletStyle, setBulletStyle] = useState<BulletVisualStyle>(settings.bulletStyle || 'glyph');
 
     // Fullscreen Logic
     const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
@@ -180,19 +183,24 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
         handleVolumeChange('BGM', settings.bgmVolume);
         handleVolumeChange('SFX', settings.sfxVolume);
         setResolution(settings.resolution);
+        const savedStyle = settings.bulletStyle || 'glyph';
+        setBulletStyle(savedStyle);
+        BulletManager.VisualStyle = savedStyle;
         setLanguage(settings.language as any);
         onClose();
     };
 
     const handleConfirm = () => {
         musicManager.playUIClick();
+        BulletManager.VisualStyle = bulletStyle;
         setSettings({
             masterVolume: masterVol,
             bgmVolume: bgmVol,
             sfxVolume: sfxVol,
             resolution: resolution,
             language: currentLanguage as any,
-            fullscreen: isFullscreen
+            fullscreen: isFullscreen,
+            bulletStyle: bulletStyle
         });
         onClose();
     };
@@ -309,7 +317,13 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                             ref={el => { itemRefs.current[5] = el; }}
                             className={`flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800 transition-all ${getHighlightClass(5)}`}
                             onMouseEnter={() => setSelectedIndex(5)}
-                            onClick={toggleFullscreen}
+                            onClick={() => {
+                                if (!SteamBridge.setFullscreen(!isFullscreen)) {
+                                    toggleFullscreen();
+                                } else {
+                                    setIsFullscreen(!isFullscreen);
+                                }
+                            }}
                         >
                             <span className="font-mono text-gray-300">{t.settings.fullscreen}</span>
                             <button
@@ -320,6 +334,41 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                             >
                                 {isFullscreen ? t.settings.enabled : t.settings.disabled}
                             </button>
+                        </div>
+
+                        {/* Bullet Visual Style Toggle (Corrupted Glyphs vs Classic Shapes) */}
+                        <div className="flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800">
+                            <span className="font-mono text-gray-300">{t.settings.bulletStyle}</span>
+                            <div className="flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        setBulletStyle('glyph');
+                                        BulletManager.VisualStyle = 'glyph';
+                                    }}
+                                    className={`px-3 py-1 rounded font-bold font-mono text-xs border transition-all ${bulletStyle === 'glyph'
+                                        ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                                        : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
+                                        }`}
+                                >
+                                    {t.settings.bulletStyleGlyph}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        setBulletStyle('classic');
+                                        BulletManager.VisualStyle = 'classic';
+                                    }}
+                                    className={`px-3 py-1 rounded font-bold font-mono text-xs border transition-all ${bulletStyle === 'classic'
+                                        ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                                        : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
+                                        }`}
+                                >
+                                    {t.settings.bulletStyleClassic}
+                                </button>
+                            </div>
                         </div>
 
                         {/* Resolution Grid (Index 6-9) */}

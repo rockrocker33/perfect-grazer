@@ -17,17 +17,32 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
 
     // Sync Audio to CSS Animation (4s loop)
     // CSS Keyframes: 20% (0.8s) off, 55% (2.2s) off
+    const glitchTimersRef = React.useRef<number[]>([]);
+
+    const clearGlitchTimers = () => {
+        glitchTimersRef.current.forEach(id => window.clearTimeout(id));
+        glitchTimersRef.current = [];
+    };
+
     const handleGlitchCycle = () => {
+        clearGlitchTimers();
+
         // First Flicker (0.8s)
-        setTimeout(() => {
-            if (Math.random() > 0.3) musicManager.playElectricSpark();
+        const t1 = window.setTimeout(() => {
+            if (Math.random() > 0.25) musicManager.playElectricSpark();
         }, 800);
 
         // Second Flicker (2.2s)
-        setTimeout(() => {
-            if (Math.random() > 0.3) musicManager.playElectricSpark();
+        const t2 = window.setTimeout(() => {
+            if (Math.random() > 0.25) musicManager.playElectricSpark();
         }, 2200);
+
+        glitchTimersRef.current = [t1, t2];
     };
+
+    React.useEffect(() => {
+        return () => clearGlitchTimers();
+    }, []);
 
     // Wrap actions to trigger audio init
     // Wrap actions to trigger audio init
@@ -41,18 +56,28 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
         action();
     };
 
-    // Pre-init Audio on ANY user interaction (to ensure nav sounds work immediately)
+    // Pre-init & resume Audio immediately when browser permits autoplay, with gesture fallback
     React.useEffect(() => {
-        const initAudio = () => {
-            musicManager.init().catch(console.error);
-            // Remove listeners after first attempt
-            window.removeEventListener('keydown', initAudio);
-            window.removeEventListener('click', initAudio);
+        const initAudio = async () => {
+            try {
+                await musicManager.ensureReady();
+                if (musicManager.getContextState() === 'running') {
+                    window.removeEventListener('keydown', initAudio);
+                    window.removeEventListener('pointerdown', initAudio);
+                    window.removeEventListener('click', initAudio);
+                }
+            } catch (e) {
+                console.error(e);
+            }
         };
+        // Actively attempt immediate start on mount (succeeds automatically if browser MEI / desktop wrapper allows autoplay)
+        initAudio();
         window.addEventListener('keydown', initAudio);
+        window.addEventListener('pointerdown', initAudio);
         window.addEventListener('click', initAudio);
         return () => {
             window.removeEventListener('keydown', initAudio);
+            window.removeEventListener('pointerdown', initAudio);
             window.removeEventListener('click', initAudio);
         };
     }, []);
@@ -105,13 +130,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onLevelEditor, onOp
 
                 {/* Title */}
                 <div className="text-center mb-8 relative">
-                    <h1 className="cyber-title !text-7xl" style={{ WebkitTextStroke: '2px rgba(255,255,255,0.3)' }}>
-                        PERFECT <br />
-                        GRA<span
-                            className="broken-neon inline-block"
-                            onAnimationStart={handleGlitchCycle}
-                            onAnimationIteration={handleGlitchCycle}
-                        >Z</span>ER
+                    <h1 className="!text-7xl font-black italic tracking-tighter leading-tight" style={{ WebkitTextStroke: '2px rgba(255,255,255,0.3)' }}>
+                        <span className="block cyber-title !text-7xl">PERFECT</span>
+                        <span className="block">
+                            <span className="cyber-title !text-7xl !from-magenta-500 !via-fuchsia-300 !to-white">GRA</span><span
+                                className="broken-neon inline-block text-white"
+                                onAnimationStart={handleGlitchCycle}
+                                onAnimationIteration={handleGlitchCycle}
+                            >Z</span><span className="cyber-title !text-7xl !from-white !via-cyan-100 !to-cyan-300">ER</span>
+                        </span>
                     </h1>
                     <div className="text-sm font-mono text-cyan-700 tracking-[0.8em] mt-4 animate-pulse">{t.menu.systemReady}</div>
                 </div>

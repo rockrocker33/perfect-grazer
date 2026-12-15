@@ -1,22 +1,64 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import clsx from 'clsx';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
+import { getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
 
-// Subcomponent for individual damage floaters
-const DamageText = ({ text, xOffset, yOffset, isPlasma, onComplete }: any) => {
+const MAX_FLOATING_TEXTS = 16;
+
+// Precomputed groove insets (constant, never recalculated)
+const VINYL_GROOVES = Array.from({ length: 40 }, (_, i) => {
+    const insetPx = 2 + i * 0.55;
+    const isLight = i % 3 === 0;
+    const isMid = i % 3 === 1;
+    const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
+    return { key: i, insetPx, borderColor };
+});
+
+// Memoized Vinyl Disc so 40 groove DOM nodes NEVER re-render on every score/hit update
+const VinylDisc = React.memo(({ color }: { color: string }) => (
+    <div className="w-full h-full rounded-full bg-gray-900 flex items-center justify-center animate-[spin_4s_linear_infinite] shadow-lg">
+        {VINYL_GROOVES.map((g) => (
+            <div
+                key={g.key}
+                className="absolute rounded-full"
+                style={{
+                    inset: `${g.insetPx}px`,
+                    border: `0.5px solid ${g.borderColor}`,
+                }}
+            />
+        ))}
+
+        {/* Label (Color Gradient) */}
+        <div className={clsx("absolute w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br shadow-inner", color)}>
+            <div className="w-1.5 h-1.5 rounded-full bg-black shadow-[inset_0_0_2px_rgba(255,255,255,0.5)]" />
+        </div>
+    </div>
+));
+
+// Memoized DamageText with stable (id, onRemove) so cleanup timer NEVER resets on sibling updates
+interface DamageTextProps {
+    id: number;
+    text: string;
+    xOffset: number;
+    yOffset: number;
+    isPlasma: boolean;
+    onRemove: (id: number) => void;
+}
+
+const DamageText = React.memo<DamageTextProps>(({ id, text, xOffset, yOffset, isPlasma, onRemove }) => {
     const [active, setActive] = useState(false);
 
     useEffect(() => {
         // Trigger animation after next paint
         const frame = requestAnimationFrame(() => setActive(true));
-        // Auto cleanup
-        const t = setTimeout(onComplete, 1400);
+        // Auto cleanup (runs strictly once per floating text!)
+        const t = setTimeout(() => onRemove(id), 1400);
         return () => {
             cancelAnimationFrame(frame);
             clearTimeout(t);
         };
-    }, [onComplete]);
+    }, [id, onRemove]);
 
     // Random Angle Float
     // Angle: 1.2pi to 1.8pi (mostly UP in a cone)
@@ -25,7 +67,7 @@ const DamageText = ({ text, xOffset, yOffset, isPlasma, onComplete }: any) => {
 
     return (
         <div
-            className="absolute pointer-events-none font-mono font-bold whitespace-nowrap z-50 origin-bottom"
+            className="absolute pointer-events-none font-mono font-bold whitespace-nowrap z-50 origin-bottom will-change-transform"
             style={{
                 left: `calc(50% + ${xOffset}px)`,
                 top: `calc(20% + ${yOffset}px)`,
@@ -36,7 +78,6 @@ const DamageText = ({ text, xOffset, yOffset, isPlasma, onComplete }: any) => {
                     ? '0 0 8px rgba(255,165,0,1), 0 0 16px rgba(255,69,0,0.8), 1px 1px 3px rgba(0,0,0,1)'
                     : '0 0 8px rgba(0,255,255,1), 0 0 16px rgba(0,100,255,0.8), 1px 1px 3px rgba(0,0,0,1)',
                 transform: active ? `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px) scale(1.1)` : 'translate(0px, 0px) scale(0.8)',
-                // Original bounce: 700ms ease-out for transform, opacity fades after 0.6s delay
                 transition: 'transform 700ms ease-out, opacity 700ms ease-out 600ms',
                 opacity: active ? 0 : 1,
             }}
@@ -44,10 +85,11 @@ const DamageText = ({ text, xOffset, yOffset, isPlasma, onComplete }: any) => {
             {text}
         </div>
     );
-};
+});
 
-export const BossWidget: React.FC = () => {
-    const { score, trackVisuals } = useGameStore();
+export const BossWidget: React.FC = React.memo(() => {
+    const score = useGameStore(state => state.score);
+    const trackVisuals = useGameStore(state => state.trackVisuals);
 
     // Opening Animation State
     const [animateIn, setAnimateIn] = useState(false);
@@ -59,14 +101,24 @@ export const BossWidget: React.FC = () => {
     const [isShattered, setIsShattered] = useState(false);
     const [isCondensing, setIsCondensing] = useState(false);
     const isShatteredRef = useRef(false);
+    const hitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const nextFloatIdRef = useRef(1);
     const [shakeOffset, setShakeOffset] = useState({ x: 0, y: 0 });
 
-    // Floating Damage Texts State
+    // Floating Damage Texts State (capped to prevent DOM bloat under rapid multi-hit)
     const [floatingTexts, setFloatingTexts] = useState<Array<{ id: number, text: string, xOffset: number, yOffset: number, isPlasma: boolean }>>([]);
 
-    // Get Clear Score
+    const removeFloatingText = useCallback((id: number) => {
+        setFloatingTexts(prev => prev.filter(item => item.id !== id));
+    }, []);
+
+    // Get Clear Score & Endless Flag (stable primitive selectors)
     const trackId = useGameStore(state => state.trackId) || 'default';
-    const clearScore = useLevelConfigStore(state => state.configs[trackId]?.clearScore || 3000);
+    const customClearScore = useLevelConfigStore(state => state.configs[trackId]?.clearScore);
+    const customIsEndless = useLevelConfigStore(state => state.configs[trackId]?.isEndless);
+    const builtIn = getBuiltInLevelConfig(trackId);
+    const clearScore = customClearScore ?? builtIn?.clearScore ?? 10000;
+    const isEndless = customIsEndless ?? builtIn?.isEndless ?? false;
 
     // Calculate Progress
     const progress = Math.min(1.0, score / clearScore);
@@ -89,27 +141,34 @@ export const BossWidget: React.FC = () => {
                 y: (Math.random() - 0.5) * 10
             });
 
-            // Add damage text if score exists
+            // Add damage text if score exists (capped to prevent DOM piling)
             if (e.detail?.scoreAmount > 0) {
                 const amount = Math.floor(e.detail.scoreAmount);
-                // Widen the spread across the health bar
                 const xOffset = (Math.random() - 0.5) * 200; // -100 to 100
                 const yOffset = (Math.random() - 0.5) * 40; // -20 to 20
+                const id = nextFloatIdRef.current++;
 
-                setFloatingTexts(prev => [...prev, {
-                    id: Date.now() + Math.random(),
-                    text: `+${amount}`,
-                    xOffset,
-                    yOffset,
-                    isPlasma: e.detail.isPlasma
-                }]);
+                setFloatingTexts(prev => {
+                    const next = {
+                        id,
+                        text: `+${amount}`,
+                        xOffset,
+                        yOffset,
+                        isPlasma: !!e.detail.isPlasma
+                    };
+                    return prev.length >= MAX_FLOATING_TEXTS
+                        ? [...prev.slice(-(MAX_FLOATING_TEXTS - 1)), next]
+                        : [...prev, next];
+                });
             }
 
-            // Auto reset hit state to allow re-trigger
-            setTimeout(() => {
+            // Debounced reset hit state (avoid stacking timeouts)
+            if (hitTimeoutRef.current) clearTimeout(hitTimeoutRef.current);
+            hitTimeoutRef.current = setTimeout(() => {
                 setIsHit(false);
                 setIsPlasmaHit(false);
-            }, 100); // Very short flash
+                hitTimeoutRef.current = null;
+            }, 100);
         };
         window.addEventListener('boss:hit', handleBossHit);
 
@@ -139,6 +198,7 @@ export const BossWidget: React.FC = () => {
         return () => {
             clearTimeout(t1);
             clearTimeout(t2);
+            if (hitTimeoutRef.current) clearTimeout(hitTimeoutRef.current);
             window.removeEventListener('boss:hit', handleBossHit);
             window.removeEventListener('boss:shattered', handleBossShatter);
             window.removeEventListener('boss:condense', handleBossCondense);
@@ -181,33 +241,8 @@ export const BossWidget: React.FC = () => {
                 // Apply dynamic shake transform inline
                 transform: isHit ? `translate(${shakeOffset.x}px, ${shakeOffset.y}px)` : undefined
             }}>
-                {/* Detailed Vinyl Record Style */}
-                <div className="w-full h-full rounded-full bg-gray-900 flex items-center justify-center animate-[spin_4s_linear_infinite] shadow-lg">
-                    {/* Realistic Vinyl Grooves - Dense concentric rings with subtle color variation */}
-                    {Array.from({ length: 40 }).map((_, i) => {
-                        // Spread grooves evenly from outer edge to just before the label
-                        const insetPx = 2 + i * 0.55;
-                        // Alternate between slightly lighter and darker grays
-                        const isLight = i % 3 === 0;
-                        const isMid = i % 3 === 1;
-                        const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
-                        return (
-                            <div
-                                key={i}
-                                className="absolute rounded-full"
-                                style={{
-                                    inset: `${insetPx}px`,
-                                    border: `0.5px solid ${borderColor}`,
-                                }}
-                            />
-                        );
-                    })}
-
-                    {/* Label (Color Gradient) */}
-                    <div className={clsx("absolute w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br shadow-inner", trackVisuals.color)}>
-                        <div className="w-1.5 h-1.5 rounded-full bg-black shadow-[inset_0_0_2px_rgba(255,255,255,0.5)]" />
-                    </div>
-                </div>
+                {/* Detailed Vinyl Record Style (Memoized) */}
+                <VinylDisc color={trackVisuals.color} />
 
                 {/* Shine */}
                 <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent to-white/20" />
@@ -251,25 +286,27 @@ export const BossWidget: React.FC = () => {
 
             {/* Percentage Text (Optional, small below bar) */}
             <div className={clsx(
-                "text-sm font-bold font-mono text-white/80 mt-1 transition-opacity",
+                "text-sm font-bold font-mono mt-1 transition-opacity",
+                isEndless && progress >= 1.0 ? "text-amber-300 animate-pulse drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" : "text-white/80",
                 barExpanded ? "opacity-100" : "opacity-0"
             )}>
-                {(progress * 100).toFixed(1)}%
+                {isEndless && progress >= 1.0
+                    ? `CLEARED • ENDLESS OVERDRIVE (${score.toLocaleString()})`
+                    : `${(progress * 100).toFixed(1)}%`}
             </div>
 
             {/* FLOATING TEXTS */}
             {floatingTexts.map(t => (
                 <DamageText
                     key={t.id}
+                    id={t.id}
                     text={t.text}
                     xOffset={t.xOffset}
                     yOffset={t.yOffset}
                     isPlasma={t.isPlasma}
-                    onComplete={() => {
-                        setFloatingTexts(prev => prev.filter(item => item.id !== t.id));
-                    }}
+                    onRemove={removeFloatingText}
                 />
             ))}
         </div>
     );
-};
+});

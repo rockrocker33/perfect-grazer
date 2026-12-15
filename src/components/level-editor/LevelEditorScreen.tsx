@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { useLevelConfigStore, DEFAULT_LEVEL_CONFIG } from '../../game/managers/LevelConfigStore';
-import { musicManager } from '../../game/audio/MusicManager';
+import { useState, useEffect } from 'react';
+import { useLevelConfigStore } from '../../game/managers/LevelConfigStore';
 
 // Placeholder sub-components
 const TrackSelector = ({ tracks, selectedId, onSelect }: any) => (
@@ -32,17 +31,39 @@ const PatternConfigPanel = ({ config, onChange }: any) => {
         onChange({ ...config, patternSchedule: newSchedule });
     };
 
-    const handleTimeChange = (pid: string, time: number) => {
+    const handleTimeChange = (pid: string, isStart: boolean, value: number | '') => {
         const newSchedule = { ...config.patternSchedule };
-        newSchedule[pid] = time;
+        const current = newSchedule[pid];
+        let start = 0;
+        let end: number | undefined = undefined;
+
+        if (typeof current === 'number') { start = current; }
+        else if (typeof current === 'object' && current !== null) {
+            start = current.start;
+            end = current.end;
+        }
+
+        if (isStart) {
+            start = typeof value === 'number' ? value : 0;
+        } else {
+            end = value === '' ? undefined : value;
+        }
+
+        if (end === undefined || isNaN(end)) {
+            newSchedule[pid] = start; // Store as number for clean JSON
+        } else {
+            newSchedule[pid] = { start, end };
+        }
+
         onChange({ ...config, patternSchedule: newSchedule });
     };
 
     // Organized in pairs: Left = Basic, Right = Advanced
     const patternRows = [
-        { basic: 'BASIC', adv: 'HOMING', label: "SPREAD" },
+        { basic: 'BASIC', adv: 'HOMING', label: "SPREAD / HOMING" },
         { basic: 'RAIN', adv: 'CHAOTIC_RAIN', label: "RAIN" },
         { basic: 'LASER', adv: 'CROSSFIRE', label: "CROSSFIRE" },
+        { basic: 'LOCK_ON_LASER', adv: 'MULTI_LASER', label: "BEAM LASERS" },
         { basic: 'MANDALA', adv: 'SPIRAL', label: "FLORAL" },
         { basic: 'SWEEP', adv: 'CROSS_SWEEP', label: "SWEEP" },
         { basic: 'LOTUS', adv: 'DNA', label: "ARTISTIC" },
@@ -54,7 +75,15 @@ const PatternConfigPanel = ({ config, onChange }: any) => {
     const renderPatternControl = (pid: string | null) => {
         if (!pid) return <div className="flex-1 opacity-0"></div>;
 
-        const startTime = config.patternSchedule?.[pid] ?? -1;
+        const sched = config.patternSchedule?.[pid];
+        let startTime = -1;
+        let stopTime: number | '' = '';
+        if (typeof sched === 'number') {
+            startTime = sched;
+        } else if (typeof sched === 'object' && sched !== null) {
+            startTime = sched.start;
+            if (sched.end !== undefined) stopTime = sched.end;
+        }
         const isEnabled = startTime >= 0;
 
         return (
@@ -69,13 +98,21 @@ const PatternConfigPanel = ({ config, onChange }: any) => {
                     <span className="font-mono text-sm">{pid}</span>
                 </div>
                 {isEnabled && (
-                    <div className="flex items-center space-x-2">
-                        <span className="text-xs text-gray-500">START(s):</span>
+                    <div className="flex justify-end items-center space-x-2">
+                        <span className="text-xs text-gray-500">START:</span>
                         <input
                             type="number"
                             value={startTime}
-                            onChange={(e) => handleTimeChange(pid, parseInt(e.target.value) || 0)}
-                            className="w-16 bg-gray-900 border border-gray-700 px-2 py-1 text-right text-sm font-mono focus:border-cyan-500 outline-none"
+                            onChange={(e) => handleTimeChange(pid, true, parseInt(e.target.value) || 0)}
+                            className="w-12 bg-gray-900 border border-gray-700 px-1 py-1 text-center text-sm font-mono focus:border-cyan-500 outline-none"
+                        />
+                        <span className="text-xs text-gray-500">STOP:</span>
+                        <input
+                            type="number"
+                            placeholder="∞"
+                            value={stopTime}
+                            onChange={(e) => handleTimeChange(pid, false, e.target.value === '' ? '' : parseInt(e.target.value))}
+                            className="w-12 bg-gray-900 border border-gray-700 px-1 py-1 text-center text-sm font-mono focus:border-cyan-500 outline-none placeholder-gray-600"
                         />
                     </div>
                 )}
@@ -205,6 +242,18 @@ export const LevelEditorScreen = ({ onClose }: { onClose: () => void }) => {
     const [currentConfig, setCurrentConfig] = useState<any>(null);
     const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
+    const handleResourceToggle = (res: 'blue' | 'yellow' | 'red') => {
+        if (!currentConfig) return;
+        const resources = currentConfig.allowedResources || ['blue', 'yellow', 'red'];
+        let newResources;
+        if (resources.includes(res)) {
+            newResources = resources.filter((r: string) => r !== res);
+        } else {
+            newResources = [...resources, res];
+        }
+        handleConfigChange({ ...currentConfig, allowedResources: newResources });
+    };
+
     useEffect(() => {
         // Fetch real tracks from manifest
         const loadTracks = async () => {
@@ -272,11 +321,11 @@ export const LevelEditorScreen = ({ onClose }: { onClose: () => void }) => {
     };
 
     const handleReset = () => {
-        if (selectedTrackId && confirm("Reset to DEFAULT settings?")) {
+        if (selectedTrackId && confirm("Reset to BUILT-IN DEFAULT settings?")) {
             resetConfig(selectedTrackId);
-            // Reload
-            const defaults = { trackId: selectedTrackId, ...DEFAULT_LEVEL_CONFIG };
-            setCurrentConfig(defaults);
+            // Reload built-in default for this track
+            const defaults = getConfig(selectedTrackId);
+            setCurrentConfig(JSON.parse(JSON.stringify(defaults)));
             setHasUnsavedChanges(false);
         }
     };
@@ -332,15 +381,35 @@ export const LevelEditorScreen = ({ onClose }: { onClose: () => void }) => {
                             {/* SECTION 0: GLOBAL SETTINGS */}
                             <div className="bg-gray-900/50 border border-gray-800 p-4 mb-8">
                                 <h3 className="text-lg font-bold mb-4 text-cyan-400 border-b border-gray-800 pb-2">LEVEL SETTINGS</h3>
-                                <div className="flex items-center space-x-4">
-                                    <span className="text-sm font-mono text-gray-400">CLEAR SCORE:</span>
-                                    <input
-                                        type="number"
-                                        value={currentConfig.clearScore || 3000}
-                                        onChange={(e) => handleConfigChange({ ...currentConfig, clearScore: parseInt(e.target.value) || 0 })}
-                                        className="w-64 bg-black border border-cyan-900/50 px-3 py-2 font-mono text-xl text-cyan-400 focus:border-cyan-400 outline-none"
-                                    />
-                                    <span className="text-xs text-gray-500 ml-2">Score required to unlock Next Track</span>
+                                <div className="flex flex-col gap-4">
+                                    <div className="flex items-center space-x-4">
+                                        <span className="text-sm font-mono text-gray-400">CLEAR SCORE:</span>
+                                        <input
+                                            type="number"
+                                            value={currentConfig.clearScore || 3000}
+                                            onChange={(e) => handleConfigChange({ ...currentConfig, clearScore: parseInt(e.target.value) || 0 })}
+                                            className="w-64 bg-black border border-cyan-900/50 px-3 py-2 font-mono text-xl text-cyan-400 focus:border-cyan-400 outline-none"
+                                        />
+                                        <span className="text-xs text-gray-500 ml-2">Score required to unlock Next Track</span>
+                                    </div>
+                                    <div className="flex items-center space-x-6">
+                                        <span className="text-sm font-mono text-gray-400">ALLOWED DATA:</span>
+                                        {['blue', 'yellow', 'red'].map(res => {
+                                            const colorRef = res === 'yellow' ? 'text-yellow-400' : res === 'red' ? 'text-red-400' : 'text-cyan-400';
+                                            return (
+                                                <label key={res} className="flex items-center space-x-2 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={(currentConfig.allowedResources || ['blue', 'yellow', 'red']).includes(res)}
+                                                        onChange={() => handleResourceToggle(res as any)}
+                                                        className="w-4 h-4 cursor-pointer"
+                                                    />
+                                                    <span className={`font-mono text-sm uppercase ${colorRef} font-bold`}>{res}</span>
+                                                </label>
+                                            );
+                                        })}
+                                        <span className="text-xs text-gray-500 ml-2">Data allowed to drop in this level</span>
+                                    </div>
                                 </div>
                             </div>
 

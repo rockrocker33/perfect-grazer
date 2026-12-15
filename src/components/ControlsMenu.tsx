@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, Gamepad2, Keyboard } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { X, Gamepad2, Keyboard, Zap } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 
@@ -9,21 +9,33 @@ interface ControlsMenuProps {
 
 export const ControlsMenu: React.FC<ControlsMenuProps> = ({ onClose }) => {
     const { t } = useLanguageStore();
+    const c = t.controlsMenu;
 
     const handleClose = () => {
         musicManager.playUIClick();
         onClose();
     };
 
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.stopPropagation();
+                handleClose();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, []);
+
     return (
         <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/90 backdrop-blur-sm">
-            <div className="w-full max-w-2xl bg-gray-900 border-2 border-cyan-500 rounded-xl shadow-[0_0_50px_rgba(6,182,212,0.2)] flex flex-col max-h-[80vh]">
+            <div className="w-full max-w-3xl bg-gray-900 border-2 border-cyan-500 rounded-xl shadow-[0_0_50px_rgba(6,182,212,0.2)] flex flex-col max-h-[85vh]">
 
                 {/* Header */}
                 <div className="p-6 border-b border-cyan-900/50 flex justify-between items-center bg-gray-900 rounded-t-xl">
                     <h2 className="text-2xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 tracking-tighter flex items-center gap-3">
                         <Gamepad2 className="text-cyan-500" />
-                        CONTROLS CONFIGURATION
+                        {c.title}
                     </h2>
                     <button onClick={handleClose} className="text-gray-400 hover:text-white transition-colors">
                         <X size={24} />
@@ -31,55 +43,66 @@ export const ControlsMenu: React.FC<ControlsMenuProps> = ({ onClose }) => {
                 </div>
 
                 {/* Content */}
-                <div className="p-8 overflow-y-auto custom-scrollbar">
+                <div className="p-8 overflow-y-auto custom-scrollbar space-y-8">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-                        {/* Keyboard Column */}
-                        <div className="space-y-6">
-                            <h3 className="text-xl font-bold text-gray-100 flex items-center gap-2 border-b border-gray-700 pb-2">
-                                <Keyboard className="text-cyan-400" /> KEYBOARD
+                        {/* Combat Skills & Gears Column */}
+                        <div className="space-y-5">
+                            <h3 className="text-lg font-bold text-gray-100 flex items-center gap-2 border-b border-gray-700 pb-2">
+                                <Zap className="text-yellow-400" size={20} /> {c.combat}
                             </h3>
 
-                            <div className="space-y-4">
-                                <ControlRow action="MOVE UP" input="W / UP ARROW" />
-                                <ControlRow action="MOVE DOWN" input="S / DOWN ARROW" />
-                                <ControlRow action="MOVE LEFT" input="A / LEFT ARROW" />
-                                <ControlRow action="MOVE RIGHT" input="D / RIGHT ARROW" />
-                                <div className="h-px bg-gray-800 my-4" />
-                                <ControlRow action="CONFIRM" input="J / ENTER / SPACE" highlight />
-                                <ControlRow action="CANCEL / BACK" input="K / ESC" />
+                            <div className="space-y-3">
+                                <ControlRow action={c.plasma} input="J" accent="yellow" />
+                                <ControlRow action={c.flash} input="K" accent="cyan" />
+                                <ControlRow action={c.freeze} input="L" accent="sky" />
+                                <ControlRow action={c.overloadBuster} input="I" accent="red" />
+                                <div className="h-px bg-gray-800 my-3" />
+                                <ControlRow action={c.gearDown} input="[  /  WHEEL ↓" />
+                                <ControlRow action={c.gearUp} input="]  /  WHEEL ↑" />
                             </div>
                         </div>
 
-                        {/* Gamepad Column */}
-                        <div className="space-y-6">
-                            <h3 className="text-xl font-bold text-gray-100 flex items-center gap-2 border-b border-gray-700 pb-2">
-                                <Gamepad2 className="text-purple-400" /> GAMEPAD
+                        {/* Movement, Menu & Gamepad Column */}
+                        <div className="space-y-5">
+                            <h3 className="text-lg font-bold text-gray-100 flex items-center gap-2 border-b border-gray-700 pb-2">
+                                <Keyboard className="text-cyan-400" size={20} /> {c.keyboard}
                             </h3>
 
-                            <div className="space-y-4">
-                                <ControlRow action="MOVE" input="LEFT STICK" />
-                                <ControlRow action="PRECISE MOVE" input="D-PAD" />
-                                <div className="h-px bg-gray-800 my-4" />
-                                <ControlRow action="CONFIRM" input="A / CROSS" highlight />
-                                <ControlRow action="CANCEL" input="B / CIRCLE" />
+                            <div className="space-y-3">
+                                <ControlRow action={c.move} input="W A S D / ARROWS" />
+                                <ControlRow action={c.pause} input="ESC / SHIFT" />
+                                <ControlRow action={c.confirm} input="J / ENTER / SPACE" accent="cyan" />
+                                <ControlRow action={c.cancel} input="K / ESC" />
+                            </div>
+
+                            <h3 className="text-lg font-bold text-gray-100 flex items-center gap-2 border-b border-gray-700 pb-2 pt-2">
+                                <Gamepad2 className="text-purple-400" size={20} /> {c.gamepad}
+                            </h3>
+
+                            <div className="space-y-3">
+                                <ControlRow action={c.gamepadMove} input="LEFT STICK" />
+                                <ControlRow action={c.gamepadPrecise} input="D-PAD" />
+                                <ControlRow action={c.gamepadGear} input="L1 / R1" />
+                                <ControlRow action={c.confirm} input="A / CROSS" accent="cyan" />
+                                <ControlRow action={c.cancel} input="B / CIRCLE" />
                             </div>
                         </div>
 
                     </div>
 
-                    <div className="mt-8 pt-6 border-t border-gray-800 text-center text-gray-500 text-sm font-mono">
-                        * Controller support is automatic. Connect a gamepad to play.
+                    <div className="pt-4 border-t border-gray-800 text-center text-gray-500 text-sm font-mono">
+                        {c.autoHint}
                     </div>
                 </div>
 
                 {/* Footer */}
-                <div className="p-6 border-t border-cyan-900/50 bg-gray-900 rounded-b-xl flex justify-center">
+                <div className="p-5 border-t border-cyan-900/50 bg-gray-900 rounded-b-xl flex justify-center">
                     <button
                         onClick={handleClose}
                         className="px-12 py-3 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-bold tracking-wider shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-all"
                     >
-                        CLOSE
+                        {c.close}
                     </button>
                 </div>
             </div>
@@ -87,10 +110,20 @@ export const ControlsMenu: React.FC<ControlsMenuProps> = ({ onClose }) => {
     );
 };
 
-const ControlRow = ({ action, input, highlight = false }: { action: string, input: string, highlight?: boolean }) => (
-    <div className="flex justify-between items-center group">
-        <span className="text-gray-400 font-bold text-sm tracking-wider group-hover:text-cyan-300 transition-colors">{action}</span>
-        <span className={`font-mono text-sm px-3 py-1 rounded border ${highlight ? 'bg-cyan-900/30 border-cyan-500/50 text-cyan-200' : 'bg-gray-800 border-gray-700 text-gray-300'}`}>
+type Accent = 'default' | 'cyan' | 'yellow' | 'sky' | 'red';
+
+const ACCENT_CLASSES: Record<Accent, string> = {
+    default: 'bg-gray-800 border-gray-700 text-gray-300',
+    cyan: 'bg-cyan-900/35 border-cyan-500/60 text-cyan-200',
+    yellow: 'bg-yellow-900/35 border-yellow-500/60 text-yellow-200',
+    sky: 'bg-sky-900/35 border-sky-500/60 text-sky-200',
+    red: 'bg-red-900/40 border-red-500/70 text-red-200',
+};
+
+const ControlRow = ({ action, input, accent = 'default' }: { action: string; input: string; accent?: Accent }) => (
+    <div className="flex justify-between items-center gap-3 group">
+        <span className="text-gray-300 font-bold text-sm tracking-wide group-hover:text-cyan-300 transition-colors">{action}</span>
+        <span className={`font-mono text-xs font-bold px-2.5 py-1 rounded border whitespace-nowrap ${ACCENT_CLASSES[accent]}`}>
             {input}
         </span>
     </div>

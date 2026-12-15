@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Trophy, Lock } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
@@ -18,16 +18,34 @@ export const AchievementsMenu: React.FC<AchievementsMenuProps> = ({ onClose }) =
         onClose();
     };
 
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.stopPropagation();
+                handleClose();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, []);
+
+    const unlockedCount = ACHIEVEMENTS.filter(a => achievements.includes(a.id)).length;
+
     return (
         <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/90 backdrop-blur-sm">
             <div className="w-full max-w-4xl bg-gray-900 border-2 border-yellow-500 rounded-xl shadow-[0_0_50px_rgba(234,179,8,0.2)] flex flex-col max-h-[85vh]">
 
                 {/* Header */}
                 <div className="p-6 border-b border-yellow-900/50 flex justify-between items-center bg-gray-900 rounded-t-xl">
-                    <h2 className="text-2xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500 tracking-tighter flex items-center gap-3">
-                        <Trophy className="text-yellow-500" />
-                        {t.achievementsMenu.title}
-                    </h2>
+                    <div className="flex items-center gap-4">
+                        <h2 className="text-2xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500 tracking-tighter flex items-center gap-3">
+                            <Trophy className="text-yellow-500" />
+                            {t.achievementsMenu.title}
+                        </h2>
+                        <span className="px-2.5 py-0.5 rounded bg-yellow-950/70 border border-yellow-500/40 text-yellow-300 font-mono text-sm font-bold">
+                            {unlockedCount} / {ACHIEVEMENTS.length}
+                        </span>
+                    </div>
                     <button onClick={handleClose} className="text-gray-400 hover:text-white transition-colors">
                         <X size={24} />
                     </button>
@@ -39,6 +57,7 @@ export const AchievementsMenu: React.FC<AchievementsMenuProps> = ({ onClose }) =
                         {ACHIEVEMENTS.map((ach) => {
                             const isUnlocked = achievements.includes(ach.id);
                             const info = t.achievementData[ach.id] || ach;
+                            const isMasked = Boolean(ach.hidden && !isUnlocked);
                             return (
                                 <div
                                     key={ach.id}
@@ -56,12 +75,12 @@ export const AchievementsMenu: React.FC<AchievementsMenuProps> = ({ onClose }) =
 
                                         {/* Text Info */}
                                         <div>
-                                            <h3 className={`font-bold font-mono text-lg leading-tight ${isUnlocked ? 'text-white' : 'text-gray-500'
+                                            <h3 className={`font-bold font-mono text-base leading-tight ${isUnlocked ? 'text-white' : 'text-gray-500'
                                                 }`}>
-                                                {info.title}
+                                                {isMasked ? t.achievementsMenu.hiddenTitle : info.title}
                                             </h3>
                                             <p className="text-xs text-gray-400 mt-2 font-mono leading-relaxed">
-                                                {info.description}
+                                                {isMasked ? t.achievementsMenu.hiddenDesc : info.description}
                                             </p>
                                         </div>
                                     </div>

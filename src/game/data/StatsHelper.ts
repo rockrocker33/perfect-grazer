@@ -60,7 +60,11 @@ export class StatsHelper {
     }
 
     static isDataCollectionUnlocked(): boolean {
-        return this.getUnlockedNodes().some(n => n.id === 'data_extractor' && n.unlocked);
+        return !!useGameSaveStore.getState().starmap.nodes.find(n => n.id === 'data_extractor')?.unlocked;
+    }
+
+    static isSynchroConverterUnlocked(): boolean {
+        return !!useGameSaveStore.getState().starmap.nodes.find(n => n.id === 'synchro_converter')?.unlocked;
     }
 
     static isYellowDataUnlocked(): boolean {
@@ -69,6 +73,25 @@ export class StatsHelper {
 
     static isRedDataUnlocked(): boolean {
         return this.getUnlockedNodes().some(n => n.id === 'data_extractor_red' && n.unlocked);
+    }
+
+    static isStage20Unlocked(): boolean {
+        return this.getUnlockedNodes().some(n => n.id === 'unlock_stage_20' && n.unlocked);
+    }
+
+    static getInfiniteDamageMultiplier(): number {
+        const node = this.getUnlockedNodes().find(n => n.id === 'infinite_dmg_blue' && n.unlocked);
+        return node ? (node.level || 0) * 0.01 : 0;
+    }
+
+    static getInfiniteHeatGainMultiplier(): number {
+        const node = this.getUnlockedNodes().find(n => n.id === 'infinite_heat_yellow' && n.unlocked);
+        return node ? (node.level || 0) * 0.01 : 0;
+    }
+
+    static getInfiniteScoreMultiplier(): number {
+        const node = this.getUnlockedNodes().find(n => n.id === 'infinite_overload_red' && n.unlocked);
+        return node ? (node.level || 0) * 0.01 : 0;
     }
 
     static getDataConversionRate(): number {
@@ -86,7 +109,7 @@ export class StatsHelper {
         // Cap reduction at 90% (just in case)
         reduction = Math.min(0.9, reduction);
 
-        return Math.floor(100 * (1 - reduction));
+        return Math.round(100 * (1 - reduction));
     }
 
     static getYellowConversionRate(): number {
@@ -100,7 +123,7 @@ export class StatsHelper {
         if (eff2) reduction += (eff2.level || 0) * 0.10;
 
         reduction = Math.min(0.9, reduction);
-        return Math.floor(10000 * (1 - reduction));
+        return Math.round(10000 * (1 - reduction));
     }
 
     static getRedConversionRate(): number {
@@ -114,7 +137,7 @@ export class StatsHelper {
         if (eff2) reduction += (eff2.level || 0) * 0.10;
 
         reduction = Math.min(0.9, reduction);
-        return Math.floor(1000000 * (1 - reduction));
+        return Math.round(1000000 * (1 - reduction));
     }
 
     static isGrazeUnlocked(): boolean {
@@ -315,13 +338,25 @@ export class StatsHelper {
     }
 
     static getHeatLevelMultiplierGain(): number {
-        // Base: 0.1 per level
+        // Base: 0.1 per 100% Heat level
+        // Tiered scaling prevents late-game diminishing returns:
+        // I: +10% (+0.10), II: +15% (+0.15), III: +20% (+0.20), IV: +25% (+0.25), V: +30% (+0.30)
         let gain = 0.1;
 
-        const nodes = this.getUnlockedNodes().filter(n => n.type === 'stat_heat_multiplier' && n.unlocked);
+        const tierMap: Record<string, number> = {
+            heat_multiplier_1: 0.10,
+            heat_multiplier_2: 0.15,
+            heat_multiplier_3: 0.20,
+            heat_multiplier_4: 0.25,
+            heat_multiplier_5: 0.30,
+        };
+
+        const nodes = this.getUnlockedNodes().filter(
+            n => n.type === 'stat_heat_multiplier' && !n.id.startsWith('overload_multiplier_') && n.unlocked
+        );
         nodes.forEach(n => {
-            // Description: "Multiplier Gain +10%" -> +0.1 per level
-            gain += (n.level || 0) * 0.1;
+            const perLevel = tierMap[n.id] ?? 0.10;
+            gain += (n.level || 0) * perLevel;
         });
 
         return gain;
@@ -386,22 +421,27 @@ export class StatsHelper {
     }
 
     static getPlasmaOrbScore(): number {
-        let score = 500;
+        let score = 2000;
         const nodes = this.getUnlockedNodes();
 
-        // plasma_score_1: +500 per level
+        // plasma_score_1: +2,000 per level (3 Lv -> 8,000)
         const s1 = nodes.find(n => n.id === 'plasma_score_1' && n.unlocked);
-        if (s1) score += (s1.level || 0) * 500;
+        if (s1) score += (s1.level || 0) * 2000;
 
-        // plasma_score_2: +2500 per level
+        // plasma_score_2: +8,000 per level (3 Lv -> 32,000)
         const s2 = nodes.find(n => n.id === 'plasma_score_2' && n.unlocked);
-        if (s2) score += (s2.level || 0) * 2500;
+        if (s2) score += (s2.level || 0) * 8000;
 
-        // plasma_score_3: +5000 per level
+        // plasma_score_3: +30,000 per level (3 Lv -> 122,000)
         const s3 = nodes.find(n => n.id === 'plasma_score_3' && n.unlocked);
-        if (s3) score += (s3.level || 0) * 5000;
+        if (s3) score += (s3.level || 0) * 30000;
 
         return score;
+    }
+
+    static getPlasmaGemScore(): number {
+        // Always a 5x Gold Orb jackpot (min 150,000 -> up to 610,000 base before multipliers)
+        return Math.max(150000, this.getPlasmaOrbScore() * 5);
     }
 
     static getPlasmaHeatCost(): number {
@@ -468,29 +508,29 @@ export class StatsHelper {
     // --- REFACTORED PARAMETERS ---
 
     static getGrazeScoreReward(): number {
-        let reward = 100;
+        let reward = 200; // Base graze score (scales ~3x per tier so late nodes stay impactful)
 
         const nodes = this.getUnlockedNodes();
 
-        // graze_score_1: 5 Levels, +50 per Lv (Total 250)
+        // graze_score_1: 5 Levels, +100 per Lv (200 -> 700, +250%)
         const score1 = nodes.find(n => n.id === 'graze_score_1');
-        if (score1 && score1.unlocked) reward += (score1.level || 0) * 50;
+        if (score1 && score1.unlocked) reward += (score1.level || 0) * 100;
 
-        // graze_score_2: 5 Levels, +100 per Lv
+        // graze_score_2: 5 Levels, +300 per Lv (700 -> 2,200, +214%)
         const score2 = nodes.find(n => n.id === 'graze_score_2');
-        if (score2 && score2.unlocked) reward += (score2.level || 0) * 100;
+        if (score2 && score2.unlocked) reward += (score2.level || 0) * 300;
 
-        // graze_score_3: 5 Levels, +500 per Lv
+        // graze_score_3: 5 Levels, +1,200 per Lv (2,200 -> 8,200, +273%)
         const score3 = nodes.find(n => n.id === 'graze_score_3');
-        if (score3 && score3.unlocked) reward += (score3.level || 0) * 500;
+        if (score3 && score3.unlocked) reward += (score3.level || 0) * 1200;
 
-        // graze_score_4: 5 Levels, +1000 per Lv
+        // graze_score_4: 5 Levels, +5,000 per Lv (8,200 -> 33,200, +305%)
         const score4 = nodes.find(n => n.id === 'graze_score_4');
-        if (score4 && score4.unlocked) reward += (score4.level || 0) * 1000;
+        if (score4 && score4.unlocked) reward += (score4.level || 0) * 5000;
 
-        // graze_score_5: 5 Levels, +5000 per Lv
+        // graze_score_5: 5 Levels, +20,000 per Lv (33,200 -> 133,200, +301%)
         const score5 = nodes.find(n => n.id === 'graze_score_5');
-        if (score5 && score5.unlocked) reward += (score5.level || 0) * 5000;
+        if (score5 && score5.unlocked) reward += (score5.level || 0) * 20000;
 
         return reward;
     }
@@ -538,28 +578,28 @@ export class StatsHelper {
     }
 
     static getSurvivalScoreRate(): number {
-        let rate = 100; // Score per 1000ms
+        let rate = 100; // Score per 1000ms (scales ~3x per tier so late nodes stay impactful)
         const nodes = this.getUnlockedNodes();
 
-        // score_rate_1: +50
+        // score_rate_1: +50/s (100 -> 350/s, +250%)
         const rate1 = nodes.find(n => n.id === 'score_rate_1');
         if (rate1 && rate1.unlocked) rate += (rate1.level || 0) * 50;
 
-        // score_rate_2: +100
+        // score_rate_2: +150/s (350 -> 1,100/s, +214%)
         const rate2 = nodes.find(n => n.id === 'score_rate_2');
-        if (rate2 && rate2.unlocked) rate += (rate2.level || 0) * 100;
+        if (rate2 && rate2.unlocked) rate += (rate2.level || 0) * 150;
 
-        // score_rate_3: +500
+        // score_rate_3: +500/s (1,100 -> 3,600/s, +227%)
         const rate3 = nodes.find(n => n.id === 'score_rate_3');
         if (rate3 && rate3.unlocked) rate += (rate3.level || 0) * 500;
 
-        // score_rate_4: +1000
+        // score_rate_4: +2,000/s (3,600 -> 13,600/s, +278%)
         const rate4 = nodes.find(n => n.id === 'score_rate_4');
-        if (rate4 && rate4.unlocked) rate += (rate4.level || 0) * 1000;
+        if (rate4 && rate4.unlocked) rate += (rate4.level || 0) * 2000;
 
-        // score_rate_5: +5000
+        // score_rate_5: +8,000/s (13,600 -> 53,600/s, +294%)
         const rate5 = nodes.find(n => n.id === 'score_rate_5');
-        if (rate5 && rate5.unlocked) rate += (rate5.level || 0) * 5000;
+        if (rate5 && rate5.unlocked) rate += (rate5.level || 0) * 8000;
 
         return rate;
     }
@@ -704,6 +744,16 @@ export class StatsHelper {
 
     static getBeatFlashMinCostRatio(): number {
         return 0.10; // 10% min
+    }
+
+    static getBeatFlashScoreBonusPerStack(): number {
+        let bonus = 0;
+        const nodes = this.getUnlockedNodes();
+        const s1 = nodes.find(n => n.id === 'flash_score_1' && n.unlocked);
+        if (s1) bonus += (s1.level || 0) * 0.02;
+        const s2 = nodes.find(n => n.id === 'flash_score_2' && n.unlocked);
+        if (s2) bonus += (s2.level || 0) * 0.02;
+        return bonus;
     }
 
     static getFlashMeteorCount(combo: number): number {

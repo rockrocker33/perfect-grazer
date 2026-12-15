@@ -1,0 +1,313 @@
+import { describe, it, expect } from 'vitest';
+import manifest from '../../public/music_manifest.json';
+import { BUILT_IN_LEVELS_BY_STAGE, getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
+import {
+    ALL_GEOMETRIC_PATTERNS,
+    estimateChoreographyBullets,
+} from '../game/patterns/GeometricChoreographyTypes';
+import { starMapNodes, starMapEdges } from '../game/data/StarMapData';
+import { ACHIEVEMENTS } from '../game/managers/AchievementManager';
+import { zh } from '../game/data/locales/zh';
+import { en } from '../game/data/locales/en';
+import { ja } from '../game/data/locales/ja';
+
+describe('20-Stage Built-In Level Progression & Manifest Integrity', () => {
+    it('defines all 20 campaign stages with strictly increasing clearScore', () => {
+        let prevScore = 0;
+        for (let stage = 1; stage <= 20; stage++) {
+            const cfg = BUILT_IN_LEVELS_BY_STAGE[stage];
+            expect(cfg, `Missing stage ${stage}`).toBeDefined();
+            expect(cfg.clearScore).toBeGreaterThan(prevScore);
+            expect(cfg.bpm).toBeGreaterThanOrEqual(100);
+            expect(cfg.difficultyStages.length).toBeGreaterThanOrEqual(3);
+            expect(cfg.choreographyEvents && cfg.choreographyEvents.length).toBeGreaterThanOrEqual(2);
+            prevScore = cfg.clearScore!;
+        }
+    });
+
+    it('marks only Stage 20 as isEndless with 32 choreography movements', () => {
+        for (let stage = 1; stage <= 19; stage++) {
+            expect(BUILT_IN_LEVELS_BY_STAGE[stage].isEndless).toBeFalsy();
+        }
+        const s20 = BUILT_IN_LEVELS_BY_STAGE[20];
+        expect(s20.isEndless).toBe(true);
+        expect(s20.clearScore).toBe(25000000000);
+        expect(s20.choreographyEvents?.length).toBe(32);
+    });
+
+    it('features all 14 geometric curtains with distinct per-stage identities and scaling bullet counts', () => {
+        const usedAcrossCampaign = new Set<string>();
+        const totalBulletsByStage: Record<number, number> = {};
+
+        for (let stage = 1; stage <= 20; stage++) {
+            const events = BUILT_IN_LEVELS_BY_STAGE[stage].choreographyEvents ?? [];
+            expect(events.length, `Stage ${stage} should have >= 3 choreography events`).toBeGreaterThanOrEqual(3);
+
+            const stagePatterns = new Set<string>();
+            let prevTime = -1;
+            let stageTotal = 0;
+
+            for (const ev of events) {
+                expect(ev.time, `Stage ${stage} timestamps must be strictly increasing`).toBeGreaterThan(prevTime);
+                prevTime = ev.time;
+                stagePatterns.add(ev.pattern);
+                usedAcrossCampaign.add(ev.pattern);
+
+                const est = estimateChoreographyBullets(ev);
+                expect(est, `Stage ${stage} ${ev.pattern} must spawn bullets`).toBeGreaterThan(0);
+                expect(est, `Stage ${stage} ${ev.pattern} stays safely within pool budget`).toBeLessThanOrEqual(360);
+                stageTotal += est;
+            }
+
+            expect(stagePatterns.size, `Stage ${stage} should showcase >= 2 distinct geometric patterns`).toBeGreaterThanOrEqual(2);
+            totalBulletsByStage[stage] = stageTotal;
+        }
+
+        // Every single one of the 14 geometric patterns must appear in the campaign
+        for (const pattern of ALL_GEOMETRIC_PATTERNS) {
+            expect(usedAcrossCampaign.has(pattern), `Pattern ${pattern} never used`).toBe(true);
+        }
+
+        // Average geometric bullet volume scales smoothly across Act I -> Act II -> Act III -> Stage 19 Finale
+        const avg = (stages: number[]) =>
+            stages.reduce((sum, s) => sum + totalBulletsByStage[s], 0) / stages.length;
+
+        const act1Avg = avg([1, 2, 3, 4, 5, 6]);
+        const act2Avg = avg([7, 8, 9, 10, 11, 12, 13]);
+        const act3Avg = avg([14, 15, 16, 17, 18, 19]);
+
+        expect(totalBulletsByStage[1]).toBeLessThan(act1Avg);
+        expect(act1Avg).toBeLessThan(act2Avg);
+        expect(act2Avg).toBeLessThan(act3Avg);
+        expect(act3Avg).toBeLessThan(totalBulletsByStage[19]);
+        expect(totalBulletsByStage[19]).toBeLessThan(totalBulletsByStage[20]);
+    });
+
+    it('resolves built-in level configs regardless of spacing in trackId', () => {
+        expect(getBuiltInLevelConfig('01_ Neon Space_mp3')?.clearScore).toBe(10000);
+        expect(getBuiltInLevelConfig('01_Neon Space_mp3')?.clearScore).toBe(10000);
+        expect(getBuiltInLevelConfig('14_ Beat Them_mp3')?.clearScore).toBe(320000000);
+        expect(getBuiltInLevelConfig('20_ The End of the world_mp3')?.isEndless).toBe(true);
+        expect(getBuiltInLevelConfig('custom_user_song_mp3')).toBeNull();
+    });
+
+    it('progressively introduces all 20 bullet patterns across Stages 1-19', () => {
+        const seen = new Set<string>();
+        const countsByStage: number[] = [];
+        for (let stage = 1; stage <= 19; stage++) {
+            const sched = BUILT_IN_LEVELS_BY_STAGE[stage].patternSchedule;
+            Object.keys(sched).forEach(k => seen.add(k));
+            countsByStage.push(seen.size);
+        }
+        // Stage 1 starts with just 2 simple patterns (RAIN + BASIC)
+        expect(countsByStage[0]).toBe(2);
+        // By Stage 19 all 20 patterns have been introduced
+        expect(seen.size).toBe(20);
+        // Monotonically non-decreasing pattern pool
+        for (let i = 1; i < countsByStage.length; i++) {
+            expect(countsByStage[i]).toBeGreaterThanOrEqual(countsByStage[i - 1]);
+        }
+    });
+
+    it('music_manifest.json contains exactly 20 active campaign tracks (excluding Fanfare)', () => {
+        expect(manifest.length).toBe(20);
+        expect(manifest.some((t) => /fanfare/i.test(t.file))).toBe(false);
+
+        manifest.forEach((t, idx) => {
+            expect(t.stageNumber).toBe(idx + 1);
+            expect(t.bpm).toBeGreaterThanOrEqual(100);
+        });
+    });
+});
+
+describe('128-Node StarMap Economy & Graph Integrity', () => {
+    it('contains 128 unique nodes with zero coordinate overlaps and clean default unlocked=false', () => {
+        expect(starMapNodes.length).toBe(128);
+
+        const ids = new Set<string>();
+        const coords = new Set<string>();
+        for (const n of starMapNodes) {
+            expect(ids.has(n.id), `Duplicate node id: ${n.id}`).toBe(false);
+            ids.add(n.id);
+
+            const key = `${n.x},${n.y}`;
+            expect(coords.has(key), `Overlapping coord (${key}) for ${n.id}`).toBe(false);
+            coords.add(key);
+
+            expect(n.unlocked).toBe(false);
+            expect(n.level).toBe(0);
+            expect(['blue', 'yellow', 'red']).toContain(n.currencyType);
+
+            if (n.maxLevel > 1 && n.maxLevel < 999) {
+                expect(n.levelCosts?.length, `Missing levelCosts for ${n.id}`).toBe(n.maxLevel);
+            }
+        }
+    });
+
+    it('every single node is reachable from data_extractor with zero deadlocks', () => {
+        const adj = new Map<string, string[]>();
+        const inDeg = new Map<string, number>();
+        starMapNodes.forEach(n => { adj.set(n.id, []); inDeg.set(n.id, 0); });
+
+        for (const e of starMapEdges) {
+            expect(adj.has(e.from), `Invalid edge.from: ${e.from}`).toBe(true);
+            expect(adj.has(e.to), `Invalid edge.to: ${e.to}`).toBe(true);
+            adj.get(e.from)!.push(e.to);
+            inDeg.set(e.to, (inDeg.get(e.to) || 0) + 1);
+        }
+
+        const roots = [...inDeg.entries()].filter(([, d]) => d === 0).map(([id]) => id);
+        expect(roots).toEqual(['data_extractor']);
+
+        const unlocked = new Set<string>(['data_extractor']);
+        let progress = true;
+        while (progress) {
+            progress = false;
+            for (const n of starMapNodes) {
+                if (unlocked.has(n.id)) continue;
+                const parents = starMapEdges.filter(e => e.to === n.id).map(e => e.from);
+                if (parents.length > 0 && parents.every(p => unlocked.has(p))) {
+                    unlocked.add(n.id);
+                    progress = true;
+                }
+            }
+        }
+        expect(unlocked.size).toBe(starMapNodes.length);
+    });
+
+    it('has zero edges passing through unrelated nodes', () => {
+        const byId = new Map(starMapNodes.map(n => [n.id, n]));
+        for (const e of starMapEdges) {
+            const a = byId.get(e.from)!;
+            const b = byId.get(e.to)!;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const l2 = dx * dx + dy * dy;
+            for (const n of starMapNodes) {
+                if (n.id === e.from || n.id === e.to) continue;
+                const t = ((n.x - a.x) * dx + (n.y - a.y) * dy) / l2;
+                if (t <= 0.01 || t >= 0.99) continue;
+                const dist = Math.hypot(n.x - (a.x + t * dx), n.y - (a.y + t * dy));
+                expect(dist, `Edge ${e.from}->${e.to} passes through ${n.id}`).toBeGreaterThanOrEqual(45);
+            }
+        }
+    });
+
+    it('enforces all currency and mechanic prerequisites strictly downstream of their unlocks', () => {
+        const parentsOf = new Map<string, string[]>();
+        for (const n of starMapNodes) parentsOf.set(n.id, []);
+        for (const e of starMapEdges) parentsOf.get(e.to)!.push(e.from);
+
+        const getAncestors = (id: string, vis = new Set<string>()): Set<string> => {
+            for (const p of parentsOf.get(id) || []) {
+                if (!vis.has(p)) {
+                    vis.add(p);
+                    getAncestors(p, vis);
+                }
+            }
+            return vis;
+        };
+
+        for (const n of starMapNodes) {
+            const anc = getAncestors(n.id);
+            if (n.currencyType === 'yellow') {
+                expect(anc.has('data_extractor_yellow'), `${n.id} needs data_extractor_yellow`).toBe(true);
+            }
+            if (n.currencyType === 'red') {
+                expect(anc.has('data_extractor_red'), `${n.id} needs data_extractor_red`).toBe(true);
+            }
+        }
+
+        const mechRules: Array<[string, (id: string) => boolean]> = [
+            ['heat_unlock', id => (id.startsWith('heat_') && id !== 'heat_unlock') || id.startsWith('graze_heat_')],
+            ['flash_unlock', id => (id.startsWith('flash_') && id !== 'flash_unlock') || id === 'unlock_beat_flash' || id.startsWith('meteor_shower_')],
+            ['burst_unlock', id => id.startsWith('plasma_') && id !== 'burst_unlock'],
+            ['freeze_unlock', id => (id.startsWith('freeze_') && id !== 'freeze_unlock') || id === 'unlock_ice_fire'],
+            ['unlock_gear', id => id.startsWith('unlock_gear_') && id !== 'unlock_gear'],
+            ['overload_unlock', id => (id.startsWith('overload_') && id !== 'overload_unlock') || id === 'energy_recovery'],
+            ['unlock_ice_fire', id => id.startsWith('ice_fire_')],
+            ['time_thunder', id => id.startsWith('time_thunder_')],
+            ['thunderstorm_unlock', id => id.startsWith('thunder_')],
+            ['flash_meteor', id => id.startsWith('flash_meteor_') || id.startsWith('meteor_shower_')],
+            ['unlock_beat_flash', id => id.startsWith('flash_window') || id.startsWith('flash_discount') || id.startsWith('flash_score') || id === 'flash_safety'],
+        ];
+
+        for (const [req, pred] of mechRules) {
+            for (const n of starMapNodes) {
+                if (!pred(n.id)) continue;
+                expect(getAncestors(n.id).has(req), `${n.id} must be downstream of ${req}`).toBe(true);
+            }
+        }
+    });
+
+    it('gates unlock_stage_20 behind energy_recovery (after overload_buster) and separates overload_multiplier type', () => {
+        const parentsOf20 = starMapEdges.filter(e => e.to === 'unlock_stage_20').map(e => e.from).sort();
+        expect(parentsOf20).toEqual(['energy_recovery']);
+
+        const childrenOf20 = starMapEdges.filter(e => e.from === 'unlock_stage_20').map(e => e.to).sort();
+        expect(childrenOf20).toEqual(['infinite_dmg_blue', 'infinite_heat_yellow', 'infinite_overload_red']);
+
+        const om1 = starMapNodes.find(n => n.id === 'overload_multiplier_1');
+        const om2 = starMapNodes.find(n => n.id === 'overload_multiplier_2');
+        expect(om1?.type).toBe('stat_overload_multiplier');
+        expect(om2?.type).toBe('stat_overload_multiplier');
+    });
+
+    it('lays out all 127 edges strictly outward left-to-right with zero edge crossings', () => {
+        const byId = new Map(starMapNodes.map(n => [n.id, n]));
+        expect(starMapEdges.length).toBe(127);
+
+        for (const e of starMapEdges) {
+            const a = byId.get(e.from)!;
+            const b = byId.get(e.to)!;
+            expect(b.x, `Edge ${e.from}->${e.to} backtracks in X`).toBeGreaterThan(a.x);
+        }
+
+        const cross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) =>
+            (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+
+        for (let i = 0; i < starMapEdges.length; i++) {
+            const e1 = starMapEdges[i];
+            const a = byId.get(e1.from)!;
+            const b = byId.get(e1.to)!;
+            for (let j = i + 1; j < starMapEdges.length; j++) {
+                const e2 = starMapEdges[j];
+                if (e1.from === e2.from || e1.from === e2.to || e1.to === e2.from || e1.to === e2.to) continue;
+                const c = byId.get(e2.from)!;
+                const d = byId.get(e2.to)!;
+                const d1 = cross(a.x, a.y, b.x, b.y, c.x, c.y);
+                const d2 = cross(a.x, a.y, b.x, b.y, d.x, d.y);
+                const d3 = cross(c.x, c.y, d.x, d.y, a.x, a.y);
+                const d4 = cross(c.x, c.y, d.x, d.y, b.x, b.y);
+                const intersects = ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+                expect(intersects, `Edges ${e1.from}->${e1.to} and ${e2.from}->${e2.to} cross`).toBe(false);
+            }
+        }
+    });
+});
+
+describe('20 Achievements & Secret File Localization Integrity', () => {
+    it('defines exactly 20 unique achievements localized across zh, en, and ja', () => {
+        expect(ACHIEVEMENTS.length).toBe(20);
+        const ids = new Set(ACHIEVEMENTS.map(a => a.id));
+        expect(ids.size).toBe(20);
+
+        for (const ach of ACHIEVEMENTS) {
+            expect(zh.achievementData[ach.id]?.title, `Missing zh title for ${ach.id}`).toBeTruthy();
+            expect(zh.achievementData[ach.id]?.description, `Missing zh desc for ${ach.id}`).toBeTruthy();
+            expect(en.achievementData[ach.id]?.title, `Missing en title for ${ach.id}`).toBeTruthy();
+            expect(en.achievementData[ach.id]?.description, `Missing en desc for ${ach.id}`).toBeTruthy();
+            expect(ja.achievementData[ach.id]?.title, `Missing ja title for ${ach.id}`).toBeTruthy();
+            expect(ja.achievementData[ach.id]?.description, `Missing ja desc for ${ach.id}`).toBeTruthy();
+        }
+
+        const stage20Ach = ACHIEVEMENTS.find(a => a.id === 'ACH_STAGE_20_CLEAR');
+        expect(stage20Ach?.hidden).toBe(true);
+    });
+
+    it('renames unlock_stage_20 to Secret File across all locales', () => {
+        expect(zh.starmapNodes['unlock_stage_20']?.title).toContain('秘密檔案');
+        expect(en.starmapNodes['unlock_stage_20']?.title).toContain('SECRET FILE');
+        expect(ja.starmapNodes['unlock_stage_20']?.title).toContain('極秘ファイル');
+    });
+});

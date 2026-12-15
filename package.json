@@ -1,14 +1,19 @@
 {
   "name": "perfect-grazer",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "generate-manifest": "node scripts/generate-manifest.js",
     "dev": "npm run generate-manifest && vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run generate-manifest && tsc -b && vite build",
+    "build:steam": "npm run generate-manifest && vite build && electron-builder --config electron-builder.json",
+    "electron:start": "electron .",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -38,6 +43,7 @@
     "tailwindcss": "^4.1.17",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vitest": "^5.0.2"
   }
 }

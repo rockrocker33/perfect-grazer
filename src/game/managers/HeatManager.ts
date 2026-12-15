@@ -53,7 +53,7 @@ export default class HeatManager {
     private heat: number = 0;
     private decayRate: number = 10; // Heat lost per second
     private score: number = 0;
-    
+
     // Detailed Scores
     private survivalScore: number = 0;
     private timeThunderScore: number = 0;
@@ -76,7 +76,7 @@ export default class HeatManager {
     reset() {
         this.heat = 0;
         this.score = 0;
-        
+
         this.survivalScore = 0;
         this.timeThunderScore = 0;
         this.thunderstormScore = 0;
@@ -108,6 +108,9 @@ export default class HeatManager {
 
         let effectiveAmount = amount;
 
+        // Apply Infinite Yellow Node multiplier
+        effectiveAmount *= (1.0 + StatsHelper.getInfiniteHeatGainMultiplier());
+
         // OVERLOAD PENALTY (Level 900+)
         if (this.heat >= 900) {
             effectiveAmount *= StatsHelper.getOverloadHeatGainMultiplier();
@@ -135,6 +138,10 @@ export default class HeatManager {
 
     getScore(): number {
         return Math.floor(this.score);
+    }
+
+    getIsCleared(): boolean {
+        return this.isCleared;
     }
 
     getSplitScores() {
@@ -184,17 +191,10 @@ export default class HeatManager {
     getTotalMultiplier(): number {
         const h = this.getHeatMultiplier();
         const o = this.getOverloadMultiplier();
-        // Since IceFire only applies to Graze, and this total multiplier applies to EVERYTHING in addScore method...
-        // Wait, addScore method applies totalMultiplier to ALL score types.
-        // IceFire multiplier logic in MainScene was applied ONLY to Graze Score.
-        // If I multiply it here, it will apply to 'SURVIVAL' too while frozen?
-        // User requested: "Ice & Fire's Graze Score Multiplier... only effective for Graze".
-        // SO IT SHOULD NOT BE IN TOTAL MULTIPLIER?
-        // But the UI needs to show it.
-        // I will return it in getIceFireMultiplier but NOT include it in getTotalMultiplier used for general scoring?
-        // Check addScore implementation.
-        // Note: Flash multiplier logic in MainScene is applied ONLY to Flash meteor scores, so it shouldn't apply here either.
-        return h * o;
+        const infDmg = 1.0 + StatsHelper.getInfiniteDamageMultiplier();
+        const infScore = 1.0 + StatsHelper.getInfiniteScoreMultiplier();
+
+        return h * o * infDmg * infScore;
     }
 
     /**
@@ -242,11 +242,18 @@ export default class HeatManager {
         if (!this.isCleared) {
             const trackId = musicManager.getCurrentTrackId();
             const config = useLevelConfigStore.getState().getConfig(trackId);
-            const clearScore = config.clearScore || 3000;
+            const clearScore = config.clearScore || 10000;
             if (this.score >= clearScore) {
                 this.isCleared = true;
-                console.log("[HeatManager] TARGET SCORE REACHED! Triggering Level Clear Animation!");
-                window.dispatchEvent(new CustomEvent('game:level-clear-start'));
+                if (config.isEndless) {
+                    console.log("[HeatManager] STAGE 20 TARGET REACHED! Endless Clear triggered (continuing run)!");
+                    window.dispatchEvent(new CustomEvent('game:endless-clear', {
+                        detail: { score: Math.floor(this.score), clearScore }
+                    }));
+                } else {
+                    console.log("[HeatManager] TARGET SCORE REACHED! Triggering Level Clear Animation!");
+                    window.dispatchEvent(new CustomEvent('game:level-clear-start'));
+                }
             }
         }
     }

@@ -25,6 +25,7 @@ export type Translations = {
         speedGear: string;
         skillFreeze: string;
         skillPlasma: string;
+        skillFlash: string;
     };
     pause: {
         title: string;
@@ -41,8 +42,16 @@ export type Translations = {
         survivalTime: string;
         newRecord: string;
         survivalScore: string;
+        baseSurvival: string;
+        timeThunder: string;
+        thunderstorm: string;
         grazeScore: string;
+        baseGraze: string;
+        freezeGraze: string;
+        flashGraze: string;
+        weaponScores: string;
         plasmaScore: string;
+        overloadBuster: string;
         totalScore: string;
         scoreConversion: string;
         extracting: string;
@@ -93,6 +102,9 @@ export type Translations = {
         bgmVolume: string;
         sfxVolume: string;
         resolution: string;
+        bulletStyle: string;
+        bulletStyleGlyph: string;
+        bulletStyleClassic: string;
         back: string;
         confirm: string;
         achievements: string;
@@ -107,6 +119,29 @@ export type Translations = {
     achievementsMenu: {
         title: string;
         unlocked: string;
+        hiddenTitle: string;
+        hiddenDesc: string;
+        close: string;
+    };
+    controlsMenu: {
+        title: string;
+        keyboard: string;
+        combat: string;
+        gamepad: string;
+        move: string;
+        confirm: string;
+        cancel: string;
+        pause: string;
+        plasma: string;
+        flash: string;
+        freeze: string;
+        overloadBuster: string;
+        gearDown: string;
+        gearUp: string;
+        gamepadMove: string;
+        gamepadPrecise: string;
+        gamepadGear: string;
+        autoHint: string;
         close: string;
     };
     achievementData: Record<string, { title: string; description: string }>;
@@ -119,6 +154,10 @@ export type Translations = {
         back: string;
     };
     starmap: Record<string, { title: string; desc: string }>;
+    starmapUI?: {
+        locateUpgradeable: string;
+        resetOrigin: string;
+    };
     tutorial: {
         alert: string;
         tag: string;
@@ -149,12 +188,30 @@ export type Translations = {
             gearDesc: string;
             flashTitle: string;
             flashDesc: string;
+            flashMeteorTitle: string;
+            flashMeteorDesc: string;
             plasmaTitle: string;
             plasmaDesc: string;
             plasmaTransferTitle: string;
             plasmaTransferDesc: string;
             overloadTitle: string;
             overloadDesc: string;
+            overloadBusterTitle: string;
+            overloadBusterDesc: string;
+            beatFlashTitle: string;
+            beatFlashDesc: string;
+            iceFireTitle: string;
+            iceFireDesc: string;
+            synchroConverterTitle: string;
+            synchroConverterDesc: string;
+            dataExtractorYellowTitle: string;
+            dataExtractorYellowDesc: string;
+            dataExtractorRedTitle: string;
+            dataExtractorRedDesc: string;
+            timeThunderTitle: string;
+            timeThunderDesc: string;
+            thunderstormTitle: string;
+            thunderstormDesc: string;
             starMapIntroTitle: string;
             starMapIntroDesc: string;
             dataExtractorInitTitle: string;

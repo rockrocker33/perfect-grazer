@@ -1,20 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import { GameCanvas } from './components/GameCanvas';
 import { StarMap } from './components/StarMap';
-import { LevelEditorScreen } from './components/level-editor/LevelEditorScreen';
 
 import { MainMenu } from './components/MainMenu';
 import { MusicSelectMenu } from './components/MusicSelectMenu';
 import { SettingsMenu } from './components/SettingsMenu';
-import { GenerateMusicMenu } from './components/GenerateMusicMenu';
 import { AudioBorder } from './components/AudioBorder';
 import { useGameSaveStore } from './game/managers/GameSaveStore';
 import { useLanguageStore } from './game/managers/LanguageManager';
 import { useGameStore } from './game/managers/HeatManager';
 import { musicManager } from './game/audio/MusicManager';
+import BulletManager from './game/managers/BulletManager';
+import { SteamBridge } from './game/managers/SteamBridge';
 import { AchievementToast } from './components/AchievementToast';
 import { ConfirmationModal } from './components/common/ConfirmationModal';
 import './App.css';
+
+// Lazy-load secondary editor/composer screens for faster startup
+const LevelEditorScreen = React.lazy(() =>
+  import('./components/level-editor/LevelEditorScreen').then(m => ({ default: m.LevelEditorScreen }))
+);
+const GenerateMusicMenu = React.lazy(() =>
+  import('./components/GenerateMusicMenu').then(m => ({ default: m.GenerateMusicMenu }))
+);
 
 console.log("App Module Loaded");
 
@@ -51,6 +59,7 @@ function App() {
   console.log("App Component Rendering...");
   const [view, setView] = useState<ViewState>('MENU');
   const [isLoading, setIsLoading] = useState(true); // Pre-initialization State
+  const [bootPhase, setBootPhase] = useState<'WAITING' | 'CRT_ON' | 'REVEALING' | 'DONE'>('WAITING');
   const [showQuitModal, setShowQuitModal] = useState(false);
   const [returnToSettlement, setReturnToSettlement] = useState(false); // Navigation State
 
@@ -64,6 +73,7 @@ function App() {
     musicManager.setMasterVolume(settings.masterVolume / 100);
     musicManager.setBGMVolume(settings.bgmVolume / 100);
     musicManager.setSFXVolume(settings.sfxVolume / 100);
+    BulletManager.VisualStyle = settings.bulletStyle || 'glyph';
     // Fullscreen cannot be forced automatically due to browser policy
   }, []); // Run once
 
@@ -80,6 +90,44 @@ function App() {
   React.useEffect(() => {
     useGameSaveStore.getState().syncWithDefinitions();
   }, []);
+
+  // Boot Splash: Press Any Key -> Unlock Audio + Retro CRT Power-On Animation
+  React.useEffect(() => {
+    if (isLoading || bootPhase !== 'WAITING') return;
+
+    let triggered = false;
+    const triggerBoot = async (e?: Event) => {
+      if (triggered) return;
+      triggered = true;
+      if (e && e.type === 'keydown') {
+        e.preventDefault();
+      }
+      setBootPhase('CRT_ON');
+      try {
+        await musicManager.ensureReady();
+        musicManager.playCrtPowerOn();
+      } catch (err) {
+        console.warn("Boot audio unlock failed:", err);
+      }
+
+      // Mount MainMenu right as the brief horizontal flash dissolves
+      window.setTimeout(() => {
+        setBootPhase('REVEALING');
+      }, 170);
+
+      // Clean up overlay after reveal completes
+      window.setTimeout(() => {
+        setBootPhase('DONE');
+      }, 1100);
+    };
+
+    window.addEventListener('keydown', triggerBoot);
+    window.addEventListener('pointerdown', triggerBoot);
+    return () => {
+      window.removeEventListener('keydown', triggerBoot);
+      window.removeEventListener('pointerdown', triggerBoot);
+    };
+  }, [isLoading, bootPhase]);
 
   // Global Event Listener for Game Over -> Menu
   React.useEffect(() => {
@@ -122,8 +170,8 @@ function App() {
   };
 
   const confirmQuit = () => {
-    musicManager.playUIClick(); // Or a specific Quit Sound
-    // Attempt close, or reset
+    musicManager.playUIClick();
+    if (SteamBridge.quitApp()) return;
     try {
       window.close();
     } catch (e) { console.log("Window close failed", e); }
@@ -168,10 +216,10 @@ function App() {
           {view === 'GAME' && <AudioBorder />}
         </div>
 
-        {/* MENU VIEW */}
-        {!isLoading && view === 'MENU' && (
-          <>
-            {/* Background Atmosphere (Optional: could run a dummy game instance behind it, or just static) */}
+        {/* MENU VIEW (Mounted only once CRT begins revealing so AudioContext is already unlocked) */}
+        {!isLoading && view === 'MENU' && (bootPhase === 'REVEALING' || bootPhase === 'DONE') && (
+          <div className={bootPhase === 'REVEALING' ? 'absolute inset-0 crt-menu-reveal' : 'absolute inset-0'}>
+            {/* Background Atmosphere */}
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-gray-900 via-black to-black z-0" />
 
             <MainMenu
@@ -181,7 +229,33 @@ function App() {
               onSettings={handleSettings}
               onQuit={handleQuit}
             />
-          </>
+          </div>
+        )}
+
+        {/* PRE-BOOT BLACK SCREEN & RETRO CRT POWER-ON FLASH OVERLAY */}
+        {!isLoading && bootPhase !== 'DONE' && (
+          <div
+            className={`fixed inset-0 z-[110] flex items-center justify-center overflow-hidden ${
+              bootPhase === 'WAITING' ? 'bg-black cursor-pointer' : 'pointer-events-none'
+            } ${bootPhase === 'CRT_ON' ? 'bg-black' : ''}`}
+          >
+            {bootPhase === 'WAITING' && (
+              <div className="font-mono text-sm md:text-base tracking-[0.45em] text-white/80 uppercase animate-pulse select-none">
+                PRESS ANY KEY
+              </div>
+            )}
+
+            {(bootPhase === 'CRT_ON' || bootPhase === 'REVEALING') && (
+              <>
+                {/* Center Phosphor Flash Flare (Soft Radial Blur, no hard circle edge) */}
+                <div className="crt-center-dot absolute w-36 h-16 rounded-full blur-md bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,1)_0%,rgba(255,255,255,0.7)_25%,rgba(34,211,238,0.35)_55%,rgba(34,211,238,0)_80%)]" />
+                {/* Horizontal White CRT Beam -> Expands Vertically */}
+                <div className="crt-line-flash w-full h-[3px] bg-white shadow-[0_0_18px_4px_rgba(255,255,255,0.95),0_0_45px_10px_rgba(34,211,238,0.65)]" />
+                {/* Subtle CRT Scanlines during tube warm-up */}
+                <div className="absolute inset-0 opacity-20 bg-[linear-gradient(transparent_50%,rgba(255,255,255,0.18)_50%)] bg-[length:100%_4px]" />
+              </>
+            )}
+          </div>
         )}
 
         {/* MUSIC SELECTION VIEW */}
@@ -196,7 +270,9 @@ function App() {
 
         {/* GENERATE MUSIC VIEW */}
         {view === 'GENERATE' && (
-          <GenerateMusicMenu onClose={handleBackToMenu} />
+          <Suspense fallback={null}>
+            <GenerateMusicMenu onClose={handleBackToMenu} />
+          </Suspense>
         )}
 
         {/* GAME VIEW PLACEHOLDER (Logic moved to Persistent Canvas above) */}
@@ -204,7 +280,9 @@ function App() {
 
         {/* LEVEL EDITOR VIEW */}
         {view === 'LEVEL_EDITOR' && (
-          <LevelEditorScreen onClose={handleBackToMenu} />
+          <Suspense fallback={null}>
+            <LevelEditorScreen onClose={handleBackToMenu} />
+          </Suspense>
         )}
 
         {/* UPGRADE VIEW (StarMap) */}

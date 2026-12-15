@@ -12,12 +12,17 @@ export default class Player extends Phaser.GameObjects.Container {
         D: Phaser.Input.Keyboard.Key;
     };
     private shipGraphics!: Phaser.GameObjects.Graphics;
+    private comboGlowGraphics!: Phaser.GameObjects.Graphics;
+    private isComboGlowActive: boolean = false;
     private coreHitbox!: Phaser.GameObjects.Arc;
     private grazeHitbox!: Phaser.GameObjects.Arc;
     private heatGauge!: Phaser.GameObjects.Graphics;
 
     public grazeSensor!: Phaser.GameObjects.Zone;
     private lastFacing: Phaser.Math.Vector2 = new Phaser.Math.Vector2(0, -1);
+    private moveVec: Phaser.Math.Vector2 = new Phaser.Math.Vector2(0, 0); // Reused per-frame to avoid GC
+    private lastRenderedHeat: number = -1;
+    private lastRenderedMaxHeat: number = -1;
     private _isDisabled: boolean = false; // Added for cutscenes
     private forceFaceTarget: Phaser.Math.Vector2 | null = null;
 
@@ -38,6 +43,11 @@ export default class Player extends Phaser.GameObjects.Container {
         this.shipGraphics = scene.add.graphics();
         this.add(this.shipGraphics);
         this.drawShip(false);
+
+        // Golden Outer Frame Glow for Flash Combo Timing
+        this.comboGlowGraphics = scene.add.graphics();
+        this.comboGlowGraphics.setBlendMode(Phaser.BlendModes.ADD);
+        this.add(this.comboGlowGraphics);
 
         // Heat Gauge Arc
         this.heatGauge = scene.add.graphics();
@@ -74,6 +84,46 @@ export default class Player extends Phaser.GameObjects.Container {
 
     public setOverloadVisuals(active: boolean) {
         this.drawShip(active);
+    }
+
+    public setFlashComboVisuals(active: boolean, pulse: number = 1.0) {
+        if (!this.comboGlowGraphics) return;
+        if (!active) {
+            if (this.isComboGlowActive) {
+                this.comboGlowGraphics.clear();
+                this.isComboGlowActive = false;
+            }
+            return;
+        }
+
+        this.isComboGlowActive = true;
+        const g = this.comboGlowGraphics;
+        g.clear();
+
+        // Ship outer silhouette expanded slightly to wrap the hull in luminous gold
+        const drawScaledOutline = (scale: number) => {
+            g.beginPath();
+            g.moveTo(0 * scale, -20 * scale);
+            g.lineTo(15 * scale, 15 * scale);
+            g.lineTo(0 * scale, 10 * scale);
+            g.lineTo(-15 * scale, 15 * scale);
+            g.closePath();
+            g.strokePath();
+        };
+
+        const clampedPulse = Phaser.Math.Clamp(pulse, 0.75, 1.3);
+
+        // 1. Soft wide outer golden aura
+        g.lineStyle(12 * clampedPulse, 0xFFAA00, 0.30);
+        drawScaledOutline(1.22);
+
+        // 2. Vivid mid gold wrap glow
+        g.lineStyle(6 * clampedPulse, 0xFFD700, 0.78);
+        drawScaledOutline(1.12);
+
+        // 3. Crisp bright gold-white inner rim hugging the ship frame
+        g.lineStyle(2.5, 0xFFF5B8, 0.98);
+        drawScaledOutline(1.04);
     }
 
     private drawShip(isOverload: boolean) {
@@ -153,12 +203,15 @@ export default class Player extends Phaser.GameObjects.Container {
             this.lastFacing.set(targetDx, targetDy).normalize();
             this.rotation = this.lastFacing.angle() + Math.PI / 2;
         } else if (dx !== 0 || dy !== 0) {
-            // Physics
-            const vec = new Phaser.Math.Vector2(dx, dy).normalize().scale(this.speed * this.speedMultiplier);
-            body.setVelocity(vec.x, vec.y);
+            // Physics (reuse moveVec to eliminate per-frame allocation)
+            this.moveVec.set(dx, dy).normalize();
+            body.setVelocity(
+                this.moveVec.x * this.speed * this.speedMultiplier,
+                this.moveVec.y * this.speed * this.speedMultiplier
+            );
 
             // Track Facing
-            this.lastFacing.set(dx, dy).normalize();
+            this.lastFacing.copy(this.moveVec);
             this.rotation = this.lastFacing.angle() + Math.PI / 2;
         }
 
@@ -191,6 +244,15 @@ export default class Player extends Phaser.GameObjects.Container {
         } else {
             this.setScale(baseScale);
         }
+
+        // Skip redrawing the Heat Gauge arc if rounded heat & maxHeat are unchanged
+        const quantizedHeat = Math.round(heat * 2) / 2;
+        const needsPulseAlpha = heat >= overloadThreshold && isOverloadUnlocked;
+        if (!needsPulseAlpha && quantizedHeat === this.lastRenderedHeat && maxHeat === this.lastRenderedMaxHeat) {
+            return;
+        }
+        this.lastRenderedHeat = quantizedHeat;
+        this.lastRenderedMaxHeat = maxHeat;
 
         // --- HEAT GAUGE ARC (High Tech Design) ---
         this.heatGauge.clear();

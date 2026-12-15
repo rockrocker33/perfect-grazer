@@ -29,14 +29,14 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     }).connect(sfxOutput);
     revSynth.volume.value = -5;
 
-    // LAYER 1: Base Trigger (Immediate)
+    // LAYER 1: Base Trigger (Immediate) — Boosted to cut clearly through BGM
     const grazeBase = new Tone.NoiseSynth({
         noise: { type: "pink" },
         envelope: { attack: 0.001, decay: 0.1, sustain: 0 }
     });
     const grazeBaseFilter = new Tone.Filter(3000, "highpass").connect(sfxOutput);
     grazeBase.connect(grazeBaseFilter);
-    grazeBase.volume.value = 6; // MAX BOOST (was 0)
+    grazeBase.volume.value = 12; // Boosted (+6dB)
 
     // LAYER 2: Crisp & Long (+0.1s)
     const grazeCrisp = new Tone.NoiseSynth({
@@ -45,17 +45,23 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     });
     const grazeCrispFilter = new Tone.Filter(5000, "highpass").connect(sfxOutput);
     grazeCrisp.connect(grazeCrispFilter);
-    grazeCrisp.volume.value = 10; // ULTRA LOUD (was 2)
+    grazeCrisp.volume.value = 15; // Boosted (+5dB)
 
     // LAYER 3: Low & Thick (+0.2s) - Soft Deep Rumble
     const grazeHeavy = new Tone.NoiseSynth({
         noise: { type: "brown" },
-        envelope: { attack: 0.1, decay: 0.5, sustain: 0 } // Slow fade out (Deep Reverb)
+        envelope: { attack: 0.08, decay: 0.45, sustain: 0 }
     });
-    // Lowpass to keep only the deep rumble, remove any fizz
     const heavyFilter = new Tone.Filter(800, "lowpass").connect(sfxOutput);
     grazeHeavy.connect(heavyFilter);
-    grazeHeavy.volume.value = 8; // THUNDEROUS (was 4)
+    grazeHeavy.volume.value = 13; // Boosted (+5dB)
+
+    // LAYER 4: Crystalline Arcade Graze Spark Ping (cuts sharply through dense BGM)
+    const grazePing = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "triangle" },
+        envelope: { attack: 0.001, decay: 0.055, sustain: 0, release: 0.03 }
+    }).connect(sfxOutput);
+    grazePing.volume.value = 2;
 
     const uiHover = new Tone.FMSynth({
         harmonicity: 8,
@@ -107,7 +113,7 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
         modulation: { type: "square" },
         envelope: { attack: 0.001, decay: 0.5, sustain: 0.1, release: 0.5 }
     });
-    const flashDist = new Tone.Chebyshev(50).connect(sfxOutput);
+    const flashDist = new Tone.Distortion(0.25).connect(sfxOutput);
     const flashFilter = new Tone.Filter(100, "lowpass").connect(flashDist);
     flash.connect(flashFilter);
     flash.volume.value = 0;
@@ -164,10 +170,36 @@ const createInstruments = (sfxOutput: Tone.ToneAudioNode) => {
     }).connect(sfxOutput);
     beatFlashSine.volume.value = -5;
 
+    // Counter Meteor Launch (Starlight whoosh + upward crystalline chirp)
+    const meteorLaunch = new Tone.FMSynth({
+        harmonicity: 4,
+        modulationIndex: 18,
+        oscillator: { type: "sawtooth" },
+        modulation: { type: "sine" },
+        envelope: { attack: 0.003, decay: 0.26, sustain: 0.05, release: 0.14 },
+        modulationEnvelope: { attack: 0.003, decay: 0.18, sustain: 0, release: 0.1 }
+    }).connect(sfxOutput);
+    meteorLaunch.volume.value = 10; // Boosted (+7dB) to cut cleanly through FLASH & BGM
+
+    // Counter Meteor Impact (Sparkling pentatonic chime + punchy strike)
+    const meteorChime = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "triangle" },
+        envelope: { attack: 0.002, decay: 0.22, sustain: 0, release: 0.16 }
+    }).connect(sfxOutput);
+    meteorChime.volume.value = 8; // Boosted (+7dB)
+
+    const meteorPunch = new Tone.MembraneSynth({
+        pitchDecay: 0.03,
+        octaves: 3,
+        oscillator: { type: "sine" },
+        envelope: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.08 }
+    }).connect(sfxOutput);
+    meteorPunch.volume.value = 9; // Boosted (+7dB)
+
 
     return {
-        riser, revSynth, grazeBase, grazeCrisp, grazeHeavy, uiHover, uiConfirm, uiSwipe, uiSparks, zap, flash, flashFilter, freezeSynth, freezeFilter, shatterSynth, gearSynth,
-        coinSynth, beatFlashMetal, beatFlashSine
+        riser, revSynth, grazeBase, grazeCrisp, grazeHeavy, grazePing, uiHover, uiConfirm, uiSwipe, uiSparks, zap, flash, flashFilter, freezeSynth, freezeFilter, shatterSynth, gearSynth,
+        coinSynth, beatFlashMetal, beatFlashSine, meteorLaunch, meteorChime, meteorPunch
     };
 };
 // END OF ROUTING
@@ -186,6 +218,11 @@ class MusicManager {
     private masterVolume: Tone.Volume | null = null;
     private bgmVolume: Tone.Volume | null = null;
     private sfxVolume: Tone.Volume | null = null;
+    private nativeBgmGain: GainNode | null = null;
+    private nativeSfxGain: GainNode | null = null;
+    private _masterVolLinear = 0.5;
+    private _bgmVolLinear = 0.5;
+    private _sfxVolLinear = 0.5;
 
     private instruments: Instruments | null = null;
     private player: Tone.Player | null = null;
@@ -201,11 +238,27 @@ class MusicManager {
     private _isPlaying = false; // Flag to prevent zombie restarts
     private lastBuffer: AudioBuffer | null = null; // Store for restart
 
-    // Peak Detection Check
-    private lastKickTime = 0;
-    private lastPadTime = 0;
-    private lastVocalTime = 0;
-    private lastHatTime = 0;
+    // Beat Quantization Clock
+    private _beatOffsetSec = 0;
+    private _playbackStartCtxTime = 0;
+    private _lastHalfBeatIndex = -1;
+    private _lastMeteorImpactSfx = 0;
+    private _lastCoinSfx = 0;
+    private _nextMeteorLaunchTime = 0;
+    private _meteorChainIndex = 0;
+    private _meteorNoiseBuffer: AudioBuffer | null = null;
+    private _lastMeteorVoice: {
+        voiceGain: GainNode;
+        startTime: number;
+        endTime: number;
+        stopNodes: AudioScheduledSourceNode[];
+    } | null = null;
+    private _activeNativeCombatVoices: Array<{
+        kind: 'launch' | 'impact';
+        gain: GainNode;
+        nodes: AudioScheduledSourceNode[];
+        endTime: number;
+    }> = [];
 
     // Fallback Logic
     private lastEventTime = 0;
@@ -229,6 +282,13 @@ class MusicManager {
 
     public getCurrentTrackId() { return this._currentTrackId; }
     public setCurrentTrackId(id: string) { this._currentTrackId = id; }
+    public hasPendingTrack(): boolean { return !!this._pendingTrackId; }
+    public setBeatOffset(sec: number) { this._beatOffsetSec = sec || 0; }
+    public getSongTime(): number {
+        if (!this._isPlaying || !this.isPlayingFile) return 0;
+        const ctx = Tone.context.rawContext as AudioContext;
+        return Math.max(0, ctx.currentTime - this._playbackStartCtxTime);
+    }
 
     public getCurrentTime() {
         return Tone.Transport.seconds;
@@ -247,11 +307,11 @@ class MusicManager {
     async init() {
         if (this.isInitialized) return;
 
-        // Setup Nodes
+        // Setup Nodes (apply persisted/default volumes immediately on init)
         console.log("Setting up Audio Nodes...");
-        this.masterVolume = new Tone.Volume(0).toDestination();
-        this.bgmVolume = new Tone.Volume(0).connect(this.masterVolume);
-        this.sfxVolume = new Tone.Volume(0).connect(this.masterVolume);
+        this.masterVolume = new Tone.Volume(this.linearToDb(this._masterVolLinear)).toDestination();
+        this.bgmVolume = new Tone.Volume(this.linearToDb(this._bgmVolLinear)).connect(this.masterVolume);
+        this.sfxVolume = new Tone.Volume(this.linearToDb(this._sfxVolLinear)).connect(this.masterVolume);
 
         // Analysis
         this.analyser = new Tone.Analyser('fft', 32);
@@ -366,7 +426,27 @@ class MusicManager {
             this.nativeAnalyser = null;
         }
 
+        // Cancel all active/scheduled native combat SFX (e.g. staggered meteor launch queue & metallic impacts)
+        this.stopCombatSfx();
+    }
 
+    public stopCombatSfx() {
+        const ctx = Tone.context.rawContext as AudioContext | undefined;
+        const now = ctx ? ctx.currentTime : 0;
+        for (const v of this._activeNativeCombatVoices) {
+            try {
+                v.gain.gain.cancelScheduledValues(now);
+                v.gain.gain.setValueAtTime(0.0001, now);
+                for (const node of v.nodes) {
+                    try { node.stop(now); } catch { /* already stopped */ }
+                }
+                v.gain.disconnect();
+            } catch { /* ignore */ }
+        }
+        this._activeNativeCombatVoices = [];
+        this._lastMeteorVoice = null;
+        this._nextMeteorLaunchTime = 0;
+        this._meteorChainIndex = 0;
     }
 
     public onAudioEvent(callback: AudioEventListener) {
@@ -380,11 +460,11 @@ class MusicManager {
     }
     public async pause() {
         console.log("MusicManager: Pausing...");
+        const wasPlaying = this._isPlaying;
         this._isPlaying = false; // Will block pending starts via the check above
-        // Force pause immediately
-        // Tone.Transport.pause(); 
-        // Suspend Context to kill ALL audio (Native + Tone)
-        if (Tone.context.rawContext.state === 'running') {
+        // Only suspend global AudioContext when actively pausing gameplay BGM
+        // (avoids muting MainMenu UI SFX when MainScene initializes in standby)
+        if (wasPlaying && Tone.context.rawContext.state === 'running') {
             await Tone.context.rawContext.suspend();
         }
     }
@@ -397,11 +477,24 @@ class MusicManager {
             await Tone.context.rawContext.resume();
         }
 
+        // Safety Net: If a newly selected track is pending, load & play it immediately instead of stale lastBuffer!
+        if (this._pendingTrackId) {
+            console.log(`[MusicManager] Pending track detected on resume (${this._pendingTrackId}) — loading & playing!`);
+            const id = this._pendingTrackId;
+            const file = this._pendingFile;
+            const bpm = this._pendingBpm;
+            this._currentTrackId = id;
+            this._pendingTrackId = null;
+            this._pendingFile = null;
+            this._pendingBpm = null;
+            if (file) {
+                await this.playFile(file, true, bpm);
+                return;
+            }
+        }
+
         // File Playback Resume Logic
         if (this.isPlayingFile && this.lastBuffer) {
-            // Native Sources must be recreated. safely restart.
-            // Check if source is already running? (Hard to know, but if we paused, we likely killed it or suspended context)
-            // If activeSource is null, definitely restart.
             if (!this.activeSource) {
                 console.log("Resuming File Playback (Recreating Source)...");
                 this.playFile(this.lastBuffer, true).catch(console.error);
@@ -437,23 +530,374 @@ class MusicManager {
     public playGrazeSound() {
         if (this.instruments) {
             try {
-                const now = Tone.now();
+                const now = Tone.now() + 0.002;
 
+                // 0. Crisp Crystalline Graze Spark Ping (instant clarity over BGM)
+                if (this.instruments.grazePing) {
+                    const pingNotes = ["E6", "G6", "A6", "C7"];
+                    const note = pingNotes[Math.floor(Math.random() * pingNotes.length)];
+                    this.instruments.grazePing.triggerAttackRelease(note, "64n", now);
+                }
                 // 1. Immediate (T=0)
                 if (this.instruments.grazeBase) {
                     this.instruments.grazeBase.triggerAttackRelease("16n", now);
                 }
-                // 2. Crisp & Long (T+0.1)
+                // 2. Crisp & Long (T+0.08)
                 if (this.instruments.grazeCrisp) {
-                    this.instruments.grazeCrisp.triggerAttackRelease("8n", now + 0.1);
+                    this.instruments.grazeCrisp.triggerAttackRelease("8n", now + 0.08);
                 }
-                // 3. Low & Thick (T+0.2)
+                // 3. Low & Thick (T+0.15)
                 if (this.instruments.grazeHeavy) {
-                    this.instruments.grazeHeavy.triggerAttackRelease("8n", now + 0.2);
+                    this.instruments.grazeHeavy.triggerAttackRelease("8n", now + 0.15);
                 }
             } catch (e) {
                 // Ignore audio errors
             }
+        }
+    }
+
+    private getNativeSfxGain(ctx: AudioContext): GainNode {
+        if (!this.nativeSfxGain || this.nativeSfxGain.context !== ctx) {
+            this.nativeSfxGain = ctx.createGain();
+            this.nativeSfxGain.gain.value = this._masterVolLinear * this._sfxVolLinear;
+            this.nativeSfxGain.connect(ctx.destination);
+        }
+        return this.nativeSfxGain;
+    }
+
+    private getMeteorNoiseBuffer(ctx: AudioContext): AudioBuffer {
+        if (this._meteorNoiseBuffer && this._meteorNoiseBuffer.sampleRate === ctx.sampleRate) {
+            return this._meteorNoiseBuffer;
+        }
+        const length = Math.floor(ctx.sampleRate * 0.8);
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        this._meteorNoiseBuffer = buffer;
+        return buffer;
+    }
+
+    private sampleMeteorEnvelope(elapsed: number): number {
+        if (elapsed <= 0) return 0.0001;
+        if (elapsed < 0.085) return Math.max(0.0001, (elapsed / 0.085) * 0.92);
+        if (elapsed < 0.72) {
+            const t = (elapsed - 0.085) / (0.72 - 0.085);
+            return Math.max(0.0001, 0.92 * Math.pow(0.0001 / 0.92, t));
+        }
+        return 0.0001;
+    }
+
+    public playMeteorLaunchSound(count: number = 1) {
+        if (Tone.context.state !== 'running') return;
+        const shots = Math.min(Math.max(1, Math.floor(count)), 8);
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+
+        try {
+            const out = this.getNativeSfxGain(ctx);
+            const noiseBuffer = this.getMeteorNoiseBuffer(ctx);
+            const interval = 0.1; // 0.1s staggered multi-shot interval
+            const attackTime = 0.085; // Strictly < 0.10s so attack ramp completes before next shot fades it out
+            const voiceDuration = 0.72; // Long Doppler pass-by meteor tail
+            const fadeOutDuration = 0.045; // Smooth fade-out when next shot starts
+
+            // Prevent lookahead drift during rapid repeated Flashes:
+            // If previous Flash queued shots far into the future, cap start within 0.25s of now
+            // and prune any future-scheduled voices beyond that point so new Flashes sound immediately.
+            const baseNow = ctx.currentTime;
+            if (this._nextMeteorLaunchTime > baseNow + 0.25) {
+                const cutAt = baseNow + 0.08;
+                for (const v of this._activeNativeCombatVoices) {
+                    if (v.kind === 'launch' && v.endTime > cutAt) {
+                        try {
+                            v.gain.gain.cancelScheduledValues(cutAt);
+                            v.gain.gain.setValueAtTime(0.0001, cutAt);
+                        } catch { /* ignore */ }
+                    }
+                }
+                this._nextMeteorLaunchTime = baseNow + 0.01;
+                this._lastMeteorVoice = null;
+                this._meteorChainIndex = 0;
+            }
+
+            // Cap active voice count so rapid repeated Flashes never saturate Web Audio node budget
+            this._activeNativeCombatVoices = this._activeNativeCombatVoices.filter(v => v.endTime > baseNow);
+            while (this._activeNativeCombatVoices.length > 20) {
+                const oldest = this._activeNativeCombatVoices.shift();
+                if (oldest) {
+                    try {
+                        oldest.gain.gain.cancelScheduledValues(baseNow);
+                        oldest.gain.gain.setValueAtTime(0.0001, baseNow);
+                        for (const node of oldest.nodes) {
+                            try { node.stop(baseNow + 0.01); } catch { /* already stopped */ }
+                        }
+                    } catch { /* ignore */ }
+                }
+            }
+
+            for (let i = 0; i < shots; i++) {
+                const now = ctx.currentTime;
+                let startTime: number;
+                if (this._nextMeteorLaunchTime > now + 0.005) {
+                    startTime = this._nextMeteorLaunchTime;
+                    this._meteorChainIndex = Math.min(this._meteorChainIndex + 1, 10);
+                } else {
+                    startTime = now + 0.005;
+                    this._meteorChainIndex = 0;
+                }
+                this._nextMeteorLaunchTime = startTime + interval;
+
+                // Fade out previous active meteor launch voice cleanly when this new one starts
+                // Note: since attackTime (0.085s) < interval (0.10s), prev's attack ramp has already completed!
+                const prev = this._lastMeteorVoice;
+                if (prev && prev.endTime > startTime) {
+                    const prevElapsed = Math.max(0, startTime - prev.startTime);
+                    const currentLevel = this.sampleMeteorEnvelope(prevElapsed);
+                    try {
+                        if (typeof (prev.voiceGain.gain as any).cancelAndHoldAtTime === 'function') {
+                            (prev.voiceGain.gain as any).cancelAndHoldAtTime(startTime);
+                        } else {
+                            prev.voiceGain.gain.cancelScheduledValues(startTime);
+                            prev.voiceGain.gain.setValueAtTime(Math.max(0.0001, currentLevel), startTime);
+                        }
+                        prev.voiceGain.gain.linearRampToValueAtTime(0.0001, startTime + fadeOutDuration);
+                        prev.endTime = startTime + fadeOutDuration + 0.01;
+                    } catch {
+                        // Ignore fade scheduling edge errors
+                    }
+                }
+
+                // Master gain envelope: smooth Doppler pass-by swell-in -> receding tail
+                const peakTime = startTime + attackTime;
+                const voiceGain = ctx.createGain();
+                voiceGain.gain.setValueAtTime(0.0001, startTime);
+                voiceGain.gain.linearRampToValueAtTime(0.92, peakTime);
+                voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + voiceDuration);
+                voiceGain.connect(out);
+
+                const pitchMult = Math.pow(1.035, Math.min(this._meteorChainIndex, 8));
+
+                // Layer 1: Smooth Aerodynamic Wind-Rush Whoosh (Wide Bandpass Doppler Sweep)
+                const noiseSrc = ctx.createBufferSource();
+                noiseSrc.buffer = noiseBuffer;
+                const windFilter = ctx.createBiquadFilter();
+                windFilter.type = 'bandpass';
+                windFilter.Q.setValueAtTime(1.1, startTime);
+                windFilter.frequency.setValueAtTime(520, startTime);
+                windFilter.frequency.exponentialRampToValueAtTime(1500, peakTime);
+                windFilter.frequency.exponentialRampToValueAtTime(210, startTime + voiceDuration);
+                const windGain = ctx.createGain();
+                windGain.gain.setValueAtTime(0.7, startTime);
+                noiseSrc.connect(windFilter);
+                windFilter.connect(windGain);
+                windGain.connect(voiceGain);
+
+                // Layer 2: Cyberpunk Hover-Engine / Maglev Turbine Doppler Pass-By
+                const engineFilter = ctx.createBiquadFilter();
+                engineFilter.type = 'lowpass';
+                engineFilter.Q.setValueAtTime(1.4, startTime);
+                engineFilter.frequency.setValueAtTime(520, startTime);
+                engineFilter.frequency.exponentialRampToValueAtTime(1450, peakTime);
+                engineFilter.frequency.exponentialRampToValueAtTime(220, startTime + voiceDuration);
+
+                const engineGain = ctx.createGain();
+                engineGain.gain.setValueAtTime(0.46, startTime);
+
+                const engineOsc = ctx.createOscillator();
+                engineOsc.type = 'triangle';
+                engineOsc.frequency.setValueAtTime(235 * pitchMult, startTime);
+                engineOsc.frequency.exponentialRampToValueAtTime(265 * pitchMult, peakTime);
+                engineOsc.frequency.exponentialRampToValueAtTime(102 * pitchMult, startTime + voiceDuration);
+
+                const turbineOsc = ctx.createOscillator();
+                const turbineGain = ctx.createGain();
+                turbineOsc.type = 'sine';
+                turbineOsc.frequency.setValueAtTime(470 * pitchMult, startTime);
+                turbineOsc.frequency.exponentialRampToValueAtTime(530 * pitchMult, peakTime);
+                turbineOsc.frequency.exponentialRampToValueAtTime(204 * pitchMult, startTime + voiceDuration);
+                turbineGain.gain.setValueAtTime(0.28, startTime);
+
+                engineOsc.connect(engineFilter);
+                turbineOsc.connect(turbineGain);
+                turbineGain.connect(engineFilter);
+                engineFilter.connect(engineGain);
+                engineGain.connect(voiceGain);
+
+                // Layer 3: Air-Pressure Sub-Whoosh (low chest thump as vehicle streaks past)
+                const subOsc = ctx.createOscillator();
+                const subGain = ctx.createGain();
+                subOsc.type = 'sine';
+                subOsc.frequency.setValueAtTime(110 * pitchMult, startTime);
+                subOsc.frequency.exponentialRampToValueAtTime(132 * pitchMult, peakTime);
+                subOsc.frequency.exponentialRampToValueAtTime(50, startTime + voiceDuration);
+                subGain.gain.setValueAtTime(0.42, startTime);
+                subOsc.connect(subGain);
+                subGain.connect(voiceGain);
+
+                const stopTime = startTime + voiceDuration + 0.03;
+                noiseSrc.start(startTime);
+                engineOsc.start(startTime);
+                turbineOsc.start(startTime);
+                subOsc.start(startTime);
+
+                noiseSrc.stop(stopTime);
+                engineOsc.stop(stopTime);
+                turbineOsc.stop(stopTime);
+                subOsc.stop(stopTime);
+
+                engineOsc.onended = () => {
+                    try {
+                        voiceGain.disconnect();
+                        windFilter.disconnect();
+                        windGain.disconnect();
+                        engineFilter.disconnect();
+                        engineGain.disconnect();
+                        turbineGain.disconnect();
+                        subGain.disconnect();
+                    } catch { /* already disconnected */ }
+                };
+
+                const voiceStopNodes: AudioScheduledSourceNode[] = [noiseSrc, engineOsc, turbineOsc, subOsc];
+                this._lastMeteorVoice = {
+                    voiceGain,
+                    startTime,
+                    endTime: stopTime,
+                    stopNodes: voiceStopNodes
+                };
+                this._activeNativeCombatVoices = this._activeNativeCombatVoices.filter(v => v.endTime > ctx.currentTime);
+                this._activeNativeCombatVoices.push({ kind: 'launch', gain: voiceGain, nodes: voiceStopNodes, endTime: stopTime });
+            }
+        } catch (e) {
+            // Ignore audio scheduling errors during dense salvos
+        }
+    }
+
+    public playMeteorImpactSound() {
+        if (Tone.context.state !== 'running') return;
+        const wallNow = Date.now();
+        if (wallNow - this._lastMeteorImpactSfx < 45) return;
+        this._lastMeteorImpactSfx = wallNow;
+
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+
+        try {
+            const now = ctx.currentTime + 0.002;
+            const out = this.getNativeSfxGain(ctx);
+            const noiseBuffer = this.getMeteorNoiseBuffer(ctx);
+
+            // Slight pitch variation per hit so multi-meteor barrages ring like a metallic blade storm
+            const pitchJitter = 0.92 + Math.random() * 0.22;
+
+            const impactGain = ctx.createGain();
+            impactGain.gain.setValueAtTime(0.82, now);
+            impactGain.connect(out);
+
+            // Layer 1: Razor-Sharp High-Voltage Steel Spark Transient ("KSH-" bite)
+            const sparkNoise = ctx.createBufferSource();
+            sparkNoise.buffer = noiseBuffer;
+            const sparkHp = ctx.createBiquadFilter();
+            sparkHp.type = 'highpass';
+            sparkHp.frequency.setValueAtTime(3400, now);
+            const sparkPeak = ctx.createBiquadFilter();
+            sparkPeak.type = 'peaking';
+            sparkPeak.frequency.setValueAtTime(5200 * pitchJitter, now);
+            sparkPeak.Q.setValueAtTime(2.5, now);
+            sparkPeak.gain.setValueAtTime(8, now);
+            const sparkGain = ctx.createGain();
+            sparkGain.gain.setValueAtTime(0.85, now);
+            sparkGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
+
+            sparkNoise.connect(sparkHp);
+            sparkHp.connect(sparkPeak);
+            sparkPeak.connect(sparkGain);
+            sparkGain.connect(impactGain);
+
+            // Layer 2: Cyberpunk FM Metallic Ring (Sharp tungsten/katana armor clang!)
+            const carrierFreq = 760 * pitchJitter;
+            const fmCarrier = ctx.createOscillator();
+            const fmMod = ctx.createOscillator();
+            const fmModDepth = ctx.createGain();
+            const fmGain = ctx.createGain();
+
+            fmCarrier.type = 'triangle';
+            fmCarrier.frequency.setValueAtTime(carrierFreq * 1.08, now);
+            fmCarrier.frequency.exponentialRampToValueAtTime(carrierFreq, now + 0.035);
+
+            // Inharmonic metallic FM ratio (2.756 = bright steel/blade clang)
+            fmMod.type = 'sine';
+            fmMod.frequency.setValueAtTime(carrierFreq * 2.756, now);
+
+            // High modulation index on impact -> rapidly cleans into ringing steel shimmer
+            fmModDepth.gain.setValueAtTime(carrierFreq * 4.2, now);
+            fmModDepth.gain.exponentialRampToValueAtTime(carrierFreq * 0.25, now + 0.14);
+
+            fmGain.gain.setValueAtTime(0.56, now);
+            fmGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+            fmMod.connect(fmModDepth);
+            fmModDepth.connect(fmCarrier.frequency);
+            fmCarrier.connect(fmGain);
+            fmGain.connect(impactGain);
+
+            // Layer 3: Bright High-Harmonic Metallic Zing Overtones (2.37x & 3.85x)
+            const zingOsc = ctx.createOscillator();
+            const zingGain = ctx.createGain();
+            zingOsc.type = 'sine';
+            zingOsc.frequency.setValueAtTime(carrierFreq * 2.37, now);
+            zingOsc.frequency.exponentialRampToValueAtTime(carrierFreq * 2.32, now + 0.20);
+            zingGain.gain.setValueAtTime(0.32, now);
+            zingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+            zingOsc.connect(zingGain);
+            zingGain.connect(impactGain);
+
+            // Layer 4: Tight Kinetic Snap Punch (fast 55ms impact snap, zero dull muddiness)
+            const snapOsc = ctx.createOscillator();
+            const snapGain = ctx.createGain();
+            snapOsc.type = 'sine';
+            snapOsc.frequency.setValueAtTime(240, now);
+            snapOsc.frequency.exponentialRampToValueAtTime(72, now + 0.055);
+            snapGain.gain.setValueAtTime(0.45, now);
+            snapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+            snapOsc.connect(snapGain);
+            snapGain.connect(impactGain);
+
+            const stopTime = now + 0.27;
+            sparkNoise.start(now);
+            sparkNoise.stop(now + 0.05);
+            fmCarrier.start(now);
+            fmCarrier.stop(stopTime);
+            fmMod.start(now);
+            fmMod.stop(stopTime);
+            zingOsc.start(now);
+            zingOsc.stop(now + 0.23);
+            snapOsc.start(now);
+            snapOsc.stop(now + 0.075);
+
+            this._activeNativeCombatVoices = this._activeNativeCombatVoices.filter(v => v.endTime > ctx.currentTime);
+            this._activeNativeCombatVoices.push({
+                kind: 'impact',
+                gain: impactGain,
+                nodes: [sparkNoise, fmCarrier, fmMod, zingOsc, snapOsc],
+                endTime: stopTime
+            });
+
+            fmCarrier.onended = () => {
+                try {
+                    impactGain.disconnect();
+                    sparkHp.disconnect();
+                    sparkPeak.disconnect();
+                    sparkGain.disconnect();
+                    fmModDepth.disconnect();
+                    fmGain.disconnect();
+                    zingGain.disconnect();
+                    snapGain.disconnect();
+                } catch { /* already disconnected */ }
+            };
+        } catch (e) {
+            // Ignore audio scheduling errors during dense salvos
         }
     }
 
@@ -666,19 +1110,63 @@ class MusicManager {
     }
 
     public playFlashSound() {
-        if (this.instruments && this.instruments.flash && this.instruments.flashFilter) {
-            const now = Tone.now();
+        if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
-            // FMSynth Warp
-            this.instruments.flash.triggerAttackRelease("C2", "8n", now);
+        try {
+            const now = ctx.currentTime + 0.002;
+            const out = this.getNativeSfxGain(ctx);
+            const noiseBuffer = this.getMeteorNoiseBuffer(ctx);
 
-            // Pitch Sweep (Upward Zip)
-            this.instruments.flash.frequency.setValueAtTime("C2", now);
-            this.instruments.flash.frequency.exponentialRampToValueAtTime("C6", now + 0.25);
+            const warpGain = ctx.createGain();
+            warpGain.gain.setValueAtTime(0.65, now);
+            warpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+            warpGain.connect(out);
 
-            // Filter Sweep (Opening the Void)
-            this.instruments.flashFilter.frequency.setValueAtTime(100, now);
-            this.instruments.flashFilter.frequency.exponentialRampToValueAtTime(20000, now + 0.3);
+            // Clean futuristic warp zip (immune to Tone Chebyshev NaN & rapid retrigger locks)
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(110, now);
+            osc.frequency.exponentialRampToValueAtTime(980, now + 0.22);
+            filter.type = 'lowpass';
+            filter.Q.setValueAtTime(3.0, now);
+            filter.frequency.setValueAtTime(240, now);
+            filter.frequency.exponentialRampToValueAtTime(6500, now + 0.22);
+            osc.connect(filter);
+            filter.connect(warpGain);
+
+            // Air-slice transient
+            const slice = ctx.createBufferSource();
+            slice.buffer = noiseBuffer;
+            const sliceBp = ctx.createBiquadFilter();
+            sliceBp.type = 'bandpass';
+            sliceBp.frequency.setValueAtTime(1800, now);
+            sliceBp.frequency.exponentialRampToValueAtTime(4800, now + 0.16);
+            sliceBp.Q.setValueAtTime(1.5, now);
+            const sliceGain = ctx.createGain();
+            sliceGain.gain.setValueAtTime(0.4, now);
+            sliceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            slice.connect(sliceBp);
+            sliceBp.connect(sliceGain);
+            sliceGain.connect(warpGain);
+
+            osc.start(now);
+            osc.stop(now + 0.28);
+            slice.start(now);
+            slice.stop(now + 0.2);
+
+            osc.onended = () => {
+                try {
+                    warpGain.disconnect();
+                    filter.disconnect();
+                    sliceBp.disconnect();
+                    sliceGain.disconnect();
+                } catch { /* ignore */ }
+            };
+        } catch {
+            // Suppress audio errors on rapid retrigger
         }
     }
 
@@ -707,6 +1195,52 @@ class MusicManager {
         }
     }
 
+    public playCrtPowerOn() {
+        if (Tone.context.state !== 'running') return;
+        try {
+            const now = Tone.now();
+            const dest = this.sfxVolume || Tone.Destination;
+
+            // 1. Classic CRT degauss thump + tube snap
+            const thump = new Tone.MembraneSynth({
+                pitchDecay: 0.06,
+                octaves: 3,
+                oscillator: { type: 'sine' },
+                envelope: { attack: 0.002, decay: 0.18, sustain: 0, release: 0.1 }
+            }).connect(dest);
+            thump.volume.value = -6;
+            thump.triggerAttackRelease('C2', '16n', now);
+
+            // 2. Crisp static pop
+            const staticNoise = new Tone.NoiseSynth({
+                noise: { type: 'white' },
+                envelope: { attack: 0.001, decay: 0.09, sustain: 0 }
+            });
+            const hp = new Tone.Filter(2600, 'highpass').connect(dest);
+            staticNoise.connect(hp);
+            staticNoise.volume.value = -10;
+            staticNoise.triggerAttackRelease('32n', now);
+
+            // 3. Cathode tube high-voltage charge whine sweep
+            const tubeOsc = new Tone.Synth({
+                oscillator: { type: 'sine' },
+                envelope: { attack: 0.04, decay: 0.45, sustain: 0, release: 0.25 }
+            }).connect(dest);
+            tubeOsc.volume.value = -16;
+            tubeOsc.triggerAttackRelease(420, 0.55, now + 0.03);
+            tubeOsc.frequency.exponentialRampToValueAtTime(3200, now + 0.42);
+
+            setTimeout(() => {
+                thump.dispose();
+                staticNoise.dispose();
+                hp.dispose();
+                tubeOsc.dispose();
+            }, 1200);
+        } catch (e) {
+            console.warn("Audio CRT Power-On Error suppressed:", e);
+        }
+    }
+
     public playExplosion() {
         if (!this.instruments) return;
 
@@ -722,9 +1256,32 @@ class MusicManager {
         } catch (e) { console.warn("Audio Explosion Error:", e); }
     }
     public setIntensity(val: number) { /* No-op (Intensity removed) */ }
-    public setMasterVolume(val: number) { if (this.masterVolume) this.masterVolume.volume.rampTo(this.linearToDb(val), 0.1); }
-    public setBGMVolume(val: number) { if (this.bgmVolume) this.bgmVolume.volume.rampTo(this.linearToDb(val), 0.1); }
-    public setSFXVolume(val: number) { if (this.sfxVolume) this.sfxVolume.volume.rampTo(this.linearToDb(val), 0.1); }
+    private syncNativeGains() {
+        const ctx = Tone.context.rawContext as AudioContext | undefined;
+        const now = ctx ? ctx.currentTime : 0;
+        if (this.nativeBgmGain) {
+            this.nativeBgmGain.gain.setTargetAtTime(this._masterVolLinear * this._bgmVolLinear, now, 0.03);
+        }
+        if (this.nativeSfxGain) {
+            this.nativeSfxGain.gain.setTargetAtTime(this._masterVolLinear * this._sfxVolLinear, now, 0.03);
+        }
+    }
+
+    public setMasterVolume(val: number) {
+        this._masterVolLinear = val;
+        if (this.masterVolume) this.masterVolume.volume.rampTo(this.linearToDb(val), 0.1);
+        this.syncNativeGains();
+    }
+    public setBGMVolume(val: number) {
+        this._bgmVolLinear = val;
+        if (this.bgmVolume) this.bgmVolume.volume.rampTo(this.linearToDb(val), 0.1);
+        this.syncNativeGains();
+    }
+    public setSFXVolume(val: number) {
+        this._sfxVolLinear = val;
+        if (this.sfxVolume) this.sfxVolume.volume.rampTo(this.linearToDb(val), 0.1);
+        this.syncNativeGains();
+    }
     private linearToDb(val: number) { return val <= 0.001 ? -Infinity : 20 * Math.log10(val); }
 
     // Debug
@@ -869,9 +1426,10 @@ class MusicManager {
 
         // Note: Native Source Handling moved to after connections to avoid "start twice" error.
 
-        // 2. Gain (Volume)
+        // 2. Gain (Volume — synced with Master * BGM volume settings)
         const gainNode = ctx.createGain();
-        gainNode.gain.value = 1.0; // Native volume control needs binding to masterVolume? 
+        gainNode.gain.value = this._masterVolLinear * this._bgmVolLinear;
+        this.nativeBgmGain = gainNode;
         // We should connect to masterVolume node if possible, but masterVolume is Tone.Volume.
         // Tone.Volume input is a ToneNode.
         // We can use Tone.connect(nativeNode, Tone.Destination).
@@ -902,6 +1460,8 @@ class MusicManager {
         if (startImmediately) {
             Tone.Transport.start(); // Ensure Transport syncs
             source.start(0);
+            this._playbackStartCtxTime = ctx.currentTime;
+            this._lastHalfBeatIndex = -1;
             // Store for cleanup ONLY if started
             this.activeSource = source;
             this._isPlaying = true;
@@ -981,228 +1541,352 @@ class MusicManager {
     // REMOVED DUPLICATE
 
     public updateAnalysis() {
-        if (!this.isPlayingFile) return;
+        if (!this.isPlayingFile || !this._isPlaying) return;
 
-        // Rate Limit Analysis (Max 30fps ~ 33ms) to save CPU
+        // Rate Limit Analysis (Max ~60fps ~ 16ms for tight beat sync)
         const currentTime = Date.now();
-
-        if (currentTime - this._lastAnalysisTime < 30) return;
+        if (currentTime - this._lastAnalysisTime < 16) return;
         this._lastAnalysisTime = currentTime;
+
+        // Compute Beat-Quantized Grid from exact AudioContext clock
+        const bpm = Math.max(60, this.getBPM() || 128);
+        const halfBeatSec = 30 / bpm; // 8th-note grid
+        const songSec = this.getSongTime() - this._beatOffsetSec;
+        const halfBeatIndex = Math.floor(songSec / halfBeatSec);
+
+        // Only trigger pattern spawns strictly on musical half-beat boundaries
+        if (halfBeatIndex <= this._lastHalfBeatIndex) {
+            return;
+        }
+        this._lastHalfBeatIndex = halfBeatIndex;
+        const isDownBeat = (halfBeatIndex % 2 === 0);
+        const beatNumber = Math.floor(halfBeatIndex / 2);
+
+        if (isDownBeat) {
+            this.emit('BEAT', 1.0);
+        }
 
         let values: Float32Array | null = null;
 
         // PREFER NATIVE ANALYSER (Reliable for File Playback)
         if (this.nativeAnalyser) {
             const bufferLength = this.nativeAnalyser.frequencyBinCount;
-            const dataArray = new Uint8Array(bufferLength);
-            this.nativeAnalyser.getByteFrequencyData(dataArray);
-
-            // Convert Uint8 (0-255) to dB (-100 to 0 approx) for compatibility with Tone.Analyser logic?
-            // Tone.Analyser 'fft' returns Float32Array in dB range (-100 to 0).
-            // getByteFrequencyData returns 0-255 linear-ish? 
-            // Actually, 0 = -infinity dB, 255 = 0 dB.
-            // Let's normalize to matching range or adjust logic.
-            // Logic uses thresholds: -30, -40, -45, -50.
-            // Map 0-255 to -100 to 0. (val / 255) * 100 - 100.
-            // 255 -> 0. 128 -> -50. 0 -> -100.
-
-            // Wait, let's just use getFloatFrequencyData for direct dB values!
             const floatData = new Float32Array(bufferLength);
             this.nativeAnalyser.getFloatFrequencyData(floatData);
             values = floatData;
         }
-        // FALLBACK TO TONE ANALYSER (Procedural)
+        // FALLBACK TO TONE ANALYSER
         else if (this.analyser) {
             const val = this.analyser.getValue();
             if (val instanceof Float32Array) values = val;
         }
 
+        const normIntensity = (db: number, floorDb: number) => {
+            const clamped = Math.max(0, Math.min(1, (db - floorDb) / 35));
+            return 0.6 + clamped * 0.7; // 0.6 .. 1.3
+        };
+
         if (values) {
-            const now = currentTime; // Reuse timestamp
+            let emittedMusicalVoice = false;
 
-            // 1. KICK (Low Freq: Bins 0-3)
+            // 1. KICK (Low Freq: Bins 0-3) — Fires on strong full beats
             const lowEnergy = (values[0] + values[1] + values[2]) / 3;
-
-            // DEBUG: Log energy occasionally
-            if (now % 1000 < 50) {
-                // console.log(`[AudioAnalysis] Low: ${lowEnergy.toFixed(1)}dB | Mid: ${midEnergy?.toFixed(1) || 'N/A'}`);
+            if (isDownBeat && lowEnergy > -58) {
+                this.emit('KICK', normIntensity(lowEnergy, -58));
+                emittedMusicalVoice = true;
             }
 
-            if (lowEnergy > -50 && now - this.lastKickTime > 300) {
-                this.emit('KICK', 1.0);
-                this.lastKickTime = now;
-            }
-
-            // 2. PAD (Low-Mid Freq: Bins 8-16 ~350-700Hz) - Long Tones
+            // 2. PAD (Low-Mid Freq: Bins 8-16 ~350-700Hz) — Fires on every 2nd beat (half-bar)
             let midSum = 0;
-            const padStart = 8;
-            const padEnd = 16;
-            for (let i = padStart; i < padEnd; i++) midSum += values[i];
-            const midEnergy = midSum / (padEnd - padStart);
-
-            if (midEnergy > -55 && now - this.lastPadTime > 200) {
-                this.emit('PAD', 0.8);
-                this.lastPadTime = now;
+            for (let i = 8; i < 16; i++) midSum += values[i];
+            const midEnergy = midSum / 8;
+            if (isDownBeat && (beatNumber % 2 === 0) && midEnergy > -62) {
+                this.emit('PAD', normIntensity(midEnergy, -62));
+                emittedMusicalVoice = true;
             }
 
-            // 3. VOCAL (Mid-High Freq: Bins 16-48 ~700Hz-2kHz)
+            // 3. VOCAL (Mid-High Freq: Bins 16-48 ~700Hz-2kHz) — Fires on beats 2 & 4 (or every 2 beats)
             let vocalSum = 0;
-            const vocalBinStart = 16;
-            const vocalBinEnd = 48;
-            for (let i = vocalBinStart; i < vocalBinEnd; i++) vocalSum += values[i];
-            const vocalEnergy = vocalSum / (vocalBinEnd - vocalBinStart);
-
-            if (vocalEnergy > -60 && now - this.lastVocalTime > 400) {
-                this.emit('VOCAL', 0.7);
-                this.lastVocalTime = now;
+            for (let i = 16; i < 48; i++) vocalSum += values[i];
+            const vocalEnergy = vocalSum / 32;
+            if (isDownBeat && (beatNumber % 2 === 1) && vocalEnergy > -64) {
+                this.emit('VOCAL', normIntensity(vocalEnergy, -64));
+                emittedMusicalVoice = true;
             }
 
-            // 4. HAT (High Freq: Bins 50-80 ~2.1k-3.5k)
+            // 4. HAT (High Freq: Bins 50-80 ~2.1k-3.5k) — Fires on off-beats (syncopated 8ths)
             let highSum = 0;
-            const hatStart = 50;
-            const hatEnd = 80;
-            for (let i = hatStart; i < hatEnd; i++) highSum += values[i];
-            const highEnergy = highSum / (hatEnd - hatStart);
-            if (highEnergy > -65 && now - this.lastHatTime > 100) {
-                this.emit('HAT', 0.5);
-                this.lastHatTime = now;
+            for (let i = 50; i < 80; i++) highSum += values[i];
+            const highEnergy = highSum / 30;
+            if (!isDownBeat && highEnergy > -70) {
+                this.emit('HAT', normIntensity(highEnergy, -70) * 0.85);
+                emittedMusicalVoice = true;
+            }
+
+            // Gentle beat pulse during quiet ambient intros so levels with 3s start never stall
+            if (!emittedMusicalVoice && isDownBeat && (beatNumber % 2 === 0) && songSec >= 2.8) {
+                this.emit('KICK', 0.65);
             }
         }
 
-        // FALLBACK LOGIC (If no events triggered for 2 seconds)
-        const now = currentTime; // Reuse timestamp
+        // FALLBACK LOGIC (If no events triggered for 2 seconds during quiet intro/breakdown)
+        const now = currentTime;
         if (this.lastEventTime === 0) this.lastEventTime = now;
 
-        if (now - this.lastEventTime > 2000) {
-            // Silence detected (or low activity)
-            if (now - this.lastFallbackTime > 1000) {
+        if (isDownBeat && now - this.lastEventTime > 2000) {
+            if (now - this.lastFallbackTime > 900) {
                 this.emit('FALLBACK', 1.0);
                 this.lastFallbackTime = now;
             }
         }
     }
 
-    // --- CAR GEAR SFX ---
+    // --- PLASMA / COIN / GEAR SFX (Zero-Leak Native Web Audio) ---
     public playPlasmaSound() {
         if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
-        // Big Electric Explosion
-        // 1. Heavy Low Thumper
-        const kick = new Tone.MembraneSynth({
-            pitchDecay: 0.1,
-            octaves: 4,
-            oscillator: { type: "sine" },
-            envelope: { attack: 0.001, decay: 0.4, sustain: 0, release: 1 }
-        }).connect(this.sfxVolume || Tone.Destination);
+        try {
+            const now = ctx.currentTime + 0.002;
+            const out = this.getNativeSfxGain(ctx);
+            const noiseBuffer = this.getMeteorNoiseBuffer(ctx);
 
-        kick.volume.value = 0; // Loud
-        kick.triggerAttackRelease("C1", "8n");
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.85, now);
+            master.connect(out);
 
-        // 2. Electric Zap (High Noise)
-        const zap = new Tone.NoiseSynth({
-            noise: { type: 'white' },
-            envelope: { attack: 0.001, decay: 0.3, sustain: 0 }
-        }).connect(this.sfxVolume || Tone.Destination);
+            // 1. Heavy Low Sub-Boom
+            const kick = ctx.createOscillator();
+            const kickGain = ctx.createGain();
+            kick.type = 'sine';
+            kick.frequency.setValueAtTime(140, now);
+            kick.frequency.exponentialRampToValueAtTime(34, now + 0.36);
+            kickGain.gain.setValueAtTime(0.85, now);
+            kickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+            kick.connect(kickGain);
+            kickGain.connect(master);
 
-        const zapFilter = new Tone.Filter(3000, "highpass").connect(this.sfxVolume || Tone.Destination);
-        zap.disconnect();
-        zap.connect(zapFilter);
+            // 2. High-Voltage Electric Discharge Burst
+            const zapSrc = ctx.createBufferSource();
+            zapSrc.buffer = noiseBuffer;
+            const zapFilter = ctx.createBiquadFilter();
+            zapFilter.type = 'highpass';
+            zapFilter.frequency.setValueAtTime(2800, now);
+            const zapGain = ctx.createGain();
+            zapGain.gain.setValueAtTime(0.55, now);
+            zapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+            zapSrc.connect(zapFilter);
+            zapFilter.connect(zapGain);
+            zapGain.connect(master);
 
-        zap.volume.value = -2;
-        zap.triggerAttackRelease("16n");
+            // 3. Plasma Energy Crackling Ring
+            const ring = ctx.createOscillator();
+            const ringMod = ctx.createOscillator();
+            const ringModDepth = ctx.createGain();
+            const ringGain = ctx.createGain();
+            ring.type = 'sawtooth';
+            ring.frequency.setValueAtTime(320, now);
+            ring.frequency.exponentialRampToValueAtTime(95, now + 0.24);
+            ringMod.type = 'square';
+            ringMod.frequency.setValueAtTime(640, now);
+            ringModDepth.gain.setValueAtTime(420, now);
+            ringModDepth.gain.exponentialRampToValueAtTime(10, now + 0.22);
+            ringGain.gain.setValueAtTime(0.32, now);
+            ringGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+            ringMod.connect(ringModDepth);
+            ringModDepth.connect(ring.frequency);
+            ring.connect(ringGain);
+            ringGain.connect(master);
 
-        // 3. Crackle Texture (Metal)
-        const metal = new Tone.MetalSynth({
-            harmonicity: 8,
-            modulationIndex: 40,
-            resonance: 300,
-            octaves: 1.5,
-            envelope: { attack: 0.001, decay: 0.2, release: 0.2 }
-        }).connect(this.sfxVolume || Tone.Destination);
+            kick.start(now); kick.stop(now + 0.45);
+            zapSrc.start(now); zapSrc.stop(now + 0.30);
+            ring.start(now); ring.stop(now + 0.28);
+            ringMod.start(now); ringMod.stop(now + 0.28);
 
-        metal.volume.value = -5;
-        metal.triggerAttackRelease(100, "32n"); // Freq needed for MetalSynth signature
+            kick.onended = () => {
+                try {
+                    master.disconnect();
+                    kickGain.disconnect();
+                    zapFilter.disconnect();
+                    zapGain.disconnect();
+                    ringModDepth.disconnect();
+                    ringGain.disconnect();
+                } catch { /* ignore */ }
+            };
+        } catch {
+            // Suppress audio errors
+        }
     }
 
     public playBeatFlashSuccess() {
-        if (Tone.context.state !== 'running' || !this.instruments) return;
+        if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
-        // High-pitched "Crystal Chime"
-        // MetalSynth is good for this.
-        this.instruments.beatFlashMetal.triggerAttackRelease("E6", "32n");
+        try {
+            const now = ctx.currentTime + 0.002;
+            const out = this.getNativeSfxGain(ctx);
 
-        // Layer with a sine ping for pure tone
-        this.instruments.beatFlashSine.triggerAttackRelease("E6", "32n");
+            // Crisp golden crystal chime (native Web Audio — safe for unlimited rapid chains!)
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.55, now);
+            master.connect(out);
+
+            const osc1 = ctx.createOscillator();
+            const g1 = ctx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(1318.5, now); // E6
+            g1.gain.setValueAtTime(0.6, now);
+            g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+            osc1.connect(g1);
+            g1.connect(master);
+
+            const osc2 = ctx.createOscillator();
+            const g2 = ctx.createGain();
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(1975.5, now); // B6 harmonic shimmer
+            g2.gain.setValueAtTime(0.45, now);
+            g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            osc2.connect(g2);
+            g2.connect(master);
+
+            osc1.start(now);
+            osc1.stop(now + 0.28);
+            osc2.start(now);
+            osc2.stop(now + 0.20);
+
+            osc1.onended = () => {
+                try {
+                    master.disconnect();
+                    g1.disconnect();
+                    g2.disconnect();
+                } catch { /* ignore */ }
+            };
+        } catch {
+            // Suppress audio errors on rapid chains
+        }
     }
 
     public playCoinSound() {
-        if (Tone.context.state !== 'running' || !this.instruments) return;
+        if (Tone.context.state !== 'running') return;
+        const wallNow = Date.now();
+        if (wallNow - this._lastCoinSfx < 35) return; // Prevent audio flood when 50 Gold Orbs land at once
+        this._lastCoinSfx = wallNow;
 
-        // Classic Arcade Coin: High B5 -> E6 Arpeggio or just a double ping
-        const coin = new Tone.Synth({
-            oscillator: { type: "triangle" },
-            envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.1 }
-        }).connect(this.sfxVolume || Tone.Destination);
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
-        coin.volume.value = -8;
+        try {
+            const now = ctx.currentTime + 0.002;
+            const out = this.getNativeSfxGain(ctx);
 
-        const now = Tone.now();
-        coin.triggerAttackRelease("B5", "32n", now);
-        coin.triggerAttackRelease("E6", "32n", now + 0.05);
+            // Classic Arcade Coin: crisp B5 -> E6 double ping (auto-disposed)
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(987.77, now);        // B5
+            osc.frequency.setValueAtTime(1318.51, now + 0.05); // E6
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+            osc.connect(gain);
+            gain.connect(out);
+            osc.start(now);
+            osc.stop(now + 0.18);
+            osc.onended = () => {
+                try { gain.disconnect(); } catch { /* ignore */ }
+            };
+        } catch {
+            // Suppress audio errors
+        }
     }
 
     public playGearUp() {
         if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
-        // High-pitched Pneumatic "Hiss-Click"
-        const noise = new Tone.NoiseSynth({
-            noise: { type: 'white' },
-            envelope: { attack: 0.005, decay: 0.08, sustain: 0 }
-        }).connect(this.sfxVolume || Tone.Destination);
+        try {
+            const now = ctx.currentTime + 0.002;
+            const out = this.getNativeSfxGain(ctx);
+            const noiseBuffer = this.getMeteorNoiseBuffer(ctx);
 
-        const filter = new Tone.Filter(4000, "highpass").connect(this.sfxVolume || Tone.Destination);
-        noise.disconnect();
-        noise.connect(filter);
-        noise.triggerAttackRelease("32n");
+            // Pneumatic High-Pass Hiss-Click
+            const hiss = ctx.createBufferSource();
+            hiss.buffer = noiseBuffer;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.setValueAtTime(4000, now);
+            const hissGain = ctx.createGain();
+            hissGain.gain.setValueAtTime(0.4, now);
+            hissGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+            hiss.connect(hp);
+            hp.connect(hissGain);
+            hissGain.connect(out);
 
-        // Mechanical Metallic "Clink"
-        const metal = new Tone.MetalSynth({
-            envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
-            harmonicity: 5.1,
-            modulationIndex: 32,
-            resonance: 4000, // frequency is valid here for Tone.js < 14.8? No, wait.
-            // Tone.MetalSynth options: frequency, envelope, harmonicity, modulationIndex, resonance, octaves
-            // Actually 'frequency' is often fundamental.
-            // Let's remove it from options and set it after if needed, or rely on triggerAttackRelease note.
-            octaves: 1.5
-        }).connect(this.sfxVolume || Tone.Destination);
-        metal.volume.value = -10;
-        metal.triggerAttackRelease(200, "32n");
+            // Mechanical Metallic Up-Clink
+            const clink = ctx.createOscillator();
+            const clinkGain = ctx.createGain();
+            clink.type = 'triangle';
+            clink.frequency.setValueAtTime(620, now);
+            clink.frequency.exponentialRampToValueAtTime(1180, now + 0.055);
+            clinkGain.gain.setValueAtTime(0.32, now);
+            clinkGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+            clink.connect(clinkGain);
+            clinkGain.connect(out);
+
+            hiss.start(now); hiss.stop(now + 0.09);
+            clink.start(now); clink.stop(now + 0.09);
+            clink.onended = () => {
+                try { hp.disconnect(); hissGain.disconnect(); clinkGain.disconnect(); } catch { /* ignore */ }
+            };
+        } catch {
+            // Suppress audio errors
+        }
     }
 
     public playGearDown() {
         if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
-        // Heavy Mechanical "Thunk"
-        const noise = new Tone.NoiseSynth({
-            noise: { type: 'brown' },
-            envelope: { attack: 0.01, decay: 0.2, sustain: 0 }
-        }).connect(this.sfxVolume || Tone.Destination);
+        try {
+            const now = ctx.currentTime + 0.002;
+            const out = this.getNativeSfxGain(ctx);
+            const noiseBuffer = this.getMeteorNoiseBuffer(ctx);
 
-        const filter = new Tone.Filter(600, "lowpass").connect(this.sfxVolume || Tone.Destination);
-        noise.disconnect();
-        noise.connect(filter);
-        noise.triggerAttackRelease("16n");
+            // Low-Pass Mechanical Air Thunk
+            const air = ctx.createBufferSource();
+            air.buffer = noiseBuffer;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(650, now);
+            const airGain = ctx.createGain();
+            airGain.gain.setValueAtTime(0.42, now);
+            airGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+            air.connect(lp);
+            lp.connect(airGain);
+            airGain.connect(out);
 
-        // Heavy Kick for weight
-        const thud = new Tone.MembraneSynth({
-            pitchDecay: 0.05,
-            octaves: 4,
-            oscillator: { type: "sine" },
-            envelope: { attack: 0.001, decay: 0.2, sustain: 0 }
-        }).connect(this.sfxVolume || Tone.Destination);
-        thud.volume.value = -5;
-        thud.triggerAttackRelease("C2", "16n");
+            // Heavy Downshift Thud
+            const thud = ctx.createOscillator();
+            const thudGain = ctx.createGain();
+            thud.type = 'sine';
+            thud.frequency.setValueAtTime(150, now);
+            thud.frequency.exponentialRampToValueAtTime(52, now + 0.14);
+            thudGain.gain.setValueAtTime(0.48, now);
+            thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            thud.connect(thudGain);
+            thudGain.connect(out);
+
+            air.start(now); air.stop(now + 0.18);
+            thud.start(now); thud.stop(now + 0.20);
+            thud.onended = () => {
+                try { lp.disconnect(); airGain.disconnect(); thudGain.disconnect(); } catch { /* ignore */ }
+            };
+        } catch {
+            // Suppress audio errors
+        }
     }
 
     // Helper for offline (kept for compatibility)

@@ -9,6 +9,8 @@ import { musicManager } from '../game/audio/MusicManager';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
+import { getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
+import { StatsHelper } from '../game/data/StatsHelper';
 
 import { SettlementScreen } from './SettlementScreen';
 
@@ -36,21 +38,33 @@ export const GameCanvas: React.FC<{
 
     const firstLoad = useRef(true);
     const [isDashing, setIsDashing] = React.useState(false);
+    const [showEndlessClearBanner, setShowEndlessClearBanner] = React.useState(false);
 
     useEffect(() => {
         const handleDashStart = () => setIsDashing(true);
         const handleDashEnd = () => setIsDashing(false);
+        const handleEndlessClear = () => {
+            setShowEndlessClearBanner(true);
+            setTimeout(() => setShowEndlessClearBanner(false), 5500);
+        };
+        const handleResetBanner = () => setShowEndlessClearBanner(false);
 
         window.addEventListener('game:dash-start', handleDashStart as EventListener);
         window.addEventListener('game:dash-end', handleDashEnd as EventListener);
+        window.addEventListener('game:endless-clear', handleEndlessClear as EventListener);
         window.addEventListener('game:trigger-restart', handleDashEnd as EventListener);
+        window.addEventListener('game:trigger-restart', handleResetBanner as EventListener);
         window.addEventListener('game:start', handleDashEnd as EventListener);
+        window.addEventListener('game:start', handleResetBanner as EventListener);
 
         return () => {
             window.removeEventListener('game:dash-start', handleDashStart as EventListener);
             window.removeEventListener('game:dash-end', handleDashEnd as EventListener);
+            window.removeEventListener('game:endless-clear', handleEndlessClear as EventListener);
             window.removeEventListener('game:trigger-restart', handleDashEnd as EventListener);
+            window.removeEventListener('game:trigger-restart', handleResetBanner as EventListener);
             window.removeEventListener('game:start', handleDashEnd as EventListener);
+            window.removeEventListener('game:start', handleResetBanner as EventListener);
         };
     }, []);
 
@@ -268,60 +282,44 @@ export const GameCanvas: React.FC<{
         // Load Tracks for Next Level Logic
         const loadTracks = async () => {
             try {
-                // 1. Defaults (Hardcoded to avoid import cycles, or use known list)
-                // We'll mimic the structure from MusicSelectMenu
+                // 1. Defaults (Fallback if manifest unavailable)
                 const defaults = [
-                    { id: '01_Neon Space_mp3', title: '01.Neon Space', file: '/music/01.Neon Space.mp3' },
-                    { id: '02_Across the city_mp3', title: '02.Across the city', file: '/music/02.Across the city.mp3' },
-                    { id: '03_Tokkun99_mp3', title: '03.Tokkun99', file: '/music/03.Tokkun99.mp3' },
+                    { id: '01_ Neon Space_mp3', title: '01. Neon Space', file: '/music/01. Neon Space.mp3', bpm: 118 },
                 ];
 
-                // 2. Manifest
-                let manifest = [];
+                // 2. Manifest (Authoritative 20-track campaign)
+                let manifest: any[] = [];
                 try {
                     const res = await fetch('/music_manifest.json');
                     if (res.ok) manifest = await res.json();
                 } catch (e) { console.warn("Manifest miss", e); }
 
-                // 3. User Imports (IndexedDB) -- Optional, user usually imports custom songs which don't have numbers
-                // But we should include them if they happen to match?
-                // For now, focus on Built-in progression 01 -> 02 -> ...
-
-                const merged = [...defaults, ...manifest];
+                const merged = manifest.length > 0 ? manifest : defaults;
                 setAllTracks(merged);
 
                 // RESTORE NEXT LEVEL BUTTON IF NEEDED
-                // We do this here because we need 'merged' tracks to be available
                 if (initialMode === 'SETTLEMENT') {
                     const last = useGameSaveStore.getState().lastSettlementResult;
-                    if (last) {
-                        const totalScore = (last.survivalScore || 0) + (last.grazeScore || 0);
-
-                        // Re-implement calculation inline or define helper outside?
-                        // calculateNextLevel depends on 'allTracks' which is not state yet here. uses 'merged'.
-                        // We can't call calculateNextLevel because it uses 'allTracks' state, which isn't updated yet in this closure.
-                        // So we copy logic:
-
+                    if (last && last.isCleared) {
                         const currentTrackId = musicManager.getCurrentTrackId();
-                        const config = useLevelConfigStore.getState().getConfig(currentTrackId);
-                        const clearScore = config.clearScore || 3000;
-
-                        if (totalScore >= clearScore) {
-                            const currentTrack = merged.find(t => t.id === currentTrackId);
-                            if (currentTrack) {
-                                const match = currentTrack.title.match(/^(\d+)\./);
-                                if (match) {
-                                    const currentNum = parseInt(match[1]);
-                                    const nextPrefix = (currentNum + 1).toString().padStart(2, '0') + ".";
-                                    const nextTrack = merged.find(t => t.title.startsWith(nextPrefix));
-                                    if (nextTrack) {
-                                        console.log(`[GameCanvas] Restored Next Level Button: ${nextTrack.title}`);
-                                        setNextLevelCallback(() => () => {
-                                            console.log(`[GameCanvas] Advancing to ${nextTrack.title}...`);
-                                            musicManager.setPendingTrack(nextTrack.id, nextTrack.file);
-                                            handleRetry();
-                                        });
-                                    }
+                        const currentTrack = merged.find((t: any) => t.id === currentTrackId);
+                        if (currentTrack) {
+                            const match = currentTrack.title.match(/^(\d+)\./);
+                            if (match) {
+                                const currentNum = parseInt(match[1], 10);
+                                const nextNum = currentNum + 1;
+                                const nextPrefix = nextNum.toString().padStart(2, '0') + ".";
+                                const nextTrack = merged.find((t: any) => t.title.startsWith(nextPrefix));
+                                // Stage 20 requires StarMap capstone node `unlock_stage_20`
+                                const canAdvance = nextTrack && (nextNum < 20 || StatsHelper.isStage20Unlocked());
+                                if (canAdvance) {
+                                    console.log(`[GameCanvas] Restored Next Level Button: ${nextTrack.title}`);
+                                    setNextLevelCallback(() => () => {
+                                        console.log(`[GameCanvas] Advancing to ${nextTrack.title}...`);
+                                        musicManager.setPendingTrack(nextTrack.id, nextTrack.file, nextTrack.bpm || null);
+                                        useGameStore.getState().setTrackVisuals({ title: nextTrack.title, color: nextTrack.color || 'from-purple-500 to-pink-500' });
+                                        handleRetry();
+                                    });
                                 }
                             }
                         }
@@ -358,14 +356,23 @@ export const GameCanvas: React.FC<{
                 const nextTrack = allTracks.find(t => t.title.startsWith(nextPrefix));
 
                 if (nextTrack) {
+                    // Stage 20 is exclusively unlocked via the final StarMap node (`unlock_stage_20`)
+                    if (nextNum === 20 && !StatsHelper.isStage20Unlocked()) {
+                        console.log(`[GameCanvas] Stage 19 cleared! Stage 20 requires StarMap node 'unlock_stage_20'.`);
+                        return undefined;
+                    }
+
                     console.log(`[GameCanvas] Next Track Found: ${nextTrack.title}`);
-                    // 1. Unlock
-                    useGameSaveStore.getState().unlockTrack(nextTrack.id);
+                    // 1. Unlock Stages 02-19 automatically upon clearing previous stage
+                    if (nextNum < 20) {
+                        useGameSaveStore.getState().unlockTrack(nextTrack.id);
+                    }
 
                     // 2. Return Callback
                     return () => {
                         console.log(`[GameCanvas] Advancing to ${nextTrack.title}...`);
-                        musicManager.setPendingTrack(nextTrack.id, nextTrack.file);
+                        musicManager.setPendingTrack(nextTrack.id, nextTrack.file, nextTrack.bpm || null);
+                        useGameStore.getState().setTrackVisuals({ title: nextTrack.title, color: nextTrack.color || 'from-purple-500 to-pink-500' });
                         handleRetry(); // Restart Game with new PENDING track
                     };
                 }
@@ -380,6 +387,14 @@ export const GameCanvas: React.FC<{
         console.log("Handle Retry Triggered");
         setSettlementData(null);
         setRestoredSettlement(false);
+
+        // If a new track is pending (e.g. Next Track), ALWAYS restart MainScene so it loads the new track & level config!
+        if (musicManager.hasPendingTrack()) {
+            setWaitingForStart(true);
+            setShowStartOverlay(false);
+            window.dispatchEvent(new CustomEvent('game:trigger-restart'));
+            return;
+        }
 
         // If we are restored/waiting (screen masked), we start directly.
         // Otherwise we dispatch to running game.
@@ -456,9 +471,9 @@ export const GameCanvas: React.FC<{
         };
     }, []);
 
-    // HANDLE VISIBILITY CHANGES (Pause/Resume Loop)
+    // HANDLE VISIBILITY CHANGES (Pause/Resume Loop & Pending Track Load)
     useEffect(() => {
-        console.log(`[GameCanvas] isVisible changed: ${isVisible}`);
+        console.log(`[GameCanvas] isVisible changed: ${isVisible}, initialMode: ${initialMode}`);
         if (!gameRef.current) return;
 
         if (isVisible) {
@@ -466,31 +481,47 @@ export const GameCanvas: React.FC<{
             gameRef.current.loop.wake();
             setRestartKey(prev => prev + 1); // Remount HUD for Animations
 
-            // Reset Game Logic State
-            setWaitingForStart(true);
-            setShowStartOverlay(false);
-            // The overlay timer in the other useEffect will trigger because waitingForStart changed to true?
-            // Yes, waitingForStart is in dependency of that effect.
+            if (initialMode === 'SETTLEMENT') {
+                const last = useGameSaveStore.getState().lastSettlementResult;
+                if (last) {
+                    setSettlementData(last as any);
+                    setRestoredSettlement(true);
+                }
+                setWaitingForStart(true);
+                setShowStartOverlay(false);
+            } else {
+                // Entering gameplay (e.g. selected a track in MusicSelectMenu)
+                setSettlementData(null);
+                setRestoredSettlement(false);
+                setWaitingForStart(true);
+                setShowStartOverlay(false);
 
-            // Ensure Scene Resumes (if it was paused)
-            const mainScene = gameRef.current.scene.getScene('MainScene') as any;
-            if (mainScene) {
-                // Might need to reset scene if it's "Game Over" state?
-                // But typically we restart it properly via handleRetry.
+                // Force MainScene restart so it consumes musicManager's pending track,
+                // loads the selected MP3, updates trackId, and applies the stage's LevelConfig!
+                const mainScene = gameRef.current.scene.getScene('MainScene') as any;
+                if (mainScene) {
+                    mainScene.time.paused = false;
+                    if (mainScene.physics && mainScene.physics.world) {
+                        mainScene.physics.world.resume();
+                    }
+                    mainScene.scene.resume();
+                    mainScene.scene.restart();
+                }
             }
-
         } else {
             console.log("[GameCanvas] Sleeping Engine...");
+            musicManager.stop();
             gameRef.current.loop.sleep();
             setWaitingForStart(false); // Stop Waiting logic
         }
-    }, [isVisible]);
+    }, [isVisible, initialMode]);
 
     // Boss Progress Border Logic
     const { score } = useGameStore();
     const currentTrackId = useGameStore(state => state.trackId) || 'default';
-    // Fix: Select primitive to avoid infinite loop (new object reference from getConfig)
-    const clearScore = useLevelConfigStore(state => state.configs[currentTrackId]?.clearScore || 3000);
+    // Select primitive to avoid infinite loop, falling back to Built-In 20-Stage preset
+    const customClearScore = useLevelConfigStore(state => state.configs[currentTrackId]?.clearScore);
+    const clearScore = customClearScore ?? getBuiltInLevelConfig(currentTrackId)?.clearScore ?? 10000;
     const progress = Math.min(1.0, score / clearScore);
 
     const getBorderClass = () => {
@@ -529,6 +560,20 @@ export const GameCanvas: React.FC<{
             <div key={restartKey}>
                 <GameHUD gameRef={gameRef} />
             </div>
+
+            {/* STAGE 20 ENDLESS CLEAR NON-BLOCKING BANNER */}
+            {showEndlessClearBanner && (
+                <div className="pointer-events-none fixed inset-x-0 top-36 z-[80] flex flex-col items-center animate-in fade-in zoom-in duration-500">
+                    <div className="px-10 py-4 bg-black/80 border-y-2 border-amber-400 shadow-[0_0_40px_rgba(251,191,36,0.6)] text-center backdrop-blur-sm">
+                        <div className="text-4xl font-black italic tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-white to-cyan-300 drop-shadow-[0_0_15px_rgba(251,191,36,0.9)]">
+                            WORLD CLEARED!
+                        </div>
+                        <div className="text-xs font-mono tracking-[0.35em] text-cyan-300 mt-1 uppercase animate-pulse">
+                            ENDLESS OVERDRIVE ENGAGED — PUSH FOR HIGH SCORE
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* SETTLEMENT SCREEN */}
             {settlementData && (
