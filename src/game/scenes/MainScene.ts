@@ -170,14 +170,14 @@ export default class MainScene extends Phaser.Scene {
     private isDischargeActive = false;
     private dischargeParticlesEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
 
-    // Time Latch & Cleanup
+    // Unified Monotonic Active-Gameplay Clock (ms)
+    // Incremented strictly in active gameplay frames so pauses, tutorials,
+    // Freeze timeScale, and scene restarts can never skew timers or trigger false bursts.
+    private gameplayElapsedMs = 0;
     private _gameStartTime = -1;
     // Start Buffer State
     public isWaitingForStart = true;
     private _audioListener: ((type: string, intensity: number) => void) | null = null;
-
-    // Engine Time Latch
-    private _gameStartEngineTime = 0;
 
     public getPlayer() {
         return this.player;
@@ -381,8 +381,12 @@ export default class MainScene extends Phaser.Scene {
             });
 
             this.sceneStartTime = this.time.now;
-            this._gameStartTime = -1; // Wait for first update
-            this.lastAudioEventTime = this.sceneStartTime;
+            this.gameplayElapsedMs = 0;
+            this._gameStartTime = -1; // Wait for first active update
+            this.lastAudioEventTime = 0;
+            this.lastSurvivalScoreTime = 0;
+            this.lastPunishmentTime = 0;
+            this.lastDebugLogTime = -5000;
             this.deathTime = 0;
             this.runGrazeCount = 0;
             this.runGearShiftCount = 0;
@@ -402,20 +406,18 @@ export default class MainScene extends Phaser.Scene {
             useGameSaveStore.getState().setLastSelectedGear(defaultStartGear);
 
             // Reset Difficulty State
-            this.lastSpawnSec = 0;
+            this.lastSpawnSec = -1;
             this.spawnCountThisSec = 0;
-            this.nextSniperTime = this.time.now + 2000; // Delay sniper slightly
+            this.nextSniperTime = 2000; // Relative to gameplayElapsedMs
             this.triggeredChoreographyIndices.clear();
             this.nextEndlessChoreoSec = 490;
             this.endlessChoreoCounter = 0;
+            this.difficultyManager?.reset();
 
             console.log(`MainScene CREATED. InitTime=${this.sceneStartTime}`);
 
-            // Safety Start Logic
+            // Safety Start Logic: Strictly released after 1000ms of real active gameplay (in update)
             this.isSafetyActive = true;
-            this.time.delayedCall(1000, () => {
-                this.isSafetyActive = false;
-            });
 
             // CHECK FOR INTRO TUTORIAL
             // If intro not seen, pause immediately to wait for UI
@@ -433,9 +435,9 @@ export default class MainScene extends Phaser.Scene {
                 this.physics.world.pause();
                 this.scene.pause();
 
-                // Track Pause Start (Wall Clock)
+                // Track Pause Start (Unified Engine Clock)
                 this.isPausedOverride = true;
-                this._lastPauseStart = Date.now();
+                this._lastPauseStart = this.time.now;
 
                 // Start Session (Load File) THEN Pause
                 // We must call startSession so the buffer is loaded for resume() later
@@ -558,7 +560,7 @@ export default class MainScene extends Phaser.Scene {
                 this.scene.pause();
 
                 this.isPausedOverride = true;
-                this._lastPauseStart = Date.now();
+                this._lastPauseStart = this.time.now;
 
                 musicManager.pause();
             };
@@ -852,22 +854,19 @@ export default class MainScene extends Phaser.Scene {
             this._audioListener = (type: string, intensity: number) => {
                 if (!this.player || !this.player.active) return;
 
-                // SAFETY CHECK: No bullets in first 1 second OR if game hasn't really started
+                // SAFETY CHECK: No bullets in first 1 second of active gameplay, while waiting to start, or while paused/clearing
+                if (this.isWaitingForStart || this.isLevelClearing || this.isPausedOverride || this.time.paused) return;
                 if (this.isSafetyActive || this._gameStartTime < 0) return;
 
-                // DIFFICULTY SCALING LOGIC (Config Based)
+                // DIFFICULTY SCALING LOGIC (Unified Gameplay Clock)
                 // ------------------------
-                const now = this.time.now;
+                const survivalTime = this.gameplayElapsedMs;
+                const survivalSec = survivalTime / 1000;
 
                 // Only reset silence timer for actual audio events
                 if (type !== 'FALLBACK' && type !== 'BEAT') {
-                    this.lastAudioEventTime = now;
+                    this.lastAudioEventTime = survivalTime;
                 }
-
-                // Visual Pulse (Border) controlled by Update Loop (BPM), not events directly.
-
-                const survivalTime = now - this._gameStartTime;
-                const survivalSec = survivalTime / 1000;
 
                 // 0. Get Config
                 const trackId = musicManager.getCurrentTrackId() || 'default';
@@ -878,8 +877,7 @@ export default class MainScene extends Phaser.Scene {
 
                 // Find active stage
                 const stages = config.difficultyStages || [];
-                // Sort stages logic should be in store or editor, but let's assume sorted or just finding last match
-                // We want: Find the latest stage where stage.time <= survivalSec
+                // Find the latest stage where stage.time <= survivalSec
                 let activeStage = stages[0];
                 for (const stage of stages) {
                     if (survivalSec >= stage.time) {
@@ -900,13 +898,13 @@ export default class MainScene extends Phaser.Scene {
                 }
 
                 // Debug Log (Every 5s)
-                if (now - this.lastDebugLogTime > 5000) {
+                if (survivalTime - this.lastDebugLogTime > 5000) {
                     console.log(`[DiffSystem] Time: ${survivalSec.toFixed(1)}s | RateCap: ${rateCap} | Stage: ${activeStage?.time}s`);
-                    this.lastDebugLogTime = now;
+                    this.lastDebugLogTime = survivalTime;
                 }
 
                 // 2. Rate Limit Check
-                const currentSecStamp = Math.floor(now / 1000);
+                const currentSecStamp = Math.floor(survivalTime / 1000);
                 if (currentSecStamp > this.lastSpawnSec) {
                     this.lastSpawnSec = currentSecStamp;
                     this.spawnCountThisSec = 0;
@@ -1020,25 +1018,31 @@ export default class MainScene extends Phaser.Scene {
         // Safety check for manual pause
         if (this.isPausedOverride) return;
 
-        // Latch Game Start Time on first active frame (Wall Clock & Engine Time)
+        // Latch Game Start Time on first active frame (Unified Monotonic Gameplay Clock)
         if (this._gameStartTime < 0) {
-            this._gameStartTime = time; // Use Phaser Engine Time, NOT Date.now() to match 'now' variables
-            this._gameStartEngineTime = time; // Latch Engine Time (Offset)
-
-            // CRITICAL: Reset explicit pause accumulation because the game is just starting NOW.
-            // Any "pause" before this point was pre-game setup (tutorial) and shouldn't be subtracted.
+            this._gameStartTime = time;
+            this.gameplayElapsedMs = 0;
             this._accPausedTime = 0;
+            this._lastPauseStart = -1;
+            this.lastAudioEventTime = 0;
+            this.lastSurvivalScoreTime = 0;
+            this.lastPunishmentTime = 0;
+            this.lastDebugLogTime = -5000;
+            this.lastSpawnSec = -1;
+            this.spawnCountThisSec = 0;
+            this.nextSniperTime = 2000;
+            this.isSafetyActive = true;
+            this.triggeredChoreographyIndices.clear();
+            this.difficultyManager?.reset();
 
-            // CORRECTED: Use Phaser's 'time' for game logic variables
-            this.lastAudioEventTime = time;
-            // Also reset Sniper timer to be relative to NOW
-            this.nextSniperTime = time + 2000;
-
-            console.log(`[MainScene] Game Loop Started at: ${this._gameStartTime} (WallClock). PhaserTime: ${time}`);
+            console.log(`[MainScene] Game Loop Started cleanly at gameplayElapsedMs=0 (PhaserTime=${time.toFixed(0)})`);
         }
 
-        // Unbreakable Safety Release: never allow isSafetyActive to stay stuck past 1000ms of active gameplay
-        if (this.isSafetyActive && (time - this._gameStartTime) >= 1000) {
+        // Advance unified active-gameplay clock (clamped against tab-resume frame spikes)
+        this.gameplayElapsedMs += Math.min(Math.max(delta, 0), 100);
+
+        // Unbreakable Safety Release: strictly after 1000ms of real active gameplay
+        if (this.isSafetyActive && this.gameplayElapsedMs >= 1000) {
             this.isSafetyActive = false;
         }
 
@@ -1299,13 +1303,12 @@ export default class MainScene extends Phaser.Scene {
         musicManager.updateAnalysis();
 
         // Process Independent Sniper Logic, Geometric Choreography & Anti-Camp Protocol
-        this.processSniperLogic(time);
+        this.processSniperLogic(this.gameplayElapsedMs);
         this.processChoreographyEvents();
         this.updateAntiCampSystem(delta);
 
-        // Survival Score (+100 every 1000ms) - Increased interval & amount for better projectile flow
-        // Use Phaser Time (pausable) instead of Date.now()
-        if (!this.isSafetyActive && time - this.lastSurvivalScoreTime > 1000) {
+        // Survival Score (+100 every 1000ms of active gameplay)
+        if (!this.isSafetyActive && (this.gameplayElapsedMs - this.lastSurvivalScoreTime) >= 1000) {
             const baseRate = StatsHelper.getSurvivalScoreRate();
             const scoreRate = this.edgePenaltyActive ? Math.max(1, Math.round(baseRate * 0.5)) : baseRate;
 
@@ -1316,19 +1319,17 @@ export default class MainScene extends Phaser.Scene {
             // Dispatch event to React HUD to trigger flash
             window.dispatchEvent(new CustomEvent('survival:projectile'));
 
-            this.lastSurvivalScoreTime = time;
+            this.lastSurvivalScoreTime = this.gameplayElapsedMs;
         }
 
-        const silenceDuration = time - this.lastAudioEventTime;
-        const gameplayDuration = time - this._gameStartEngineTime;
+        const silenceDuration = this.gameplayElapsedMs - this.lastAudioEventTime;
 
         // SILENCE PUNISHMENT PROTOCOL (Anti-Cheese)
-        // If no audio events for 12 seconds, fire chaos.
-        // MUST also ensure game has been running for at least 2 seconds (offset logic)
-        if (!this.isSafetyActive && gameplayDuration > 2000 && silenceDuration > 12000) {
+        // Only triggers if audio is NOT loading, gameplay has passed 15s, AND no real audio events arrived for 12s.
+        if (!this.isSafetyActive && !musicManager.isLoadingAudio() && this.gameplayElapsedMs > 15000 && silenceDuration > 12000) {
             // Fire every 100ms (10 times a second)
-            if (time - this.lastPunishmentTime > 100) {
-                this.lastPunishmentTime = time;
+            if (this.gameplayElapsedMs - this.lastPunishmentTime > 100) {
+                this.lastPunishmentTime = this.gameplayElapsedMs;
                 // Spam 5 random bullets
                 for (let i = 0; i < 5; i++) {
                     const x = Phaser.Math.Between(0, this.scale.width);
@@ -1854,6 +1855,7 @@ export default class MainScene extends Phaser.Scene {
         // STAGE 1: Time Freeze & Music Stop
         this.player.setActive(false); // Disable controls & collisions
         this.player.hideHitboxOverlay();
+        this.player.setHeatGaugeVisible(false); // Hide orbiting heat arc before dashing into the Boss vinyl record
         if (this.antiCampLaserGraphics) this.antiCampLaserGraphics.clear();
         this.activeAntiCampLasers = [];
         if (this.edgePenaltyActive) {
@@ -1909,36 +1911,24 @@ export default class MainScene extends Phaser.Scene {
                     ease: 'Sine.in'
                 });
 
-                // STAGE 3: Shatter Boss
-                musicManager.playMassiveShatterSound(); // Huge explosion sound
+                // STAGE 3: Shatter Boss (4-Layer Vinyl Shatter VFX + Mega Laser Pierce)
+                musicManager.playMassiveShatterSound(); // 3-stage Vinyl Shatter SFX
                 window.dispatchEvent(new CustomEvent('boss:shattered'));
 
-                // Massive Screen Particles (Boss Shatter)
-                const bossShatterParticles = this.add.particles(this.BOSS_TARGET_X, this.BOSS_TARGET_Y, 'flare_fringe', {
-                    speed: { min: 400, max: 2000 }, // Faster explosion
-                    angle: { min: 0, max: 360 },
-                    scaleX: { start: 4, end: 0 }, // Stretch into lines
-                    scaleY: { start: 0.5, end: 0 }, // Thin lines
-                    blendMode: 'ADD',
-                    lifespan: { min: 600, max: 2000 },
-                    gravityY: 0,
-                    alpha: { start: 1, end: 0 },
-                    tint: [0xffaa00, 0xff5500, 0xffcc00, 0xff0000], // Fiery colors
-                    emitting: false
-                });
-                bossShatterParticles.setDepth(100);
-                bossShatterParticles.explode(800); // 800 huge particles!
-
                 // Let the laser pierce through by projecting the exact same angle!
-                const dx = this.BOSS_TARGET_X - this.player.x;
-                const dy = this.BOSS_TARGET_Y - this.player.y;
+                const originX = this.BOSS_TARGET_X;
+                const originY = this.BOSS_TARGET_Y;
+                const dx = originX - this.player.x;
+                const dy = originY - this.player.y;
                 const dist = Math.sqrt(dx * dx + dy * dy);
                 const dirX = dist > 0 ? dx / dist : 0;
                 const dirY = dist > 0 ? dy / dist : -1;
 
+                this.spawnVinylShatterVfx(originX, originY, { x: dirX, y: dirY });
+
                 // Shoot 2000 pixels in the same direction
-                const pierceTargetX = this.BOSS_TARGET_X + dirX * 2000;
-                const pierceTargetY = this.BOSS_TARGET_Y + dirY * 2000;
+                const pierceTargetX = originX + dirX * 2000;
+                const pierceTargetY = originY + dirY * 2000;
 
                 this.tweens.add({
                     targets: this,
@@ -1946,24 +1936,6 @@ export default class MainScene extends Phaser.Scene {
                     BOSS_TARGET_Y: pierceTargetY,
                     duration: 200, // Very fast pierce
                     ease: 'Cubic.in'
-                });
-
-                // Shockwave Ring (Dynamic Drawing for High Res)
-                const shockwave = this.add.graphics({ x: this.BOSS_TARGET_X, y: this.BOSS_TARGET_Y }).setDepth(101);
-
-                const shockwaveData = { radius: 20, alpha: 1 };
-                this.tweens.add({
-                    targets: shockwaveData,
-                    radius: 700,
-                    alpha: 0,
-                    duration: 600,
-                    ease: 'Cubic.out',
-                    onUpdate: () => {
-                        shockwave.clear();
-                        shockwave.lineStyle(2, 0xffffff, shockwaveData.alpha);
-                        shockwave.strokeCircle(0, 0, shockwaveData.radius);
-                    },
-                    onComplete: () => shockwave.destroy()
                 });
 
                 // STAGE 4: Pierce Hold & Fade sequence
@@ -2159,47 +2131,15 @@ export default class MainScene extends Phaser.Scene {
                                         window.dispatchEvent(new CustomEvent('boss:condense'));
 
                                         this.time.delayedCall(1000, () => {
-                                            // STAGE 3: Shatter Boss
-                                            musicManager.playMassiveShatterSound(); // Huge explosion sound
+                                            // STAGE 3: Shatter Boss (4-Layer Vinyl Shatter VFX)
+                                            musicManager.playMassiveShatterSound(); // 3-stage Vinyl Shatter SFX
                                             window.dispatchEvent(new CustomEvent('boss:shattered'));
 
-                                            // Massive Screen Particles (Boss Shatter)
-                                            const bossShatterParticles = this.add.particles(this.BOSS_TARGET_X, this.BOSS_TARGET_Y, 'flare_fringe', {
-                                                speed: { min: 400, max: 2000 }, // Faster explosion
-                                                angle: { min: 0, max: 360 },
-                                                scaleX: { start: 4, end: 0 }, // Stretch into lines
-                                                scaleY: { start: 0.5, end: 0 }, // Thin lines
-                                                blendMode: 'ADD',
-                                                lifespan: { min: 600, max: 2000 },
-                                                gravityY: 0,
-                                                alpha: { start: 1, end: 0 },
-                                                tint: [0xffaa00, 0xff5500, 0xffcc00, 0xff0000], // Fiery colors: Orange, Red-Orange, Yellow, Red
-                                                emitting: false
-                                            });
-                                            bossShatterParticles.setDepth(100);
-                                            bossShatterParticles.explode(800); // 800 huge particles!
-
-                                            // Shockwave Ring (Dynamic Drawing for High Res)
-                                            const shockwave = this.add.graphics({ x: this.BOSS_TARGET_X, y: this.BOSS_TARGET_Y }).setDepth(101);
-
-                                            const shockwaveData = { radius: 20, alpha: 1 };
-                                            this.tweens.add({
-                                                targets: shockwaveData,
-                                                radius: 700, // Expand radius massively without scaling
-                                                alpha: 0,
-                                                duration: 600,
-                                                ease: 'Cubic.out',
-                                                onUpdate: () => {
-                                                    shockwave.clear();
-                                                    shockwave.lineStyle(2, 0xffffff, shockwaveData.alpha);
-                                                    shockwave.strokeCircle(0, 0, shockwaveData.radius);
-                                                },
-                                                onComplete: () => shockwave.destroy()
-                                            });
+                                            this.spawnVinylShatterVfx(this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
 
                                             // STAGE 4: Transition to Settlement
-                                            // Delay white flash so shatter is visible
-                                            this.time.delayedCall(600, () => {
+                                            // Let vinyl shards & purifying shockwave play out clearly before white fade
+                                            this.time.delayedCall(900, () => {
                                                 // White Flash Overlay
                                                 const flash = this.add.graphics();
                                                 flash.fillStyle(0xffffff, 1).fillRect(0, 0, this.scale.width, this.scale.height).setDepth(100);
@@ -2235,6 +2175,242 @@ export default class MainScene extends Phaser.Scene {
             });
         }
     };
+
+    /**
+     * 4-Layer Vinyl Shatter VFX (Layers 2, 3, 4 — Layer 1 pre-fracture crack web runs on BossWidget):
+     * - Layer 2: Impact hitstop flash + camera shake + razor burst sparks
+     * - Layer 3: 16 real tumbling pie-slice vinyl record shards (grooves + label + glowing fracture rim)
+     * - Layer 4: Dual-ring sonic shockwave sweeping across the arena & purifying every frozen bullet into stardust
+     */
+    private spawnVinylShatterVfx(originX: number, originY: number, pierceDir?: { x: number; y: number }) {
+        const { width, height } = this.scale;
+
+        // --- LAYER 2: Crisp Impact Shake & 75ms Cyan-White Hitstop Flash ---
+        this.cameras.main.shake(380, 0.015);
+
+        const impactFlash = this.add.graphics().setDepth(105);
+        impactFlash.fillStyle(0xe0f2fe, 0.44);
+        impactFlash.fillRect(0, 0, width, height);
+        this.tweens.add({
+            targets: impactFlash,
+            alpha: 0,
+            duration: 140,
+            ease: 'Quad.out',
+            onComplete: () => impactFlash.destroy()
+        });
+
+        // Focused high-energy spark burst (clean & crisp so shards stay readable)
+        const shatterSparks = this.add.particles(originX, originY, 'flare_fringe', {
+            speed: { min: 280, max: 1450 },
+            angle: { min: 0, max: 360 },
+            scaleX: { start: 3.2, end: 0 },
+            scaleY: { start: 0.45, end: 0 },
+            blendMode: 'ADD',
+            lifespan: { min: 450, max: 1200 },
+            gravityY: 0,
+            alpha: { start: 1, end: 0 },
+            tint: [0xffffff, 0x67e8f9, 0xfde047, 0xff6b35],
+            emitting: false
+        }).setDepth(100);
+        shatterSparks.explode(220);
+        this.time.delayedCall(1400, () => shatterSparks.destroy());
+
+        // --- LAYER 3: 16 Real Tumbling Vinyl Pie-Slice Shards ---
+        const shardCount = 16;
+        const outerR = 48; // Matches the 96px (w-24 h-24) Boss vinyl widget
+        const labelR = 20;
+        const innerR = 4;
+        const labelPalette = [0x22d3ee, 0xf59e0b, 0xf43f5e, 0xa855f7];
+
+        // Irregular angular cuts summing to 2*PI so shards look authentically fractured
+        const rawWeights: number[] = [];
+        let weightSum = 0;
+        for (let i = 0; i < shardCount; i++) {
+            const w = Phaser.Math.FloatBetween(0.65, 1.45);
+            rawWeights.push(w);
+            weightSum += w;
+        }
+
+        let currentAngle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+        for (let i = 0; i < shardCount; i++) {
+            const span = (rawWeights[i] / weightSum) * Math.PI * 2;
+            const a0 = currentAngle;
+            const a1 = currentAngle + span;
+            const midA = (a0 + a1) * 0.5;
+            currentAngle = a1;
+
+            const shard = this.add.graphics({ x: originX, y: originY }).setDepth(102);
+
+            // Offset wedge around local (0,0) slightly inward so it tumbles around its centroid
+            const rOut = outerR * Phaser.Math.FloatBetween(0.92, 1.08);
+            const steps = 5;
+
+            // 1. Dark glossy vinyl pie body
+            shard.fillStyle(0x111827, 0.96);
+            shard.beginPath();
+            shard.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+            for (let s = 0; s <= steps; s++) {
+                const a = a0 + (span * s) / steps;
+                shard.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+            }
+            shard.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
+            shard.closePath();
+            shard.fillPath();
+
+            // 2. Inner colored album label slice
+            const accentColor = labelPalette[i % labelPalette.length];
+            shard.fillStyle(accentColor, 0.92);
+            shard.beginPath();
+            shard.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+            for (let s = 0; s <= 3; s++) {
+                const a = a0 + (span * s) / 3;
+                shard.lineTo(Math.cos(a) * labelR, Math.sin(a) * labelR);
+            }
+            shard.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
+            shard.closePath();
+            shard.fillPath();
+
+            // 3. Concentric vinyl micro-groove arcs on the dark section
+            shard.lineStyle(1, 0x64748b, 0.45);
+            for (const gr of [27, 34, 41]) {
+                shard.beginPath();
+                shard.arc(0, 0, gr, a0 + 0.03, a1 - 0.03, false);
+                shard.strokePath();
+            }
+
+            // 4. Electric glowing cyan-white fractured edge
+            shard.lineStyle(1.8, 0xe0f2fe, 0.95);
+            shard.beginPath();
+            shard.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+            shard.lineTo(Math.cos(a0) * rOut, Math.sin(a0) * rOut);
+            shard.moveTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
+            shard.lineTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+            shard.strokePath();
+
+            // Compute blast trajectory (radial burst + directional bias if cleared by Mega Laser pierce)
+            const blastDist = Phaser.Math.FloatBetween(300, 880);
+            let vx = Math.cos(midA) * blastDist;
+            let vy = Math.sin(midA) * blastDist;
+            if (pierceDir) {
+                vx += pierceDir.x * Phaser.Math.FloatBetween(180, 420);
+                vy += pierceDir.y * Phaser.Math.FloatBetween(180, 420);
+            } else {
+                // Slight downward drift so top-edge shards sweep dramatically across the playfield
+                vy += Phaser.Math.FloatBetween(90, 240);
+            }
+
+            const spinAmount = Phaser.Math.FloatBetween(5.5, 13.5) * (Math.random() < 0.5 ? 1 : -1);
+            const dur = Phaser.Math.Between(900, 1450);
+
+            this.tweens.add({
+                targets: shard,
+                x: originX + vx,
+                y: originY + vy,
+                rotation: spinAmount,
+                alpha: { from: 1, to: 0 },
+                duration: dur,
+                ease: 'Cubic.out',
+                onComplete: () => shard.destroy()
+            });
+
+            // 3D tumbling perspective flip (scaleY oscillation)
+            this.tweens.add({
+                targets: shard,
+                scaleY: { from: 1, to: -0.9 },
+                duration: Phaser.Math.Between(140, 260),
+                yoyo: true,
+                repeat: 3,
+                ease: 'Sine.inOut'
+            });
+        }
+
+        // --- LAYER 4: Dual-Ring Sonic Shockwave + Enemy Bullet Stardust Purification ---
+        const maxRadius = Math.hypot(width, height) * 0.98;
+        const purifyEmitter = this.add.particles(0, 0, 'flare_fringe', {
+            speed: { min: 45, max: 190 },
+            angle: { min: 0, max: 360 },
+            scale: { start: 1.05, end: 0 },
+            alpha: { start: 1, end: 0 },
+            lifespan: { min: 320, max: 680 },
+            blendMode: 'ADD',
+            tint: [0xffffff, 0x67e8f9, 0xfde047, 0x38bdf8],
+            maxAliveParticles: 320,
+            emitting: false
+        }).setDepth(101);
+
+        const primaryRing = this.add.graphics({ x: originX, y: originY }).setDepth(101);
+        const primaryData = { radius: 24, alpha: 1 };
+        let purifiedCount = 0;
+
+        this.tweens.add({
+            targets: primaryData,
+            radius: maxRadius,
+            alpha: 0,
+            duration: 780,
+            ease: 'Cubic.out',
+            onUpdate: () => {
+                primaryRing.clear();
+                // Outer cyan/gold sonic aura
+                primaryRing.lineStyle(14 * primaryData.alpha + 2, 0x22d3ee, primaryData.alpha * 0.35);
+                primaryRing.strokeCircle(0, 0, primaryData.radius);
+                // Crisp bright white-gold sonic crest
+                primaryRing.lineStyle(3.5 * primaryData.alpha + 1, 0xffffff, primaryData.alpha * 0.95);
+                primaryRing.strokeCircle(0, 0, primaryData.radius);
+
+                // Sweep & purify every frozen enemy bullet inside the shockwave front!
+                if (this.bulletManager) {
+                    const rSq = primaryData.radius * primaryData.radius;
+                    const children = this.bulletManager.getGroup().getChildren();
+                    for (let i = 0; i < children.length; i++) {
+                        const b = children[i] as any;
+                        if (!b.visible) continue;
+                        const bdx = b.x - originX;
+                        const bdy = b.y - originY;
+                        if (bdx * bdx + bdy * bdy <= rSq) {
+                            const bx = b.x;
+                            const by = b.y;
+                            if (typeof b.disableBody === 'function') {
+                                b.disableBody(true, true);
+                            } else {
+                                b.setVisible(false);
+                                b.setActive(false);
+                            }
+                            // Cap particle density gracefully when clearing 300+ bullet-hell screens
+                            purifiedCount++;
+                            if (purifiedCount <= 100 || purifiedCount % 2 === 0) {
+                                purifyEmitter.explode(3, bx, by);
+                            }
+                        }
+                    }
+                }
+            },
+            onComplete: () => {
+                primaryRing.destroy();
+                this.time.delayedCall(750, () => purifyEmitter.destroy());
+            }
+        });
+
+        // Secondary harmonic echo ripple (+110ms delay, magenta-cyan tint)
+        this.time.delayedCall(110, () => {
+            const echoRing = this.add.graphics({ x: originX, y: originY }).setDepth(101);
+            const echoData = { radius: 18, alpha: 0.85 };
+            this.tweens.add({
+                targets: echoData,
+                radius: maxRadius * 0.88,
+                alpha: 0,
+                duration: 900,
+                ease: 'Quart.out',
+                onUpdate: () => {
+                    echoRing.clear();
+                    echoRing.lineStyle(7 * echoData.alpha + 1, 0xf472b6, echoData.alpha * 0.42);
+                    echoRing.strokeCircle(0, 0, echoData.radius);
+                    echoRing.lineStyle(2, 0xfef08a, echoData.alpha * 0.78);
+                    echoRing.strokeCircle(0, 0, Math.max(4, echoData.radius - 6));
+                },
+                onComplete: () => echoRing.destroy()
+            });
+        });
+    }
 
     private spawnFlashComboMeteor(startX: number, startY: number, scoreAward: number, initialAngle?: number) {
         // Visually Explosive Muzzle Flash at Spawn Point
@@ -2538,16 +2714,7 @@ export default class MainScene extends Phaser.Scene {
 
     public getSurvivalTime() {
         if (this.sceneStartTime < 0 || this._gameStartTime < 0) return 0;
-
-        // Use Phaser Clock (Automatically handles pauses)
-        const now = (this.deathTime > 0) ? this.deathTime : this.time.now;
-
-        let totalPaused = this._accPausedTime;
-        if (this.isPausedOverride && this._lastPauseStart >= 0) {
-            totalPaused += (now - this._lastPauseStart);
-        }
-
-        return Math.max(0, now - this._gameStartTime - totalPaused);
+        return Math.max(0, this.gameplayElapsedMs);
     }
 
     private triggerPlasma() {
@@ -4259,11 +4426,18 @@ export default class MainScene extends Phaser.Scene {
         this.time.paused = false;
         this.scene.resume();
 
-        // Start Time
-        // FIX: Do NOT set _gameStartTime here. Leave it as -1 so the update() loop
-        // triggers the initialization latch. This ensures _gameStartEngineTime, 
-        // lastAudioEventTime, and lastPunishmentTime are all synced to the same frame time.
+        // Reset unified gameplay clock cleanly so update() latches frame 0
         this._gameStartTime = -1;
+        this.gameplayElapsedMs = 0;
+        this.isSafetyActive = true;
+        this.lastAudioEventTime = 0;
+        this.lastSurvivalScoreTime = 0;
+        this.lastPunishmentTime = 0;
+        this.lastSpawnSec = -1;
+        this.spawnCountThisSec = 0;
+        this.nextSniperTime = 2000;
+        this.triggeredChoreographyIndices.clear();
+        this.difficultyManager?.reset();
 
         // Resume Music (if still loading, MusicManager automatically defers and starts immediately on decode!)
         musicManager.resume();

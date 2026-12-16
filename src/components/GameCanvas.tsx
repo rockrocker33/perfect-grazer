@@ -584,10 +584,37 @@ export const GameCanvas: React.FC<{
     // Boss Progress Border Logic
     const { score } = useGameStore();
     const currentTrackId = useGameStore(state => state.trackId) || 'default';
+    const trackVisuals = useGameStore(state => state.trackVisuals);
     // Select primitive to avoid infinite loop, falling back to Built-In 20-Stage preset
     const customClearScore = useLevelConfigStore(state => state.configs[currentTrackId]?.clearScore);
-    const clearScore = customClearScore ?? getBuiltInLevelConfig(currentTrackId)?.clearScore ?? 10000;
+    const builtInLevel = getBuiltInLevelConfig(currentTrackId);
+    const clearScore = customClearScore ?? builtInLevel?.clearScore ?? 10000;
+    const isEndlessStage = builtInLevel?.isEndless ?? false;
+    const stageBpm = builtInLevel?.bpm ?? musicManager.getBPM();
     const progress = Math.min(1.0, score / clearScore);
+
+    // Derive clean Stage Number + Track Name (works from trackVisuals or fallback trackId)
+    const { stageNumber, cleanTrackTitle } = React.useMemo(() => {
+        const rawSource = (trackVisuals?.title && trackVisuals.title.trim())
+            ? trackVisuals.title.trim()
+            : currentTrackId
+                .replace(/_mp3$/i, '')
+                .replace(/\.mp3$/i, '')
+                .replace(/_/g, ' ')
+                .trim();
+
+        const match = rawSource.match(/^(\d{1,2})\s*[._\-\s]\s*(.+)$/);
+        if (match) {
+            return {
+                stageNumber: match[1].padStart(2, '0'),
+                cleanTrackTitle: match[2].trim(),
+            };
+        }
+        return {
+            stageNumber: null,
+            cleanTrackTitle: rawSource && rawSource !== 'default' && rawSource !== 'procedural' ? rawSource : 'Neon Space',
+        };
+    }, [trackVisuals?.title, currentTrackId]);
 
     const getBorderOverlayClass = () => {
         let base = "pointer-events-none absolute inset-0 z-20 rounded-2xl transition-all duration-100 ";
@@ -609,7 +636,7 @@ export const GameCanvas: React.FC<{
         <>
             <CyberDeckShell
                 mode="GAME"
-                modeLabel="LIVE COMBAT"
+                modeLabel={stageNumber ? `STAGE ${stageNumber} // ${cleanTrackTitle}` : 'LIVE COMBAT'}
                 statusHint={isKbm
                     ? "[WASD / ARROWS] MOVE   |   [LMB] PLASMA   [SPACE] FLASH   [RMB] FREEZE   [L+R] BUSTER   [WHEEL] GEAR   |   [ESC] PAUSE"
                     : "[WASD / ARROWS] MOVE   |   [J] PLASMA   [K] FLASH   [L] FREEZE   [I] BUSTER   [ [ / ] ] GEAR   |   [ESC] PAUSE"}
@@ -659,9 +686,26 @@ export const GameCanvas: React.FC<{
                                 {/* Scanline BG */}
                                 <div className="absolute inset-0 bg-[linear-gradient(transparent_50%,rgba(6,182,212,0.1)_50%)] bg-[length:100%_4px] pointer-events-none" />
 
-                                <h1 className="cyber-title !text-6xl xl:!text-7xl mb-2 animate-pulse">
+                                <h1 className="cyber-title !text-6xl xl:!text-7xl mb-3 animate-pulse">
                                     SYSTEM READY
                                 </h1>
+
+                                {/* Stage Badge & Track Title */}
+                                <div className="mb-4 flex flex-wrap items-center justify-center gap-2.5 px-4 py-1.5 rounded-lg bg-cyan-950/55 border border-cyan-400/35 shadow-[0_0_18px_rgba(34,211,238,0.18)]">
+                                    {stageNumber && (
+                                        <span className="px-2.5 py-0.5 rounded bg-cyan-400/20 border border-cyan-300/60 text-cyan-200 font-mono font-black text-xs tracking-[0.2em] uppercase">
+                                            STAGE {stageNumber}{isEndlessStage ? ' • ENDLESS' : ''}
+                                        </span>
+                                    )}
+                                    <span className="text-white font-mono font-black text-lg sm:text-xl tracking-wider drop-shadow-[0_0_10px_rgba(255,255,255,0.45)]">
+                                        {cleanTrackTitle}
+                                    </span>
+                                    {stageBpm > 0 && (
+                                        <span className="text-cyan-300/75 font-mono text-xs tracking-widest uppercase border-l border-cyan-400/30 pl-2.5">
+                                            {Math.round(stageBpm)} BPM
+                                        </span>
+                                    )}
+                                </div>
 
                                 <div className="mb-6 flex items-center justify-center gap-3">
                                     <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">TARGET SCORE:</span>

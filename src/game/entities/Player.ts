@@ -24,6 +24,7 @@ export default class Player extends Phaser.GameObjects.Container {
     private cachedHitboxRadius: number = 4;
     private cachedGrazeRadius: number = 40;
     private heatGauge!: Phaser.GameObjects.Graphics;
+    private heatGaugeHidden: boolean = false;
 
     public grazeSensor!: Phaser.GameObjects.Zone;
     private lastFacing: Phaser.Math.Vector2 = new Phaser.Math.Vector2(0, -1);
@@ -108,6 +109,16 @@ export default class Player extends Phaser.GameObjects.Container {
     public hideHitboxOverlay() {
         if (this.hitboxOverlay) {
             this.hitboxOverlay.clear();
+        }
+    }
+
+    public setHeatGaugeVisible(visible: boolean) {
+        this.heatGaugeHidden = !visible;
+        if (this.heatGauge) {
+            this.heatGauge.setVisible(visible);
+            if (!visible) {
+                this.heatGauge.clear();
+            }
         }
     }
 
@@ -330,6 +341,7 @@ export default class Player extends Phaser.GameObjects.Container {
     }
 
     setHeatVisuals(heat: number) {
+        if (this.heatGaugeHidden) return;
         const baseScale = StatsHelper.getPlayerVisualScale();
         const maxHeat = StatsHelper.getMaxHeat();
         const isOverloadUnlocked = StatsHelper.isOverloadUnlocked();

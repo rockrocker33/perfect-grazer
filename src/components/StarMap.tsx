@@ -1234,10 +1234,11 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     const estCardH = 178;
                     const nodeOffset = Math.max(44, 38 * zoom + 16);
 
-                    // Prefer right side of node; flip left if overflowing right edge
-                    let left = screenX + nodeOffset;
-                    if (left + cardW > containerSize.w - 14) {
-                        left = screenX - nodeOffset - cardW;
+                    // Prefer LEFT side of node so the right-hand tech-tree expansion is NEVER blocked!
+                    // Only flip to the right when near the far-left edge of the viewport.
+                    let left = screenX - nodeOffset - cardW;
+                    if (left < 14) {
+                        left = screenX + nodeOffset;
                     }
                     left = Math.max(12, Math.min(containerSize.w - cardW - 12, left));
 

@@ -87,6 +87,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
         if (!track) return;
 
         try {
+            musicManager.stopTrackPreview(100);
             await Tone.start();
             if (Tone.context.state !== 'running') await Tone.context.resume();
 
@@ -198,6 +199,29 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
     // Safe Access for Empty State
     const currentTrack = tracks[carouselIndex]; // Can be undefined
     const trackStats = currentTrack ? (scores[currentTrack.id] || { highScore: 0, isCleared: false }) : { highScore: 0, isCleared: false };
+
+    // Background preview of the highlighted vinyl record at 50% BGM volume (debounced on rapid swipes)
+    const previewFile = currentTrack?.file ?? null;
+    React.useEffect(() => {
+        if (!previewFile) {
+            musicManager.stopTrackPreview(140);
+            return;
+        }
+        const timer = window.setTimeout(() => {
+            musicManager.playTrackPreview(previewFile, 0.5);
+        }, 140);
+
+        return () => {
+            window.clearTimeout(timer);
+        };
+    }, [previewFile]);
+
+    // Stop preview cleanly when leaving Music Select (Start, StarMap, Back, or Unmount)
+    React.useEffect(() => {
+        return () => {
+            musicManager.stopTrackPreview(160);
+        };
+    }, []);
 
     const musicSidePanel = (
         <div className="flex flex-col gap-2.5 font-mono">

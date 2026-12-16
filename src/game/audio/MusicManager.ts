@@ -224,6 +224,13 @@ class MusicManager {
     private _bgmVolLinear = 0.5;
     private _sfxVolLinear = 0.5;
 
+    // Track Select Background Preview (lightweight streaming HTMLAudio, completely isolated from combat audio)
+    private _previewAudio: HTMLAudioElement | null = null;
+    private _previewFadeRaf: number | null = null;
+    private _previewVolumeScale = 0.5;
+    private _previewToken = 0;
+    private _previewUrl: string | null = null;
+
     private instruments: Instruments | null = null;
     private player: Tone.Player | null = null;
     private activeSource: AudioBufferSourceNode | null = null; // Native Source
@@ -543,32 +550,97 @@ class MusicManager {
             this.instruments.revSynth.triggerAttackRelease("C4", "2n");
         }
     }
-    public playGrazeSound() {
-        if (this.instruments) {
-            try {
-                const now = Tone.now() + 0.002;
+    private _grazeComboStep = 0;
+    private _lastGrazeSoundAt = 0;
 
-                // 0. Crisp Crystalline Graze Spark Ping (instant clarity over BGM)
-                if (this.instruments.grazePing) {
-                    const pingNotes = ["E6", "G6", "A6", "C7"];
-                    const note = pingNotes[Math.floor(Math.random() * pingNotes.length)];
-                    this.instruments.grazePing.triggerAttackRelease(note, "64n", now);
-                }
-                // 1. Immediate (T=0)
-                if (this.instruments.grazeBase) {
-                    this.instruments.grazeBase.triggerAttackRelease("16n", now);
-                }
-                // 2. Crisp & Long (T+0.08)
-                if (this.instruments.grazeCrisp) {
-                    this.instruments.grazeCrisp.triggerAttackRelease("8n", now + 0.08);
-                }
-                // 3. Low & Thick (T+0.15)
-                if (this.instruments.grazeHeavy) {
-                    this.instruments.grazeHeavy.triggerAttackRelease("8n", now + 0.15);
-                }
-            } catch (e) {
-                // Ignore audio errors
+    /**
+     * Option G1: Crisp 35ms electric arc crackle + pentatonic combo-pitch rising crystal spark.
+     * Zero muddy tail overlap even during rapid bullet-stream grazing!
+     */
+    public playGrazeSound() {
+        if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+
+        try {
+            const nowMs = performance.now();
+            if (nowMs - this._lastGrazeSoundAt <= 420) {
+                this._grazeComboStep = Math.min(11, this._grazeComboStep + 1);
+            } else {
+                this._grazeComboStep = 0;
             }
+            this._lastGrazeSoundAt = nowMs;
+
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime;
+
+            // Bright neon pentatonic climb (E6 -> B7) as consecutive grazes chain
+            const pentatonicHz = [
+                1318.51, 1479.98, 1661.22, 1975.53, 2217.46, 2637.02,
+                2959.96, 3322.44, 3951.07, 4434.92, 5274.04, 5919.91
+            ];
+            const baseFreq = pentatonicHz[this._grazeComboStep] * (0.992 + Math.random() * 0.016);
+
+            // 1. Crisp 38ms electrostatic spark burst (wide bandpass micro noise for clear punch over BGM)
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
+            const noise = ctx.createBufferSource();
+            noise.buffer = noiseBuf;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'bandpass';
+            hp.frequency.setValueAtTime(4400 + this._grazeComboStep * 200, now);
+            hp.Q.setValueAtTime(1.1, now);
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(0.0001, now);
+            nGain.gain.linearRampToValueAtTime(0.95, now + 0.002);
+            nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
+            noise.connect(hp);
+            hp.connect(nGain);
+            nGain.connect(out);
+            noise.start(now, Math.random() * 0.4, 0.05);
+
+            // 2. Clean rising crystalline spark ping (58ms, cuts cleanly through electronic BGM)
+            const osc = ctx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.12, now + 0.045);
+            const oGain = ctx.createGain();
+            oGain.gain.setValueAtTime(0.0001, now);
+            oGain.gain.linearRampToValueAtTime(0.85, now + 0.002);
+            oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.062);
+            osc.connect(oGain);
+            oGain.connect(out);
+            osc.start(now);
+            osc.stop(now + 0.068);
+
+            // 2b. Crisp 18ms fifth-harmonic attack tick for unmistakable tactile graze snap
+            const snap = ctx.createOscillator();
+            snap.type = 'sine';
+            snap.frequency.setValueAtTime(Math.min(8500, baseFreq * 1.5), now);
+            const sGain = ctx.createGain();
+            sGain.gain.setValueAtTime(0.0001, now);
+            sGain.gain.linearRampToValueAtTime(0.45, now + 0.0015);
+            sGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+            snap.connect(sGain);
+            sGain.connect(out);
+            snap.start(now);
+            snap.stop(now + 0.026);
+
+            // 3. High-heat upper harmonic sparkle when intensity >= 500
+            if (this.currentIntensity >= 500) {
+                const harm = ctx.createOscillator();
+                harm.type = 'sine';
+                harm.frequency.setValueAtTime(Math.min(9200, baseFreq * 2), now);
+                const hGain = ctx.createGain();
+                hGain.gain.setValueAtTime(0.0001, now);
+                hGain.gain.linearRampToValueAtTime(0.38, now + 0.002);
+                hGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+                harm.connect(hGain);
+                hGain.connect(out);
+                harm.start(now);
+                harm.stop(now + 0.075);
+            }
+        } catch {
+            // Ignore audio scheduling errors
         }
     }
 
@@ -1131,85 +1203,163 @@ class MusicManager {
         }
     }
 
+    /** Stage 1 Clear Cue: Vinyl Turntable Brake (Tape-Stop) + High-Voltage Charge Rise */
     public playTimeGlitchSound() {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
         try {
-            const now = Tone.now();
-            const glitch = new Tone.NoiseSynth({
-                noise: { type: 'pink' },
-                envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.2 }
-            }).connect(this.sfxVolume || Tone.Destination);
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime;
 
-            const crusher = new Tone.BitCrusher(4).connect(this.sfxVolume || Tone.Destination);
-            glitch.disconnect();
-            glitch.connect(crusher);
+            // 1. Vinyl Tape-Stop pitch-down spin brake (0.00s -> 0.34s)
+            const brakeOsc = ctx.createOscillator();
+            const brakeFilter = ctx.createBiquadFilter();
+            const brakeGain = ctx.createGain();
+            brakeOsc.type = 'sawtooth';
+            brakeOsc.frequency.setValueAtTime(520, now);
+            brakeOsc.frequency.exponentialRampToValueAtTime(52, now + 0.34);
+            brakeFilter.type = 'lowpass';
+            brakeFilter.frequency.setValueAtTime(2400, now);
+            brakeFilter.frequency.exponentialRampToValueAtTime(260, now + 0.34);
+            brakeGain.gain.setValueAtTime(0.0001, now);
+            brakeGain.gain.linearRampToValueAtTime(0.24, now + 0.015);
+            brakeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+            brakeOsc.connect(brakeFilter);
+            brakeFilter.connect(brakeGain);
+            brakeGain.connect(out);
+            brakeOsc.start(now);
+            brakeOsc.stop(now + 0.38);
 
-            glitch.triggerAttackRelease("8n", now);
+            // 2. Crisp needle scratch zip
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
+            const scratch = ctx.createBufferSource();
+            scratch.buffer = noiseBuf;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(3400, now);
+            bp.frequency.exponentialRampToValueAtTime(900, now + 0.16);
+            bp.Q.setValueAtTime(3.2, now);
+            const sGain = ctx.createGain();
+            sGain.gain.setValueAtTime(0.0001, now);
+            sGain.gain.linearRampToValueAtTime(0.28, now + 0.01);
+            sGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            scratch.connect(bp);
+            bp.connect(sGain);
+            sGain.connect(out);
+            scratch.start(now, 0, 0.2);
 
-            if (this.instruments && this.instruments.zap) {
-                this.instruments.zap.triggerAttackRelease("C6", "32n", now + 0.1);
-                this.instruments.zap.triggerAttackRelease("C5", "64n", now + 0.15);
-            }
-
-            setTimeout(() => {
-                glitch.dispose();
-                crusher.dispose();
-            }, 1000);
+            // 3. Subtle rising tension shimmer cue
+            const rise = ctx.createOscillator();
+            const rGain = ctx.createGain();
+            rise.type = 'sine';
+            rise.frequency.setValueAtTime(440, now + 0.12);
+            rise.frequency.exponentialRampToValueAtTime(1760, now + 0.42);
+            rGain.gain.setValueAtTime(0.0001, now + 0.12);
+            rGain.gain.linearRampToValueAtTime(0.14, now + 0.35);
+            rGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+            rise.connect(rGain);
+            rGain.connect(out);
+            rise.start(now + 0.12);
+            rise.stop(now + 0.48);
         } catch (e) {
-            console.error("Audio Error (Glitch):", e);
+            console.error("Audio Error (Vinyl Brake):", e);
         }
     }
 
+    /**
+     * Cinematic 3-Layer Vinyl Boss Shatter SFX:
+     * 1. Clean Sub-Bass Impact Drop (115Hz -> 30Hz, zero clipping distortion)
+     * 2. Multi-Shard Acrylic/Vinyl Shatter Crackle (8 staggered high-frequency shard bursts)
+     * 3. Radiant Cyber Major-9 Victory Chord Shimmer (+220ms)
+     */
     public playMassiveShatterSound() {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
         try {
-            const now = Tone.now();
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime;
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
 
-            // Create a massive space for the explosion
-            const freeverb = new Tone.Freeverb({
-                roomSize: 0.85, // Slightly smaller room for shorter tail
-                dampening: 3000 // Brighter tail
-            }).connect(this.sfxVolume || Tone.Destination);
+            // 1. Clean Cinematic Sub-Bass Drop (chest punch, no clipping)
+            const sub = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(118, now);
+            sub.frequency.exponentialRampToValueAtTime(32, now + 0.55);
+            subGain.gain.setValueAtTime(0.0001, now);
+            subGain.gain.linearRampToValueAtTime(0.68, now + 0.008);
+            subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+            sub.connect(subGain);
+            subGain.connect(out);
+            sub.start(now);
+            sub.stop(now + 1.5);
 
-            // Huge Sub Bass Impact
-            const kick = new Tone.MembraneSynth({
-                pitchDecay: 0.1,
-                octaves: 8,
-                oscillator: { type: "square" }, // aggressive
-                envelope: { attack: 0.001, decay: 2.0, sustain: 0 } // Shorter decay
-            }).connect(freeverb);
-            kick.volume.value = 18; // Pushed harder
-            kick.triggerAttackRelease("C0", "2n", now);
+            // Mid-bass punch transient
+            const punch = ctx.createOscillator();
+            const punchGain = ctx.createGain();
+            punch.type = 'triangle';
+            punch.frequency.setValueAtTime(240, now);
+            punch.frequency.exponentialRampToValueAtTime(55, now + 0.16);
+            punchGain.gain.setValueAtTime(0.0001, now);
+            punchGain.gain.linearRampToValueAtTime(0.42, now + 0.004);
+            punchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+            punch.connect(punchGain);
+            punchGain.connect(out);
+            punch.start(now);
+            punch.stop(now + 0.24);
 
-            // Explosive Boom (Pink Noise + Filter Sweep)
-            const lowpass = new Tone.Filter(3500, "lowpass").connect(freeverb);
-            const crash = new Tone.NoiseSynth({
-                noise: { type: 'pink' },
-                envelope: { attack: 0.001, decay: 2.5, sustain: 0 } // Shorter noise tail
-            }).connect(lowpass);
-            crash.volume.value = 20; // Pushed harder
-            crash.triggerAttackRelease("2n", now);
+            // 2. Vinyl / Acrylic Shatter Crackle (initial snap + 8 flying shard tinkles)
+            const crackNoise = ctx.createBufferSource();
+            crackNoise.buffer = noiseBuf;
+            const crackFilter = ctx.createBiquadFilter();
+            crackFilter.type = 'bandpass';
+            crackFilter.frequency.setValueAtTime(2800, now);
+            crackFilter.frequency.exponentialRampToValueAtTime(420, now + 0.75);
+            crackFilter.Q.setValueAtTime(0.85, now);
+            const crackGain = ctx.createGain();
+            crackGain.gain.setValueAtTime(0.0001, now);
+            crackGain.gain.linearRampToValueAtTime(0.50, now + 0.005);
+            crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+            crackNoise.connect(crackFilter);
+            crackFilter.connect(crackGain);
+            crackGain.connect(out);
+            crackNoise.start(now, 0, 0.9);
 
-            // Sweep the filter down for a falling explosion sound
-            lowpass.frequency.exponentialRampToValueAtTime(80, now + 2.0); // Faster sweep down
+            const shardFreqs = [2280, 3120, 4180, 2760, 5120, 3640, 4680, 5820];
+            shardFreqs.forEach((freq, i) => {
+                const t0 = now + 0.015 + i * 0.026 + Math.random() * 0.012;
+                const sh = ctx.createOscillator();
+                const shGain = ctx.createGain();
+                sh.type = i % 2 === 0 ? 'triangle' : 'sine';
+                sh.frequency.setValueAtTime(freq, t0);
+                sh.frequency.exponentialRampToValueAtTime(freq * 0.76, t0 + 0.14);
+                shGain.gain.setValueAtTime(0.0001, t0);
+                shGain.gain.linearRampToValueAtTime(0.14, t0 + 0.003);
+                shGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+                sh.connect(shGain);
+                shGain.connect(out);
+                sh.start(t0);
+                sh.stop(t0 + 0.18);
+            });
 
-            // Metallic Zap/Clang
-            const fm = new Tone.FMSynth({
-                harmonicity: 3.5,
-                modulationIndex: 10,
-                oscillator: { type: "sawtooth" },
-                modulation: { type: "square" },
-                envelope: { attack: 0.01, decay: 1.5, sustain: 0 }
-            }).connect(freeverb);
-            fm.volume.value = 10; // Sharper and louder
-            fm.triggerAttackRelease("C2", "2n", now);
-
-            // Long timeout to allow the reverb tail to finish before disposal
-            setTimeout(() => {
-                kick.dispose();
-                crash.dispose();
-                lowpass.dispose();
-                fm.dispose();
-                freeverb.dispose();
-            }, 3500);
+            // 3. Radiant Cyber Victory Chord Shimmer (C5, G5, B5, D6, E6)
+            const chordNotes = [523.25, 783.99, 987.77, 1174.66, 1318.51];
+            chordNotes.forEach((freq, idx) => {
+                const tStart = now + 0.20 + idx * 0.035;
+                const cOsc = ctx.createOscillator();
+                const cGain = ctx.createGain();
+                cOsc.type = 'sine';
+                cOsc.frequency.setValueAtTime(freq, tStart);
+                cGain.gain.setValueAtTime(0.0001, tStart);
+                cGain.gain.linearRampToValueAtTime(0.11, tStart + 0.06);
+                cGain.gain.exponentialRampToValueAtTime(0.0001, tStart + 1.55);
+                cOsc.connect(cGain);
+                cGain.connect(out);
+                cOsc.start(tStart);
+                cOsc.stop(tStart + 1.6);
+            });
         } catch (e) {
             console.error("Audio Error (Massive Shatter):", e);
         }
@@ -1414,6 +1564,165 @@ class MusicManager {
         if (this.nativeSfxGain) {
             this.nativeSfxGain.gain.setTargetAtTime(this._masterVolLinear * this._sfxVolLinear, now, 0.03);
         }
+        if (this._previewAudio && this._previewFadeRaf === null) {
+            this._previewAudio.volume = Math.max(0, Math.min(1, this._masterVolLinear * this._bgmVolLinear * this._previewVolumeScale));
+        }
+    }
+
+    /**
+     * Play a background preview of the currently highlighted track in Music Select
+     * at half the user's current BGM volume (volumeScale = 0.5), with smooth fade-in.
+     */
+    public playTrackPreview(fileUrl: string | null, volumeScale: number = 0.5) {
+        if (!fileUrl) {
+            this.stopTrackPreview(140);
+            return;
+        }
+
+        // If the exact same track preview is already active & playing, just ensure scale matches
+        if (this._previewAudio && this._previewUrl === fileUrl && !this._previewAudio.paused) {
+            this._previewVolumeScale = volumeScale;
+            if (this._previewFadeRaf === null) {
+                this._previewAudio.volume = Math.max(0, Math.min(1, this._masterVolLinear * this._bgmVolLinear * volumeScale));
+            }
+            return;
+        }
+
+        // Stop any previous preview immediately before starting the new one
+        this.stopTrackPreview(0);
+
+        const token = ++this._previewToken;
+        this._previewVolumeScale = volumeScale;
+        this._previewUrl = fileUrl;
+
+        try {
+            const audio = new Audio(fileUrl);
+            audio.loop = true;
+            audio.preload = 'auto';
+            audio.volume = 0;
+            this._previewAudio = audio;
+
+            const startFadeIn = () => {
+                if (token !== this._previewToken || this._previewAudio !== audio) return;
+                const targetVol = () => Math.max(0, Math.min(1, this._masterVolLinear * this._bgmVolLinear * this._previewVolumeScale));
+                const fadeMs = 260;
+                const startAt = performance.now();
+
+                const step = (nowMs: number) => {
+                    if (token !== this._previewToken || this._previewAudio !== audio) {
+                        this._previewFadeRaf = null;
+                        return;
+                    }
+                    const t = Math.min(1, (nowMs - startAt) / fadeMs);
+                    audio.volume = targetVol() * t;
+                    if (t < 1) {
+                        this._previewFadeRaf = requestAnimationFrame(step);
+                    } else {
+                        this._previewFadeRaf = null;
+                    }
+                };
+                this._previewFadeRaf = requestAnimationFrame(step);
+            };
+
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.then === 'function') {
+                playPromise.then(startFadeIn).catch(() => {
+                    // Browser autoplay policy blocked before user gesture — silently ignore until next interaction
+                    if (token === this._previewToken && this._previewAudio === audio) {
+                        this._previewUrl = null;
+                    }
+                });
+            } else {
+                startFadeIn();
+            }
+        } catch {
+            this._previewUrl = null;
+        }
+    }
+
+    /**
+     * Smoothly adjust the active track preview volume multiplier (e.g. 0.5 normal -> 0.25 when mascot sleeps).
+     */
+    public setTrackPreviewVolumeScale(volumeScale: number, rampMs: number = 450) {
+        this._previewVolumeScale = volumeScale;
+        const audio = this._previewAudio;
+        if (!audio || audio.paused) return;
+
+        if (this._previewFadeRaf !== null) {
+            cancelAnimationFrame(this._previewFadeRaf);
+            this._previewFadeRaf = null;
+        }
+
+        const startVol = audio.volume;
+        const targetVol = () => Math.max(0, Math.min(1, this._masterVolLinear * this._bgmVolLinear * this._previewVolumeScale));
+
+        if (rampMs <= 0) {
+            audio.volume = targetVol();
+            return;
+        }
+
+        const token = this._previewToken;
+        const startAt = performance.now();
+        const step = (nowMs: number) => {
+            if (token !== this._previewToken || this._previewAudio !== audio) {
+                this._previewFadeRaf = null;
+                return;
+            }
+            const t = Math.min(1, (nowMs - startAt) / rampMs);
+            const goal = targetVol();
+            audio.volume = Math.max(0, Math.min(1, startVol + (goal - startVol) * t));
+            if (t < 1) {
+                this._previewFadeRaf = requestAnimationFrame(step);
+            } else {
+                this._previewFadeRaf = null;
+            }
+        };
+        this._previewFadeRaf = requestAnimationFrame(step);
+    }
+
+    /**
+     * Stop the Music Select background preview cleanly (optional short fade-out).
+     */
+    public stopTrackPreview(fadeOutMs: number = 160) {
+        this._previewToken++;
+        this._previewUrl = null;
+
+        if (this._previewFadeRaf !== null) {
+            cancelAnimationFrame(this._previewFadeRaf);
+            this._previewFadeRaf = null;
+        }
+
+        const audio = this._previewAudio;
+        this._previewAudio = null;
+        if (!audio) return;
+
+        if (fadeOutMs <= 0 || audio.paused || audio.volume <= 0.005) {
+            try {
+                audio.pause();
+                audio.currentTime = 0;
+                audio.src = '';
+            } catch { /* ignore */ }
+            return;
+        }
+
+        const startVol = audio.volume;
+        const startAt = performance.now();
+        const step = (nowMs: number) => {
+            const t = Math.min(1, (nowMs - startAt) / fadeOutMs);
+            try {
+                audio.volume = Math.max(0, startVol * (1 - t));
+            } catch { /* ignore */ }
+            if (t < 1) {
+                requestAnimationFrame(step);
+            } else {
+                try {
+                    audio.pause();
+                    audio.currentTime = 0;
+                    audio.src = '';
+                } catch { /* ignore */ }
+            }
+        };
+        requestAnimationFrame(step);
     }
 
     public setMasterVolume(val: number) {
@@ -1454,6 +1763,8 @@ class MusicManager {
     }
 
     public async startSession() {
+        // Guarantee track-select preview never overlaps with active combat audio
+        this.stopTrackPreview(80);
         if (this._pendingTrackId) {
             console.log(`[MusicManager] Starting Session with Pending Track: ${this._pendingTrackId} (BPM: ${this._pendingBpm || 'Auto'})`);
             this._currentTrackId = this._pendingTrackId;

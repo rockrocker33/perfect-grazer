@@ -143,6 +143,16 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         };
     }, [mode]);
 
+    // Duck Music Select background preview by another 50% (0.5 -> 0.25) while mascot is dozing off
+    useEffect(() => {
+        if (mode !== 'MUSIC_SELECT') return;
+        if (sleepState.phase === 'SLEEPING') {
+            musicManager.setTrackPreviewVolumeScale(0.25, 650);
+        } else {
+            musicManager.setTrackPreviewVolumeScale(0.5, 220);
+        }
+    }, [mode, sleepState.phase]);
+
     // Subscribe to gameplay & UI mascot events
     useEffect(() => {
         const onGraze = () => {

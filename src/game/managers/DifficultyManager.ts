@@ -61,6 +61,12 @@ export class DifficultyManager {
 
     constructor() { }
 
+    public reset() {
+        this.bonusBeatCounter = 0;
+        this.lastBonusSpawnMs = -10000;
+        this.lastSplitSpawnMs = -10000;
+    }
+
     public triggerChoreographyEvent(
         event: ChoreographyEvent,
         scene: Phaser.Scene,

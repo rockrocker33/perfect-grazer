@@ -235,11 +235,16 @@ export const BossWidget: React.FC = React.memo(() => {
                 animateIn ? "scale-100 opacity-100" : "scale-[3.5] opacity-100 translate-y-[calc(50vh-11rem)]",
                 animateIn && !isHit ? "duration-700" : "duration-75", // Fast feedback on hit
 
-                // Hit State Effects
-                isHit ? (isPlasmaHit ? "border-yellow-400 brightness-150 scale-105" : "border-white brightness-125") : "border-gray-800"
+                // Hit / Fracture State Effects
+                isCondensing
+                    ? "border-cyan-200 brightness-150 scale-95 shadow-[0_0_32px_rgba(34,211,238,0.95)]"
+                    : isHit
+                        ? (isPlasmaHit ? "border-yellow-400 brightness-150 scale-105" : "border-white brightness-125")
+                        : "border-gray-800"
             )} style={{
-                // Apply dynamic shake transform inline
-                transform: isHit ? `translate(${shakeOffset.x}px, ${shakeOffset.y}px)` : undefined
+                // Apply dynamic shake transform inline (rapid fracture vibration during condense)
+                transform: isHit ? `translate(${shakeOffset.x}px, ${shakeOffset.y}px)` : undefined,
+                animation: isCondensing ? 'vinylFractureShake 48ms linear infinite' : undefined
             }}>
                 {/* Detailed Vinyl Record Style (Memoized) */}
                 <VinylDisc color={trackVisuals.color} />
@@ -247,16 +252,65 @@ export const BossWidget: React.FC = React.memo(() => {
                 {/* Shine */}
                 <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent to-white/20" />
 
-                {/* Condensing Sphere Overlay (Renders above the record) */}
+                {/* Layer 1 Vinyl Shatter Pre-Fracture Web & Energy Overload Core */}
                 {isCondensing && (
-                    <div className="absolute inset-0 flex items-center justify-center z-50 mix-blend-screen drop-shadow-2xl">
-                        {/* Rapid vibrating core */}
-                        <div className="absolute w-12 h-12 bg-cyan-400 rounded-full animate-ping opacity-80" style={{ animationDuration: '70ms' }} />
-                        <div className="absolute w-20 h-20 bg-blue-600 rounded-full animate-ping opacity-50" style={{ animationDuration: '50ms' }} />
-                        <div className="absolute w-8 h-8 bg-white rounded-full flex items-center justify-center">
-                            <div className="absolute w-full h-full animate-[spin_0.2s_linear_infinite] rounded-full border-t-4 border-b-4 border-cyan-300" />
+                    <>
+                        <style>{`
+                            @keyframes vinylFractureShake {
+                                0%   { transform: translate(-2px, 1px) scale(0.95); }
+                                25%  { transform: translate(2px, -2px) scale(0.97); }
+                                50%  { transform: translate(-2px, -1px) scale(0.94); }
+                                75%  { transform: translate(2px, 2px) scale(0.98); }
+                                100% { transform: translate(-1px, 1px) scale(0.95); }
+                            }
+                            @keyframes vinylCrackGlow {
+                                0%   { opacity: 0.35; transform: scale(0.86); }
+                                45%  { opacity: 1; transform: scale(1.02); }
+                                100% { opacity: 1; transform: scale(1.06); }
+                            }
+                        `}</style>
+                        {/* Glowing Radial Fracture Crack Web across the Vinyl Disc */}
+                        <svg
+                            viewBox="0 0 100 100"
+                            className="absolute inset-0 w-full h-full z-40 pointer-events-none overflow-visible"
+                            style={{
+                                filter: 'drop-shadow(0 0 4px rgba(103,232,249,1)) drop-shadow(0 0 9px rgba(255,255,255,0.9))',
+                                animation: 'vinylCrackGlow 360ms ease-out forwards'
+                            }}
+                        >
+                            {/* Primary glowing jagged radial fractures from center spindle to rim */}
+                            <g fill="none" stroke="#e0f2fe" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="50,50 47,36 53,22 46,6" />
+                                <polyline points="50,50 64,44 77,31 92,23" />
+                                <polyline points="50,50 67,56 80,64 95,74" />
+                                <polyline points="50,50 54,67 48,80 57,95" />
+                                <polyline points="50,50 36,63 23,74 11,83" />
+                                <polyline points="50,50 32,47 18,42 5,36" />
+                                <polyline points="50,50 39,35 28,24 19,12" />
+                                <polyline points="50,50 61,34 69,19 76,7" />
+                            </g>
+                            {/* Secondary branching stress fissures */}
+                            <g fill="none" stroke="#38bdf8" strokeWidth="1.2" strokeLinecap="round" opacity="0.95">
+                                <polyline points="47,36 37,31 32,24" />
+                                <polyline points="64,44 74,48 86,46" />
+                                <polyline points="67,56 64,71 72,84" />
+                                <polyline points="36,63 26,57 14,61" />
+                                <polyline points="53,22 62,17" />
+                                <polyline points="48,80 35,86" />
+                            </g>
+                            {/* Inner ring stress split around label */}
+                            <circle cx="50" cy="50" r="21" fill="none" stroke="#fde68a" strokeWidth="1.3" strokeDasharray="10 6 4 7" opacity="0.9" />
+                        </svg>
+
+                        {/* Condensing Overload Core Overlay */}
+                        <div className="absolute inset-0 flex items-center justify-center z-50 mix-blend-screen drop-shadow-2xl">
+                            <div className="absolute w-14 h-14 bg-cyan-300 rounded-full animate-ping opacity-85" style={{ animationDuration: '70ms' }} />
+                            <div className="absolute w-22 h-22 bg-amber-300/60 rounded-full animate-ping opacity-55" style={{ animationDuration: '55ms' }} />
+                            <div className="absolute w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-[0_0_18px_rgba(255,255,255,1)]">
+                                <div className="absolute w-full h-full animate-[spin_0.18s_linear_infinite] rounded-full border-t-4 border-b-4 border-cyan-300" />
+                            </div>
                         </div>
-                    </div>
+                    </>
                 )}
             </div>
 
