@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useGameStore } from '../game/managers/HeatManager';
 import { musicManager } from '../game/audio/MusicManager';
+import { gamepadManager } from '../game/managers/GamepadManager';
 
 export type MascotMode = 'MUSIC_SELECT' | 'STARMAP' | 'GAME';
-type MascotAction = 'DANCE' | 'SNAP' | 'HYPE' | 'PLASMA' | 'FLASH' | 'FREEZE' | 'BUSTER' | 'EXHAUSTED' | 'DEAD';
+type MascotAction = 'DANCE' | 'SNAP' | 'HYPE' | 'PLASMA' | 'FLASH' | 'FREEZE' | 'BUSTER' | 'EXHAUSTED' | 'EUREKA' | 'SLEEPY' | 'WAKE' | 'DEAD';
 
 const MASCOT_ASSETS = {
     dance: './mascot/dance.png',
@@ -15,7 +16,14 @@ const MASCOT_ASSETS = {
     freeze: './mascot/freeze.png',
     buster: './mascot/buster.png',
     exhausted: './mascot/exhausted.png',
+    eureka: './mascot/eureka.png',
+    sleepy: './mascot/sleepy.png',
 } as const;
+
+const MUSIC_SELECT_IDLE_TO_SLEEP_MS = 8000;  // 8s without input -> starts dozing off
+const SLEEP_FRAME0_DURATION_MS = 1400;       // Frame 0 (sigh) -> then Frame 1 <-> 2 loop
+const SLEEP_LOOP_STEP_MS = 1100;             // Alternate Frame 1 <-> Frame 2 every 1.1s
+const SLEEP_WAKE_DURATION_MS = 680;          // Frame 3 startled awake duration before resuming normal dance
 
 const EQ_BASE_HEIGHTS = [24, 48, 72, 56, 94, 80, 44, 68, 100, 86, 58, 84, 92, 64, 46, 70];
 
@@ -39,6 +47,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         freezeUntil: number;
         busterUntil: number;
         celebrateUntil: number;
+        eurekaStartedAt: number;
+        eurekaUntil: number;
         isDead: boolean;
     }>({
         grazeUntil: 0,
@@ -47,6 +57,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         freezeUntil: 0,
         busterUntil: 0,
         celebrateUntil: 0,
+        eurekaStartedAt: 0,
+        eurekaUntil: 0,
         isDead: false,
     });
 
@@ -54,8 +66,19 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
     const [grazeSnapSide, setGrazeSnapSide] = useState<0 | 1>(0);
     const lastGrazeToggleRef = useRef(0);
     const lastBeatRef = useRef(-1);
+    const eurekaDingTimerRef = useRef<number | null>(null);
     const activeTimedRef = useRef(activeTimed);
     activeTimedRef.current = activeTimed;
+
+    // Music Select Idle Sleep State Machine: AWAKE -> SLEEPING (0 -> 1 <-> 2) -> WAKING (3) -> AWAKE
+    const [sleepState, setSleepState] = useState<{
+        phase: 'AWAKE' | 'SLEEPING' | 'WAKING';
+        startedAt: number;
+        wakeUntil: number;
+    }>({ phase: 'AWAKE', startedAt: 0, wakeUntil: 0 });
+    const sleepStateRef = useRef(sleepState);
+    sleepStateRef.current = sleepState;
+    const musicIdleSinceRef = useRef<number>(performance.now());
 
     // Preload all 7 transparent PNGs once for zero-flicker instant state swaps
     useEffect(() => {
@@ -78,6 +101,46 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 isDead: false,
             }));
         }
+        if (mode !== 'MUSIC_SELECT') {
+            if (sleepStateRef.current.phase !== 'AWAKE') {
+                setSleepState({ phase: 'AWAKE', startedAt: 0, wakeUntil: 0 });
+            }
+        } else {
+            musicIdleSinceRef.current = performance.now();
+            setSleepState({ phase: 'AWAKE', startedAt: 0, wakeUntil: 0 });
+        }
+    }, [mode]);
+
+    // Music Select Idle & Wake Listener (Keyboard, Mouse click/wheel, Gamepad)
+    useEffect(() => {
+        if (mode !== 'MUSIC_SELECT') return;
+
+        const onUserActivity = () => {
+            const t = performance.now();
+            musicIdleSinceRef.current = t;
+            if (sleepStateRef.current.phase === 'SLEEPING') {
+                setNowMs(t);
+                setSleepState({
+                    phase: 'WAKING',
+                    startedAt: t,
+                    wakeUntil: t + SLEEP_WAKE_DURATION_MS,
+                });
+            }
+        };
+
+        window.addEventListener('keydown', onUserActivity, true);
+        window.addEventListener('pointerdown', onUserActivity, true);
+        window.addEventListener('wheel', onUserActivity, true);
+        const unsubPad = gamepadManager.subscribeMenu((frame) => {
+            if (frame.actions.length > 0) onUserActivity();
+        });
+
+        return () => {
+            window.removeEventListener('keydown', onUserActivity, true);
+            window.removeEventListener('pointerdown', onUserActivity, true);
+            window.removeEventListener('wheel', onUserActivity, true);
+            unsubPad();
+        };
     }, [mode]);
 
     // Subscribe to gameplay & UI mascot events
@@ -126,6 +189,23 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             setNowMs(t);
             setActiveTimed(prev => ({ ...prev, celebrateUntil: t + dur }));
         };
+        const onEureka = () => {
+            const t = performance.now();
+            setNowMs(t);
+            setActiveTimed(prev => ({
+                ...prev,
+                eurekaStartedAt: t,
+                eurekaUntil: t + 1750,
+            }));
+            // Play lightbulb "DING!" right when Frame 1 (lit bulb) illuminates at +260ms
+            if (eurekaDingTimerRef.current !== null) {
+                window.clearTimeout(eurekaDingTimerRef.current);
+            }
+            eurekaDingTimerRef.current = window.setTimeout(() => {
+                eurekaDingTimerRef.current = null;
+                musicManager.playEurekaDing();
+            }, 260);
+        };
         const onDeath = () => {
             setActiveTimed({
                 grazeUntil: 0,
@@ -134,6 +214,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 freezeUntil: 0,
                 busterUntil: 0,
                 celebrateUntil: 0,
+                eurekaStartedAt: 0,
+                eurekaUntil: 0,
                 isDead: true,
             });
         };
@@ -145,6 +227,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 freezeUntil: 0,
                 busterUntil: 0,
                 celebrateUntil: 0,
+                eurekaStartedAt: 0,
+                eurekaUntil: 0,
                 isDead: false,
             });
         };
@@ -156,11 +240,16 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         window.addEventListener('mascot:freeze-end', onFreezeEnd);
         window.addEventListener('mascot:buster', onBuster);
         window.addEventListener('mascot:celebrate', onCelebrate);
+        window.addEventListener('mascot:eureka', onEureka);
         window.addEventListener('mascot:death', onDeath);
         window.addEventListener('game:start', onReset);
         window.addEventListener('game:trigger-restart', onReset);
 
         return () => {
+            if (eurekaDingTimerRef.current !== null) {
+                window.clearTimeout(eurekaDingTimerRef.current);
+                eurekaDingTimerRef.current = null;
+            }
             window.removeEventListener('mascot:graze', onGraze);
             window.removeEventListener('mascot:plasma', onPlasma);
             window.removeEventListener('mascot:flash', onFlash);
@@ -168,6 +257,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             window.removeEventListener('mascot:freeze-end', onFreezeEnd);
             window.removeEventListener('mascot:buster', onBuster);
             window.removeEventListener('mascot:celebrate', onCelebrate);
+            window.removeEventListener('mascot:eureka', onEureka);
             window.removeEventListener('mascot:death', onDeath);
             window.removeEventListener('game:start', onReset);
             window.removeEventListener('game:trigger-restart', onReset);
@@ -188,10 +278,14 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             return 'DANCE';
         }
         if (mode === 'STARMAP') {
+            if (tNow < s.eurekaUntil) return 'EUREKA';
             if (tNow < s.celebrateUntil) return 'HYPE';
             return 'EXHAUSTED';
         }
         if (tNow < s.celebrateUntil) return 'HYPE';
+        const sl = sleepStateRef.current;
+        if (sl.phase === 'WAKING' && tNow < sl.wakeUntil) return 'WAKE';
+        if (sl.phase === 'SLEEPING') return 'SLEEPY';
         return 'SNAP';
     };
 
@@ -204,6 +298,24 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
 
         const loop = (perfNow: number) => {
             const bpm = overrideBpm || musicManager.getBPM() || 128;
+
+            // Advance Music Select Idle -> Sleep / Wake -> Awake state transitions
+            if (mode === 'MUSIC_SELECT') {
+                const sl = sleepStateRef.current;
+                if (sl.phase === 'AWAKE' && perfNow - musicIdleSinceRef.current >= MUSIC_SELECT_IDLE_TO_SLEEP_MS) {
+                    const nextSl = { phase: 'SLEEPING' as const, startedAt: perfNow, wakeUntil: 0 };
+                    sleepStateRef.current = nextSl;
+                    setSleepState(nextSl);
+                    setNowMs(perfNow);
+                } else if (sl.phase === 'WAKING' && perfNow >= sl.wakeUntil) {
+                    musicIdleSinceRef.current = perfNow;
+                    const nextSl = { phase: 'AWAKE' as const, startedAt: 0, wakeUntil: 0 };
+                    sleepStateRef.current = nextSl;
+                    setSleepState(nextSl);
+                    setNowMs(perfNow);
+                }
+            }
+
             const currentAct = resolveAction(perfNow);
             // Hype dances at double-time (half-beats); normal dance/snap steps on every beat
             const rateMult = currentAct === 'HYPE' ? 2 : 1;
@@ -218,7 +330,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 setBeatTick(beatIdx);
                 setNowMs(perfNow);
                 setLiveBpm(Math.round(bpm));
-            } else if (perfNow - lastExpCheck >= 90) {
+            } else if (perfNow - lastExpCheck >= 45) {
                 lastExpCheck = perfNow;
                 const s = activeTimedRef.current;
                 const hasPendingExpiry =
@@ -227,7 +339,9 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                     s.flashUntil > 0 ||
                     s.freezeUntil > 0 ||
                     s.busterUntil > 0 ||
-                    s.celebrateUntil > 0;
+                    s.celebrateUntil > 0 ||
+                    s.eurekaUntil > 0 ||
+                    sleepStateRef.current.phase !== 'AWAKE';
                 if (hasPendingExpiry) {
                     setNowMs(perfNow);
                 }
@@ -240,13 +354,41 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         return () => cancelAnimationFrame(rafId);
     }, [mode, overrideBpm, heat]);
 
-    // 2x2 sprite frame index (0: TL, 1: TR right-snap, 2: BL, 3: BR left-snap)
-    // In GAME mode, grazing jumps straight to the sparking snap frames (1 <-> 3) alternating left/right!
+    // 2x2 sprite frame index (0: TL, 1: TR, 2: BL, 3: BR)
+    // - EUREKA plays sequential 4-frame story: 0 (think) -> 1 (bulb lights up + DING!) -> 2 (golden burst!) -> 3 (proud smirk)
+    // - GAME SNAP jumps straight to sparking snap frames (1 <-> 3) alternating left/right
+    const eurekaElapsed = Math.max(0, nowMs - activeTimed.eurekaStartedAt);
+    const eurekaFrameIdx =
+        eurekaElapsed < 260 ? 0 :
+        eurekaElapsed < 520 ? 1 :
+        eurekaElapsed < 1150 ? 2 : 3;
+
+    // - SLEEPY plays 0 (sigh) -> 1 (doze) <-> 2 (nodding off loop)
+    // - WAKE plays 3 (startled awake!) before resuming normal beat dance
+    const sleepElapsed = Math.max(0, nowMs - sleepState.startedAt);
+    const sleepyFrameIdx =
+        sleepElapsed < SLEEP_FRAME0_DURATION_MS
+            ? 0
+            : (1 + (Math.floor((sleepElapsed - SLEEP_FRAME0_DURATION_MS) / SLEEP_LOOP_STEP_MS) % 2));
+
     const frameIdx =
-        mode === 'GAME' && action === 'SNAP'
-            ? (grazeSnapSide === 0 ? 1 : 3)
-            : Math.abs(beatTick) % 4;
-    const isSpriteSheet = action === 'DANCE' || action === 'SNAP' || action === 'HYPE' || action === 'DEAD';
+        action === 'EUREKA'
+            ? eurekaFrameIdx
+            : action === 'SLEEPY'
+                ? sleepyFrameIdx
+                : action === 'WAKE'
+                    ? 3
+                    : mode === 'GAME' && action === 'SNAP'
+                        ? (grazeSnapSide === 0 ? 1 : 3)
+                        : Math.abs(beatTick) % 4;
+    const isSpriteSheet =
+        action === 'DANCE' ||
+        action === 'SNAP' ||
+        action === 'HYPE' ||
+        action === 'EUREKA' ||
+        action === 'SLEEPY' ||
+        action === 'WAKE' ||
+        action === 'DEAD';
 
     const bgPos = frameIdx === 0 ? '0% 0%' : frameIdx === 1 ? '100% 0%' : frameIdx === 2 ? '0% 100%' : '100% 100%';
 
@@ -313,6 +455,43 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                     badge: 'text-emerald-300',
                     statusText: mode === 'GAME' ? 'GRAZE SNAP // SYNC' : `BEAT SYNC // ${liveBpm} BPM`,
                 };
+            case 'EUREKA':
+                return {
+                    border: eurekaFrameIdx >= 2
+                        ? 'border-amber-300/90 shadow-[0_0_28px_rgba(251,191,36,0.45)]'
+                        : 'border-amber-400/60 shadow-[0_0_18px_rgba(251,191,36,0.22)]',
+                    bg: eurekaFrameIdx >= 2
+                        ? 'from-amber-950/55 via-[#171208] to-black'
+                        : 'from-[#10131d] via-[#080a12] to-black',
+                    pedestal: '',
+                    eqFrom: '',
+                    eqTo: '',
+                    badge: eurekaFrameIdx >= 1 ? 'text-amber-300' : 'text-cyan-300',
+                    statusText:
+                        eurekaFrameIdx === 0 ? 'RESEARCHING...' :
+                        eurekaFrameIdx === 1 ? 'IDEA SPARK!!' :
+                        eurekaFrameIdx === 2 ? 'EUREKA!! NODE UNLOCKED!' : 'BREAKTHROUGH COMPLETE!',
+                };
+            case 'SLEEPY':
+                return {
+                    border: 'border-indigo-400/50 shadow-[0_0_18px_rgba(99,102,241,0.22)]',
+                    bg: 'from-indigo-950/60 via-[#0b0e1e] to-black',
+                    pedestal: 'border-indigo-400/45 bg-indigo-500/10 shadow-[0_0_14px_rgba(99,102,241,0.25)]',
+                    eqFrom: 'from-indigo-300/60',
+                    eqTo: 'to-slate-700/20',
+                    badge: 'text-indigo-300/90',
+                    statusText: sleepyFrameIdx === 0 ? 'YAWN... IDLE DETECTED' : 'Zzz... DOZING OFF...',
+                };
+            case 'WAKE':
+                return {
+                    border: 'border-cyan-300/90 shadow-[0_0_24px_rgba(34,211,238,0.45)]',
+                    bg: 'from-cyan-950/60 via-[#0b1824] to-black',
+                    pedestal: 'border-yellow-300 bg-cyan-400/25 shadow-[0_0_22px_rgba(34,211,238,0.5)]',
+                    eqFrom: 'from-yellow-300',
+                    eqTo: 'to-cyan-500/30',
+                    badge: 'text-yellow-300',
+                    statusText: 'HUH?! BACK ON DECK!!',
+                };
             case 'EXHAUSTED':
                 return {
                     border: 'border-slate-700/70 shadow-[inset_0_0_32px_rgba(0,0,0,0.95)]',
@@ -359,18 +538,24 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                             ? MASCOT_ASSETS.flash
                             : action === 'FREEZE'
                                 ? MASCOT_ASSETS.freeze
-                                : action === 'EXHAUSTED'
-                                    ? MASCOT_ASSETS.exhausted
-                                    : MASCOT_ASSETS.buster;
+                                : action === 'SLEEPY' || action === 'WAKE'
+                                    ? MASCOT_ASSETS.sleepy
+                                    : action === 'EUREKA'
+                                        ? MASCOT_ASSETS.eureka
+                                        : action === 'EXHAUSTED'
+                                            ? MASCOT_ASSETS.exhausted
+                                            : MASCOT_ASSETS.buster;
 
     // Continuous GPU-composited micro squash-and-stretch synced to track BPM
     const beatDurationSec = 60 / Math.max(60, liveBpm);
     const pulseAnimClass =
         action === 'DEAD'
             ? 'grayscale opacity-50'
-            : action === 'EXHAUSTED'
+            : action === 'EXHAUSTED' || action === 'SLEEPY'
                 ? 'mascot-breathe'
-                : action === 'FREEZE'
+                : action === 'EUREKA' || action === 'WAKE'
+                    ? ''
+                    : action === 'FREEZE'
                     ? 'mascot-freeze-shiver'
                     : action === 'BUSTER'
                         ? 'mascot-hype-pulse'
@@ -379,7 +564,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                             : 'mascot-beat-pulse';
 
     const pulseDuration =
-        action === 'EXHAUSTED'
+        action === 'EXHAUSTED' || action === 'SLEEPY'
             ? '3.0s'
             : action === 'BUSTER'
                 ? `${(beatDurationSec * 0.35).toFixed(3)}s`
@@ -390,9 +575,11 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
     const wrapperTransformStyle: React.CSSProperties | undefined =
         action === 'FLASH'
             ? { transform: `translateX(${beatTick % 2 === 0 ? -4 : 4}px) skewX(${beatTick % 2 === 0 ? -4 : 4}deg)` }
-            : action === 'PLASMA'
-                ? { transform: 'scale(1.28) translateY(4px)', transformOrigin: 'center bottom' }
-                : undefined;
+            : action === 'WAKE'
+                ? { transform: 'translateY(-7px) scale(1.05)', transformOrigin: 'center bottom', transition: 'transform 120ms ease-out' }
+                : action === 'PLASMA'
+                    ? { transform: 'scale(1.28) translateY(4px)', transformOrigin: 'center bottom' }
+                    : undefined;
 
     return (
         <div
@@ -405,7 +592,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             {/* Header Status Strip */}
             <div className="relative z-10 flex items-center justify-between text-[10px] font-mono font-bold tracking-wider">
                 <span className={clsx('truncate', theme.badge)}>{theme.statusText}</span>
-                {action !== 'EXHAUSTED' && (
+                {action !== 'EXHAUSTED' && action !== 'EUREKA' && (
                     <span className="flex items-center gap-1 text-[9px] text-slate-400 shrink-0">
                         <span
                             className={clsx(
@@ -423,31 +610,38 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 )}
             </div>
 
-            {/* Dramatic Overhead Spotlight in Darkness (EXHAUSTED / StarMap mode) vs. Neon EQ & Turntable */}
-            {action === 'EXHAUSTED' ? (
+            {/* Dramatic Overhead Spotlight (EXHAUSTED / EUREKA in StarMap) vs. Neon EQ & Turntable */}
+            {action === 'EXHAUSTED' || action === 'EUREKA' ? (
                 <>
-                    {/* Top lamp source flare */}
+                    {/* Top lamp source flare (turns warm golden when lightbulb illuminates!) */}
                     <div
-                        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-24 h-6 rounded-full blur-md opacity-70"
+                        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-28 h-7 rounded-full blur-md transition-opacity duration-200"
                         style={{
-                            background: 'radial-gradient(ellipse at center, rgba(241,245,249,0.85) 0%, rgba(148,163,184,0.18) 65%, transparent 100%)',
+                            opacity: action === 'EUREKA' && eurekaFrameIdx >= 1 ? 0.95 : 0.7,
+                            background: action === 'EUREKA' && eurekaFrameIdx >= 1
+                                ? 'radial-gradient(ellipse at center, rgba(254,240,138,0.95) 0%, rgba(251,191,36,0.3) 65%, transparent 100%)'
+                                : 'radial-gradient(ellipse at center, rgba(241,245,249,0.85) 0%, rgba(148,163,184,0.18) 65%, transparent 100%)',
                         }}
                     />
                     {/* Volumetric conical spotlight beam shining down onto mascot */}
                     <div
-                        className="pointer-events-none absolute inset-x-0 top-0 bottom-3"
+                        className="pointer-events-none absolute inset-x-0 top-0 bottom-3 transition-all duration-200"
                         style={{
                             clipPath: 'polygon(37% 0%, 63% 0%, 95% 100%, 5% 100%)',
-                            background:
-                                'linear-gradient(180deg, rgba(226,232,240,0.34) 0%, rgba(203,213,225,0.17) 52%, rgba(148,163,184,0.06) 90%, rgba(0,0,0,0) 100%)',
+                            background: action === 'EUREKA' && eurekaFrameIdx >= 2
+                                ? 'linear-gradient(180deg, rgba(253,224,71,0.42) 0%, rgba(251,191,36,0.22) 52%, rgba(245,158,11,0.08) 90%, rgba(0,0,0,0) 100%)'
+                                : action === 'EUREKA' && eurekaFrameIdx === 1
+                                    ? 'linear-gradient(180deg, rgba(254,240,138,0.34) 0%, rgba(251,191,36,0.16) 52%, rgba(245,158,11,0.05) 90%, rgba(0,0,0,0) 100%)'
+                                    : 'linear-gradient(180deg, rgba(226,232,240,0.34) 0%, rgba(203,213,225,0.17) 52%, rgba(148,163,184,0.06) 90%, rgba(0,0,0,0) 100%)',
                         }}
                     />
-                    {/* Soft floor spotlight pool under her knees */}
+                    {/* Soft floor spotlight pool */}
                     <div
                         className="pointer-events-none absolute inset-x-7 bottom-2.5 h-10 rounded-[50%] blur-[3px]"
                         style={{
-                            background:
-                                'radial-gradient(ellipse at center, rgba(226,232,240,0.30) 0%, rgba(148,163,184,0.12) 55%, rgba(0,0,0,0) 80%)',
+                            background: action === 'EUREKA' && eurekaFrameIdx >= 1
+                                ? 'radial-gradient(ellipse at center, rgba(253,224,71,0.36) 0%, rgba(251,191,36,0.14) 55%, rgba(0,0,0,0) 80%)'
+                                : 'radial-gradient(ellipse at center, rgba(226,232,240,0.30) 0%, rgba(148,163,184,0.12) 55%, rgba(0,0,0,0) 80%)',
                         }}
                     />
                     {/* Dark noir corner vignette */}
@@ -467,8 +661,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                             const wave =
                                 action === 'DEAD'
                                     ? 10
-                                    : action === 'FREEZE'
-                                        ? Math.max(14, baseH * 0.25)
+                                    : action === 'FREEZE' || action === 'SLEEPY'
+                                        ? Math.max(12, baseH * 0.25)
                                         : Math.max(
                                             16,
                                             Math.min(

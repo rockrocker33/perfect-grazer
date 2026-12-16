@@ -671,8 +671,8 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             if (unlockedFinite >= Math.floor(finiteNodes.length / 2)) unlockAch('ACH_HALF_STARMAP');
             if (unlockedFinite >= finiteNodes.length) unlockAch('ACH_ALL_STARMAP');
 
-            // Celebrate upgrade on the bottom-right Mascot Stage!
-            window.dispatchEvent(new CustomEvent('mascot:celebrate', { detail: { durationMs: 1400 } }));
+            // Trigger Lab-Coat Eureka lightbulb animation + "Ding!" SFX on the Mascot Stage!
+            window.dispatchEvent(new CustomEvent('mascot:eureka'));
 
             // TUTORIAL TRIGGER
             if (node.id === 'Grazer') {

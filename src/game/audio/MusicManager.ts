@@ -1017,6 +1017,44 @@ class MusicManager {
         }
     }
 
+    /** Crisp anime lightbulb "DING!" crystal bell chime for StarMap node unlock */
+    public playEurekaDing() {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            if (ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+            }
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime;
+
+            // Layered crystalline bell harmonics: B6 fundamental + E7 shimmer + B7 sparkle
+            const partials = [
+                { freq: 1975.53, amp: 0.34, dur: 0.72 },
+                { freq: 2637.02, amp: 0.14, dur: 0.48 },
+                { freq: 3951.07, amp: 0.12, dur: 0.36 },
+            ];
+
+            for (const p of partials) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(p.freq, now);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(p.amp, now + 0.004);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+
+                osc.connect(gain);
+                gain.connect(out);
+                osc.start(now);
+                osc.stop(now + p.dur + 0.02);
+            }
+        } catch {
+            // Ignore audio scheduling glitches
+        }
+    }
+
     public playFreezeStart() {
         if (!this.instruments || !this.instruments.freezeSynth || !this.instruments.freezeFilter) return;
 

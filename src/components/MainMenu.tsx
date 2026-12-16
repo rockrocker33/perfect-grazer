@@ -4,6 +4,7 @@ import { Play, Settings, XCircle } from 'lucide-react';
 import { musicManager } from '../game/audio/MusicManager';
 import { useMenuNavigation } from '../hooks/useMenuNavigation';
 import { useLanguageStore } from '../game/managers/LanguageManager';
+import { MainMenuPeek } from './MainMenuPeek';
 
 interface MainMenuProps {
     onStart: () => void;
@@ -156,6 +157,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onSettings, onQuit 
                     [ARROWS/WASD] MOVE // [J] CONFIRM // [K] BACK
                 </div>
             </div>
+
+            {/* Playful Mascot Edge-Peeking Easter Egg (starts after 5s on Main Menu) */}
+            <MainMenuPeek />
         </div>
     );
 };
