@@ -42,10 +42,12 @@ export interface GamepadMenuFrame {
 type MenuListener = (frame: GamepadMenuFrame) => void;
 
 const STICK_DEADZONE = 0.2;
-const MENU_STICK_THRESHOLD = 0.55;
+const MENU_STICK_PRESS = 0.62;    // Require deliberate stick push to trigger a menu step
+const MENU_STICK_RELEASE = 0.35;  // Hysteresis release threshold to prevent jitter double-triggers
 const TRIGGER_THRESHOLD = 0.35;
-const REPEAT_INITIAL_DELAY_MS = 320;
-const REPEAT_INTERVAL_MS = 110;
+const REPEAT_INITIAL_DELAY_MS = 380;
+const REPEAT_INTERVAL_MS = 150;
+const MIN_DIR_COOLDOWN_MS = 140;  // Prevents analog stick snap-back rebound double-steps
 
 class GamepadManager {
     // Combat polling state (polled by Phaser MainScene / Player)
@@ -63,6 +65,8 @@ class GamepadManager {
     private menuPrevDir: 'up' | 'down' | 'left' | 'right' | null = null;
     private menuDirHeldSince = 0;
     private menuDirLastRepeat = 0;
+    private menuLastDirActionAt = 0;
+    private menuLoopStoppedAt = 0;
 
     private activePadIndex: number | null = null;
 
@@ -235,14 +239,57 @@ class GamepadManager {
         return !!this.combatCurrButtons[buttonIndex] && !this.combatPrevButtons[buttonIndex];
     }
 
+    /** Read discrete menu direction with analog stick hysteresis */
+    private readMenuDirection(
+        currButtons: boolean[],
+        stick: { x: number; y: number },
+        prevDir: 'up' | 'down' | 'left' | 'right' | null
+    ): 'up' | 'down' | 'left' | 'right' | null {
+        // D-Pad takes priority (clean digital switches)
+        if (currButtons[GAMEPAD_BUTTON.DPAD_UP]) return 'up';
+        if (currButtons[GAMEPAD_BUTTON.DPAD_DOWN]) return 'down';
+        if (currButtons[GAMEPAD_BUTTON.DPAD_LEFT]) return 'left';
+        if (currButtons[GAMEPAD_BUTTON.DPAD_RIGHT]) return 'right';
+
+        // Left Stick with hysteresis (harder to engage, stays engaged until released below 0.35)
+        const absX = Math.abs(stick.x);
+        const absY = Math.abs(stick.y);
+        if (prevDir === 'up' && stick.y < -MENU_STICK_RELEASE && absY >= absX * 0.7) return 'up';
+        if (prevDir === 'down' && stick.y > MENU_STICK_RELEASE && absY >= absX * 0.7) return 'down';
+        if (prevDir === 'left' && stick.x < -MENU_STICK_RELEASE && absX >= absY * 0.7) return 'left';
+        if (prevDir === 'right' && stick.x > MENU_STICK_RELEASE && absX >= absY * 0.7) return 'right';
+
+        if (absY >= absX) {
+            if (stick.y < -MENU_STICK_PRESS) return 'up';
+            if (stick.y > MENU_STICK_PRESS) return 'down';
+        } else {
+            if (stick.x < -MENU_STICK_PRESS) return 'left';
+            if (stick.x > MENU_STICK_PRESS) return 'right';
+        }
+
+        return null;
+    }
+
     /** Subscribe to React menu/overlay gamepad navigation events */
     public subscribeMenu(listener: MenuListener): () => void {
         this.menuListeners.add(listener);
         if (this.menuRafId === null) {
-            // Prime previous state so already-held buttons don't fire on mount
-            const gp = this.getActiveGamepad();
-            this.menuPrevButtons = gp ? this.readButtons(gp) : new Array(18).fill(false);
-            this.menuPrevDir = null;
+            const now = performance.now();
+            const isReactResubscribe = (now - this.menuLoopStoppedAt) < 120;
+            if (!isReactResubscribe) {
+                // Fresh screen mount: prime current held buttons & direction so already-held inputs don't fire immediately
+                const gp = this.getActiveGamepad();
+                if (gp) {
+                    const snap = this.readButtons(gp);
+                    this.menuPrevButtons = snap;
+                    this.menuPrevDir = this.readMenuDirection(snap, this.readStick(gp), null);
+                } else {
+                    this.menuPrevButtons = new Array(18).fill(false);
+                    this.menuPrevDir = null;
+                }
+                this.menuDirHeldSince = now;
+                this.menuDirLastRepeat = now;
+            }
             this.startMenuLoop();
         }
 
@@ -251,6 +298,7 @@ class GamepadManager {
             if (this.menuListeners.size === 0 && this.menuRafId !== null) {
                 cancelAnimationFrame(this.menuRafId);
                 this.menuRafId = null;
+                this.menuLoopStoppedAt = performance.now();
             }
         };
     }
@@ -279,16 +327,15 @@ class GamepadManager {
             if (justPressed(GAMEPAD_BUTTON.L1_LB)) actions.push('l1');
             if (justPressed(GAMEPAD_BUTTON.R1_RB)) actions.push('r1');
 
-            // Directional Navigation (D-pad or Left Stick) with clean auto-repeat
-            let dir: 'up' | 'down' | 'left' | 'right' | null = null;
-            if (curr[GAMEPAD_BUTTON.DPAD_UP] || stick.y < -MENU_STICK_THRESHOLD) dir = 'up';
-            else if (curr[GAMEPAD_BUTTON.DPAD_DOWN] || stick.y > MENU_STICK_THRESHOLD) dir = 'down';
-            else if (curr[GAMEPAD_BUTTON.DPAD_LEFT] || stick.x < -MENU_STICK_THRESHOLD) dir = 'left';
-            else if (curr[GAMEPAD_BUTTON.DPAD_RIGHT] || stick.x > MENU_STICK_THRESHOLD) dir = 'right';
+            // Directional Navigation (D-pad or Left Stick with hysteresis + rebound cooldown)
+            const dir = this.readMenuDirection(curr, stick, this.menuPrevDir);
 
             if (dir !== null) {
                 if (dir !== this.menuPrevDir) {
-                    actions.push(dir);
+                    if (now - this.menuLastDirActionAt >= MIN_DIR_COOLDOWN_MS) {
+                        actions.push(dir);
+                        this.menuLastDirActionAt = now;
+                    }
                     this.menuPrevDir = dir;
                     this.menuDirHeldSince = now;
                     this.menuDirLastRepeat = now;
@@ -298,6 +345,7 @@ class GamepadManager {
                 ) {
                     actions.push(dir);
                     this.menuDirLastRepeat = now;
+                    this.menuLastDirActionAt = now;
                 }
             } else {
                 this.menuPrevDir = null;

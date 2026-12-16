@@ -248,7 +248,7 @@ export const zh: Translations = {
         burst_unlock: { title: "電漿系統 (PLASMA)", desc: "【左鍵 / J】消耗熱能引爆電漿波，瞬間清除周圍敵彈保命（搭配轉換可化彈為分）。" },
         flash_unlock: { title: "閃現系統 (FLASH)", desc: "【空白鍵 / K】消耗熱能朝移動方向瞬移並短暫無敵，直接穿越密集彈幕牆！" },
         freeze_unlock: { title: "凍結系統 (FREEZE)", desc: "【右鍵 / L】消耗熱能讓全場敵彈大幅減速數秒，輕鬆穿梭與貼彈擦分。" },
-        unlock_gear: { title: "變速檔位", desc: "【滾輪上下 / [ ]】隨時切換自機移速檔位（解鎖 2～3 檔），微調走位更順手。" },
+        unlock_gear: { title: "變速檔位", desc: "【滾輪上下 / [ ]】隨時切換自機移速檔位（解鎖 2～3 檔）。\n3 檔獨立得分倍率 x1.10（升檔需 1.2 秒升壓）！" },
         data_extractor: { title: "數據收集器", desc: "開啟藍色數據收集！每次結算依分數自動轉化為資源，點亮右側更多節點。" },
         data_extractor_yellow: { title: "高級數據收集器", desc: "解鎖黃色方塊資源" },
         data_extractor_red: { title: "進階數據收集器", desc: "解鎖紅色五角資源" },
@@ -286,8 +286,8 @@ export const zh: Translations = {
         size_reduction_3: { title: "微型化 III", desc: "體積 -10% / 判定點 -1" },
 
         unlock_gear_1: { title: "低速檔", desc: "解鎖 1 檔 (精密機動)" },
-        unlock_gear_4: { title: "高速檔 I", desc: "解鎖 4 檔 (高速巡航)" },
-        unlock_gear_5: { title: "高速檔 II", desc: "解鎖 5 檔 (極速過載)" },
+        unlock_gear_4: { title: "高速檔 I", desc: "解鎖 4 檔（1.25x 移速 / 獨立得分倍率 x1.20，升檔 1.2 秒升壓）" },
+        unlock_gear_5: { title: "高速檔 II", desc: "解鎖 5 檔（1.50x 移速 / 獨立得分倍率 x1.35，升檔 1.2 秒升壓）" },
 
         heat_1: { title: "熱防護 I", desc: "熱能衰退 -1/s" },
         heat_decay_2: { title: "熱防護 II", desc: "熱能衰退 -1/s" },

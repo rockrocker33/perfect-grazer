@@ -249,7 +249,7 @@ export const en: Translations = {
         burst_unlock: { title: "PLASMA (Left Click / J)", desc: "Spend HEAT to unleash a plasma wave that clears nearby bullets and deals massive damage." },
         flash_unlock: { title: "FLASH (Space / K)", desc: "Spend HEAT to blink-dash forward with brief invincibility—pass straight through dense bullet walls!" },
         freeze_unlock: { title: "FREEZE (Right Click / L)", desc: "Spend HEAT to slow all enemy bullets & time, giving you breathing room to dodge and graze." },
-        unlock_gear: { title: "GEAR SHIFT (Scroll / [ ])", desc: "Switch ship speed gears on the fly—Gear 1 for micro-dodging, higher gears for wide sweeping!" },
+        unlock_gear: { title: "GEAR SHIFT (Scroll / [ ])", desc: "Switch ship speed gears on the fly (Gear 2–3).\nGear 3 grants an independent x1.10 Score Multiplier (1.2s spool-up)!" },
         data_extractor: { title: "Data Extractor", desc: "Converts combat score into Blue Data at Settlement so you can unlock new skills in the StarMap." },
         data_extractor_yellow: { title: "Adv. Data Extractor", desc: "Unlock Yellow Data" },
         data_extractor_red: { title: "Advanced Data Extractor", desc: "Unlocks pentagonal Red resources" },
@@ -312,8 +312,8 @@ export const en: Translations = {
         // (Note: upgrade_starmap says 'speed' type nodes use ID 'speed_X' but I don't see 'speed_1' in the config list I viewed earlier, but it was in LanguageManager. Checking...)
         // Actually I didn't see speed_1 in the grep list. I saw unlock_gear_1, 4, 5.
         unlock_gear_1: { title: "Low Gear", desc: "Unlock Gear 1 (Precision)" },
-        unlock_gear_4: { title: "High Gear I", desc: "Unlock Gear 4 (Speed)" },
-        unlock_gear_5: { title: "High Gear II", desc: "Unlock Gear 5 (Overdrive)" },
+        unlock_gear_4: { title: "High Gear I", desc: "Unlock Gear 4 (1.25x Speed / x1.20 Score Mult after 1.2s spool-up)" },
+        unlock_gear_5: { title: "High Gear II", desc: "Unlock Gear 5 (1.50x Speed / x1.35 Score Mult after 1.2s spool-up)" },
 
         // Heat
         heat_1: { title: "Heat Guard I", desc: "Heat Decay -1/s" }, // Legacy name?

@@ -1245,13 +1245,13 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     let top = screenY - estCardH / 2;
                     top = Math.max(14, Math.min(containerSize.h - estCardH - 14, top));
 
-                    const recLabel = currentLanguage === 'zh' ? '★ 新手推薦' : currentLanguage === 'ja' ? '★ おすすめ' : '★ RECOMMENDED';
-                    const maxedLabel = currentLanguage === 'zh' ? '已滿級 MAXED' : currentLanguage === 'ja' ? 'MAX 到達' : 'MAXED';
+                    const recLabel = currentLanguage === 'zh' ? '★ 新手推薦' : currentLanguage === 'zh-CN' ? '★ 新手推荐' : currentLanguage === 'ja' ? '★ おすすめ' : '★ RECOMMENDED';
+                    const maxedLabel = currentLanguage === 'zh' ? '已滿級 MAXED' : currentLanguage === 'zh-CN' ? '已满级 MAXED' : currentLanguage === 'ja' ? 'MAX 到達' : 'MAXED';
                     const clickHint = isMaxed
                         ? ''
                         : affordable
-                            ? (currentLanguage === 'zh' ? '點擊 / Enter / × 升級' : currentLanguage === 'ja' ? 'クリック / Enter / × で強化' : 'Click / Enter / × to Upgrade')
-                            : (currentLanguage === 'zh' ? '資源不足' : currentLanguage === 'ja' ? 'リソース不足' : 'Not Enough Data');
+                            ? (currentLanguage === 'zh' ? '點擊 / Enter / × 升級' : currentLanguage === 'zh-CN' ? '点击 / Enter / × 升级' : currentLanguage === 'ja' ? 'クリック / Enter / × で強化' : 'Click / Enter / × to Upgrade')
+                            : (currentLanguage === 'zh' ? '資源不足' : currentLanguage === 'zh-CN' ? '资源不足' : currentLanguage === 'ja' ? 'リソース不足' : 'Not Enough Data');
 
                     return (
                         <div

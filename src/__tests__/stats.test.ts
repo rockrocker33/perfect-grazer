@@ -19,6 +19,7 @@ vi.mock('../game/managers/GameSaveStore', () => {
 // Import AFTER mock is set up
 import { StatsHelper } from '../game/data/StatsHelper';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
+import HeatManager, { GEAR_RAMP_UP_DURATION_MS, getGearTargetMultiplier } from '../game/managers/HeatManager';
 
 function setNodes(nodes: any[]) {
     (useGameSaveStore as any).__setMockNodes(nodes);
@@ -237,5 +238,34 @@ describe('Stat Scaling Formulas', () => {
         expect(StatsHelper.getHeatLevelMultiplierGain()).toBeCloseTo(0.5, 5);
         // Overload bonus: base 1.0 + 10 * 0.5 = 6.0
         expect(StatsHelper.getOverloadScoreBonus()).toBeCloseTo(6.0, 5);
+    });
+
+    it('Plan A Gear score multiplier scales 1.00 / 1.00 / 1.10 / 1.20 / 1.35 with 1.2s upshift ramp-up and instant downshift', () => {
+        expect(getGearTargetMultiplier(1)).toBeCloseTo(1.0, 5);
+        expect(getGearTargetMultiplier(2)).toBeCloseTo(1.0, 5);
+        expect(getGearTargetMultiplier(3)).toBeCloseTo(1.1, 5);
+        expect(getGearTargetMultiplier(4)).toBeCloseTo(1.2, 5);
+        expect(getGearTargetMultiplier(5)).toBeCloseTo(1.35, 5);
+
+        const hm = new HeatManager();
+        expect(hm.getGearMultiplier()).toBeCloseTo(1.0, 5);
+
+        // Upshift to Gear 5: starts ramping from 1.0, NOT instant 1.35 (blocks 0.1s gear-flicking cheese)
+        hm.setGear(5);
+        expect(hm.getGearMultiplier()).toBeCloseTo(1.0, 5);
+
+        // Halfway through 1.2s ramp (600ms) -> 1.175
+        hm.update(0, GEAR_RAMP_UP_DURATION_MS / 2);
+        expect(hm.getGearMultiplier()).toBeCloseTo(1.175, 4);
+
+        // Full 1.2s ramp completed -> 1.35 and multiplied into totalMultiplier
+        hm.update(0, GEAR_RAMP_UP_DURATION_MS / 2);
+        expect(hm.getGearMultiplier()).toBeCloseTo(1.35, 5);
+        expect(hm.getTotalMultiplier()).toBeCloseTo(1.35, 5);
+
+        // Downshift to Gear 2 -> drops immediately to 1.0
+        hm.setGear(2);
+        expect(hm.getGearMultiplier()).toBeCloseTo(1.0, 5);
+        expect(hm.getTotalMultiplier()).toBeCloseTo(1.0, 5);
     });
 });

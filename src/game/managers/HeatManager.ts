@@ -3,6 +3,15 @@ import { StatsHelper } from '../data/StatsHelper';
 import { useLevelConfigStore } from './LevelConfigStore';
 import { musicManager } from '../audio/MusicManager';
 
+// Plan A: Balanced independent Gear Score Multiplier (Gear 1..5)
+export const GEAR_SCORE_MULTIPLIERS = [1.0, 1.0, 1.1, 1.2, 1.35] as const;
+export const GEAR_RAMP_UP_DURATION_MS = 1200;
+
+export function getGearTargetMultiplier(gear: number): number {
+    const idx = Math.max(0, Math.min(GEAR_SCORE_MULTIPLIERS.length - 1, Math.round(gear) - 1));
+    return GEAR_SCORE_MULTIPLIERS[idx];
+}
+
 // Zustand store for UI to bind to
 interface GameState {
     score: number;
@@ -13,13 +22,14 @@ interface GameState {
     heatMultiplier: number;
     overloadMultiplier: number;
     iceFireMultiplier: number;
+    gearMultiplier: number;
     trackVisuals: { title: string; color: string; } | null;
     trackId: string | null;  // <--- Added reactive track ID
     edgePenalty: boolean;
     setScore: (s: number) => void;
     setSplitScores: (survival: number, graze: number) => void;
     setHeat: (h: number) => void;
-    setMultipliers: (total: number, heat: number, overload: number, iceFire: number) => void;
+    setMultipliers: (total: number, heat: number, overload: number, iceFire: number, gear?: number) => void;
     setTrackVisuals: (v: { title: string; color: string; } | null) => void;
     setTrackId: (id: string | null) => void;
     setEdgePenalty: (active: boolean) => void;
@@ -34,17 +44,19 @@ export const useGameStore = create<GameState>((set) => ({
     heatMultiplier: 1.0,
     overloadMultiplier: 1.0,
     iceFireMultiplier: 1.0,
+    gearMultiplier: 1.0,
     trackVisuals: null,
     trackId: null, // Initial State
     edgePenalty: false,
     setScore: (s) => set({ score: s }),
     setSplitScores: (survival, graze) => set({ survivalScore: survival, grazeScore: graze }),
     setHeat: (h) => set({ heat: h }),
-    setMultipliers: (total, heat, overload, iceFire) => set({
+    setMultipliers: (total, heat, overload, iceFire, gear = 1.0) => set({
         totalMultiplier: total,
         heatMultiplier: heat,
         overloadMultiplier: overload,
-        iceFireMultiplier: iceFire
+        iceFireMultiplier: iceFire,
+        gearMultiplier: gear
     }),
     setTrackVisuals: (v) => set({ trackVisuals: v }),
     setTrackId: (id) => set({ trackId: id }),
@@ -72,6 +84,12 @@ export default class HeatManager {
     private lastHeatTime: number = 0;
     private isFrozen: boolean = false;
 
+    // High-Gear Score Multiplier with 1.2s Engine Spool-Up (prevents 0.1s gear-flicking cheese)
+    private currentGearMultiplier: number = 1.0;
+    private targetGearMultiplier: number = 1.0;
+    private gearRampFrom: number = 1.0;
+    private gearRampElapsedMs: number = GEAR_RAMP_UP_DURATION_MS;
+
     constructor() {
         this.decayRate = StatsHelper.getHeatDecayRate();
         this.reset();
@@ -90,12 +108,46 @@ export default class HeatManager {
         this.plasmaScore = 0;
         this.overloadBusterScore = 0;
         this.isCleared = false;
+        this.currentGearMultiplier = 1.0;
+        this.targetGearMultiplier = 1.0;
+        this.gearRampFrom = 1.0;
+        this.gearRampElapsedMs = GEAR_RAMP_UP_DURATION_MS;
+        this.lastSentMultiplier = -1;
+        this.lastSentGearMultiplier = -1;
         // Recalculate stats on reset
         this.decayRate = StatsHelper.getHeatDecayRate();
         this.updateStore();
         useGameStore.getState().setScore(0);
         useGameStore.getState().setSplitScores(0, 0);
         useGameStore.getState().setEdgePenalty(false);
+    }
+
+    /**
+     * Update current gear for independent score bonus:
+     * - Shifting UP ramps smoothly over 1.2s (anti gear-flicking cheese)
+     * - Shifting DOWN drops immediately to the lower gear's multiplier
+     */
+    public setGear(gear: number) {
+        const nextTarget = getGearTargetMultiplier(gear);
+        if (nextTarget < this.currentGearMultiplier) {
+            // Instant drop when downshifting
+            this.currentGearMultiplier = nextTarget;
+            this.targetGearMultiplier = nextTarget;
+            this.gearRampFrom = nextTarget;
+            this.gearRampElapsedMs = GEAR_RAMP_UP_DURATION_MS;
+        } else if (nextTarget > this.targetGearMultiplier) {
+            // Smooth 1.2s engine spool-up when upshifting
+            this.gearRampFrom = this.currentGearMultiplier;
+            this.targetGearMultiplier = nextTarget;
+            this.gearRampElapsedMs = 0;
+        } else {
+            this.targetGearMultiplier = nextTarget;
+        }
+        this.updateStore();
+    }
+
+    public getGearMultiplier(): number {
+        return this.currentGearMultiplier;
     }
 
     /** Gentle extra heat drain applied while camping against arena walls */
@@ -170,7 +222,14 @@ export default class HeatManager {
     }
 
     update(_time: number, delta: number) {
-        // Only decay if 1 second has passed since last heat gain
+        // Advance 1.2s High-Gear Engine Spool-Up
+        if (this.currentGearMultiplier < this.targetGearMultiplier) {
+            this.gearRampElapsedMs = Math.min(GEAR_RAMP_UP_DURATION_MS, this.gearRampElapsedMs + delta);
+            const t = Math.max(0, Math.min(1, this.gearRampElapsedMs / GEAR_RAMP_UP_DURATION_MS));
+            this.currentGearMultiplier = this.gearRampFrom + (this.targetGearMultiplier - this.gearRampFrom) * t;
+        }
+
+        // Only decay if maintain duration has passed since last heat gain
         if (this.heat > 0 && Date.now() - this.lastHeatTime > StatsHelper.getHeatMaintainDuration()) {
             this.heat -= this.decayRate * (delta / 1000);
             if (this.heat < 0) this.heat = 0;
@@ -203,10 +262,11 @@ export default class HeatManager {
     getTotalMultiplier(): number {
         const h = this.getHeatMultiplier();
         const o = this.getOverloadMultiplier();
+        const g = this.getGearMultiplier();
         const infDmg = 1.0 + StatsHelper.getInfiniteDamageMultiplier();
         const infScore = 1.0 + StatsHelper.getInfiniteScoreMultiplier();
 
-        return h * o * infDmg * infScore;
+        return h * o * g * infDmg * infScore;
     }
 
     /**
@@ -272,10 +332,12 @@ export default class HeatManager {
 
     private lastSentHeat: number = -1;
     private lastSentMultiplier: number = -1;
+    private lastSentGearMultiplier: number = -1;
 
     private updateStore() {
         const currentHeat = Math.floor(this.heat);
         const totalMult = this.getTotalMultiplier();
+        const gearMult = this.getGearMultiplier();
 
         // Only update if changed
         if (currentHeat !== this.lastSentHeat) {
@@ -283,19 +345,19 @@ export default class HeatManager {
             this.lastSentHeat = currentHeat;
         }
 
-        // We can optimize slightly by checking only total, but since we are splitting, we should update split if total changed?
-        // Or if components changed. Let's just update if total changed or we suspect components changed.
-        // Actually, heatMult depends on heat, flash on combo, overload on heat.
-        // So checking totalMult diff is 'okay' but might miss specific component swaps (unlikely).
-        // Let's just update.
-        if (totalMult !== this.lastSentMultiplier) {
+        if (
+            Math.abs(totalMult - this.lastSentMultiplier) >= 0.002 ||
+            Math.abs(gearMult - this.lastSentGearMultiplier) >= 0.002
+        ) {
             useGameStore.getState().setMultipliers(
                 totalMult,
                 this.getHeatMultiplier(),
                 this.getOverloadMultiplier(),
-                this.getIceFireMultiplier()
+                this.getIceFireMultiplier(),
+                gearMult
             );
             this.lastSentMultiplier = totalMult;
+            this.lastSentGearMultiplier = gearMult;
         }
     }
 }

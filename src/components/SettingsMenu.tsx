@@ -39,34 +39,35 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
 
     // --- KEYBOARD NAVIGATION ---
     // Item Index Mapping (REORDERED):
-    // 0-2: Languages (EN/ZH/JA)
-    // 3: Achievements
-    // 4: Controls
-    // 5: Fullscreen
-    // 6-9: Resolution Grid
-    // 10-12: Volume (Master/BGM/SFX)
-    // 13: Reset Save
-    // 14: Cancel
-    // 15: Confirm
-    const ITEMS_LENGTH = 16;
+    // 0-3: Languages (EN / 繁體中文 / 简体中文 / 日本語)
+    // 4: Achievements
+    // 5: Controls
+    // 6: Fullscreen
+    // 7-10: Resolution Grid
+    // 11-13: Volume (Master/BGM/SFX)
+    // 14: Reset Save
+    // 15: Cancel
+    // 16: Confirm
+    const ITEMS_LENGTH = 17;
 
     const handleConfirmAction = (index: number) => {
         musicManager.playUIClick();
         switch (index) {
             case 0: setLanguage('en'); break;
             case 1: setLanguage('zh'); break;
-            case 2: setLanguage('ja'); break;
-            case 3: setShowAchievements(true); break;
-            case 4: setShowControls(true); break;
-            case 5: toggleFullscreen(); break;
-            case 6: setResolution("1280x720"); break;
-            case 7: setResolution("1920x1080"); break;
-            case 8: setResolution("2560x1440"); break;
-            case 9: setResolution("3840x2160"); break;
-            // 10-12 are sliders
-            case 13: handleReset(); break;
-            case 14: handleCancel(); break;
-            case 15: handleConfirm(); break;
+            case 2: setLanguage('zh-CN'); break;
+            case 3: setLanguage('ja'); break;
+            case 4: setShowAchievements(true); break;
+            case 5: setShowControls(true); break;
+            case 6: toggleFullscreen(); break;
+            case 7: setResolution("1280x720"); break;
+            case 8: setResolution("1920x1080"); break;
+            case 9: setResolution("2560x1440"); break;
+            case 10: setResolution("3840x2160"); break;
+            // 11-13 are sliders
+            case 14: handleReset(); break;
+            case 15: handleCancel(); break;
+            case 16: handleConfirm(); break;
         }
     };
 
@@ -83,37 +84,38 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
         initialIndex: 0,
         axis: 'vertical',
         neighbors: {
-            // Language Grid (0,1,2)
-            0: { right: 1, down: 3 },
-            1: { left: 0, right: 2, down: 3 },
-            2: { left: 1, down: 3 },
+            // Language Grid (0, 1, 2, 3)
+            0: { right: 1, down: 4 },
+            1: { left: 0, right: 2, down: 4 },
+            2: { left: 1, right: 3, down: 4 },
+            3: { left: 2, down: 4 },
 
-            // Achievements (3)
-            3: { up: 1, down: 4 }, // Up to middle language
+            // Achievements (4)
+            4: { up: 1, down: 5 },
 
-            // Controls (4)
-            4: { up: 3, down: 5 },
-
-            // Fullscreen (5)
+            // Controls (5)
             5: { up: 4, down: 6 },
 
-            // Resolution Grid (6,7,8,9)
-            6: { up: 5, right: 7, down: 8 },
-            7: { up: 5, left: 6, down: 9 },
-            8: { up: 6, right: 9, down: 10 },
-            9: { up: 7, left: 8, down: 10 },
+            // Fullscreen (6)
+            6: { up: 5, down: 7 },
 
-            // Sliders (10, 11, 12)
-            10: { up: 8, down: 11, left: null, right: null },
-            11: { up: 10, down: 12, left: null, right: null },
+            // Resolution Grid (7, 8, 9, 10)
+            7: { up: 6, right: 8, down: 9 },
+            8: { up: 6, left: 7, down: 10 },
+            9: { up: 7, right: 10, down: 11 },
+            10: { up: 8, left: 9, down: 11 },
+
+            // Sliders (11, 12, 13)
+            11: { up: 9, down: 12, left: null, right: null },
             12: { up: 11, down: 13, left: null, right: null },
+            13: { up: 12, down: 14, left: null, right: null },
 
-            // Reset (13)
-            13: { up: 12, down: 14 },
+            // Reset (14)
+            14: { up: 13, down: 15 },
 
-            // Footer (14, 15)
-            14: { up: 13, right: 15 },
-            15: { up: 13, left: 14 }
+            // Footer (15, 16)
+            15: { up: 14, right: 16 },
+            16: { up: 14, left: 15 }
         },
         disabled: showResetModal || showControls || showAchievements
     });
@@ -122,7 +124,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     useEffect(() => {
         const handleSliderKey = (e: KeyboardEvent) => {
             if (showResetModal || showControls || showAchievements) return;
-            if (selectedIndex < 10 || selectedIndex > 12) return; // Not a slider
+            if (selectedIndex < 11 || selectedIndex > 13) return; // Not a slider
 
             const key = e.key.toLowerCase();
             let delta = 0;
@@ -130,9 +132,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
             if (['arrowright', 'd'].includes(key)) delta = 5;
 
             if (delta !== 0) {
-                if (selectedIndex === 10) handleVolumeChange('MASTER', Math.max(0, Math.min(100, masterVol + delta)));
-                if (selectedIndex === 11) handleVolumeChange('BGM', Math.max(0, Math.min(100, bgmVol + delta)));
-                if (selectedIndex === 12) handleVolumeChange('SFX', Math.max(0, Math.min(100, sfxVol + delta)));
+                if (selectedIndex === 11) handleVolumeChange('MASTER', Math.max(0, Math.min(100, masterVol + delta)));
+                if (selectedIndex === 12) handleVolumeChange('BGM', Math.max(0, Math.min(100, bgmVol + delta)));
+                if (selectedIndex === 13) handleVolumeChange('SFX', Math.max(0, Math.min(100, sfxVol + delta)));
             }
         };
         window.addEventListener('keydown', handleSliderKey);
@@ -268,17 +270,17 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #22d3ee; }
                     `}</style>
 
-                    {/* Language Section (Index 0-2) - MOVED TO TOP */}
+                    {/* Language Section (Index 0-3) - MOVED TO TOP */}
                     <div className="space-y-4">
                         <div className="text-xs font-mono text-gray-500 mb-2 leading-none">{t.settings.language}</div>
-                        <div className="flex gap-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             {languages.map((lang, idx) => (
                                 <button
                                     key={lang.code}
-                                    ref={el => { itemRefs.current[idx] = el; }} // 0, 1, 2
+                                    ref={el => { itemRefs.current[idx] = el; }} // 0, 1, 2, 3
                                     onClick={() => { musicManager.playUIClick(); setLanguage(lang.code); }}
                                     onMouseEnter={() => setSelectedIndex(idx)}
-                                    className={`flex-1 py-2 font-mono text-sm border rounded transition-all text-center ${currentLanguage === lang.code
+                                    className={`py-2 px-1 font-mono text-xs sm:text-sm border rounded transition-all text-center ${currentLanguage === lang.code
                                         ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
                                         : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
                                         } ${getHighlightClass(idx)}`}
@@ -291,38 +293,38 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
 
                     {/* Button Links (Achievements & Controls) */}
                     <div className="space-y-4 pt-4 border-t border-gray-800">
-                        {/* Achievements (Index 3) */}
+                        {/* Achievements (Index 4) */}
                         <button
-                            ref={el => { itemRefs.current[3] = el; }}
+                            ref={el => { itemRefs.current[4] = el; }}
                             onClick={() => { musicManager.playUIClick(); setShowAchievements(true); }}
-                            onMouseEnter={() => setSelectedIndex(3)}
-                            className={`w-full py-3 flex items-center justify-center gap-2 border border-yellow-500/50 rounded bg-yellow-900/10 text-yellow-500 font-bold tracking-widest hover:bg-yellow-900/30 hover:text-yellow-200 transition-all ${getHighlightClass(3)}`}
+                            onMouseEnter={() => setSelectedIndex(4)}
+                            className={`w-full py-3 flex items-center justify-center gap-2 border border-yellow-500/50 rounded bg-yellow-900/10 text-yellow-500 font-bold tracking-widest hover:bg-yellow-900/30 hover:text-yellow-200 transition-all ${getHighlightClass(4)}`}
                         >
                             <Trophy size={18} /> {t.settings.achievements.toUpperCase()}
                         </button>
 
-                        {/* Controls (Index 4) */}
+                        {/* Controls (Index 5) */}
                         <button
-                            ref={el => { itemRefs.current[4] = el; }}
+                            ref={el => { itemRefs.current[5] = el; }}
                             onClick={() => { musicManager.playUIClick(); setShowControls(true); }}
-                            onMouseEnter={() => setSelectedIndex(4)}
-                            className={`w-full py-3 flex items-center justify-center gap-2 border border-cyan-600 rounded bg-cyan-900/20 text-cyan-400 font-bold tracking-widest hover:bg-cyan-800 hover:text-white transition-all ${getHighlightClass(4)}`}
+                            onMouseEnter={() => setSelectedIndex(5)}
+                            className={`w-full py-3 flex items-center justify-center gap-2 border border-cyan-600 rounded bg-cyan-900/20 text-cyan-400 font-bold tracking-widest hover:bg-cyan-800 hover:text-white transition-all ${getHighlightClass(5)}`}
                         >
                             <Gamepad2 size={18} /> {t.settings.controls.toUpperCase()}
                         </button>
                     </div>
 
-                    {/* Display Section (Index 5-9) */}
+                    {/* Display Section (Index 6-10) */}
                     <div className="space-y-4 pt-4 border-t border-gray-800">
                         <h3 className="text-xl font-bold flex items-center gap-2 text-cyan-300 border-b border-cyan-900 pb-2">
                             {t.settings.displayConfig}
                         </h3>
 
-                        {/* Fullscreen Toggle (Index 5) */}
+                        {/* Fullscreen Toggle (Index 6) */}
                         <div
-                            ref={el => { itemRefs.current[5] = el; }}
-                            className={`flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800 transition-all ${getHighlightClass(5)}`}
-                            onMouseEnter={() => setSelectedIndex(5)}
+                            ref={el => { itemRefs.current[6] = el; }}
+                            className={`flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800 transition-all ${getHighlightClass(6)}`}
+                            onMouseEnter={() => setSelectedIndex(6)}
                             onClick={() => {
                                 if (!SteamBridge.setFullscreen(!isFullscreen)) {
                                     toggleFullscreen();
@@ -428,19 +430,19 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                             </div>
                         </div>
 
-                        {/* Resolution Grid (Index 6-9) */}
+                        {/* Resolution Grid (Index 7-10) */}
                         <div className="text-xs font-mono text-gray-500 mb-2 mt-4 leading-none">{t.settings.resolution} (16:9)</div>
                         <div className="grid grid-cols-2 gap-3">
                             {resolutions.map((res, idx) => (
                                 <button
                                     key={res.value}
-                                    ref={el => { itemRefs.current[6 + idx] = el; }}
+                                    ref={el => { itemRefs.current[7 + idx] = el; }}
                                     onClick={() => { musicManager.playUIClick(); setResolution(res.value); }}
-                                    onMouseEnter={() => setSelectedIndex(6 + idx)}
+                                    onMouseEnter={() => setSelectedIndex(7 + idx)}
                                     className={`px-3 py-2 font-mono text-xs border rounded transition-all text-center ${resolution === res.value
                                         ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
                                         : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
-                                        } ${getHighlightClass(6 + idx)}`}
+                                        } ${getHighlightClass(7 + idx)}`}
                                 >
                                     {res.label}
                                 </button>
@@ -448,7 +450,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                         </div>
                     </div>
 
-                    {/* Audio Section (Index 10-12) */}
+                    {/* Audio Section (Index 11-13) */}
                     <div className="space-y-6 pt-4 border-t border-gray-800">
                         <h3 className="text-xl font-bold flex items-center gap-2 text-cyan-300 border-b border-cyan-900 pb-2">
                             <Music size={20} /> {t.settings.audioConfig}
@@ -462,9 +464,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                         ].map((item, idx) => (
                             <div
                                 key={item.type}
-                                ref={el => { itemRefs.current[10 + idx] = el; }}
-                                className={`space-y-1 p-2 rounded transition-all ${getHighlightClass(10 + idx)}`}
-                                onMouseEnter={() => setSelectedIndex(10 + idx)}
+                                ref={el => { itemRefs.current[11 + idx] = el; }}
+                                className={`space-y-1 p-2 rounded transition-all ${getHighlightClass(11 + idx)}`}
+                                onMouseEnter={() => setSelectedIndex(11 + idx)}
                             >
                                 <div className="flex justify-between text-xs font-mono text-cyan-500">
                                     <span>{item.label}</span>
@@ -482,13 +484,13 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                         ))}
                     </div>
 
-                    {/* Danger Zone (Index 13) */}
+                    {/* Danger Zone (Index 14) */}
                     <div className="pt-4 border-t border-red-900/50">
                         <button
-                            ref={el => { itemRefs.current[13] = el; }}
+                            ref={el => { itemRefs.current[14] = el; }}
                             onClick={() => { musicManager.playUIClick(); handleReset(); }}
-                            onMouseEnter={() => setSelectedIndex(13)}
-                            className={`w-full py-3 flex items-center justify-center gap-2 border border-red-600 rounded bg-red-900/10 text-red-500 font-bold tracking-widest hover:bg-red-600 hover:text-white transition-all ${getHighlightClass(13)}`}
+                            onMouseEnter={() => setSelectedIndex(14)}
+                            className={`w-full py-3 flex items-center justify-center gap-2 border border-red-600 rounded bg-red-900/10 text-red-500 font-bold tracking-widest hover:bg-red-600 hover:text-white transition-all ${getHighlightClass(14)}`}
                         >
                             <Trash2 size={18} /> {t.settings.resetData}
                         </button>
@@ -504,19 +506,19 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                     </div>
                 </div>
 
-                {/* Footer Buttons (Index 14-15) */}
+                {/* Footer Buttons (Index 15-16) */}
                 <div className="p-6 border-t border-cyan-900/50 bg-gray-900 rounded-b-xl flex gap-4 z-10 shrink-0">
                     <button
                         onClick={handleCancel}
-                        onMouseEnter={() => setSelectedIndex(14)}
-                        className={`flex-1 py-3 border border-red-500/50 text-red-500 hover:bg-red-900/20 rounded font-bold tracking-wider transition-all ${getHighlightClass(14)}`}
+                        onMouseEnter={() => setSelectedIndex(15)}
+                        className={`flex-1 py-3 border border-red-500/50 text-red-500 hover:bg-red-900/20 rounded font-bold tracking-wider transition-all ${getHighlightClass(15)}`}
                     >
                         {t.settings.back}
                     </button>
                     <button
                         onClick={handleConfirm}
-                        onMouseEnter={() => setSelectedIndex(15)}
-                        className={`flex-1 py-3 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-bold tracking-wider shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-all ${getHighlightClass(15)}`}
+                        onMouseEnter={() => setSelectedIndex(16)}
+                        className={`flex-1 py-3 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-bold tracking-wider shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-all ${getHighlightClass(16)}`}
                     >
                         {t.settings.confirm}
                     </button>

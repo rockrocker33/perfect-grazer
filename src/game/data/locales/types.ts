@@ -1,4 +1,4 @@
-export type Language = 'en' | 'zh' | 'ja';
+export type Language = 'en' | 'zh' | 'zh-CN' | 'ja';
 
 export type Translations = {
     menu: {

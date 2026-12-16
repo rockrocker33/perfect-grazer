@@ -13,7 +13,7 @@ export interface ScoreData {
 
 export interface GameSaveState {
     settings: {
-        language: 'en' | 'zh' | 'ja';
+        language: 'en' | 'zh' | 'zh-CN' | 'ja';
         masterVolume: number;
         bgmVolume: number; // Music
         sfxVolume: number; // Sound Effects

@@ -1,5 +1,5 @@
 import { Snowflake, Gauge, Bomb, ChevronsRight } from 'lucide-react';
-import { useGameStore } from '../game/managers/HeatManager';
+import { useGameStore, getGearTargetMultiplier } from '../game/managers/HeatManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
@@ -45,9 +45,11 @@ export const GamePlayfieldOverlay: React.FC = () => {
                     <span className="text-[11px] font-black tracking-wider text-red-200 uppercase">
                         {currentLanguage === 'zh'
                             ? '邊界警戒 · 生存分 50% / 狙擊鎖定中'
-                            : currentLanguage === 'ja'
-                                ? '壁際ペナルティ · 生存スコア50% / 狙撃ロック中'
-                                : 'EDGE PENALTY · 50% SURVIVAL / SNIPER LOCK'}
+                            : currentLanguage === 'zh-CN'
+                                ? '边界警戒 · 生存分 50% / 狙击锁定中'
+                                : currentLanguage === 'ja'
+                                    ? '壁際ペナルティ · 生存スコア50% / 狙撃ロック中'
+                                    : 'EDGE PENALTY · 50% SURVIVAL / SNIPER LOCK'}
                     </span>
                 </div>
             )}
@@ -140,6 +142,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
     const heatMultiplier = useGameStore(state => state.heatMultiplier);
     const overloadMultiplier = useGameStore(state => state.overloadMultiplier);
     const iceFireMultiplier = useGameStore(state => state.iceFireMultiplier);
+    const gearMultiplier = useGameStore(state => state.gearMultiplier);
 
     const { t } = useLanguageStore();
     const controlScheme = useGameSaveStore(state => state.settings.controlScheme || 'kbm');
@@ -368,11 +371,11 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                         </div>
                     </div>
 
-                    {maxHeat > 0 && (
+                    {(maxHeat > 0 || gearState.unlocked || totalMultiplier > 1.005) && (
                         <div
                             className={clsx(
                                 'px-2.5 py-1.5 rounded-lg text-lg xl:text-xl font-black tabular-nums transition-colors duration-300 shrink-0',
-                                totalMultiplier > 1
+                                totalMultiplier > 1.005
                                     ? 'bg-yellow-400 text-black shadow-[0_0_14px_rgba(250,204,21,0.45)]'
                                     : 'bg-slate-800 text-slate-400 border border-slate-700'
                             )}
@@ -383,13 +386,31 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                 </div>
 
                 {/* Multiplier Breakdown Chips */}
-                {maxHeat > 0 && (
+                {(maxHeat > 0 || gearState.unlocked || totalMultiplier > 1.005) && (
                     <div className="flex flex-wrap gap-1.5 mt-2 min-h-[20px]">
                         {heatMultiplier > 1.0 && (
                             <span className="bg-red-950/85 text-red-200 text-[10px] font-bold px-2 py-0.5 rounded border border-red-600/50">
                                 HEAT x{heatMultiplier.toFixed(1)}
                             </span>
                         )}
+                        {gearMultiplier > 1.005 && (() => {
+                            const targetGearMult = getGearTargetMultiplier(gear);
+                            const isSpooling = gearMultiplier < targetGearMult - 0.005;
+                            return (
+                                <span
+                                    className={clsx(
+                                        'text-[10px] font-bold px-2 py-0.5 rounded border tabular-nums transition-colors',
+                                        isSpooling
+                                            ? 'bg-emerald-950/75 text-emerald-300 border-emerald-500/50 animate-pulse'
+                                            : gear >= 5
+                                                ? 'bg-amber-950/90 text-amber-200 border-amber-400/75 shadow-[0_0_8px_rgba(251,191,36,0.4)]'
+                                                : 'bg-emerald-950/90 text-emerald-200 border-emerald-400/70'
+                                    )}
+                                >
+                                    GEAR x{gearMultiplier.toFixed(2)}
+                                </span>
+                            );
+                        })()}
                         {overloadMultiplier > 1.0 && (
                             <span className="bg-purple-950/85 text-purple-200 text-[10px] font-bold px-2 py-0.5 rounded border border-purple-600/50">
                                 OVERLOAD x{overloadMultiplier.toFixed(1)}

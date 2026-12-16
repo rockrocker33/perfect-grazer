@@ -832,8 +832,9 @@ export default class MainScene extends Phaser.Scene {
             // Player
             this.player = new Player(this, width / 2, height - 200);
 
-            // Sync Gear speed with current gear selection across restarts
+            // Sync Gear speed & score multiplier with current gear selection across restarts
             this.player.setSpeedMultiplier(this.GEAR_SPEED_MULTIPLIERS[this.currentGear - 1]);
+            if (this.heatManager) this.heatManager.setGear(this.currentGear);
             window.dispatchEvent(new CustomEvent('game:gear-change', { detail: { gear: this.currentGear } }));
 
             // Collision Logic
@@ -3914,6 +3915,9 @@ export default class MainScene extends Phaser.Scene {
 
             if (this.player) {
                 this.player.setSpeedMultiplier(this.GEAR_SPEED_MULTIPLIERS[this.currentGear - 1]);
+            }
+            if (this.heatManager) {
+                this.heatManager.setGear(this.currentGear);
             }
             window.dispatchEvent(new CustomEvent('game:gear-change', { detail: { gear: this.currentGear } }));
 

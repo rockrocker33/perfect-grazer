@@ -248,7 +248,7 @@ export const ja: Translations = {
         burst_unlock: { title: "プラズマ（左クリック / J）", desc: "熱量を消費して周囲の敵弾を一掃し、大ダメージを与えるプラズマ波を放出！" },
         flash_unlock: { title: "フラッシュ（Space / K）", desc: "熱量を消費して瞬間ワープ＆短時間無敵！弾幕の壁をすり抜けられます。" },
         freeze_unlock: { title: "フリーズ（右クリック / L）", desc: "熱量を消費して敵弾と時間を減速。密集弾幕を落ち着いて回避・かすりできます！" },
-        unlock_gear: { title: "マニュアルギア（ホイール / [ ]）", desc: "自機の移動速度をいつでも切替可能！精密回避と高速移動を使い分けられます。" },
+        unlock_gear: { title: "マニュアルギア（ホイール / [ ]）", desc: "自機の移動速度をいつでも切替可能（2・3速解放）。\n3速は独立スコア倍率 x1.10（シフトアップ後1.2秒で昇圧）！" },
         data_extractor: { title: "データ抽出機", desc: "戦闘スコアをリザルト時に青データへ変換し、スターマップでスキルを強化できるようになります。" },
         data_extractor_yellow: { title: "上級データ抽出機", desc: "黄色キューブ収集を解除" },
         data_extractor_red: { title: "高度データ抽出器", desc: "赤い五角形リソースをアンロック" },
@@ -286,8 +286,8 @@ export const ja: Translations = {
         size_reduction_3: { title: "小型化 III", desc: "機体サイズ -10% / 判定 -1" },
 
         unlock_gear_1: { title: "ローギア", desc: "1速 (精密操作) 解除" },
-        unlock_gear_4: { title: "ハイギア I", desc: "4速 (高速) 解除" },
-        unlock_gear_5: { title: "ハイギア II", desc: "5速 (過負荷) 解除" },
+        unlock_gear_4: { title: "ハイギア I", desc: "4速解放（1.25倍速 / 独立スコア倍率 x1.20、1.2秒昇圧）" },
+        unlock_gear_5: { title: "ハイギア II", desc: "5速解放（1.50倍速 / 独立スコア倍率 x1.35、1.2秒昇圧）" },
 
         heat_1: { title: "熱シールド I", desc: "熱減衰 -1/s" },
         heat_decay_2: { title: "熱シールド II", desc: "熱減衰 -1/s" },
