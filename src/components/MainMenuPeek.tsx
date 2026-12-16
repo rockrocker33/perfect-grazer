@@ -31,8 +31,8 @@ function buildPeekSequence(): PeekStep[] {
         steps.push({ frame: 2, durationMs: 450 + Math.floor(Math.random() * 160) });
     }
 
-    // Occasional playful Frame 3 wink (~35% chance)
-    if (Math.random() < 0.35) {
+    // Occasional playful Frame 3 wink (~15% chance)
+    if (Math.random() < 0.15) {
         steps.push({ frame: 3, durationMs: 640 });
     } else {
         steps.push({ frame: 1, durationMs: 420 });
