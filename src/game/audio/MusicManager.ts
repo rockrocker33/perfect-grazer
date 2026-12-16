@@ -236,7 +236,13 @@ class MusicManager {
     // Analysis State
     private isPlayingFile = false;
     private _isPlaying = false; // Flag to prevent zombie restarts
+    private _isLoadingFile = false; // Prevents resume() race while fetch/decode is in-flight
+    private _pendingResumeAfterLoad = false; // Auto-starts playback as soon as in-flight load finishes
     private lastBuffer: AudioBuffer | null = null; // Store for restart
+
+    public isLoadingAudio(): boolean {
+        return this._isLoadingFile;
+    }
 
     // Beat Quantization Clock
     private _beatOffsetSec = 0;
@@ -368,6 +374,8 @@ class MusicManager {
     public stop() {
         this._loadGenerationId++; // Invalidate pending starts
         this._isPlaying = false; // CRITICAL: Prevent auto-restart
+        this._isLoadingFile = false;
+        this._pendingResumeAfterLoad = false;
 
         Tone.Transport.stop();
         Tone.Transport.cancel();
@@ -462,6 +470,7 @@ class MusicManager {
         console.log("MusicManager: Pausing...");
         const wasPlaying = this._isPlaying;
         this._isPlaying = false; // Will block pending starts via the check above
+        this._pendingResumeAfterLoad = false;
         // Only suspend global AudioContext when actively pausing gameplay BGM
         // (avoids muting MainMenu UI SFX when MainScene initializes in standby)
         if (wasPlaying && Tone.context.rawContext.state === 'running') {
@@ -475,6 +484,13 @@ class MusicManager {
 
         if (Tone.context.rawContext.state !== 'running') {
             await Tone.context.rawContext.resume();
+        }
+
+        // If playFile() is currently fetching/decoding the new stage track, defer start until load finishes!
+        if (this._isLoadingFile) {
+            console.log("[MusicManager] Audio load in progress — deferring start until decode completes.");
+            this._pendingResumeAfterLoad = true;
+            return;
         }
 
         // Safety Net: If a newly selected track is pending, load & play it immediately instead of stale lastBuffer!
@@ -936,6 +952,71 @@ class MusicManager {
         }
     }
 
+    /** Crisp cyberpunk radar lock-on chirp for Anti-Camp Sniper Laser */
+    public playSniperLock() {
+        if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime;
+            // Two short rising high-tech pings (t=0 and t=0.11s)
+            [0, 0.11].forEach((offset, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                const baseFreq = idx === 0 ? 1180 : 1620;
+                osc.frequency.setValueAtTime(baseFreq, now + offset);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + offset + 0.07);
+
+                gain.gain.setValueAtTime(0.0001, now + offset);
+                gain.gain.linearRampToValueAtTime(0.18, now + offset + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.085);
+
+                osc.connect(gain);
+                gain.connect(out);
+                osc.start(now + offset);
+                osc.stop(now + offset + 0.09);
+            });
+        } catch {
+            // Ignore audio scheduling glitches
+        }
+    }
+
+    /** Short high-speed railgun laser snap for Anti-Camp Sniper Laser */
+    public playSniperFire() {
+        if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime;
+
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(2200, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.17);
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1800, now);
+            filter.Q.setValueAtTime(1.6, now);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.28, now + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(out);
+            osc.start(now);
+            osc.stop(now + 0.2);
+        } catch {
+            // Ignore audio scheduling glitches
+        }
+    }
+
     public playFreezeStart() {
         if (!this.instruments || !this.instruments.freezeSynth || !this.instruments.freezeFilter) return;
 
@@ -1341,11 +1422,16 @@ class MusicManager {
     async playFile(urlOrBuffer: string | AudioBuffer, startImmediately: boolean = true, providedBpm: number | null = null) {
         if (!this.isInitialized) await this.init();
 
-        // Stop any existing playback (procedural or file)
+        // Stop any existing playback (procedural or file) and latch a generation token
         this.stop();
+        const myGen = ++this._loadGenerationId;
+        this._isLoadingFile = true;
 
         // Ensure Context is Running
         await Tone.context.resume();
+        if (myGen !== this._loadGenerationId) {
+            return;
+        }
         console.log("AudioContext State:", Tone.context.state);
 
         let buffer: AudioBuffer | null = null;
@@ -1377,13 +1463,23 @@ class MusicManager {
             window.dispatchEvent(new CustomEvent('game:music-loaded'));
         } catch (e) {
             console.error("Buffer load failed:", e);
+            if (myGen === this._loadGenerationId) {
+                this._isLoadingFile = false;
+                this._pendingResumeAfterLoad = false;
+            }
             window.dispatchEvent(new CustomEvent('game:music-loaded')); // Dismiss on error too
             alert(`Audio Load Failed! \n${e}`);
             return;
         }
 
+        if (myGen !== this._loadGenerationId) {
+            return;
+        }
+
         if (!buffer || buffer.duration === 0) {
             console.error("Buffer is empty or invalid duration!");
+            this._isLoadingFile = false;
+            this._pendingResumeAfterLoad = false;
             return;
         }
 
@@ -1458,7 +1554,11 @@ class MusicManager {
         source.connect(gainNode);
         gainNode.connect(ctx.destination);
 
-        if (startImmediately) {
+        const shouldStartNow = startImmediately || this._pendingResumeAfterLoad;
+        this._isLoadingFile = false;
+        this._pendingResumeAfterLoad = false;
+
+        if (shouldStartNow) {
             Tone.Transport.start(); // Ensure Transport syncs
             source.start(0);
             this._playbackStartCtxTime = ctx.currentTime;

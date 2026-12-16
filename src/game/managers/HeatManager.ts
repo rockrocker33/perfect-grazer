@@ -15,12 +15,14 @@ interface GameState {
     iceFireMultiplier: number;
     trackVisuals: { title: string; color: string; } | null;
     trackId: string | null;  // <--- Added reactive track ID
+    edgePenalty: boolean;
     setScore: (s: number) => void;
     setSplitScores: (survival: number, graze: number) => void;
     setHeat: (h: number) => void;
     setMultipliers: (total: number, heat: number, overload: number, iceFire: number) => void;
     setTrackVisuals: (v: { title: string; color: string; } | null) => void;
     setTrackId: (id: string | null) => void;
+    setEdgePenalty: (active: boolean) => void;
 }
 
 export const useGameStore = create<GameState>((set) => ({
@@ -34,6 +36,7 @@ export const useGameStore = create<GameState>((set) => ({
     iceFireMultiplier: 1.0,
     trackVisuals: null,
     trackId: null, // Initial State
+    edgePenalty: false,
     setScore: (s) => set({ score: s }),
     setSplitScores: (survival, graze) => set({ survivalScore: survival, grazeScore: graze }),
     setHeat: (h) => set({ heat: h }),
@@ -45,6 +48,7 @@ export const useGameStore = create<GameState>((set) => ({
     }),
     setTrackVisuals: (v) => set({ trackVisuals: v }),
     setTrackId: (id) => set({ trackId: id }),
+    setEdgePenalty: (active) => set({ edgePenalty: active }),
 }));
 
 export type ScoreType = 'SURVIVAL' | 'TIME_THUNDER' | 'THUNDER_STORM' | 'GRAZE' | 'FREEZE_GRAZE' | 'FLASH_GRAZE' | 'PLASMA' | 'OVERLOAD_BUSTER' | 'OTHER';
@@ -91,6 +95,14 @@ export default class HeatManager {
         this.updateStore();
         useGameStore.getState().setScore(0);
         useGameStore.getState().setSplitScores(0, 0);
+        useGameStore.getState().setEdgePenalty(false);
+    }
+
+    /** Gentle extra heat drain applied while camping against arena walls */
+    public applyEdgePenaltyDecay(deltaMs: number, extraDecayPerSec = 6) {
+        if (this.heat <= 0) return;
+        this.heat = Math.max(0, this.heat - extraDecayPerSec * (deltaMs / 1000));
+        this.updateStore();
     }
 
 

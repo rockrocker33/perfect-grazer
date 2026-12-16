@@ -3,6 +3,7 @@ import { Play, RotateCcw, LogOut } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 
 import { musicManager } from '../game/audio/MusicManager';
+import { gamepadManager } from '../game/managers/GamepadManager';
 import { ConfirmationModal } from './common/ConfirmationModal';
 
 export const PauseMenu: React.FC = () => {
@@ -110,7 +111,39 @@ export const PauseMenu: React.FC = () => {
         };
 
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+
+        const unsubscribeGamepad = gamepadManager.subscribeMenu((frame) => {
+            if (confirmState.isOpen) return;
+            for (const action of frame.actions) {
+                if (action === 'up') {
+                    setSelectedIndex(prev => (prev - 1 + 3) % 3);
+                    musicManager.playUIHover();
+                    return;
+                }
+                if (action === 'down') {
+                    setSelectedIndex(prev => (prev + 1) % 3);
+                    musicManager.playUIHover();
+                    return;
+                }
+                if (action === 'confirm') {
+                    musicManager.playUIClick();
+                    if (selectedIndex === 0) onResume();
+                    if (selectedIndex === 1) onRestart();
+                    if (selectedIndex === 2) onExit();
+                    return;
+                }
+                if (action === 'cancel' || action === 'pause') {
+                    musicManager.playUIClick();
+                    onResume();
+                    return;
+                }
+            }
+        });
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            unsubscribeGamepad();
+        };
     }, [visible, selectedIndex, confirmState.isOpen]);
 
     if (!visible) return null;
@@ -124,7 +157,7 @@ export const PauseMenu: React.FC = () => {
     };
 
     return (
-        <div className="absolute inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 backdrop-blur-sm animate-fade-in">
             <div className="relative p-8 bg-gray-900/95 border-2 border-yellow-500 rounded-lg shadow-[0_0_50px_rgba(234,179,8,0.3)] flex flex-col items-center gap-6 w-80">
 
                 {/* Title */}

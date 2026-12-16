@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { StatsHelper } from '../data/StatsHelper';
+import { gamepadManager } from '../managers/GamepadManager';
+import { useGameSaveStore } from '../managers/GameSaveStore';
 
 export default class Player extends Phaser.GameObjects.Container {
     private speed: number = 400;
@@ -16,6 +18,11 @@ export default class Player extends Phaser.GameObjects.Container {
     private isComboGlowActive: boolean = false;
     private coreHitbox!: Phaser.GameObjects.Arc;
     private grazeHitbox!: Phaser.GameObjects.Arc;
+    private hitboxOverlay!: Phaser.GameObjects.Graphics;
+    private hitboxSpinAngle: number = 0;
+    private grazeRingPulse: number = 0;
+    private cachedHitboxRadius: number = 4;
+    private cachedGrazeRadius: number = 40;
     private heatGauge!: Phaser.GameObjects.Graphics;
 
     public grazeSensor!: Phaser.GameObjects.Zone;
@@ -53,14 +60,13 @@ export default class Player extends Phaser.GameObjects.Container {
         this.heatGauge = scene.add.graphics();
         this.add(this.heatGauge);
 
-        // Hitboxes (Visual Debug for Graze)
-        this.grazeHitbox = scene.add.circle(0, 0, 40, 0xffff00, 0.2);
-        this.grazeHitbox.setVisible(false); // Hide per user request
+        // Hitboxes (Legacy placeholders kept hidden; actual Cyber-Touhou overlay drawn 1:1 in world space)
+        this.grazeHitbox = scene.add.circle(0, 0, grazeRadius, 0x22d3ee, 0.15);
+        this.grazeHitbox.setVisible(false);
         this.add(this.grazeHitbox);
 
-        // Core Hitbox (Visual Debug)
-        this.coreHitbox = scene.add.circle(0, 0, 4, 0xff0000, 1);
-        this.coreHitbox.setVisible(false); // Hide per user request
+        this.coreHitbox = scene.add.circle(0, 0, 4, 0xff2a6d, 1);
+        this.coreHitbox.setVisible(false);
         this.add(this.coreHitbox);
 
         // Physics for CORE (Child of Container - works if we set size on container body)
@@ -71,6 +77,12 @@ export default class Player extends Phaser.GameObjects.Container {
         body.setOffset(-hitboxSize / 2, -hitboxSize / 2);
         body.setCollideWorldBounds(true);
 
+        this.cachedHitboxRadius = hitboxSize / 2;
+        this.cachedGrazeRadius = grazeRadius;
+
+        // World-space Cyber-Touhou Core Hitbox & Graze Ring (1:1 true collision scale, screen-aligned)
+        this.hitboxOverlay = scene.add.graphics().setDepth(120);
+
         // Visual Scale
         this.setScale(StatsHelper.getPlayerVisualScale());
 
@@ -80,6 +92,23 @@ export default class Player extends Phaser.GameObjects.Container {
         this.grazeSensor = scene.add.zone(x, y, grazeRadius * 2, grazeRadius * 2);
         scene.physics.add.existing(this.grazeSensor);
         (this.grazeSensor.body as Phaser.Physics.Arcade.Body).setCircle(grazeRadius);
+
+        // Ensure world-space overlay cleans up if player is destroyed
+        this.once(Phaser.GameObjects.Events.DESTROY, () => {
+            if (this.hitboxOverlay) {
+                this.hitboxOverlay.destroy();
+            }
+        });
+    }
+
+    public pulseGrazeRing() {
+        this.grazeRingPulse = 1.0;
+    }
+
+    public hideHitboxOverlay() {
+        if (this.hitboxOverlay) {
+            this.hitboxOverlay.clear();
+        }
     }
 
     public setOverloadVisuals(active: boolean) {
@@ -175,25 +204,11 @@ export default class Player extends Phaser.GameObjects.Container {
             else if (this.cursors.down.isDown || this.wasd.S.isDown) dy = 1;
         }
 
-        // Gamepad Handling
-        if (this.scene.input.gamepad && this.scene.input.gamepad.total > 0) {
-            const pad = this.scene.input.gamepad.getPad(0);
-            if (pad) {
-                // Analog Stick (with 0.1 deadzone)
-                const deadzone = 0.1;
-                if (Math.abs(pad.leftStick.x) > deadzone) {
-                    dx = pad.leftStick.x;
-                }
-                if (Math.abs(pad.leftStick.y) > deadzone) {
-                    dy = pad.leftStick.y;
-                }
-
-                // D-Pad Override (Binary)
-                if (pad.left) dx = -1;
-                if (pad.right) dx = 1;
-                if (pad.up) dy = -1;
-                if (pad.down) dy = 1;
-            }
+        // Universal Gamepad Handling (PS5 DualSense, Xbox, Switch Pro, PS4, generic HID)
+        if (!this._isDisabled) {
+            const padMove = gamepadManager.getCombatMovement();
+            if (Math.abs(padMove.x) > 0.01) dx = padMove.x;
+            if (Math.abs(padMove.y) > 0.01) dy = padMove.y;
         }
 
         if (this.forceFaceTarget) {
@@ -226,6 +241,92 @@ export default class Player extends Phaser.GameObjects.Container {
         if (this.heatGauge) {
             this.heatGauge.rotation = -this.rotation;
         }
+
+        // Render Cyber-Touhou Core Hitbox & Graze Ring (1:1 accurate world pixels)
+        this.renderHitboxOverlay(_time, _delta);
+    }
+
+    private renderHitboxOverlay(time: number, delta: number) {
+        if (!this.hitboxOverlay) return;
+        const g = this.hitboxOverlay;
+        g.clear();
+
+        const enabled = useGameSaveStore.getState().settings.showHitbox !== false;
+        if (!enabled || !this.visible || !this.active) return;
+
+        const dtSec = Math.min(delta / 1000, 0.1);
+        this.hitboxSpinAngle += dtSec * 0.55;
+        if (this.grazeRingPulse > 0) {
+            this.grazeRingPulse = Math.max(0, this.grazeRingPulse - dtSec * 5.5);
+        }
+
+        const cx = this.x;
+        const cy = this.y;
+        const coreR = this.cachedHitboxRadius;
+        const grazeR = this.cachedGrazeRadius;
+        const pulse = this.grazeRingPulse;
+
+        // 1. GRAZE SENSOR RING (Shown when Graze is unlocked)
+        if (StatsHelper.isGrazeUnlocked()) {
+            const segments = 12;
+            const segArc = (Math.PI * 2) / segments;
+            const dashArc = segArc * 0.62;
+            const ringColor = pulse > 0.3 ? 0xa5f3fc : 0x22d3ee;
+
+            // Soft holographic outer aura
+            g.lineStyle(5, 0x06b6d4, 0.08 + pulse * 0.16);
+            g.strokeCircle(cx, cy, grazeR);
+
+            // Rotating cyber-dashed ring at exact grazeRadius
+            g.lineStyle(1.5 + pulse * 0.8, ringColor, 0.34 + pulse * 0.52);
+            for (let i = 0; i < segments; i++) {
+                const a0 = this.hitboxSpinAngle + i * segArc;
+                g.beginPath();
+                g.arc(cx, cy, grazeR, a0, a0 + dashArc, false);
+                g.strokePath();
+            }
+
+            // 4 subtle inward cardinal sensor ticks
+            g.lineStyle(1.2, ringColor, 0.45 + pulse * 0.45);
+            for (let i = 0; i < 4; i++) {
+                const a = -this.hitboxSpinAngle * 1.4 + i * (Math.PI / 2);
+                const cos = Math.cos(a);
+                const sin = Math.sin(a);
+                g.lineBetween(
+                    cx + cos * (grazeR - 5),
+                    cy + sin * (grazeR - 5),
+                    cx + cos * (grazeR + 1.5),
+                    cy + sin * (grazeR + 1.5)
+                );
+            }
+        }
+
+        // 2. CORE HITBOX (Touhou-style high-contrast glowing core at exact hitboxSize/2)
+        const breath = 0.5 + 0.5 * Math.sin(time / 160);
+
+        // Soft neon crimson/magenta outer glow halo
+        g.fillStyle(0xff2a6d, 0.22 + breath * 0.14);
+        g.fillCircle(cx, cy, coreR + 4.5);
+
+        // Counter-rotating micro diamond brackets around core
+        const bracketR = coreR + 5.5;
+        g.lineStyle(1.2, 0xff5599, 0.55 + breath * 0.25);
+        for (let i = 0; i < 4; i++) {
+            const a = -this.hitboxSpinAngle * 2.2 + i * (Math.PI / 2);
+            const a1 = a - 0.28;
+            const a2 = a + 0.28;
+            g.beginPath();
+            g.arc(cx, cy, bracketR, a1, a2, false);
+            g.strokePath();
+        }
+
+        // Crisp high-contrast crimson rim right outside true hitbox
+        g.lineStyle(1.8, 0xff1e56, 0.95);
+        g.strokeCircle(cx, cy, coreR + 0.9);
+
+        // Pure white center matching EXACT lethal hitbox radius
+        g.fillStyle(0xffffff, 1.0);
+        g.fillCircle(cx, cy, coreR);
     }
 
     setHeatVisuals(heat: number) {

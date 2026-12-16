@@ -9,6 +9,7 @@ import { useGameSaveStore } from './game/managers/GameSaveStore';
 import { useLanguageStore } from './game/managers/LanguageManager';
 import { useGameStore } from './game/managers/HeatManager';
 import { musicManager } from './game/audio/MusicManager';
+import { gamepadManager } from './game/managers/GamepadManager';
 import BulletManager from './game/managers/BulletManager';
 import { SteamBridge } from './game/managers/SteamBridge';
 import { AchievementToast } from './components/AchievementToast';
@@ -123,9 +124,13 @@ function App() {
 
     window.addEventListener('keydown', triggerBoot);
     window.addEventListener('pointerdown', triggerBoot);
+    const unsubPad = gamepadManager.subscribeMenu((frame) => {
+      if (frame.actions.length > 0) triggerBoot();
+    });
     return () => {
       window.removeEventListener('keydown', triggerBoot);
       window.removeEventListener('pointerdown', triggerBoot);
+      unsubPad();
     };
   }, [isLoading, bootPhase]);
 
@@ -184,6 +189,11 @@ function App() {
 
   const handleBackToMenu = () => setView('MENU');
 
+  const handleSelectTrackFromGame = () => {
+    setReturnToSettlement(false);
+    setView('MUSIC_SELECT');
+  };
+
   const { t } = useLanguageStore();
 
   return (
@@ -205,6 +215,7 @@ function App() {
         <div className={view === 'GAME' ? "absolute inset-0 z-0" : "fixed inset-0 -z-50 opacity-0 pointer-events-none"}>
           <GameCanvas
             onReturnToMenu={handleBackToMenu}
+            onSelectTrack={handleSelectTrackFromGame}
             onUpgrade={handleUpgradeFromGame}
             initialMode={returnToSettlement ? 'SETTLEMENT' : 'PLAY'}
             isVisible={view === 'GAME'}

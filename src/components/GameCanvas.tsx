@@ -8,6 +8,7 @@ import { AudioBorder } from './AudioBorder';
 import { PauseMenu } from './PauseMenu';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
+import { gamepadManager } from '../game/managers/GamepadManager';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
@@ -20,11 +21,12 @@ import { SettlementScreen } from './SettlementScreen';
 
 export const GameCanvas: React.FC<{
     onReturnToMenu: () => void;
+    onSelectTrack: () => void;
     onUpgrade: () => void;
     initialMode?: 'PLAY' | 'SETTLEMENT';
     isVisible?: boolean; // New Prop
     onEngineReady?: () => void; // New Prop
-}> = ({ onReturnToMenu, onUpgrade, initialMode = 'PLAY', isVisible = true, onEngineReady }) => {
+}> = ({ onReturnToMenu, onSelectTrack, onUpgrade, initialMode = 'PLAY', isVisible = true, onEngineReady }) => {
     const gameRef = useRef<Phaser.Game | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const [restartKey, setRestartKey] = React.useState(0); // To Force Remount of HUD/BossWidget
@@ -71,8 +73,8 @@ export const GameCanvas: React.FC<{
     }, []);
 
     useEffect(() => {
-        console.log(`[GameCanvas] waitingForStart changed: ${waitingForStart}`);
-        if (waitingForStart) {
+        console.log(`[GameCanvas] waitingForStart changed: ${waitingForStart}, musicLoading: ${musicLoading}`);
+        if (waitingForStart && !musicLoading) {
             // First time entry gets the full 2.0s cinematic delay for Boss Widget animation
             // Retries get a fast 0.2s delay to prevent awkward black screen
             const delay = firstLoad.current ? 2000 : 200;
@@ -83,10 +85,9 @@ export const GameCanvas: React.FC<{
             }, delay);
             return () => clearTimeout(t);
         } else {
-            console.log("[GameCanvas] Hiding Overlay (waitingForStart=false).");
             setShowStartOverlay(false);
         }
-    }, [waitingForStart]);
+    }, [waitingForStart, musicLoading]);
 
     // Settlement State
     const [settlementData, setSettlementData] = React.useState<{
@@ -108,7 +109,8 @@ export const GameCanvas: React.FC<{
 
 
     const { t } = useLanguageStore();
-    const { tutorials, markTutorialSeen, setLastSettlementResult, lastSettlementResult } = useGameSaveStore();
+    const { tutorials, markTutorialSeen, setLastSettlementResult, lastSettlementResult, settings } = useGameSaveStore();
+    const isKbm = (settings.controlScheme || 'kbm') === 'kbm';
 
     // Helper to Reset UI Store (Heat/Score/etc)
     const resetGameStore = () => {
@@ -116,12 +118,13 @@ export const GameCanvas: React.FC<{
         useGameStore.getState().setScore(0);
         useGameStore.getState().setSplitScores(0,0);
         useGameStore.getState().setMultipliers(1.0, 1.0, 1.0, 1.0);
+        useGameStore.getState().setEdgePenalty(false);
     };
 
     // Start Game Helper
     const handleStartGame = () => {
-        // Block if Settlement
-        if (settlementData) return;
+        // Block if Settlement or while track MP3 is still downloading/decoding
+        if (settlementData || musicLoading || musicManager.isLoadingAudio()) return;
 
         // Block if Overlay not ready (Force Boss Animation)
         if (!showStartOverlay) return;
@@ -418,6 +421,14 @@ export const GameCanvas: React.FC<{
         onReturnToMenu();
     };
 
+    const handleSelectTrack = () => {
+        setSettlementData(null);
+        setRestoredSettlement(false);
+        resetGameStore();
+        window.dispatchEvent(new CustomEvent('game:trigger-restart')); // Force scene clear
+        onSelectTrack();
+    };
+
     const handleUpgrade = () => {
         setSettlementData(null);
         resetGameStore();
@@ -425,6 +436,36 @@ export const GameCanvas: React.FC<{
         onUpgrade();
     };
 
+
+    // Gamepad Support for Start Overlay & In-Game Tutorials (× or Options to start/acknowledge)
+    useEffect(() => {
+        if (!isVisible) return;
+        const needsOverlayPad = (waitingForStart && showStartOverlay && !settlementData && !musicLoading)
+            || introTutorialActive
+            || grazeTutorialActive;
+        if (!needsOverlayPad) return;
+
+        return gamepadManager.subscribeMenu((frame) => {
+            if (!frame.actions.includes('confirm') && !frame.actions.includes('pause')) return;
+
+            if (introTutorialActive) {
+                musicManager.playUIClick();
+                setIntroTutorialActive(false);
+                markTutorialSeen('introSeen');
+                window.dispatchEvent(new CustomEvent('game:tutorial-close'));
+                return;
+            }
+            if (grazeTutorialActive) {
+                musicManager.playUIClick();
+                setGrazeTutorialActive(false);
+                window.dispatchEvent(new CustomEvent('game:tutorial-close'));
+                return;
+            }
+            if (waitingForStart && showStartOverlay && !settlementData) {
+                handleStartGame();
+            }
+        });
+    }, [isVisible, waitingForStart, showStartOverlay, settlementData, musicLoading, introTutorialActive, grazeTutorialActive]);
 
     // Beat Sync Visuals
     const [beatPulse, setBeatPulse] = React.useState(false);
@@ -569,7 +610,9 @@ export const GameCanvas: React.FC<{
             <CyberDeckShell
                 mode="GAME"
                 modeLabel="LIVE COMBAT"
-                statusHint="[WASD / ARROWS] MOVE   |   [J] PLASMA   [K] FLASH   [L] FREEZE   [I] BUSTER   |   [ESC] PAUSE"
+                statusHint={isKbm
+                    ? "[WASD / ARROWS] MOVE   |   [LMB] PLASMA   [SPACE] FLASH   [RMB] FREEZE   [L+R] BUSTER   [WHEEL] GEAR   |   [ESC] PAUSE"
+                    : "[WASD / ARROWS] MOVE   |   [J] PLASMA   [K] FLASH   [L] FREEZE   [I] BUSTER   [ [ / ] ] GEAR   |   [ESC] PAUSE"}
                 sidePanel={<GameSidePanel key={restartKey} gameRef={gameRef} />}
             >
                 <div className="relative w-full h-full">
@@ -577,6 +620,7 @@ export const GameCanvas: React.FC<{
                         ref={containerRef}
                         className={`w-full h-full flex justify-center items-center bg-black focus:outline-none ${isDashing ? 'relative z-[35] mix-blend-screen' : ''}`}
                         tabIndex={0}
+                        onContextMenu={(e) => e.preventDefault()}
                         onClick={() => {
                             if (containerRef.current) containerRef.current.focus();
                         }}
@@ -740,6 +784,7 @@ export const GameCanvas: React.FC<{
                     <SettlementScreen
                         scoreDetails={settlementData}
                         onRetry={handleRetry}
+                        onSelectTrack={handleSelectTrack}
                         onMainMenu={handleMainMenu}
                         onUpgrade={handleUpgrade}
                         onNextLevel={nextLevelCallback}
@@ -748,9 +793,7 @@ export const GameCanvas: React.FC<{
                 </div>
             )}
 
-            <div className="relative z-[95]">
-                <PauseMenu />
-            </div>
+            <PauseMenu />
         </>
     );
 };

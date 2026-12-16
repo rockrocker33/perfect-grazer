@@ -18,4 +18,7 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
         height: '100%'
     },
     pixelArt: false,
+    input: {
+        gamepad: true,
+    },
 };

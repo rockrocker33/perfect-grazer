@@ -2,6 +2,7 @@ import { Snowflake, Gauge, Bomb, ChevronsRight } from 'lucide-react';
 import { useGameStore } from '../game/managers/HeatManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { useLanguageStore } from '../game/managers/LanguageManager';
+import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { StatsHelper } from '../game/data/StatsHelper';
 import React, { useEffect, useState, useRef } from 'react';
 import { SkillIcon } from './SkillIcon';
@@ -18,6 +19,9 @@ interface GameHUDProps {
  */
 export const GamePlayfieldOverlay: React.FC = () => {
     const heat = useGameStore(state => state.heat);
+    const edgePenalty = useGameStore(state => state.edgePenalty);
+    const controlScheme = useGameSaveStore(state => state.settings.controlScheme || 'kbm');
+    const { currentLanguage } = useLanguageStore();
     const [dischargeFired, setDischargeFired] = useState(false);
 
     useEffect(() => {
@@ -33,6 +37,20 @@ export const GamePlayfieldOverlay: React.FC = () => {
         <div className="absolute inset-0 pointer-events-none z-30 font-mono">
             {/* Top Center: Boss Vinyl Widget */}
             <BossWidget />
+
+            {/* Anti-Camp Edge Penalty Warning Pill */}
+            {edgePenalty && (
+                <div className="absolute top-3 left-3 z-40 flex items-center gap-2 px-3 py-1 rounded-md bg-red-950/85 border border-red-500/80 shadow-[0_0_16px_rgba(239,68,68,0.55)] animate-pulse">
+                    <span className="text-red-400 text-xs font-black">⚠</span>
+                    <span className="text-[11px] font-black tracking-wider text-red-200 uppercase">
+                        {currentLanguage === 'zh'
+                            ? '邊界警戒 · 生存分 50% / 狙擊鎖定中'
+                            : currentLanguage === 'ja'
+                                ? '壁際ペナルティ · 生存スコア50% / 狙撃ロック中'
+                                : 'EDGE PENALTY · 50% SURVIVAL / SNIPER LOCK'}
+                    </span>
+                </div>
+            )}
 
             {/* Bottom Center: OVERLOAD BUSTER READY / FIRE Banner */}
             {((heat >= 1000 && StatsHelper.isOverloadUnlocked()) || dischargeFired) && (
@@ -70,7 +88,7 @@ export const GamePlayfieldOverlay: React.FC = () => {
                                 <span className="w-1 h-1 bg-red-500 animate-ping rotate-45" />
                                 <span>SYSTEM READY</span>
                                 <kbd className="px-1.5 py-0.5 text-[10px] tracking-normal font-black text-red-100 bg-red-950/90 border border-red-400/80 border-b-2 rounded shadow-[0_0_8px_rgba(239,68,68,0.6)]">
-                                    I
+                                    {controlScheme === 'kbm' ? 'L+R' : 'I'}
                                 </kbd>
                                 <span className="w-1 h-1 bg-red-500 animate-ping rotate-45" />
                             </div>
@@ -124,6 +142,8 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
     const iceFireMultiplier = useGameStore(state => state.iceFireMultiplier);
 
     const { t } = useLanguageStore();
+    const controlScheme = useGameSaveStore(state => state.settings.controlScheme || 'kbm');
+    const isKbm = controlScheme === 'kbm';
     const [prevHeat, setPrevHeat] = useState(0);
     useEffect(() => {
         const prevLevel = Math.floor(prevHeat / 100);
@@ -476,7 +496,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                                             if (scene?.changeGear) scene.changeGear(-1);
                                         }}
                                         disabled={gear <= gearState.min}
-                                        title="-"
+                                        title={isKbm ? 'Scroll Down / [' : '['}
                                         className={clsx(
                                             'inline-flex items-center justify-center min-w-[20px] h-[17px] px-1.5 rounded text-[9px] font-mono font-bold leading-none border border-b-2 transition-all duration-150 select-none',
                                             gear > gearState.min
@@ -484,7 +504,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                                                 : 'border-white/10 text-gray-600 bg-black/60 cursor-not-allowed'
                                         )}
                                     >
-                                        [
+                                        {isKbm ? 'WH↓' : '['}
                                     </button>
                                     <button
                                         type="button"
@@ -494,7 +514,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                                             if (scene?.changeGear) scene.changeGear(1);
                                         }}
                                         disabled={gear >= gearState.max}
-                                        title="+"
+                                        title={isKbm ? 'Scroll Up / ]' : ']'}
                                         className={clsx(
                                             'inline-flex items-center justify-center min-w-[20px] h-[17px] px-1.5 rounded text-[9px] font-mono font-bold leading-none border border-b-2 transition-all duration-150 select-none',
                                             gear < gearState.max
@@ -502,7 +522,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                                                 : 'border-white/10 text-gray-600 bg-black/60 cursor-not-allowed'
                                         )}
                                     >
-                                        ]
+                                        {isKbm ? 'WH↑' : ']'}
                                     </button>
                                 </div>
 
@@ -543,7 +563,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                             {plasmaState.unlocked && (
                                 <SkillIcon
                                     label={t.hud.skillPlasma || 'PLASMA'}
-                                    keyLabel="J"
+                                    keyLabel={isKbm ? 'LMB' : 'J'}
                                     icon={<Bomb size={20} />}
                                     cooldownTotal={plasmaState.total}
                                     lastUsed={plasmaState.lastUsed}
@@ -558,7 +578,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                             {flashState.unlocked && (
                                 <SkillIcon
                                     label={t.hud.skillFlash || 'FLASH'}
-                                    keyLabel="K"
+                                    keyLabel={isKbm ? 'SPACE' : 'K'}
                                     icon={<ChevronsRight size={20} />}
                                     cooldownTotal={0}
                                     lastUsed={0}
@@ -576,7 +596,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                             {freezeState.unlocked && (
                                 <SkillIcon
                                     label={t.hud.skillFreeze || 'FREEZE'}
-                                    keyLabel="L"
+                                    keyLabel={isKbm ? 'RMB' : 'L'}
                                     icon={<Snowflake size={20} />}
                                     cooldownTotal={freezeState.total}
                                     lastUsed={freezeState.lastUsed}

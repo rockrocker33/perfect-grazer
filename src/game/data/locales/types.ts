@@ -58,6 +58,7 @@ export type Translations = {
         complete: string;
         blueData: string;
         nextTrack: string;
+        selectTrack: string;
         upgrade: string;
         spendResources: string;
         retry: string;
@@ -105,6 +106,10 @@ export type Translations = {
         bulletStyle: string;
         bulletStyleGlyph: string;
         bulletStyleClassic: string;
+        controlScheme: string;
+        controlSchemeKbm: string;
+        controlSchemeKeyboard: string;
+        showHitbox: string;
         back: string;
         confirm: string;
         achievements: string;

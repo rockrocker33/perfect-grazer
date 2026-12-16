@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
-import { Play, RotateCcw, Home, ArrowUpCircle, Triangle, Square, Pentagon, Keyboard } from 'lucide-react';
+import { Play, RotateCcw, Home, ArrowUpCircle, Triangle, Square, Pentagon, Keyboard, Disc3 } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
+import { gamepadManager } from '../game/managers/GamepadManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
 
@@ -31,6 +32,7 @@ interface ScoreDetails {
 interface SettlementScreenProps {
     scoreDetails: ScoreDetails;
     onRetry: () => void;
+    onSelectTrack?: () => void;
     onMainMenu: () => void;
     onUpgrade: () => void; // Go to Tech Tree
     onNextLevel?: () => void; // Optional if exists
@@ -48,6 +50,7 @@ const formatTime = (ms: number) => {
 export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     scoreDetails,
     onRetry,
+    onSelectTrack,
     onMainMenu,
     onUpgrade,
     onNextLevel,
@@ -242,9 +245,10 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     const nextTrackRef = useRef<HTMLButtonElement>(null);
     const upgradeRef = useRef<HTMLButtonElement>(null);
     const retryRef = useRef<HTMLButtonElement>(null);
+    const selectTrackRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLButtonElement>(null);
 
-    // 0: Next Track (Optional), 1: Upgrade, 2: Retry, 3: Menu
+    // 0: Next Track (Optional), 1: Upgrade, 2: Retry, 3: Select Track (Optional), 4: Menu
     // If no Next Track, strictly start at 1.
     const [navIndex, setNavIndex] = useState(onNextLevel ? 0 : 1);
 
@@ -256,8 +260,19 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         }
     };
 
-    // Keyboard Logic
+    // Keyboard & Universal Gamepad Logic
     useEffect(() => {
+        const triggerFocusedButton = () => {
+            if (navIndex === 0 && onNextLevel) nextTrackRef.current?.click();
+            if (navIndex === 1) upgradeRef.current?.click();
+            if (navIndex === 2) retryRef.current?.click();
+            if (navIndex === 3 && onSelectTrack) selectTrackRef.current?.click();
+            if (navIndex === (onSelectTrack ? 4 : 3)) menuRef.current?.click();
+        };
+
+        const minIndex = onNextLevel ? 0 : 1;
+        const maxIndex = onSelectTrack ? 4 : 3;
+
         const handleKeyDown = (e: KeyboardEvent) => {
             // SKIP Logic: If not done, any key triggering skip
             if (phase !== 'DONE') {
@@ -268,9 +283,6 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
             // NAVIGATION Logic (Only when DONE)
             if (phase === 'DONE') {
-                const minIndex = onNextLevel ? 0 : 1;
-                const maxIndex = 3;
-
                 if (e.code === 'ArrowUp' || e.code === 'KeyW') {
                     e.preventDefault();
                     setNavIndex(prev => Math.max(minIndex, prev - 1));
@@ -279,21 +291,47 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     e.preventDefault();
                     setNavIndex(prev => Math.min(maxIndex, prev + 1));
                     musicManager.playUISwipe();
-                } else if (e.code === 'Enter' || e.code === 'Space') {
-                    // Trigger click on focused element to ensure consistency
-                    if (navIndex === 0 && onNextLevel) nextTrackRef.current?.click();
-                    if (navIndex === 1) {
-                        upgradeRef.current?.click();
-                    }
-                    if (navIndex === 2) retryRef.current?.click();
-                    if (navIndex === 3) menuRef.current?.click();
+                } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') {
+                    triggerFocusedButton();
                 }
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [phase, onNextLevel, navIndex]);
+
+        const unsubscribeGamepad = gamepadManager.subscribeMenu((frame) => {
+            if (frame.actions.length === 0) return;
+
+            if (phase !== 'DONE') {
+                if (frame.actions.includes('confirm') || frame.actions.includes('cancel') || frame.actions.includes('pause')) {
+                    handleSkip();
+                }
+                return;
+            }
+
+            for (const action of frame.actions) {
+                if (action === 'up') {
+                    setNavIndex(prev => Math.max(minIndex, prev - 1));
+                    musicManager.playUISwipe();
+                    return;
+                }
+                if (action === 'down') {
+                    setNavIndex(prev => Math.min(maxIndex, prev + 1));
+                    musicManager.playUISwipe();
+                    return;
+                }
+                if (action === 'confirm') {
+                    triggerFocusedButton();
+                    return;
+                }
+            }
+        });
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            unsubscribeGamepad();
+        };
+    }, [phase, onNextLevel, onSelectTrack, navIndex]);
 
     // SETTLEMENT TUTORIAL POPUP
     const [showGuide, setShowGuide] = useState(false);
@@ -319,9 +357,10 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             if (navIndex === 0) nextTrackRef.current?.focus();
             if (navIndex === 1) upgradeRef.current?.focus();
             if (navIndex === 2) retryRef.current?.focus();
-            if (navIndex === 3) menuRef.current?.focus();
+            if (navIndex === 3 && onSelectTrack) selectTrackRef.current?.focus();
+            if (navIndex === (onSelectTrack ? 4 : 3)) menuRef.current?.focus();
         }
-    }, [navIndex, phase, showGuide]);
+    }, [navIndex, phase, showGuide, onSelectTrack]);
 
     // One-time Resource Add Ref to prevent double-add in React Strict Mode
     const resourcesAddedRef = useRef(false);
@@ -648,9 +687,28 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         <span className="font-mono font-bold">{t.settlement.retry}</span>
                     </button>
 
+                    {onSelectTrack && (
+                        <button
+                            ref={selectTrackRef}
+                            onMouseEnter={() => { setNavIndex(3); musicManager.playUISwipe(); }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                musicManager.playMenuConfirm();
+                                onSelectTrack();
+                            }}
+                            className={clsx(
+                                "w-64 px-6 py-3 border hover:border-cyan-400 hover:bg-cyan-500/15 text-cyan-300/90 hover:text-cyan-200 rounded-lg transition-colors flex items-center justify-center gap-3 focus:outline-none",
+                                navIndex === 3 ? "border-cyan-400 bg-cyan-500/20 text-cyan-200 ring-2 ring-cyan-400/60" : "border-cyan-700/60"
+                            )}
+                        >
+                            <Disc3 size={18} />
+                            <span className="font-mono font-bold">{t.settlement.selectTrack}</span>
+                        </button>
+                    )}
+
                     <button
                         ref={menuRef}
-                        onMouseEnter={() => { setNavIndex(3); musicManager.playUISwipe(); }}
+                        onMouseEnter={() => { setNavIndex(onSelectTrack ? 4 : 3); musicManager.playUISwipe(); }}
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
@@ -658,7 +716,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         }}
                         className={clsx(
                             "w-64 px-6 py-3 hover:bg-red-500/10 text-gray-600 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm focus:outline-none",
-                            navIndex === 3 ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
+                            navIndex === (onSelectTrack ? 4 : 3) ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
                         )}
                     >
                         <Home size={16} />

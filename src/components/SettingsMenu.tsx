@@ -25,9 +25,11 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     const [bgmVol, setBgmVol] = useState(settings.bgmVolume);
     const [sfxVol, setSfxVol] = useState(settings.sfxVolume);
 
-    // Resolution & Bullet Visual Style State
+    // Resolution, Bullet Visual Style, Control Scheme & Hitbox Overlay State
     const [resolution, setResolution] = useState(settings.resolution);
     const [bulletStyle, setBulletStyle] = useState<BulletVisualStyle>(settings.bulletStyle || 'glyph');
+    const [controlScheme, setControlScheme] = useState<'kbm' | 'keyboard'>(settings.controlScheme || 'kbm');
+    const [showHitbox, setShowHitbox] = useState<boolean>(settings.showHitbox !== false);
 
     // Fullscreen Logic
     const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
@@ -186,6 +188,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
         const savedStyle = settings.bulletStyle || 'glyph';
         setBulletStyle(savedStyle);
         BulletManager.VisualStyle = savedStyle;
+        setControlScheme(settings.controlScheme || 'kbm');
+        setShowHitbox(settings.showHitbox !== false);
         setLanguage(settings.language as any);
         onClose();
     };
@@ -200,7 +204,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
             resolution: resolution,
             language: currentLanguage as any,
             fullscreen: isFullscreen,
-            bulletStyle: bulletStyle
+            bulletStyle: bulletStyle,
+            controlScheme: controlScheme,
+            showHitbox: showHitbox
         });
         onClose();
     };
@@ -333,6 +339,57 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                                     }`}
                             >
                                 {isFullscreen ? t.settings.enabled : t.settings.disabled}
+                            </button>
+                        </div>
+
+                        {/* Control Scheme HUD Hint Toggle (Keyboard+Mouse vs Classic Keyboard) */}
+                        <div className="flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800">
+                            <span className="font-mono text-gray-300">{t.settings.controlScheme}</span>
+                            <div className="flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        setControlScheme('kbm');
+                                    }}
+                                    className={`px-3 py-1 rounded font-bold font-mono text-xs border transition-all ${controlScheme === 'kbm'
+                                        ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                                        : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
+                                        }`}
+                                >
+                                    {t.settings.controlSchemeKbm}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        setControlScheme('keyboard');
+                                    }}
+                                    className={`px-3 py-1 rounded font-bold font-mono text-xs border transition-all ${controlScheme === 'keyboard'
+                                        ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                                        : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
+                                        }`}
+                                >
+                                    {t.settings.controlSchemeKeyboard}
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Cyber-Touhou Core Hitbox & Graze Ring Toggle */}
+                        <div className="flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800">
+                            <span className="font-mono text-gray-300">{t.settings.showHitbox}</span>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    musicManager.playUIClick();
+                                    setShowHitbox(prev => !prev);
+                                }}
+                                className={`px-4 py-1 rounded font-bold font-mono text-sm transition-all ${showHitbox
+                                    ? "bg-cyan-600 text-white shadow-[0_0_10px_rgba(6,182,212,0.6)]"
+                                    : "bg-gray-800 text-gray-500 hover:bg-gray-700"
+                                    }`}
+                            >
+                                {showHitbox ? t.settings.enabled : t.settings.disabled}
                             </button>
                         </div>
 

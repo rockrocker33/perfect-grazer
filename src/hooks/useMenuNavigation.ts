@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { musicManager } from '../game/audio/MusicManager';
+import { gamepadManager } from '../game/managers/GamepadManager';
 
 // [index]: { key: targetIndex }
 type NeighborsMap = Record<number, {
@@ -119,7 +120,61 @@ export const useMenuNavigation = ({ itemsLength, onConfirm, onCancel, initialInd
         };
 
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+
+        // Universal Gamepad Navigation (PS5 DualSense, Xbox, Switch Pro, PS4)
+        const unsubscribeGamepad = gamepadManager.subscribeMenu((frame) => {
+            if (disabled || frame.actions.length === 0) return;
+
+            for (const action of frame.actions) {
+                if (action === 'confirm') {
+                    if (selectedIndex !== -1) {
+                        onConfirm(selectedIndex);
+                    } else if (itemsLength > 0) {
+                        setSelectedIndex(0);
+                    }
+                    return;
+                }
+                if (action === 'cancel') {
+                    onCancel();
+                    return;
+                }
+
+                if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
+                    if (neighbors && selectedIndex !== -1 && neighbors[selectedIndex]) {
+                        const target = neighbors[selectedIndex][action];
+                        if (target !== undefined) {
+                            if (target !== null) setSelectedIndex(target);
+                            return;
+                        }
+                    }
+
+                    let isNext = false;
+                    let isPrev = false;
+                    if (axis === 'both' || axis === 'vertical') {
+                        if (action === 'down') isNext = true;
+                        if (action === 'up') isPrev = true;
+                    }
+                    if (axis === 'both' || axis === 'horizontal') {
+                        if (action === 'right') isNext = true;
+                        if (action === 'left') isPrev = true;
+                    }
+
+                    if (isNext) {
+                        setSelectedIndex(prev => (prev === -1 ? 0 : (prev + 1) % itemsLength));
+                        return;
+                    }
+                    if (isPrev) {
+                        setSelectedIndex(prev => (prev === -1 ? 0 : (prev - 1 + itemsLength) % itemsLength));
+                        return;
+                    }
+                }
+            }
+        });
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            unsubscribeGamepad();
+        };
     }, [itemsLength, onConfirm, onCancel, selectedIndex, axis, neighbors, disabled]);
 
     return { selectedIndex, setSelectedIndex };

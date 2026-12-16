@@ -4,6 +4,7 @@ import { starMapNodes, starMapEdges, type StarNode } from '../game/data/StarMapD
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
+import { gamepadManager } from '../game/managers/GamepadManager';
 import clsx from 'clsx';
 import { Lock, Zap, Triangle, Square, Pentagon, AlertTriangle, Flame, Cpu, Activity, Gauge, Sparkles, Hexagon, Snowflake, Bomb, ChevronsUp, Clock, Plus, ChevronsRight } from 'lucide-react';
 import { CyberDeckShell } from './CyberDeckShell';
@@ -108,7 +109,21 @@ const getNodeIcon = (node: StarNode, isUpgradeable: boolean, canAfford: boolean)
 export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const { score, setScore } = useGameStore();
     const { starmap, resources, updateStarmapNodes, addResources } = useGameSaveStore(); // Destructure addResources
-    const { t } = useLanguageStore();
+    const { t, currentLanguage } = useLanguageStore();
+
+    // Container measurement for screen-space un-scaled floating node popover
+    const mapContainerRef = React.useRef<HTMLDivElement>(null);
+    const [containerSize, setContainerSize] = React.useState({ w: 960, h: 640 });
+
+    React.useEffect(() => {
+        const el = mapContainerRef.current;
+        if (!el) return;
+        const update = () => setContainerSize({ w: el.clientWidth || 960, h: el.clientHeight || 640 });
+        update();
+        const ro = new ResizeObserver(update);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
 
     // State
     const [localNodes, setLocalNodes] = React.useState<StarNode[]>(starMapNodes);
@@ -433,7 +448,66 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             }
         };
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+
+        // Universal Gamepad Support in StarMap (D-pad/Stick navigate, L1/R1 zoom, × confirm, ○ back)
+        const unsubscribeGamepad = gamepadManager.subscribeMenu((frame) => {
+            for (const action of frame.actions) {
+                if (action === 'cancel') {
+                    if (tutorialInfo) {
+                        setTutorialInfo(null);
+                        return;
+                    }
+                    if (confirmNode) {
+                        setConfirmNode(null);
+                        return;
+                    }
+                    musicManager.playUIClick();
+                    onClose();
+                    return;
+                }
+
+                if (tutorialInfo) {
+                    if (action === 'confirm') {
+                        musicManager.playUIClick();
+                        setTutorialInfo(null);
+                    }
+                    return;
+                }
+
+                if (confirmNode) {
+                    if (action === 'left' || action === 'right') {
+                        setModalSelection(prev => prev === 'CONFIRM' ? 'CANCEL' : 'CONFIRM');
+                        musicManager.playUIHover();
+                    } else if (action === 'confirm') {
+                        musicManager.playUIClick();
+                        if (modalSelection === 'CONFIRM') handleUpgradeConfirm();
+                        else setConfirmNode(null);
+                    }
+                    return;
+                }
+
+                if (action === 'l1') { handleZoomOut(); continue; }
+                if (action === 'r1') { handleZoomIn(); continue; }
+                if (action === 'up') { handleNavigation('UP'); continue; }
+                if (action === 'down') { handleNavigation('DOWN'); continue; }
+                if (action === 'left') { handleNavigation('LEFT'); continue; }
+                if (action === 'right') { handleNavigation('RIGHT'); continue; }
+
+                if (action === 'confirm' && selectedNodeId) {
+                    const node = localNodes.find(n => n.id === selectedNodeId);
+                    if (node) {
+                        const mockEvent = { stopPropagation: () => { } } as React.MouseEvent;
+                        handleNodeClick(mockEvent, node);
+                        musicManager.playUIClick();
+                    }
+                }
+            }
+        });
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            unsubscribeGamepad();
+        };
     }, [localNodes, selectedNodeId, confirmNode, editingNode, tutorialInfo, modalSelection, onClose, isEditing, designCursor, dragNodeId]);
 
     // Drag & Drop Logic
@@ -851,6 +925,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             sidePanel={starMapSidePanel}
         >
             <div
+                ref={mapContainerRef}
                 className="relative w-full h-full bg-gray-950/90 text-white overflow-hidden select-none"
                 onMouseDown={handleContainerMouseDown}
                 onMouseMove={handleContainerMouseMove}
@@ -1048,47 +1123,50 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                                         })()}
                                     </button>
 
-                                    {!isEditing && (
-                                        <div className={clsx(
-                                            "absolute top-full mt-2 w-56 bg-black/90 border border-gray-700 p-3 rounded text-xs z-30 pointer-events-none transition-opacity",
-                                            (isFocused || hoveredNodeId === node.id) ? "opacity-100" : "opacity-0"
-                                        )}>
-                                            <div className="font-bold text-cyan-300 text-sm mb-1">{t.starmapNodes[node.id]?.title || node.label}</div>
-                                            <div className="text-gray-300 italic mb-2">{t.starmapNodes[node.id]?.desc || node.description}</div>
+                                    {/* Readable Name Pill Under Major Unlock / Recommended Nodes */}
+                                    {!isEditing && (() => {
+                                        const isRecommendedStarter = !isMaxed && (
+                                            node.id === 'data_extractor' ||
+                                            node.id === 'Grazer' ||
+                                            node.id === 'heat_unlock' ||
+                                            node.id === 'score_rate_1' ||
+                                            node.id === 'burst_unlock'
+                                        );
+                                        const isMajorNode =
+                                            node.type === 'start' ||
+                                            node.type.includes('unlock') ||
+                                            node.id.includes('unlock') ||
+                                            node.id === 'Grazer' ||
+                                            node.id === 'flash_meteor' ||
+                                            node.id === 'time_thunder' ||
+                                            node.id === 'overload_buster' ||
+                                            node.id === 'data_extractor' ||
+                                            node.id === 'data_extractor_yellow' ||
+                                            node.id === 'data_extractor_red' ||
+                                            node.id === 'synchro_converter';
 
-                                            {(() => {
-                                                const nextCost = getNodeCost(node);
-                                                const available = node.currencyType === 'blue'
-                                                    ? (resources?.blue || 0)
-                                                    : node.currencyType === 'yellow'
-                                                        ? (resources?.yellow || 0)
-                                                        : node.currencyType === 'red'
-                                                            ? (resources?.red || 0)
-                                                            : score;
-                                                const affordable = available >= nextCost;
-                                                return (
-                                                    <div className="grid grid-cols-2 gap-2 text-[10px] border-t border-gray-700 pt-2">
-                                                        <div className={isMaxed ? "text-green-400" : (affordable ? "text-yellow-500" : "text-red-500")}>
-                                                            {isMaxed ? "MAXED" : (
-                                                                <span className="flex items-center gap-1">
-                                                                    Cost: {nextCost.toLocaleString()}
-                                                                    {node.currencyType === 'blue' ? <Triangle size={8} className="fill-blue-500 text-blue-500" /> :
-                                                                        node.currencyType === 'yellow' ? <Square size={8} className="fill-yellow-500 text-yellow-500" /> :
-                                                                            node.currencyType === 'red' ? <Pentagon size={8} className="fill-red-500 text-red-500" /> :
-                                                                                " Data"}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <div className="text-right text-gray-400">
-                                                            Lv {currentLevel}/{maxLevel >= 999 ? '∞' : maxLevel}
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })()}
+                                        if (!isMajorNode && !isRecommendedStarter) return null;
 
-                                            {/* Requirements hidden per request */}
-                                        </div>
-                                    )}
+                                        const rawTitle = t.starmapNodes[node.id]?.title || node.label;
+                                        const shortTitle = rawTitle.split(/[（(]/)[0].trim();
+                                        const labelOffset = maxLevel > 1 && maxLevel < 100
+                                            ? (maxLevel > 5 ? '-bottom-12' : '-bottom-11')
+                                            : '-bottom-7';
+
+                                        return (
+                                            <div className={clsx(
+                                                "absolute pointer-events-none whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide border shadow-md",
+                                                labelOffset,
+                                                isRecommendedStarter
+                                                    ? "bg-yellow-500/95 text-black border-yellow-200 shadow-[0_0_10px_rgba(250,204,21,0.6)]"
+                                                    : isMaxed
+                                                        ? "bg-slate-950/90 text-cyan-300 border-cyan-500/60"
+                                                        : "bg-slate-950/90 text-yellow-200 border-yellow-500/60"
+                                            )}>
+                                                {isRecommendedStarter ? `★ ${shortTitle}` : shortTitle}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             );
                         })}
@@ -1120,6 +1198,122 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                         )}
                     </div>
                 </div>
+
+                {/* UN-SCALED SCREEN-SPACE FLOATING NODE INFO POPOVER */}
+                {!isEditing && !confirmNode && !tutorialInfo && (() => {
+                    const activeId = hoveredNodeId || selectedNodeId;
+                    if (!activeId) return null;
+                    const activeNode = localNodes.find(n => n.id === activeId);
+                    if (!activeNode || !isNodeVisible(activeNode)) return null;
+
+                    const currentLevel = activeNode.level || 0;
+                    const maxLevel = activeNode.maxLevel || 1;
+                    const isMaxed = currentLevel >= maxLevel;
+                    const nextCost = getNodeCost(activeNode);
+                    const available = activeNode.currencyType === 'blue'
+                        ? (resources?.blue || 0)
+                        : activeNode.currencyType === 'yellow'
+                            ? (resources?.yellow || 0)
+                            : activeNode.currencyType === 'red'
+                                ? (resources?.red || 0)
+                                : score;
+                    const affordable = available >= nextCost;
+                    const isRecommended = !isMaxed && (
+                        activeNode.id === 'data_extractor' ||
+                        activeNode.id === 'Grazer' ||
+                        activeNode.id === 'heat_unlock' ||
+                        activeNode.id === 'score_rate_1' ||
+                        activeNode.id === 'burst_unlock'
+                    );
+
+                    // Compute node screen coordinates inside mapContainerRef (un-scaled!)
+                    const screenX = containerSize.w / 2 + (activeNode.x - viewportPos.x) * zoom;
+                    const screenY = containerSize.h / 2 + (activeNode.y - viewportPos.y) * zoom;
+
+                    const cardW = 304;
+                    const estCardH = 178;
+                    const nodeOffset = Math.max(44, 38 * zoom + 16);
+
+                    // Prefer right side of node; flip left if overflowing right edge
+                    let left = screenX + nodeOffset;
+                    if (left + cardW > containerSize.w - 14) {
+                        left = screenX - nodeOffset - cardW;
+                    }
+                    left = Math.max(12, Math.min(containerSize.w - cardW - 12, left));
+
+                    // Vertically centered beside node; clamp within viewport
+                    let top = screenY - estCardH / 2;
+                    top = Math.max(14, Math.min(containerSize.h - estCardH - 14, top));
+
+                    const recLabel = currentLanguage === 'zh' ? '★ 新手推薦' : currentLanguage === 'ja' ? '★ おすすめ' : '★ RECOMMENDED';
+                    const maxedLabel = currentLanguage === 'zh' ? '已滿級 MAXED' : currentLanguage === 'ja' ? 'MAX 到達' : 'MAXED';
+                    const clickHint = isMaxed
+                        ? ''
+                        : affordable
+                            ? (currentLanguage === 'zh' ? '點擊 / Enter / × 升級' : currentLanguage === 'ja' ? 'クリック / Enter / × で強化' : 'Click / Enter / × to Upgrade')
+                            : (currentLanguage === 'zh' ? '資源不足' : currentLanguage === 'ja' ? 'リソース不足' : 'Not Enough Data');
+
+                    return (
+                        <div
+                            className={clsx(
+                                "absolute z-40 w-[304px] pointer-events-none rounded-xl p-4 backdrop-blur-md border-2 transition-[left,top] duration-150 ease-out",
+                                isMaxed
+                                    ? "bg-slate-950/95 border-cyan-400/75 shadow-[0_8px_32px_rgba(0,0,0,0.85),0_0_20px_rgba(34,211,238,0.22)]"
+                                    : affordable
+                                        ? "bg-slate-950/95 border-yellow-400/90 shadow-[0_8px_32px_rgba(0,0,0,0.85),0_0_24px_rgba(250,204,21,0.3)]"
+                                        : "bg-slate-950/95 border-slate-600/80 shadow-[0_8px_32px_rgba(0,0,0,0.85)]"
+                            )}
+                            style={{ left, top }}
+                        >
+                            {/* Header + Recommended Badge */}
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                                <div className="font-black text-cyan-300 text-base leading-snug tracking-wide">
+                                    {t.starmapNodes[activeNode.id]?.title || activeNode.label}
+                                </div>
+                                {isRecommended && (
+                                    <span className="shrink-0 px-2 py-0.5 rounded bg-yellow-400 text-black text-[11px] font-black tracking-wide">
+                                        {recLabel}
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Crisp Readable Description */}
+                            <div className="text-slate-100 text-sm leading-relaxed whitespace-pre-line mb-3">
+                                {t.starmapNodes[activeNode.id]?.desc || activeNode.description}
+                            </div>
+
+                            {/* Cost & Level Footer */}
+                            <div className="flex items-center justify-between border-t border-slate-700/80 pt-2.5 text-sm font-mono">
+                                <div className={clsx(
+                                    "font-bold flex items-center gap-1.5",
+                                    isMaxed ? "text-emerald-400" : (affordable ? "text-yellow-300" : "text-rose-400")
+                                )}>
+                                    {isMaxed ? maxedLabel : (
+                                        <>
+                                            <span>{nextCost.toLocaleString()}</span>
+                                            {activeNode.currencyType === 'blue' ? <Triangle size={13} className="fill-blue-400 text-blue-400" /> :
+                                                activeNode.currencyType === 'yellow' ? <Square size={13} className="fill-yellow-400 text-yellow-400" /> :
+                                                    activeNode.currencyType === 'red' ? <Pentagon size={13} className="fill-red-400 text-red-400" /> :
+                                                        <span className="text-xs text-slate-300">DATA</span>}
+                                        </>
+                                    )}
+                                </div>
+                                <div className="text-slate-300 font-bold">
+                                    Lv {currentLevel}/{maxLevel >= 999 ? '∞' : maxLevel}
+                                </div>
+                            </div>
+
+                            {clickHint && (
+                                <div className={clsx(
+                                    "mt-2 text-xs font-bold tracking-wider text-center py-1 rounded",
+                                    affordable ? "bg-yellow-500/20 text-yellow-300 border border-yellow-400/40" : "bg-rose-950/50 text-rose-300 border border-rose-500/30"
+                                )}>
+                                    {clickHint}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
 
                 {/* CONFIRMATION MODAL */}
             {confirmNode && (

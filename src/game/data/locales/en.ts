@@ -58,6 +58,7 @@ export const en: Translations = {
         complete: "EXTRACTION COMPLETE",
         blueData: "BLUE DATA",
         nextTrack: "NEXT TRACK",
+        selectTrack: "SELECT TRACK",
         upgrade: "UPGRADE",
         spendResources: "SPEND RESOURCES",
         retry: "RETRY LEVEL",
@@ -105,6 +106,10 @@ export const en: Translations = {
         bulletStyle: "BULLET STYLE",
         bulletStyleGlyph: "CORRUPTED GLYPHS",
         bulletStyleClassic: "CLASSIC SHAPES",
+        controlScheme: "HUD KEY HINTS",
+        controlSchemeKbm: "KEYBOARD + MOUSE",
+        controlSchemeKeyboard: "KEYBOARD ONLY",
+        showHitbox: "HITBOX & GRAZE RING",
         back: "BACK",
         confirm: "CONFIRM",
         achievements: "ACHIEVEMENTS",
@@ -140,7 +145,7 @@ export const en: Translations = {
         gamepadMove: "MOVE",
         gamepadPrecise: "PRECISE MOVE",
         gamepadGear: "GEAR DOWN / UP",
-        autoHint: "* Controller support is automatic. Connect a gamepad to play.",
+        autoHint: "* Keyboard+Mouse, Classic Keyboard, and Gamepads (PS5 / PS4 / Xbox / Switch Pro) all work seamlessly.",
         close: "CLOSE"
     },
     achievementData: {
@@ -239,13 +244,13 @@ export const en: Translations = {
     },
     starmapNodes: {
         // Core Systems
-        Grazer: { title: "GRAZER", desc: "Unlock Graze System" },
-        heat_unlock: { title: "HEAT", desc: "Unlock Heat System" },
-        burst_unlock: { title: "PLASMA", desc: "Unlock PLASMA System" },
-        flash_unlock: { title: "FLASH", desc: "Unlock FLASH System" },
-        freeze_unlock: { title: "FREEZE", desc: "Unlock FREEZE System" },
-        unlock_gear: { title: "GEAR", desc: "Unlock Manual Gear Shifting (Gear 2-3)" },
-        data_extractor: { title: "Data Extractor", desc: "Unlock Blue Data Collection" },
+        Grazer: { title: "GRAZER (Graze)", desc: "Fly close to enemy bullets to trigger Graze!\nGenerates bonus Score & builds HEAT." },
+        heat_unlock: { title: "HEAT System", desc: "Grazing builds HEAT (0–1000%).\nHigher HEAT boosts your Score Multiplier & powers active skills!" },
+        burst_unlock: { title: "PLASMA (Left Click / J)", desc: "Spend HEAT to unleash a plasma wave that clears nearby bullets and deals massive damage." },
+        flash_unlock: { title: "FLASH (Space / K)", desc: "Spend HEAT to blink-dash forward with brief invincibility—pass straight through dense bullet walls!" },
+        freeze_unlock: { title: "FREEZE (Right Click / L)", desc: "Spend HEAT to slow all enemy bullets & time, giving you breathing room to dodge and graze." },
+        unlock_gear: { title: "GEAR SHIFT (Scroll / [ ])", desc: "Switch ship speed gears on the fly—Gear 1 for micro-dodging, higher gears for wide sweeping!" },
+        data_extractor: { title: "Data Extractor", desc: "Converts combat score into Blue Data at Settlement so you can unlock new skills in the StarMap." },
         data_extractor_yellow: { title: "Adv. Data Extractor", desc: "Unlock Yellow Data" },
         data_extractor_red: { title: "Advanced Data Extractor", desc: "Unlocks pentagonal Red resources" },
         synchro_converter: { title: "Synchro Converter", desc: "Changes Data Extraction from Sequential to Parallel generation." },
@@ -282,7 +287,7 @@ export const en: Translations = {
         time_thunder_chance: { title: "Storm Frequency", desc: "Thunder Trigger Chance +5%" },
         time_thunder_multiplier: { title: "Lightning Overload", desc: "Thunder Score Multiplier +0.5x" },
 
-        overload_buster: { title: "Overload Buster", desc: "Unlock Mega Laser at 1000% Heat" },
+        overload_buster: { title: "Overload Buster (L+R / I)", desc: "At 1000% HEAT, press Left+Right Click (or I / ○) to fire a mega laser for massive score!" },
         energy_recovery: { title: "Energy Recovery", desc: "Recover Heat after firing Mega Laser (Max 250)" },
 
         flash_duration_1: { title: "Phase Shift I", desc: "Invuln Time +100ms" },

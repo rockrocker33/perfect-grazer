@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import clsx from 'clsx';
+import { gamepadManager } from '../../game/managers/GamepadManager';
 
 interface ConfirmationModalProps {
     isOpen: boolean;
@@ -57,7 +58,29 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
         };
 
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+
+        const unsubscribeGamepad = gamepadManager.subscribeMenu((frame) => {
+            for (const action of frame.actions) {
+                if (action === 'left' || action === 'right') {
+                    setSelection(prev => prev === 'CANCEL' ? 'CONFIRM' : 'CANCEL');
+                    return;
+                }
+                if (action === 'confirm') {
+                    if (selection === 'CONFIRM') onConfirm();
+                    else onCancel();
+                    return;
+                }
+                if (action === 'cancel') {
+                    onCancel();
+                    return;
+                }
+            }
+        });
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            unsubscribeGamepad();
+        };
     }, [isOpen, selection, onConfirm, onCancel]);
 
     if (!isOpen) return null;

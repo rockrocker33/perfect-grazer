@@ -20,6 +20,8 @@ export interface GameSaveState {
         resolution: string;
         fullscreen: boolean;
         bulletStyle?: 'glyph' | 'classic';
+        controlScheme?: 'kbm' | 'keyboard';
+        showHitbox?: boolean;
     };
     scores: Record<string, ScoreData>; // Keyed by Track ID (title)
     starmap: {
@@ -89,6 +91,8 @@ export const useGameSaveStore = create<GameSaveState>()(
                 resolution: '1920x1080',
                 fullscreen: false,
                 bulletStyle: 'glyph',
+                controlScheme: 'kbm',
+                showHitbox: true,
             },
             scores: {},
             starmap: { nodes: [], currentPosition: null, lastUnlockedNodeId: null },

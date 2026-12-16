@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X, Gamepad2, Keyboard, Zap } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
+import { gamepadManager } from '../game/managers/GamepadManager';
 
 interface ControlsMenuProps {
     onClose: () => void;
@@ -24,7 +25,15 @@ export const ControlsMenu: React.FC<ControlsMenuProps> = ({ onClose }) => {
             }
         };
         window.addEventListener('keydown', onKeyDown, true);
-        return () => window.removeEventListener('keydown', onKeyDown, true);
+        const unsubPad = gamepadManager.subscribeMenu((frame) => {
+            if (frame.actions.includes('cancel') || frame.actions.includes('confirm')) {
+                handleClose();
+            }
+        });
+        return () => {
+            window.removeEventListener('keydown', onKeyDown, true);
+            unsubPad();
+        };
     }, []);
 
     return (
@@ -53,13 +62,13 @@ export const ControlsMenu: React.FC<ControlsMenuProps> = ({ onClose }) => {
                             </h3>
 
                             <div className="space-y-3">
-                                <ControlRow action={c.plasma} input="J" accent="yellow" />
-                                <ControlRow action={c.flash} input="K" accent="cyan" />
-                                <ControlRow action={c.freeze} input="L" accent="sky" />
-                                <ControlRow action={c.overloadBuster} input="I" accent="red" />
+                                <ControlRow action={c.plasma} input="LMB  /  J" accent="yellow" />
+                                <ControlRow action={c.flash} input="SPACE  /  K" accent="cyan" />
+                                <ControlRow action={c.freeze} input="RMB  /  L" accent="sky" />
+                                <ControlRow action={c.overloadBuster} input="LMB+RMB  /  I" accent="red" />
                                 <div className="h-px bg-gray-800 my-3" />
-                                <ControlRow action={c.gearDown} input="[  /  WHEEL ↓" />
-                                <ControlRow action={c.gearUp} input="]  /  WHEEL ↑" />
+                                <ControlRow action={c.gearDown} input="WHEEL ↓  /  [" />
+                                <ControlRow action={c.gearUp} input="WHEEL ↑  /  ]" />
                             </div>
                         </div>
 
@@ -72,8 +81,8 @@ export const ControlsMenu: React.FC<ControlsMenuProps> = ({ onClose }) => {
                             <div className="space-y-3">
                                 <ControlRow action={c.move} input="W A S D / ARROWS" />
                                 <ControlRow action={c.pause} input="ESC / SHIFT" />
-                                <ControlRow action={c.confirm} input="J / ENTER / SPACE" accent="cyan" />
-                                <ControlRow action={c.cancel} input="K / ESC" />
+                                <ControlRow action={c.confirm} input="ENTER / SPACE / J" accent="cyan" />
+                                <ControlRow action={c.cancel} input="ESC / K" />
                             </div>
 
                             <h3 className="text-lg font-bold text-gray-100 flex items-center gap-2 border-b border-gray-700 pb-2 pt-2">
@@ -81,11 +90,13 @@ export const ControlsMenu: React.FC<ControlsMenuProps> = ({ onClose }) => {
                             </h3>
 
                             <div className="space-y-3">
-                                <ControlRow action={c.gamepadMove} input="LEFT STICK" />
-                                <ControlRow action={c.gamepadPrecise} input="D-PAD" />
+                                <ControlRow action={c.gamepadMove} input="L-STICK / D-PAD" />
+                                <ControlRow action={c.plasma} input="□ / X" accent="yellow" />
+                                <ControlRow action={c.flash} input="× / A / R2" accent="cyan" />
+                                <ControlRow action={c.freeze} input="△ / Y / L2" accent="sky" />
+                                <ControlRow action={c.overloadBuster} input="○ / B / L2+R2" accent="red" />
                                 <ControlRow action={c.gamepadGear} input="L1 / R1" />
-                                <ControlRow action={c.confirm} input="A / CROSS" accent="cyan" />
-                                <ControlRow action={c.cancel} input="B / CIRCLE" />
+                                <ControlRow action={c.pause} input="OPTIONS / START" />
                             </div>
                         </div>
 

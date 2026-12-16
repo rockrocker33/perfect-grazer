@@ -13,6 +13,7 @@ import { ALL_GEOMETRIC_PATTERNS } from '../patterns/GeometricChoreographyPattern
 import GoldOrb from '../entities/GoldOrb';
 import GemOrb from '../entities/GemOrb'; // Import GemOrb
 import { useLevelConfigStore } from '../managers/LevelConfigStore';
+import { gamepadManager, GAMEPAD_BUTTON } from '../managers/GamepadManager';
 
 export default class MainScene extends Phaser.Scene {
     private player!: Player;
@@ -105,9 +106,34 @@ export default class MainScene extends Phaser.Scene {
     // Cached Skill Keys (initialized once in create() instead of addKey() every frame)
     private keyPlasma?: Phaser.Input.Keyboard.Key;
     private keyFlash?: Phaser.Input.Keyboard.Key;
+    private keyFlashAlt?: Phaser.Input.Keyboard.Key;
     private keyFreeze?: Phaser.Input.Keyboard.Key;
     private keyDischarge?: Phaser.Input.Keyboard.Key;
     private keyCheat?: Phaser.Input.Keyboard.Key;
+    private keyHitboxToggle?: Phaser.Input.Keyboard.Key;
+
+    // Anti-Camp System (Option A: Escalating Lock-On Sniper Laser + Option B: Edge Penalty)
+    private antiCampLaserGraphics!: Phaser.GameObjects.Graphics;
+    private edgeCampTimeMs = 0;
+    private edgePenaltyActive = false;
+    private edgeNextLaserAtMs = 2500;
+    private edgeEscalationLevel = 0;
+    private activeAntiCampLasers: Array<{
+        startX: number;
+        startY: number;
+        endX: number;
+        endY: number;
+        targetX: number;
+        targetY: number;
+        phase: 'WARNING' | 'FIRING' | 'FADING';
+        elapsedMs: number;
+        grazed: boolean;
+    }> = [];
+
+    // Keyboard+Mouse Chord & Input Grace State
+    private pendingMouseSkill: 'plasma' | 'freeze' | null = null;
+    private pendingMouseSkillTimer: number | null = null;
+    private mouseInputLockUntil = 0;
 
     // PLASMA State
     public lastPlasmaTime = 0;
@@ -235,6 +261,13 @@ export default class MainScene extends Phaser.Scene {
             this.flashGraphics = this.add.graphics().setDepth(20);
             this.thunderGraphics = this.add.graphics().setDepth(85);
             this.activeThunderBolts = [];
+            this.antiCampLaserGraphics = this.add.graphics().setDepth(115);
+            this.activeAntiCampLasers = [];
+            this.edgeCampTimeMs = 0;
+            this.edgePenaltyActive = false;
+            this.edgeNextLaserAtMs = 2500;
+            this.edgeEscalationLevel = 0;
+            useGameStore.getState().setEdgePenalty(false);
             this.borderGraphics = this.add.graphics().setDepth(100); // Top Layer Border
             this.freezeOverlay = this.add.graphics().setDepth(5); // Filter layer
             this.freezeOverlay.setScrollFactor(0);
@@ -288,13 +321,64 @@ export default class MainScene extends Phaser.Scene {
 
             // Cache skill keys once (avoids per-frame addKey calls and removes duplicate L-key binding)
             this.activeTransientVfx.clear();
+            this.clearPendingMouseSkill();
             if (this.input.keyboard) {
                 this.keyPlasma = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
                 this.keyFlash = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K);
+                this.keyFlashAlt = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
                 this.keyFreeze = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.L);
                 this.keyDischarge = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I);
                 this.keyCheat = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.T);
+                this.keyHitboxToggle = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.H);
             }
+
+            // Disable browser right-click context menu on Phaser canvas & wire Keyboard+Mouse skill clicks
+            this.input.mouse?.disableContextMenu();
+            this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+                if (this.isWaitingForStart || this.isLevelClearing || this.isPausedOverride || this.time.paused || !this.player?.active) return;
+                if (performance.now() < this.mouseInputLockUntil) return;
+
+                const isLeft = pointer.button === 0;
+                const isRight = pointer.button === 2;
+                if (!isLeft && !isRight) return;
+
+                const busterReady = StatsHelper.isOverloadBusterUnlocked()
+                    && (this.heatManager?.getHeat() ?? 0) >= 1000
+                    && !this.isDischargeActive;
+
+                const otherPhysicallyDown = (isLeft && pointer.rightButtonDown()) || (isRight && pointer.leftButtonDown());
+                const otherPending = (isLeft && this.pendingMouseSkill === 'freeze') || (isRight && this.pendingMouseSkill === 'plasma');
+
+                if (otherPhysicallyDown || otherPending) {
+                    this.clearPendingMouseSkill();
+                    if (busterReady) {
+                        this.triggerDischarge();
+                    } else {
+                        if (isLeft) this.triggerPlasma();
+                        else this.triggerFreeze();
+                    }
+                    return;
+                }
+
+                if (busterReady) {
+                    // Brief 75ms chord buffer ONLY when 1000% Overload Buster is ready, so LMB+RMB feels effortless
+                    this.clearPendingMouseSkill();
+                    const skill: 'plasma' | 'freeze' = isLeft ? 'plasma' : 'freeze';
+                    this.pendingMouseSkill = skill;
+                    this.pendingMouseSkillTimer = window.setTimeout(() => {
+                        const queued = this.pendingMouseSkill;
+                        this.pendingMouseSkill = null;
+                        this.pendingMouseSkillTimer = null;
+                        if (this.isWaitingForStart || this.isLevelClearing || this.isPausedOverride || this.time.paused || !this.player?.active) return;
+                        if (queued === 'plasma') this.triggerPlasma();
+                        else if (queued === 'freeze') this.triggerFreeze();
+                    }, 75);
+                } else {
+                    // 0ms immediate trigger whenever Buster is not ready
+                    if (isLeft) this.triggerPlasma();
+                    else this.triggerFreeze();
+                }
+            });
 
             this.sceneStartTime = this.time.now;
             this._gameStartTime = -1; // Wait for first update
@@ -433,6 +517,8 @@ export default class MainScene extends Phaser.Scene {
                 }
 
                 this.isPausedOverride = false;
+                this.mouseInputLockUntil = performance.now() + 180;
+                gamepadManager.lockCombatBriefly(240);
                 // Only resume Music if we are NOT waiting for start buffer
                 if (!this.isWaitingForStart) {
                     musicManager.resume();
@@ -568,21 +654,12 @@ export default class MainScene extends Phaser.Scene {
             gearUpKey.on('down', () => this.changeGear(1));
             gearDownKey.on('down', () => this.changeGear(-1));
 
-            // Gamepad R1/L1
-            const setupPad = (pad: Phaser.Input.Gamepad.Gamepad) => {
-                pad.on('down', (index: number) => {
-                    if (index === 5) this.changeGear(1);  // R1
-                    if (index === 4) this.changeGear(-1); // L1
-                });
-            };
-
-            if (this.input.gamepad && this.input.gamepad.total > 0) {
-                setupPad(this.input.gamepad.getPad(0));
-            } else {
-                this.input.gamepad?.once('connected', setupPad);
-            }
-
             this.events.once('shutdown', () => {
+                this.clearPendingMouseSkill();
+                this.activeAntiCampLasers = [];
+                this.edgeCampTimeMs = 0;
+                this.edgePenaltyActive = false;
+                useGameStore.getState().setEdgePenalty(false);
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
@@ -959,6 +1036,14 @@ export default class MainScene extends Phaser.Scene {
             console.log(`[MainScene] Game Loop Started at: ${this._gameStartTime} (WallClock). PhaserTime: ${time}`);
         }
 
+        // Unbreakable Safety Release: never allow isSafetyActive to stay stuck past 1000ms of active gameplay
+        if (this.isSafetyActive && (time - this._gameStartTime) >= 1000) {
+            this.isSafetyActive = false;
+        }
+
+        // Poll Universal Gamepad once per active combat frame (PS5 DualSense, Xbox, Switch Pro, PS4)
+        gamepadManager.pollCombat(time);
+
         this.player.update(time, delta);
 
 
@@ -1127,12 +1212,13 @@ export default class MainScene extends Phaser.Scene {
             }
         }
 
-        // Handle Skill Inputs (using cached keys from create())
+        // Handle Skill Inputs (Keyboard classic J/K/L/I + Space Flash)
         if (this.keyPlasma && Phaser.Input.Keyboard.JustDown(this.keyPlasma)) {
             this.triggerPlasma();
         }
 
-        if (this.keyFlash && Phaser.Input.Keyboard.JustDown(this.keyFlash)) {
+        if ((this.keyFlash && Phaser.Input.Keyboard.JustDown(this.keyFlash)) ||
+            (this.keyFlashAlt && Phaser.Input.Keyboard.JustDown(this.keyFlashAlt))) {
             this.triggerFlash();
         }
 
@@ -1144,6 +1230,38 @@ export default class MainScene extends Phaser.Scene {
             this.triggerDischarge();
         }
 
+        // Handle Universal Gamepad Combat Inputs (PS5 DualSense / Xbox / Switch Pro / PS4)
+        if (gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.OPTIONS_START)) {
+            this.pauseGame();
+            return;
+        }
+        if (gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.L1_LB)) {
+            this.changeGear(-1);
+        }
+        if (gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.R1_RB)) {
+            this.changeGear(1);
+        }
+        if (gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.CIRCLE_B)) {
+            this.triggerDischarge();
+        }
+        const padL2Just = gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.L2_LT);
+        const padR2Just = gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.R2_RT);
+        const padL2Down = gamepadManager.isCombatButtonDown(GAMEPAD_BUTTON.L2_LT);
+        const padR2Down = gamepadManager.isCombatButtonDown(GAMEPAD_BUTTON.R2_RT);
+        if ((padL2Just && padR2Down) || (padR2Just && padL2Down)) {
+            this.triggerDischarge();
+        } else {
+            if (gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.SQUARE_X)) {
+                this.triggerPlasma();
+            }
+            if (gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.CROSS_A) || padR2Just) {
+                this.triggerFlash();
+            }
+            if (gamepadManager.isCombatButtonJustPressed(GAMEPAD_BUTTON.TRIANGLE_Y) || padL2Just) {
+                this.triggerFreeze();
+            }
+        }
+
         // Handle CHEAT Input (T) - Development builds only
         if (import.meta.env.DEV && this.keyCheat && Phaser.Input.Keyboard.JustDown(this.keyCheat)) {
             const saveStore = useGameSaveStore.getState();
@@ -1151,6 +1269,14 @@ export default class MainScene extends Phaser.Scene {
             saveStore.addResources('yellow', 1000);
             saveStore.addResources('red', 1000);
             console.log("[Cheat] Added 1000 of all resources (blue, yellow, red).");
+        }
+
+        // Quick-toggle Cyber-Touhou Core Hitbox & Graze Ring (H)
+        if (this.keyHitboxToggle && Phaser.Input.Keyboard.JustDown(this.keyHitboxToggle)) {
+            const save = useGameSaveStore.getState();
+            const current = save.settings.showHitbox !== false;
+            save.setSettings({ showHitbox: !current });
+            musicManager.playUIHover();
         }
 
         // Update PLASMA Visuals
@@ -1171,14 +1297,16 @@ export default class MainScene extends Phaser.Scene {
         // Poll MusicManager for analysis (File Playback Mode)
         musicManager.updateAnalysis();
 
-        // Process Independent Sniper Logic & Fixed-Timestamp Geometric Choreography
+        // Process Independent Sniper Logic, Geometric Choreography & Anti-Camp Protocol
         this.processSniperLogic(time);
         this.processChoreographyEvents();
+        this.updateAntiCampSystem(delta);
 
         // Survival Score (+100 every 1000ms) - Increased interval & amount for better projectile flow
         // Use Phaser Time (pausable) instead of Date.now()
         if (!this.isSafetyActive && time - this.lastSurvivalScoreTime > 1000) {
-            const scoreRate = StatsHelper.getSurvivalScoreRate();
+            const baseRate = StatsHelper.getSurvivalScoreRate();
+            const scoreRate = this.edgePenaltyActive ? Math.max(1, Math.round(baseRate * 0.5)) : baseRate;
 
             // --- SURVIVAL PROJECTILE (Shoots from Right Telemetry Edge -> Boss Right Edge) ---
             // Spawn from Top-Right edge of the CRT playfield (aligned with the right-side Survival Time panel)
@@ -1263,6 +1391,7 @@ export default class MainScene extends Phaser.Scene {
             }
 
             this.heatManager.addHeat(heatGain);
+            this.player.pulseGrazeRing();
 
             // Graze Achievements
             this.runGrazeCount++;
@@ -1479,10 +1608,10 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
-    private handleHit(player: Player, _bullet: Bullet) {
+    private handleHit(player: Player, _bullet?: Bullet) {
         // Flash Combo Counter-Attack Logic
         if (this.isFlashActive && StatsHelper.isBeatFlashUnlocked()) {
-            if (_bullet.active) {
+            if (_bullet && _bullet.active) {
                 // Determine Score Award (Same as Graze, possibly affected by Flash Combo multiplier)
                 const scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier();
 
@@ -1517,6 +1646,7 @@ export default class MainScene extends Phaser.Scene {
 
         // Kill Player
         this.player.setActive(false).setVisible(false);
+        this.player.hideHitboxOverlay();
         this.player.setFlashComboVisuals(false);
         this.flashPhase = 'NONE';
         this.isFlashActive = false;
@@ -1524,7 +1654,15 @@ export default class MainScene extends Phaser.Scene {
         if (this.plasmaGraphics) this.plasmaGraphics.clear();
         if (this.flashGraphics) this.flashGraphics.clear();
         if (this.thunderGraphics) this.thunderGraphics.clear();
+        if (this.antiCampLaserGraphics) this.antiCampLaserGraphics.clear();
         this.activeThunderBolts = [];
+        this.activeAntiCampLasers = [];
+        this.edgeCampTimeMs = 0;
+        this.edgeEscalationLevel = 0;
+        if (this.edgePenaltyActive) {
+            this.edgePenaltyActive = false;
+            useGameStore.getState().setEdgePenalty(false);
+        }
         if (this.overloadChargeEmitter && this.overloadChargeEmitter.emitting) {
             this.overloadChargeEmitter.stop();
         }
@@ -1706,6 +1844,13 @@ export default class MainScene extends Phaser.Scene {
 
         // STAGE 1: Time Freeze & Music Stop
         this.player.setActive(false); // Disable controls & collisions
+        this.player.hideHitboxOverlay();
+        if (this.antiCampLaserGraphics) this.antiCampLaserGraphics.clear();
+        this.activeAntiCampLasers = [];
+        if (this.edgePenaltyActive) {
+            this.edgePenaltyActive = false;
+            useGameStore.getState().setEdgePenalty(false);
+        }
         // Force physics body to stop completely to prevent drifting
         if (this.player.body) {
             (this.player.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -3843,15 +3988,260 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
+    /**
+     * Anti-Camp Protocol (Option A + Option B):
+     * - Option B (Edge Penalty): Hugging any wall (<= 76px) for >= 2.0s halves survival score & adds gentle heat drain.
+     * - Option A (Lock-On Sniper Laser): At >= 2.5s near wall, locks onto player's exact position 1.0s before firing
+     *   a brief high-speed laser beam (160ms active + 140ms fade). Staying near the wall accelerates firing cadence.
+     */
+    private updateAntiCampSystem(delta: number) {
+        if (!this.antiCampLaserGraphics) return;
+        const g = this.antiCampLaserGraphics;
+        g.clear();
+
+        if (this.isSafetyActive || this.isLevelClearing || !this.player || !this.player.active) {
+            return;
+        }
+
+        const { width, height } = this.scale;
+        const EDGE_MARGIN = 76;
+        const PENALTY_START_MS = 2000;
+        const FIRST_LASER_MS = 2500;
+        const ESCALATION_INTERVALS = [2400, 1800, 1300, 950, 750];
+
+        const px = this.player.x;
+        const py = this.player.y;
+        const nearLeft = px <= EDGE_MARGIN;
+        const nearRight = px >= width - EDGE_MARGIN;
+        const nearTop = py <= EDGE_MARGIN;
+        const nearBottom = py >= height - EDGE_MARGIN;
+        const inEdgeZone = nearLeft || nearRight || nearTop || nearBottom;
+
+        if (inEdgeZone) {
+            this.edgeCampTimeMs += delta;
+        } else {
+            this.edgeCampTimeMs = Math.max(0, this.edgeCampTimeMs - delta * 2.2);
+            if (this.edgeCampTimeMs <= 0) {
+                this.edgeEscalationLevel = 0;
+                this.edgeNextLaserAtMs = FIRST_LASER_MS;
+            }
+        }
+
+        // Option B: Edge Penalty Toggle & Gentle Heat Drain
+        const shouldPenalize = inEdgeZone && this.edgeCampTimeMs >= PENALTY_START_MS;
+        if (shouldPenalize !== this.edgePenaltyActive) {
+            this.edgePenaltyActive = shouldPenalize;
+            useGameStore.getState().setEdgePenalty(shouldPenalize);
+        }
+        if (this.edgePenaltyActive) {
+            this.heatManager.applyEdgePenaltyDecay(delta, 6);
+
+            // Subtle pulsing red danger glow along whichever wall(s) player is hugging
+            const wallPulse = 0.25 + 0.2 * Math.sin(this.time.now / 110);
+            g.fillStyle(0xef4444, wallPulse);
+            if (nearLeft) g.fillRect(0, 0, 10, height);
+            if (nearRight) g.fillRect(width - 10, 0, 10, height);
+            if (nearTop) g.fillRect(0, 0, width, 10);
+            if (nearBottom) g.fillRect(0, height - 10, width, 10);
+        }
+
+        // Option A: Spawn Escalating Lock-On Sniper Laser when continuing to hug walls
+        if (inEdgeZone && this.edgeCampTimeMs >= this.edgeNextLaserAtMs) {
+            this.spawnAntiCampSniperLaser(px, py, nearLeft, nearRight, nearTop, nearBottom);
+            const interval = ESCALATION_INTERVALS[Math.min(this.edgeEscalationLevel, ESCALATION_INTERVALS.length - 1)];
+            this.edgeEscalationLevel++;
+            this.edgeNextLaserAtMs = this.edgeCampTimeMs + interval;
+        }
+
+        // Update & Render Active Sniper Lasers
+        const WARNING_MS = 1000; // Locked 1.0s before firing
+        const FIRING_MS = 160;   // Ultra-short high-speed lethal beam
+        const FADING_MS = 140;   // Quick clean dissipation
+
+        const hitboxRadius = StatsHelper.getPlayerHitboxSize() / 2;
+        const grazeRadius = StatsHelper.getGrazeRadius();
+
+        for (let i = this.activeAntiCampLasers.length - 1; i >= 0; i--) {
+            const laser = this.activeAntiCampLasers[i];
+            laser.elapsedMs += delta;
+
+            if (laser.phase === 'WARNING') {
+                const t = Math.min(1, laser.elapsedMs / WARNING_MS);
+
+                // Converging dual crimson laser sightlines narrowing onto exact axis
+                const dx = laser.endX - laser.startX;
+                const dy = laser.endY - laser.startY;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = -dy / len;
+                const ny = dx / len;
+                const spread = (1 - t) * 26;
+
+                // Center lock line (brighter & sharper as firing approaches)
+                g.lineStyle(1.2 + t * 1.4, 0xff2a55, 0.28 + t * 0.58);
+                g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
+
+                // Converging rail lines
+                if (spread > 1) {
+                    g.lineStyle(1, 0xff6b81, 0.25 + t * 0.35);
+                    g.lineBetween(
+                        laser.startX + nx * spread, laser.startY + ny * spread,
+                        laser.endX + nx * spread, laser.endY + ny * spread
+                    );
+                    g.lineBetween(
+                        laser.startX - nx * spread, laser.startY - ny * spread,
+                        laser.endX - nx * spread, laser.endY - ny * spread
+                    );
+                }
+
+                // Cyber Lock-On Reticle at locked (targetX, targetY)
+                const reticleR = 34 - t * 20;
+                g.lineStyle(2, 0xff2a55, 0.55 + t * 0.45);
+                g.strokeCircle(laser.targetX, laser.targetY, reticleR);
+                const tick = reticleR + 6;
+                g.lineBetween(laser.targetX - tick, laser.targetY, laser.targetX - reticleR + 3, laser.targetY);
+                g.lineBetween(laser.targetX + reticleR - 3, laser.targetY, laser.targetX + tick, laser.targetY);
+                g.lineBetween(laser.targetX, laser.targetY - tick, laser.targetX, laser.targetY - reticleR + 3);
+                g.lineBetween(laser.targetX, laser.targetY + reticleR - 3, laser.targetX, laser.targetY + tick);
+
+                if (laser.elapsedMs >= WARNING_MS) {
+                    laser.phase = 'FIRING';
+                    laser.elapsedMs = 0;
+                    musicManager.playSniperFire();
+                }
+            } else if (laser.phase === 'FIRING') {
+                // High-speed razor-sharp crimson-white laser beam
+                g.lineStyle(22, 0xff1e56, 0.28);
+                g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
+                g.lineStyle(10, 0xff3864, 0.85);
+                g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
+                g.lineStyle(4, 0xffffff, 1.0);
+                g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
+
+                // Exact Line-vs-Circle Hit / Graze Check
+                const line = new Phaser.Geom.Line(laser.startX, laser.startY, laser.endX, laser.endY);
+                const hitCircle = new Phaser.Geom.Circle(this.player.x, this.player.y, hitboxRadius + 4);
+
+                if (!this.isFlashActive && !this.isInvulnerable && !this.isDischargeActive &&
+                    Phaser.Geom.Intersects.LineToCircle(line, hitCircle)) {
+                    this.handleHit(this.player);
+                    return;
+                }
+
+                // Reward skillful dodging with a clean Sniper Laser Graze!
+                if (!laser.grazed && StatsHelper.isGrazeUnlocked() && !this.isFlashActive) {
+                    const grazeCircle = new Phaser.Geom.Circle(this.player.x, this.player.y, grazeRadius);
+                    if (Phaser.Geom.Intersects.LineToCircle(line, grazeCircle)) {
+                        laser.grazed = true;
+                        this.heatManager.addHeat(StatsHelper.getGrazeHeatReward());
+                        this.heatManager.addScore(StatsHelper.getGrazeScoreReward(), 'GRAZE');
+                        this.player.pulseGrazeRing();
+                        musicManager.playGrazeSound();
+                        window.dispatchEvent(new CustomEvent('mascot:graze'));
+                    }
+                }
+
+                if (laser.elapsedMs >= FIRING_MS) {
+                    laser.phase = 'FADING';
+                    laser.elapsedMs = 0;
+                }
+            } else {
+                // Quick clean fade-out
+                const alpha = Math.max(0, 1 - laser.elapsedMs / FADING_MS);
+                g.lineStyle(12 * alpha, 0xff2a55, 0.5 * alpha);
+                g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
+                g.lineStyle(3 * alpha, 0xffffff, 0.8 * alpha);
+                g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
+
+                if (laser.elapsedMs >= FADING_MS) {
+                    this.activeAntiCampLasers.splice(i, 1);
+                }
+            }
+        }
+    }
+
+    private spawnAntiCampSniperLaser(
+        targetX: number,
+        targetY: number,
+        nearLeft: boolean,
+        nearRight: boolean,
+        nearTop: boolean,
+        nearBottom: boolean
+    ) {
+        const { width, height } = this.scale;
+        const diag = Math.hypot(width, height) + 80;
+
+        // Alternate beam orientation so sliding along the same wall also gets flushed out:
+        // Even shots: slice from arena center straight into player's camped spot
+        // Odd shots: slice along the wall / angled across the corner through player's locked spot
+        let ux = targetX - width / 2;
+        let uy = targetY - height / 2;
+        const mag = Math.hypot(ux, uy);
+        if (mag < 1) {
+            ux = 0;
+            uy = 1;
+        } else {
+            ux /= mag;
+            uy /= mag;
+        }
+
+        if (this.edgeEscalationLevel % 2 === 1) {
+            // If hugging a single vertical wall, sweep vertically; single horizontal wall, sweep horizontally; corner -> rotate 35 deg
+            const verticalOnly = (nearLeft || nearRight) && !nearTop && !nearBottom;
+            const horizontalOnly = (nearTop || nearBottom) && !nearLeft && !nearRight;
+            if (verticalOnly) {
+                ux = 0.08;
+                uy = 1;
+            } else if (horizontalOnly) {
+                ux = 1;
+                uy = 0.08;
+            } else {
+                const angle = Math.atan2(uy, ux) + (this.edgeEscalationLevel % 4 === 1 ? 0.6 : -0.6);
+                ux = Math.cos(angle);
+                uy = Math.sin(angle);
+            }
+            const m2 = Math.hypot(ux, uy) || 1;
+            ux /= m2;
+            uy /= m2;
+        }
+
+        this.activeAntiCampLasers.push({
+            startX: targetX - ux * diag,
+            startY: targetY - uy * diag,
+            endX: targetX + ux * diag,
+            endY: targetY + uy * diag,
+            targetX,
+            targetY,
+            phase: 'WARNING',
+            elapsedMs: 0,
+            grazed: false,
+        });
+
+        musicManager.playSniperLock();
+    }
+
+    private clearPendingMouseSkill() {
+        if (this.pendingMouseSkillTimer !== null) {
+            window.clearTimeout(this.pendingMouseSkillTimer);
+            this.pendingMouseSkillTimer = null;
+        }
+        this.pendingMouseSkill = null;
+    }
+
     public startGame() {
         console.trace(`[MainScene] startGame Triggered. isWaitingForStart=${this.isWaitingForStart}`);
         if (!this.isWaitingForStart) return;
 
         console.log("GAME START TRIGGERED!");
         this.isWaitingForStart = false;
+        this.isPausedOverride = false;
+        this._lastPauseStart = -1;
+        this.mouseInputLockUntil = performance.now() + 200;
+        gamepadManager.lockCombatBriefly(260);
 
-        // Resume Physics & Time & Scene
-        this.physics.world.resume();
+        // Resume Physics & Time & Scene unconditionally (clears any leftover tutorial/pause lock)
+        if (this.physics && this.physics.world) {
+            this.physics.world.resume();
+        }
         this.time.paused = false;
         this.scene.resume();
 
@@ -3861,7 +4251,7 @@ export default class MainScene extends Phaser.Scene {
         // lastAudioEventTime, and lastPunishmentTime are all synced to the same frame time.
         this._gameStartTime = -1;
 
-        // Resume Music
+        // Resume Music (if still loading, MusicManager automatically defers and starts immediately on decode!)
         musicManager.resume();
     }
 }
