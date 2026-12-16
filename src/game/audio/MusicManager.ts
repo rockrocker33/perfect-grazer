@@ -1055,6 +1055,36 @@ class MusicManager {
         }
     }
 
+    /** Bright golden star-note chime when grazing a Special Bonus Bullet (3x graze score!) */
+    public playBonusGrazeChime() {
+        if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime;
+            // Sparkling ascending two-note arpeggio (E6 -> B6)
+            [
+                { freq: 1318.51, offset: 0, amp: 0.20, dur: 0.16 },
+                { freq: 1975.53, offset: 0.045, amp: 0.24, dur: 0.24 },
+            ].forEach((n) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(n.freq, now + n.offset);
+                gain.gain.setValueAtTime(0.0001, now + n.offset);
+                gain.gain.linearRampToValueAtTime(n.amp, now + n.offset + 0.005);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
+                osc.connect(gain);
+                gain.connect(out);
+                osc.start(now + n.offset);
+                osc.stop(now + n.offset + n.dur + 0.02);
+            });
+        } catch {
+            // Ignore audio scheduling glitches
+        }
+    }
+
     public playFreezeStart() {
         if (!this.instruments || !this.instruments.freezeSynth || !this.instruments.freezeFilter) return;
 

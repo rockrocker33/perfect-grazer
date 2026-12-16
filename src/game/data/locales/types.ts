@@ -104,8 +104,14 @@ export type Translations = {
         sfxVolume: string;
         resolution: string;
         bulletStyle: string;
+        bulletStyleNeon: string;
         bulletStyleGlyph: string;
         bulletStyleClassic: string;
+        bulletGlow: string;
+        bulletGlowOff: string;
+        bulletGlowLow: string;
+        bulletGlowMed: string;
+        bulletGlowHigh: string;
         controlScheme: string;
         controlSchemeKbm: string;
         controlSchemeKeyboard: string;

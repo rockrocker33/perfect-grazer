@@ -25,9 +25,10 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     const [bgmVol, setBgmVol] = useState(settings.bgmVolume);
     const [sfxVol, setSfxVol] = useState(settings.sfxVolume);
 
-    // Resolution, Bullet Visual Style, Control Scheme & Hitbox Overlay State
+    // Resolution, Bullet Visual Style, Glow Intensity, Control Scheme & Hitbox Overlay State
     const [resolution, setResolution] = useState(settings.resolution);
-    const [bulletStyle, setBulletStyle] = useState<BulletVisualStyle>(settings.bulletStyle || 'glyph');
+    const [bulletStyle, setBulletStyle] = useState<BulletVisualStyle>(settings.bulletStyle || 'neon_energy');
+    const [bulletGlow, setBulletGlow] = useState<number>(settings.bulletGlowIntensity ?? 70);
     const [controlScheme, setControlScheme] = useState<'kbm' | 'keyboard'>(settings.controlScheme || 'kbm');
     const [showHitbox, setShowHitbox] = useState<boolean>(settings.showHitbox !== false);
 
@@ -187,9 +188,12 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
         handleVolumeChange('BGM', settings.bgmVolume);
         handleVolumeChange('SFX', settings.sfxVolume);
         setResolution(settings.resolution);
-        const savedStyle = settings.bulletStyle || 'glyph';
+        const savedStyle = settings.bulletStyle || 'neon_energy';
+        const savedGlow = settings.bulletGlowIntensity ?? 70;
         setBulletStyle(savedStyle);
+        setBulletGlow(savedGlow);
         BulletManager.VisualStyle = savedStyle;
+        BulletManager.GlowIntensity = savedGlow;
         setControlScheme(settings.controlScheme || 'kbm');
         setShowHitbox(settings.showHitbox !== false);
         setLanguage(settings.language as any);
@@ -199,6 +203,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     const handleConfirm = () => {
         musicManager.playUIClick();
         BulletManager.VisualStyle = bulletStyle;
+        BulletManager.GlowIntensity = bulletGlow;
         setSettings({
             masterVolume: masterVol,
             bgmVolume: bgmVol,
@@ -207,6 +212,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
             language: currentLanguage as any,
             fullscreen: isFullscreen,
             bulletStyle: bulletStyle,
+            bulletGlowIntensity: bulletGlow,
             controlScheme: controlScheme,
             showHitbox: showHitbox
         });
@@ -395,10 +401,24 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                             </button>
                         </div>
 
-                        {/* Bullet Visual Style Toggle (Corrupted Glyphs vs Classic Shapes) */}
-                        <div className="flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800">
-                            <span className="font-mono text-gray-300">{t.settings.bulletStyle}</span>
-                            <div className="flex gap-2">
+                        {/* Bullet Visual Style Toggle (Neon Energy vs Corrupted Glyphs vs Classic Shapes) */}
+                        <div className="flex flex-col gap-2 bg-black/40 p-3 rounded border border-gray-800">
+                            <span className="font-mono text-gray-300 text-sm">{t.settings.bulletStyle}</span>
+                            <div className="grid grid-cols-3 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        setBulletStyle('neon_energy');
+                                        BulletManager.VisualStyle = 'neon_energy';
+                                    }}
+                                    className={`px-2 py-1.5 rounded font-bold font-mono text-xs border transition-all ${bulletStyle === 'neon_energy'
+                                        ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                                        : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
+                                        }`}
+                                >
+                                    {t.settings.bulletStyleNeon}
+                                </button>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -406,7 +426,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                                         setBulletStyle('glyph');
                                         BulletManager.VisualStyle = 'glyph';
                                     }}
-                                    className={`px-3 py-1 rounded font-bold font-mono text-xs border transition-all ${bulletStyle === 'glyph'
+                                    className={`px-2 py-1.5 rounded font-bold font-mono text-xs border transition-all ${bulletStyle === 'glyph'
                                         ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
                                         : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
                                         }`}
@@ -420,13 +440,42 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                                         setBulletStyle('classic');
                                         BulletManager.VisualStyle = 'classic';
                                     }}
-                                    className={`px-3 py-1 rounded font-bold font-mono text-xs border transition-all ${bulletStyle === 'classic'
+                                    className={`px-2 py-1.5 rounded font-bold font-mono text-xs border transition-all ${bulletStyle === 'classic'
                                         ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
                                         : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
                                         }`}
                                 >
                                     {t.settings.bulletStyleClassic}
                                 </button>
+                            </div>
+                        </div>
+
+                        {/* Bullet Halo / Glow Intensity Toggle (0% / 35% / 70% / 100%) */}
+                        <div className="flex items-center justify-between bg-black/40 p-3 rounded border border-gray-800">
+                            <span className="font-mono text-gray-300 text-sm">{t.settings.bulletGlow}</span>
+                            <div className="flex gap-1.5">
+                                {[
+                                    { val: 0, label: t.settings.bulletGlowOff },
+                                    { val: 35, label: t.settings.bulletGlowLow },
+                                    { val: 70, label: t.settings.bulletGlowMed },
+                                    { val: 100, label: t.settings.bulletGlowHigh },
+                                ].map((opt) => (
+                                    <button
+                                        key={opt.val}
+                                        type="button"
+                                        onClick={() => {
+                                            musicManager.playUIClick();
+                                            setBulletGlow(opt.val);
+                                            BulletManager.GlowIntensity = opt.val;
+                                        }}
+                                        className={`px-2.5 py-1 rounded font-bold font-mono text-xs border transition-all ${bulletGlow === opt.val
+                                            ? "bg-cyan-600 border-cyan-400 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                                            : "bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700"
+                                            }`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
                             </div>
                         </div>
 

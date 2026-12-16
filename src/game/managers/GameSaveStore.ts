@@ -19,7 +19,8 @@ export interface GameSaveState {
         sfxVolume: number; // Sound Effects
         resolution: string;
         fullscreen: boolean;
-        bulletStyle?: 'glyph' | 'classic';
+        bulletStyle?: 'neon_energy' | 'glyph' | 'classic';
+        bulletGlowIntensity?: number;
         controlScheme?: 'kbm' | 'keyboard';
         showHitbox?: boolean;
     };
@@ -90,7 +91,8 @@ export const useGameSaveStore = create<GameSaveState>()(
                 sfxVolume: 50,
                 resolution: '1920x1080',
                 fullscreen: false,
-                bulletStyle: 'glyph',
+                bulletStyle: 'neon_energy',
+                bulletGlowIntensity: 70,
                 controlScheme: 'kbm',
                 showHitbox: true,
             },

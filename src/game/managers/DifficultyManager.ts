@@ -54,6 +54,11 @@ export class DifficultyManager {
     // Fixed-Timestamp Geometric Choreography Engine
     private choreography = new GeometricChoreographyPattern();
 
+    // Rhythm beat counter for Special Bonus Star-Note & Split Crystal cadence
+    private bonusBeatCounter = 0;
+    private lastBonusSpawnMs = -10000;
+    private lastSplitSpawnMs = -10000;
+
     constructor() { }
 
     public triggerChoreographyEvent(
@@ -64,6 +69,7 @@ export class DifficultyManager {
         bpm: number
     ): number {
         try {
+            BulletManager.ForcePreserveTint = true;
             return this.choreography.spawn(
                 event.pattern,
                 scene,
@@ -75,6 +81,8 @@ export class DifficultyManager {
         } catch (e) {
             console.error('DifficultyManager Choreography Error:', e);
             return 0;
+        } finally {
+            BulletManager.ForcePreserveTint = false;
         }
     }
 
@@ -118,6 +126,59 @@ export class DifficultyManager {
         const effectiveIntensity = intensity;
 
         try {
+            // 1. Special Bonus Star-Note Bullet (Golden ♪ — 3x Graze Score + 2x Heat!)
+            // Appears gracefully on strong musical downbeats every ~3.5s+ so players can dive in to graze it
+            if ((type === 'KICK' || type === 'VOCAL') && survivalSec >= 4) {
+                this.bonusBeatCounter++;
+                if (this.bonusBeatCounter % 6 === 0 && (survivalTime - this.lastBonusSpawnMs >= 3200)) {
+                    this.lastBonusSpawnMs = survivalTime;
+                    const { width, height } = scene.scale;
+                    const fromTop = Math.random() < 0.7;
+                    const bx = fromTop
+                        ? Phaser.Math.Between(Math.floor(width * 0.16), Math.floor(width * 0.84))
+                        : (Math.random() < 0.5 ? -16 : width + 16);
+                    const by = fromTop
+                        ? -16
+                        : Phaser.Math.Between(Math.floor(height * 0.14), Math.floor(height * 0.45));
+                    const targetX = Phaser.Math.Between(Math.floor(width * 0.25), Math.floor(width * 0.75));
+                    const targetY = Phaser.Math.Between(Math.floor(height * 0.55), Math.floor(height * 0.82));
+                    const angleDeg = Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(bx, by, targetX, targetY));
+
+                    bulletManager.fireBullet(bx, by, angleDeg, 145, 'bullet', 0xffd700, 'NORMAL', null, {
+                        scale: 1.15,
+                        isBonus: true,
+                        energyKind: 'bonus',
+                    });
+                    spawnedCount += 1;
+                }
+            }
+
+            // 2. Split Hexagonal Digital Crystal (Pink ⬡ — mid/late stages, splits into 4 radial shards!)
+            const splitStageReady =
+                isEnabled('RING') ||
+                isEnabled('BOUNCE') ||
+                isEnabled('LOTUS') ||
+                isEnabled('PRISM') ||
+                isEnabled('DNA') ||
+                isEnabled('GALAXY');
+            if (splitStageReady && (type === 'KICK' || type === 'PAD') && (survivalTime - this.lastSplitSpawnMs >= 4200) && Math.random() < 0.22) {
+                this.lastSplitSpawnMs = survivalTime;
+                const { width } = scene.scale;
+                const crystalCount = isEnabled('GALAXY') || isEnabled('PRISM') ? 3 : 2;
+                for (let c = 0; c < crystalCount; c++) {
+                    const sx = width * (0.22 + (c + 0.5) * (0.56 / crystalCount)) + Phaser.Math.Between(-35, 35);
+                    const angleDeg = 90 + Phaser.Math.Between(-18, 18);
+                    bulletManager.fireBullet(sx, -16, angleDeg, 205, 'bullet', 0xff4da6, 'SPLIT', null, {
+                        scale: 1.15,
+                        energyKind: 'split',
+                        splitDelayMs: 900 + c * 180,
+                        splitCount: 4,
+                        splitChildSpeed: 185,
+                    });
+                }
+                spawnedCount += crystalCount;
+            }
+
             switch (type) {
                 case 'KICK':
                     // Galaxy (Epic Vortex) - Rare high-impact kick

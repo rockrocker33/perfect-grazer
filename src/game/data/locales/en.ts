@@ -104,8 +104,14 @@ export const en: Translations = {
         sfxVolume: "SFX VOLUME",
         resolution: "RESOLUTION",
         bulletStyle: "BULLET STYLE",
+        bulletStyleNeon: "NEON ENERGY",
         bulletStyleGlyph: "CORRUPTED GLYPHS",
         bulletStyleClassic: "CLASSIC SHAPES",
+        bulletGlow: "BULLET GLOW",
+        bulletGlowOff: "OFF",
+        bulletGlowLow: "LOW",
+        bulletGlowMed: "MED",
+        bulletGlowHigh: "HIGH",
         controlScheme: "HUD KEY HINTS",
         controlSchemeKbm: "KEYBOARD + MOUSE",
         controlSchemeKeyboard: "KEYBOARD ONLY",
@@ -198,9 +204,9 @@ export const en: Translations = {
         intro: {
             title: "SYSTEM INITIALIZED",
             movementTitle: "MOVEMENT",
-            movementDesc: "Use W A S D or Arrow Keys to pilot your ship.\nEvade incoming fire. Your hitbox is the small Cyan Core.",
+            movementDesc: "Use W A S D, Arrow Keys, or Gamepad to pilot your ship.\nOnly the small glowing Red-Rimmed White Core at center is lethal (press H to toggle display).",
             scoringTitle: "SCORING & DAMAGE",
-            scoringDesc: "SURVIVE and GRAZE bullets to increase your base Damage output!\nGRAZE bullets to also generate HEAT.\nHigh HEAT amplifies your Damage Multiplier!",
+            scoringDesc: "You can't Graze yet—simply surviving earns Score and attacks the Boss! Focus on dodging bullets to stay alive!\nUse Settlement Data in the StarMap to unlock Graze, HEAT, and powerful skills!",
             engage: "ENGAGE SYSTEMS"
         },
         systems: {

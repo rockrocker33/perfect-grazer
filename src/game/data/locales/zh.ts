@@ -104,8 +104,14 @@ export const zh: Translations = {
         sfxVolume: "音效",
         resolution: "解析度",
         bulletStyle: "敵彈外觀",
+        bulletStyleNeon: "能量幾何",
         bulletStyleGlyph: "亂碼符號",
         bulletStyleClassic: "經典幾何",
+        bulletGlow: "彈幕光暈強度",
+        bulletGlowOff: "關閉",
+        bulletGlowLow: "低",
+        bulletGlowMed: "中",
+        bulletGlowHigh: "高",
         controlScheme: "操作顯示",
         controlSchemeKbm: "鍵鼠模式",
         controlSchemeKeyboard: "純鍵盤模式",
@@ -198,9 +204,9 @@ export const zh: Translations = {
         intro: {
             title: "系統初始化",
             movementTitle: "移動操作",
-            movementDesc: "使用 W A S D 或方向鍵操作戰機。\n閃避彈幕。判定點為機體中央的青色核心。",
+            movementDesc: "使用 W A S D、方向鍵或手把操作戰機。\n閃避彈幕：只有機體中央「紅框白芯」的發光核心被擊中才會死亡（按 H 可開關顯示）。",
             scoringTitle: "傷害與得分機制",
-            scoringDesc: "射擊傷害取決於你的生存時間與擦彈次數！\n持續擦彈將同時累積高額熱能 (HEAT)。\n熱能越高，造成的傷害倍率越驚人！",
+            scoringDesc: "現在你還不會擦彈，但是存活就能獲得分數，試著躲避子彈存活吧！\n結算獲得資源後，再到星圖解鎖「擦彈系統」、「熱能」與各種強力技能！",
             engage: "系統啟動"
         },
         systems: {

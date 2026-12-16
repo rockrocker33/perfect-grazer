@@ -2,12 +2,23 @@ import Phaser from 'phaser';
 import Bullet from '../entities/Bullet';
 import { BulletGlyphFactory } from '../utils/BulletGlyphFactory';
 import { ClassicBulletTextures } from '../utils/ClassicBulletTextures';
+import { NeonEnergyBulletFactory, type EnergyBulletKind } from '../utils/NeonEnergyBulletFactory';
 
-export type BulletVisualStyle = 'glyph' | 'classic';
+export type BulletVisualStyle = 'neon_energy' | 'glyph' | 'classic';
 
 export default class BulletManager {
-    /** Switch between 'glyph' (corrupted symbols) and 'classic' (archived original shapes) */
-    public static VisualStyle: BulletVisualStyle = 'glyph';
+    /** Switch between 'neon_energy' (default 3-layer energy geometry), 'glyph' (corrupted symbols), and 'classic' */
+    public static VisualStyle: BulletVisualStyle = 'neon_energy';
+    /** Temporarily set true while spawning fixed-timestamp geometric choreography to honor curated colors */
+    public static ForcePreserveTint: boolean = false;
+
+    public static get GlowIntensity(): number {
+        return NeonEnergyBulletFactory.getGlowIntensity();
+    }
+
+    public static set GlowIntensity(val: number) {
+        NeonEnergyBulletFactory.setGlowIntensity(val);
+    }
 
     private scene: Phaser.Scene;
     private bullets: Phaser.Physics.Arcade.Group;
@@ -16,9 +27,10 @@ export default class BulletManager {
     constructor(scene: Phaser.Scene) {
         this.scene = scene;
 
-        // Always keep archived classic shapes available alongside corrupted glyph textures
+        // Keep all 3 visual bullet factories ready so settings toggle seamlessly
         ClassicBulletTextures.ensureClassicTextures(scene);
         BulletGlyphFactory.ensureGlyphTextures(scene);
+        NeonEnergyBulletFactory.ensureTextures(scene);
 
         this.bullets = scene.physics.add.group({
             classType: Bullet,
@@ -34,7 +46,7 @@ export default class BulletManager {
         speed: number,
         texture: string = 'bullet',
         tint: number = 0xffffff,
-        behavior: 'NORMAL' | 'HOMING' | 'WAVE' | 'CURVE' | 'BOUNCE' = 'NORMAL',
+        behavior: 'NORMAL' | 'HOMING' | 'WAVE' | 'CURVE' | 'BOUNCE' | 'SPLIT' = 'NORMAL',
         target: Phaser.GameObjects.Components.Transform | null = null,
         options?: {
             curveRate?: number;
@@ -47,27 +59,78 @@ export default class BulletManager {
             bounceCount?: number;
             bodySize?: { width: number; height: number };
             hitbox?: { type: 'circle' | 'rectangle'; width?: number; height?: number; radius?: number };
+            energyKind?: EnergyBulletKind;
+            isBonus?: boolean;
+            isDanger?: boolean;
+            preserveTint?: boolean;
+            splitDelayMs?: number;
+            splitCount?: number;
+            splitChildSpeed?: number;
         }
     ) {
         const bullet = this.bullets.get(x, y) as Bullet | null;
         if (bullet) {
             const requestedScale = options?.scale ?? 1;
-            const useGlyph = BulletManager.VisualStyle === 'glyph';
+            const style = BulletManager.VisualStyle;
 
-            const resolved = useGlyph
-                ? BulletGlyphFactory.resolveGlyph(this.scene, texture, requestedScale)
-                : { textureKey: texture, displayScale: requestedScale, retinaFactor: 1.0 };
+            let resolvedTexture = texture;
+            let resolvedScale = requestedScale;
+            let resolvedTint = tint;
+            let retinaFactor = 1.0;
+
+            if (style === 'neon_energy') {
+                const res = NeonEnergyBulletFactory.resolve(this.scene, {
+                    texture,
+                    tint,
+                    behavior,
+                    speed,
+                    scale: requestedScale,
+                    explicitKind: options?.energyKind,
+                    isBonus: options?.isBonus,
+                    isDanger: options?.isDanger,
+                    preserveTint: options?.preserveTint || BulletManager.ForcePreserveTint,
+                });
+                resolvedTexture = res.textureKey;
+                resolvedScale = res.displayScale;
+                resolvedTint = res.tintOverride;
+                retinaFactor = res.retinaFactor;
+            } else if (style === 'glyph') {
+                const res = BulletGlyphFactory.resolveGlyph(this.scene, texture, requestedScale);
+                resolvedTexture = res.textureKey;
+                resolvedScale = res.displayScale;
+                retinaFactor = res.retinaFactor;
+            }
+
+            const onSplit = behavior === 'SPLIT'
+                ? (parent: Bullet, count: number, childSpeed: number) => {
+                    const baseDeg = Phaser.Math.RadToDeg(parent.rotation);
+                    const step = 360 / Math.max(2, count);
+                    for (let i = 0; i < count; i++) {
+                        this.fireBullet(
+                            parent.x,
+                            parent.y,
+                            baseDeg + i * step,
+                            childSpeed,
+                            'bullet',
+                            0xff85c0,
+                            'NORMAL',
+                            null,
+                            { scale: 0.78, energyKind: 'normal', preserveTint: true }
+                        );
+                    }
+                }
+                : undefined;
 
             const fireOptions = options
-                ? { ...options, scale: resolved.displayScale }
-                : { scale: resolved.displayScale };
+                ? { ...options, scale: resolvedScale, onSplit }
+                : { scale: resolvedScale, onSplit };
 
-            bullet.fire(x, y, angle, speed, resolved.textureKey, tint, behavior, target, fireOptions);
+            bullet.fire(x, y, angle, speed, resolvedTexture, resolvedTint, behavior, target, fireOptions);
 
-            // Hitbox Logic — exact world-space hitbox for both 'glyph' (2x retina) and 'classic' (1x)
+            // Hitbox Logic — exact world-space hitbox for 2x-retina ('neon_energy'/'glyph') and 1x ('classic')
             const w = bullet.width;
             const h = bullet.height;
-            const rf = resolved.retinaFactor;
+            const rf = retinaFactor;
 
             if (options?.hitbox) {
                 if (options.hitbox.type === 'rectangle' && options.hitbox.width && options.hitbox.height) {

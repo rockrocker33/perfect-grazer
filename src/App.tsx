@@ -74,7 +74,8 @@ function App() {
     musicManager.setMasterVolume(settings.masterVolume / 100);
     musicManager.setBGMVolume(settings.bgmVolume / 100);
     musicManager.setSFXVolume(settings.sfxVolume / 100);
-    BulletManager.VisualStyle = settings.bulletStyle || 'glyph';
+    BulletManager.VisualStyle = settings.bulletStyle || 'neon_energy';
+    BulletManager.GlowIntensity = settings.bulletGlowIntensity ?? 70;
     // Fullscreen cannot be forced automatically due to browser policy
   }, []); // Run once
 

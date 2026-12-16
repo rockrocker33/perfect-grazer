@@ -1381,6 +1381,14 @@ export default class MainScene extends Phaser.Scene {
                 scoreReward *= 2;
             }
 
+            // SPECIAL BONUS STAR-NOTE BULLET: 3x Graze Score + 2x Heat + Golden Chime!
+            if (bullet.isBonus) {
+                scoreReward *= 3;
+                heatGain *= 2;
+                vfxIntensity = Math.max(vfxIntensity, 28);
+                musicManager.playBonusGrazeChime();
+            }
+
             // SKILL: Ice and Fire
             if (this.isFreezeActive && StatsHelper.isIceAndFireUnlocked()) {
                 heatGain *= StatsHelper.getIceAndFireHeatBonus();
@@ -2516,8 +2524,10 @@ export default class MainScene extends Phaser.Scene {
                             Phaser.Math.Angle.Between(sx, sy, this.player.x, this.player.y)
                         );
 
-                        // Fire Spindle
-                        this.bulletManager.fireBullet(sx, sy, angleToPlayer, 675, 'spindle', 0x00ffff);
+                        // Fire Sniper (High-Danger Hazard-Framed Geometry in Neon Energy mode)
+                        this.bulletManager.fireBullet(sx, sy, angleToPlayer, 675, 'spindle', 0xff2a4b, 'NORMAL', null, {
+                            isDanger: true,
+                        });
                     }
                 });
             }

@@ -104,8 +104,14 @@ export const ja: Translations = {
         sfxVolume: "SFX音量",
         resolution: "解像度",
         bulletStyle: "敵弾スタイル",
+        bulletStyleNeon: "ネオン幾何学",
         bulletStyleGlyph: "文字化け記号",
         bulletStyleClassic: "クラシック形状",
+        bulletGlow: "弾幕グロー強度",
+        bulletGlowOff: "OFF",
+        bulletGlowLow: "弱",
+        bulletGlowMed: "中",
+        bulletGlowHigh: "強",
         controlScheme: "操作表示",
         controlSchemeKbm: "キーボード＋マウス",
         controlSchemeKeyboard: "キーボードのみ",
@@ -198,9 +204,9 @@ export const ja: Translations = {
         intro: {
             title: "システム初期化",
             movementTitle: "移動操作",
-            movementDesc: "W A S D または矢印キーで操作します。\n弾幕を回避してください。当たり判定は機体中央の青いコアのみです。",
+            movementDesc: "W A S D・矢印キー・コントローラーで操作します。\n被弾判定は機体中央の「赤枠の白いコア」のみ（Hキーで表示切替）。",
             scoringTitle: "ダメージ＆スコア",
-            scoringDesc: "生存時間とかすり回数が射撃ダメージに直結します！\nグレイズ（かすり）で熱（ヒート）も獲得。\n高ヒート状態 = ダメージ倍率が大幅に上昇！",
+            scoringDesc: "今はまだ「かすり（グレイズ）」はできませんが、生き残るだけでスコアが獲得できます！まずは弾幕を避けて生き延びよう！\nリザルト報酬でスターマップから「かすり」や強力スキルを解放できます！",
             engage: "システム起動"
         },
         systems: {
