@@ -195,16 +195,16 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             setActiveTimed(prev => ({
                 ...prev,
                 eurekaStartedAt: t,
-                eurekaUntil: t + 1750,
+                eurekaUntil: t + 1050,
             }));
-            // Play lightbulb "DING!" right when Frame 1 (lit bulb) illuminates at +260ms
+            // Play lightbulb "DING!" right when Frame 1 (lit bulb) illuminates at +140ms
             if (eurekaDingTimerRef.current !== null) {
                 window.clearTimeout(eurekaDingTimerRef.current);
             }
             eurekaDingTimerRef.current = window.setTimeout(() => {
                 eurekaDingTimerRef.current = null;
                 musicManager.playEurekaDing();
-            }, 260);
+            }, 140);
         };
         const onDeath = () => {
             setActiveTimed({
@@ -359,9 +359,9 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
     // - GAME SNAP jumps straight to sparking snap frames (1 <-> 3) alternating left/right
     const eurekaElapsed = Math.max(0, nowMs - activeTimed.eurekaStartedAt);
     const eurekaFrameIdx =
-        eurekaElapsed < 260 ? 0 :
-        eurekaElapsed < 520 ? 1 :
-        eurekaElapsed < 1150 ? 2 : 3;
+        eurekaElapsed < 140 ? 0 :
+        eurekaElapsed < 290 ? 1 :
+        eurekaElapsed < 680 ? 2 : 3;
 
     // - SLEEPY plays 0 (sigh) -> 1 (doze) <-> 2 (nodding off loop)
     // - WAKE plays 3 (startled awake!) before resuming normal beat dance
