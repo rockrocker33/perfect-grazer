@@ -143,8 +143,9 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
     const overloadMultiplier = useGameStore(state => state.overloadMultiplier);
     const iceFireMultiplier = useGameStore(state => state.iceFireMultiplier);
     const gearMultiplier = useGameStore(state => state.gearMultiplier);
+    const gameMode = useGameStore(state => state.gameMode);
 
-    const { t } = useLanguageStore();
+    const { t, currentLanguage } = useLanguageStore();
     const controlScheme = useGameSaveStore(state => state.settings.controlScheme || 'kbm');
     const isKbm = controlScheme === 'kbm';
     const [prevHeat, setPrevHeat] = useState(0);
@@ -579,8 +580,30 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                             </div>
                         )}
 
-                        {/* Skills J -> K -> L */}
+                        {/* Skills J -> K -> L (or Tokkun 99 Pure-Skill Badge) */}
                         <div className="flex items-end gap-1.5 ml-auto">
+                            {gameMode === 'TOKKUN99' && (
+                                <div className="flex flex-col items-end justify-center px-2.5 py-1.5 rounded-lg bg-emerald-950/55 border border-emerald-500/35 text-right">
+                                    <span className="text-[10px] font-black tracking-[0.18em] text-emerald-300 uppercase">
+                                        {currentLanguage === 'zh'
+                                            ? '特訓 999'
+                                            : currentLanguage === 'zh-CN'
+                                                ? '特训 999'
+                                                : currentLanguage === 'ja'
+                                                    ? '特訓 999'
+                                                    : 'TOKKUN 999'}
+                                    </span>
+                                    <span className="text-[9px] font-bold tracking-wider text-amber-300/80 uppercase">
+                                        {currentLanguage === 'zh'
+                                            ? '無超能力 · 純操作'
+                                            : currentLanguage === 'zh-CN'
+                                                ? '无超能力 · 纯操作'
+                                                : currentLanguage === 'ja'
+                                                    ? '超能力なし · 純粋操作'
+                                                    : 'NO POWERS · PURE SKILL'}
+                                    </span>
+                                </div>
+                            )}
                             {plasmaState.unlocked && (
                                 <SkillIcon
                                     label={t.hud.skillPlasma || 'PLASMA'}

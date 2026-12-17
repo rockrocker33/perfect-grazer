@@ -12,7 +12,7 @@ import { gamepadManager } from '../game/managers/GamepadManager';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
-import { getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
+import { getBuiltInLevelConfig, getStageDurationSec, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
 import { StatsHelper } from '../game/data/StatsHelper';
 
 import { SettlementScreen } from './SettlementScreen';
@@ -585,13 +585,24 @@ export const GameCanvas: React.FC<{
     const { score } = useGameStore();
     const currentTrackId = useGameStore(state => state.trackId) || 'default';
     const trackVisuals = useGameStore(state => state.trackVisuals);
-    // Select primitive to avoid infinite loop, falling back to Built-In 20-Stage preset
+    const gameMode = useGameStore(state => state.gameMode);
+    const challengeElapsedMs = useGameStore(state => state.challengeElapsedMs);
+    const challengeDurationMs = useGameStore(state => state.challengeDurationMs);
+    // Select primitive to avoid infinite loop, falling back to Built-In 20-Stage preset (or Tokkun 99 tuned preset)
     const customClearScore = useLevelConfigStore(state => state.configs[currentTrackId]?.clearScore);
     const builtInLevel = getBuiltInLevelConfig(currentTrackId);
-    const clearScore = customClearScore ?? builtInLevel?.clearScore ?? 10000;
-    const isEndlessStage = builtInLevel?.isEndless ?? false;
+    const tokkunLevel = gameMode === 'TOKKUN99' ? getTokkun99LevelConfig(currentTrackId) : null;
+    const clearScore = tokkunLevel?.clearScore ?? customClearScore ?? builtInLevel?.clearScore ?? 10000;
+    const isEndlessStage = gameMode === 'NORMAL' ? (builtInLevel?.isEndless ?? false) : false;
     const stageBpm = builtInLevel?.bpm ?? musicManager.getBPM();
-    const progress = Math.min(1.0, score / clearScore);
+    const challengeTrackDurationSec = getStageDurationSec(currentTrackId);
+    const formatDurationLabel = (sec: number) => {
+        const s = Math.max(1, Math.round(sec));
+        return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
+    };
+    const progress = gameMode === 'CHALLENGE'
+        ? Math.min(1.0, challengeDurationMs > 0 ? challengeElapsedMs / challengeDurationMs : 0)
+        : Math.min(1.0, score / clearScore);
 
     // Derive clean Stage Number + Track Name (works from trackVisuals or fallback trackId)
     const { stageNumber, cleanTrackTitle } = React.useMemo(() => {
@@ -636,10 +647,20 @@ export const GameCanvas: React.FC<{
         <>
             <CyberDeckShell
                 mode="GAME"
-                modeLabel={stageNumber ? `STAGE ${stageNumber} // ${cleanTrackTitle}` : 'LIVE COMBAT'}
-                statusHint={isKbm
-                    ? "[WASD / ARROWS] MOVE   |   [LMB] PLASMA   [SPACE] FLASH   [RMB] FREEZE   [L+R] BUSTER   [WHEEL] GEAR   |   [ESC] PAUSE"
-                    : "[WASD / ARROWS] MOVE   |   [J] PLASMA   [K] FLASH   [L] FREEZE   [I] BUSTER   [ [ / ] ] GEAR   |   [ESC] PAUSE"}
+                modeLabel={
+                    gameMode === 'CHALLENGE'
+                        ? (stageNumber ? `CHALLENGE // STAGE ${stageNumber} // ${cleanTrackTitle}` : 'CHALLENGE MODE')
+                        : gameMode === 'TOKKUN99'
+                            ? (stageNumber ? `TOKKUN 999 // STAGE ${stageNumber} // ${cleanTrackTitle}` : 'TOKKUN 999')
+                            : (stageNumber ? `STAGE ${stageNumber} // ${cleanTrackTitle}` : 'LIVE COMBAT')
+                }
+                statusHint={gameMode === 'TOKKUN99'
+                    ? (isKbm
+                        ? "[WASD / ARROWS] MOVE   |   [WHEEL / [ / ] ] GEAR 1-5   |   PURE GRAZE & HEAT (MAX 300%)   |   [ESC] PAUSE"
+                        : "[WASD / ARROWS] MOVE   |   [ [ / ] ] GEAR 1-5   |   PURE GRAZE & HEAT (MAX 300%)   |   [ESC] PAUSE")
+                    : (isKbm
+                        ? "[WASD / ARROWS] MOVE   |   [LMB] PLASMA   [SPACE] FLASH   [RMB] FREEZE   [L+R] BUSTER   [WHEEL] GEAR   |   [ESC] PAUSE"
+                        : "[WASD / ARROWS] MOVE   |   [J] PLASMA   [K] FLASH   [L] FREEZE   [I] BUSTER   [ [ / ] ] GEAR   |   [ESC] PAUSE")}
                 sidePanel={<GameSidePanel key={restartKey} gameRef={gameRef} />}
             >
                 <div className="relative w-full h-full">
@@ -691,7 +712,23 @@ export const GameCanvas: React.FC<{
                                 </h1>
 
                                 {/* Stage Badge & Track Title */}
-                                <div className="mb-4 flex flex-wrap items-center justify-center gap-2.5 px-4 py-1.5 rounded-lg bg-cyan-950/55 border border-cyan-400/35 shadow-[0_0_18px_rgba(34,211,238,0.18)]">
+                                <div className={`mb-4 flex flex-wrap items-center justify-center gap-2.5 px-4 py-1.5 rounded-lg border ${
+                                    gameMode === 'CHALLENGE'
+                                        ? "bg-rose-950/60 border-rose-400/55 shadow-[0_0_22px_rgba(244,63,94,0.3)]"
+                                        : gameMode === 'TOKKUN99'
+                                            ? "bg-emerald-950/60 border-emerald-400/55 shadow-[0_0_22px_rgba(52,211,153,0.28)]"
+                                            : "bg-cyan-950/55 border-cyan-400/35 shadow-[0_0_18px_rgba(34,211,238,0.18)]"
+                                }`}>
+                                    {gameMode === 'CHALLENGE' && (
+                                        <span className="px-2.5 py-0.5 rounded bg-gradient-to-r from-rose-600/80 to-amber-500/80 border border-amber-300/70 text-white font-mono font-black text-xs tracking-[0.2em] uppercase">
+                                            CHALLENGE
+                                        </span>
+                                    )}
+                                    {gameMode === 'TOKKUN99' && (
+                                        <span className="px-2.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-300/70 text-emerald-200 font-mono font-black text-xs tracking-[0.2em] uppercase">
+                                            TOKKUN 999
+                                        </span>
+                                    )}
                                     {stageNumber && (
                                         <span className="px-2.5 py-0.5 rounded bg-cyan-400/20 border border-cyan-300/60 text-cyan-200 font-mono font-black text-xs tracking-[0.2em] uppercase">
                                             STAGE {stageNumber}{isEndlessStage ? ' • ENDLESS' : ''}
@@ -708,10 +745,21 @@ export const GameCanvas: React.FC<{
                                 </div>
 
                                 <div className="mb-6 flex items-center justify-center gap-3">
-                                    <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">TARGET SCORE:</span>
-                                    <span className="text-yellow-400 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(250,204,21,0.6)] animate-pulse">
-                                        {clearScore.toLocaleString()}
-                                    </span>
+                                    {gameMode === 'CHALLENGE' ? (
+                                        <>
+                                            <span className="text-rose-300 font-mono tracking-widest text-sm uppercase opacity-90">SURVIVE FULL TRACK:</span>
+                                            <span className="text-amber-300 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(244,63,94,0.75)] animate-pulse">
+                                                {formatDurationLabel(challengeTrackDurationSec)}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">TARGET SCORE:</span>
+                                            <span className="text-yellow-400 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(250,204,21,0.6)] animate-pulse">
+                                                {clearScore.toLocaleString()}
+                                            </span>
+                                        </>
+                                    )}
                                 </div>
 
                                 <div className="flex items-center gap-4 mt-2">
@@ -830,7 +878,7 @@ export const GameCanvas: React.FC<{
                         onRetry={handleRetry}
                         onSelectTrack={handleSelectTrack}
                         onMainMenu={handleMainMenu}
-                        onUpgrade={handleUpgrade}
+                        onUpgrade={gameMode === 'TOKKUN99' ? undefined : handleUpgrade}
                         onNextLevel={nextLevelCallback}
                         initialSkipped={restoredSettlement || settlementData.isManualExit}
                     />

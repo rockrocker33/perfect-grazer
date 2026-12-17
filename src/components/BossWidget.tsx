@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import clsx from 'clsx';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
-import { getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
+import { getBuiltInLevelConfig, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
 
 const MAX_FLOATING_TEXTS = 16;
 
@@ -112,16 +112,29 @@ export const BossWidget: React.FC = React.memo(() => {
         setFloatingTexts(prev => prev.filter(item => item.id !== id));
     }, []);
 
-    // Get Clear Score & Endless Flag (stable primitive selectors)
+    // Get Clear Score & Mode State (stable primitive selectors)
     const trackId = useGameStore(state => state.trackId) || 'default';
+    const gameMode = useGameStore(state => state.gameMode);
+    const challengeElapsedMs = useGameStore(state => state.challengeElapsedMs);
+    const challengeDurationMs = useGameStore(state => state.challengeDurationMs);
     const customClearScore = useLevelConfigStore(state => state.configs[trackId]?.clearScore);
     const customIsEndless = useLevelConfigStore(state => state.configs[trackId]?.isEndless);
     const builtIn = getBuiltInLevelConfig(trackId);
-    const clearScore = customClearScore ?? builtIn?.clearScore ?? 10000;
-    const isEndless = customIsEndless ?? builtIn?.isEndless ?? false;
+    const tokkunCfg = gameMode === 'TOKKUN99' ? getTokkun99LevelConfig(trackId) : null;
+    const clearScore = tokkunCfg?.clearScore ?? customClearScore ?? builtIn?.clearScore ?? 10000;
+    const isEndless = gameMode === 'NORMAL' ? (customIsEndless ?? builtIn?.isEndless ?? false) : false;
 
-    // Calculate Progress
-    const progress = Math.min(1.0, score / clearScore);
+    // Calculate Progress (Time survival in Challenge Mode, Score in Normal / Tokkun 99)
+    const progress = gameMode === 'CHALLENGE'
+        ? Math.min(1.0, challengeDurationMs > 0 ? challengeElapsedMs / challengeDurationMs : 0)
+        : Math.min(1.0, score / clearScore);
+
+    const formatClock = (ms: number) => {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        return `${m}:${s.toString().padStart(2, '0')}`;
+    };
 
     // Animation Effect on Mount & Hit Listener
     useEffect(() => {
@@ -212,11 +225,15 @@ export const BossWidget: React.FC = React.memo(() => {
     // Boss Color (Gradient) based on progress
     // Yellow (0%) -> Orange (50%) -> Red (100%)
     const getBarColor = () => {
+        if (gameMode === 'CHALLENGE') return "from-rose-500 via-amber-400 to-yellow-300";
+        if (gameMode === 'TOKKUN99') return "from-emerald-400 via-teal-300 to-amber-300";
         if (progress < 0.5) return "from-yellow-400 to-orange-500";
         return "from-orange-500 to-red-600";
     };
 
     const getBorderColor = () => {
+        if (gameMode === 'CHALLENGE') return "border-rose-400 shadow-[0_0_18px_rgba(244,63,94,0.85)]";
+        if (gameMode === 'TOKKUN99') return "border-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.75)]";
         if (progress >= 1.0) return "border-red-500 shadow-[0_0_20px_rgba(239,68,68,1)]";
         if (progress >= 0.5) return "border-orange-500 shadow-[0_0_15px_rgba(249,115,22,0.8)]";
         return "border-yellow-500 shadow-[0_0_10px_rgba(234,179,8,0.5)]";
@@ -338,15 +355,23 @@ export const BossWidget: React.FC = React.memo(() => {
                 </div>
             </div>
 
-            {/* Percentage Text (Optional, small below bar) */}
+            {/* Percentage / Challenge Timer Text */}
             <div className={clsx(
                 "text-sm font-bold font-mono mt-1 transition-opacity",
-                isEndless && progress >= 1.0 ? "text-amber-300 animate-pulse drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]" : "text-white/80",
+                gameMode === 'CHALLENGE'
+                    ? "text-rose-200 drop-shadow-[0_0_8px_rgba(244,63,94,0.85)]"
+                    : gameMode === 'TOKKUN99'
+                        ? "text-emerald-200 drop-shadow-[0_0_6px_rgba(52,211,153,0.75)]"
+                        : isEndless && progress >= 1.0
+                            ? "text-amber-300 animate-pulse drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+                            : "text-white/80",
                 barExpanded ? "opacity-100" : "opacity-0"
             )}>
-                {isEndless && progress >= 1.0
-                    ? `CLEARED • ENDLESS OVERDRIVE (${score.toLocaleString()})`
-                    : `${(progress * 100).toFixed(1)}%`}
+                {gameMode === 'CHALLENGE'
+                    ? `CHALLENGE • ${formatClock(challengeElapsedMs)} / ${formatClock(challengeDurationMs)}  (${score.toLocaleString()})`
+                    : isEndless && progress >= 1.0
+                        ? `CLEARED • ENDLESS OVERDRIVE (${score.toLocaleString()})`
+                        : `${(progress * 100).toFixed(1)}%`}
             </div>
 
             {/* FLOATING TEXTS */}

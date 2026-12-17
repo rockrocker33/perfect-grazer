@@ -8,40 +8,40 @@ import type { ChoreographyEvent } from '../patterns/GeometricChoreographyPattern
 type ScheduleMap = LevelConfig['patternSchedule'];
 
 function buildStage20Choreography(): ChoreographyEvent[] {
-    // 8-minute (480s) epic endless choreography: 32 grand geometric movements every 15 seconds
-    // Showcases all 14 geometric curtains with escalating speed and density across 4 full cycles.
+    // 8-minute (480s) epic endless choreography: 48 grand geometric movements every 10 seconds
+    // Showcases all 14 geometric curtains with true Secret Final Boss speed & laser intensity.
     const events: ChoreographyEvent[] = [];
     const cycle: Array<() => Omit<ChoreographyEvent, 'time'>> = [
-        () => ({ pattern: 'ORBITAL_RINGS', params: { petals: 7, arms: 10, layers: 2, speed: 230, curveRate: 0.14, color: 0x38bdf8, secondaryColor: 0xfde047 } }),
-        () => ({ pattern: 'DOUBLE_VORTEX', params: { arms: 7, repeatBeats: 8, speed: 235, curveRate: 0.46, color: 0x00ffff, secondaryColor: 0xff00cc } }),
-        () => ({ pattern: 'PHOENIX_WING_SWEEP', params: { arms: 9, repeatBeats: 5, speed: 240, curveRate: 0.26, color: 0xf97316, secondaryColor: 0xfef08a } }),
-        () => ({ pattern: 'STAR_POLYGON', params: { petals: 7, layers: 3, density: 7, speed: 245, color: 0x818cf8, secondaryColor: 0xfacc15 } }),
-        () => ({ pattern: 'DIAMOND_LATTICE', params: { arms: 7, layers: 2, repeatBeats: 6, speed: 245, color: 0xef4444, secondaryColor: 0x22d3ee } }),
-        () => ({ pattern: 'DISCO_MIRRORBALL', params: { arms: 8, layers: 3, repeatBeats: 6, speed: 240, color: 0xe879f9, secondaryColor: 0x38bdf8 } }),
-        () => ({ pattern: 'CLOCKWORK_CROSS', params: { arms: 8, repeatBeats: 10, speed: 250, color: 0xf59e0b, secondaryColor: 0xa855f7 } }),
-        () => ({ pattern: 'SUPERNOVA_KALEIDOSCOPE', params: { petals: 9, speed: 265, withLasers: true } }),
-        () => ({ pattern: 'CHEVRON_HIGHWAY', params: { arms: 5, layers: 3, repeatBeats: 5, speed: 255, color: 0xfacc15, secondaryColor: 0xf43f5e } }),
-        () => ({ pattern: 'TWIN_PENDULUM_ARC', params: { arms: 7, repeatBeats: 8, speed: 245, curveRate: 0.2, color: 0x22d3ee, secondaryColor: 0xf472b6 } }),
-        () => ({ pattern: 'ROSE_BLOOM', params: { petals: 8, layers: 3, speed: 245, curveRate: 0.18, color: 0xff33aa, secondaryColor: 0x38bdf8 } }),
-        () => ({ pattern: 'NEON_GRID_CURTAIN', params: { arms: 12, repeatBeats: 6, speed: 240, color: 0x38bdf8, secondaryColor: 0xf43f5e } }),
-        () => ({ pattern: 'TIDAL_SIN_RIBBON', params: { arms: 10, repeatBeats: 8, speed: 225, waveAmp: 34, waveFreq: 3.8, color: 0x2dd4bf, secondaryColor: 0xa855f7 } }),
-        () => ({ pattern: 'HEARTBEAT_RIPPLE', params: { repeatBeats: 6, arms: 26, speed: 250, curveRate: 0.14, color: 0xef4444, secondaryColor: 0x22d3ee } }),
-        () => ({ pattern: 'PHOENIX_WING_SWEEP', params: { arms: 10, repeatBeats: 6, speed: 255, curveRate: 0.28, color: 0xf43f5e, secondaryColor: 0x38bdf8 } }),
-        () => ({ pattern: 'SUPERNOVA_KALEIDOSCOPE', params: { petals: 10, speed: 275, withLasers: true } }),
+        () => ({ pattern: 'ORBITAL_RINGS', params: { petals: 7, arms: 10, layers: 2, speed: 260, curveRate: 0.16, color: 0x38bdf8, secondaryColor: 0xfde047 } }),
+        () => ({ pattern: 'DOUBLE_VORTEX', params: { arms: 8, repeatBeats: 8, speed: 265, curveRate: 0.48, color: 0x00ffff, secondaryColor: 0xff00cc } }),
+        () => ({ pattern: 'PHOENIX_WING_SWEEP', params: { arms: 9, repeatBeats: 6, speed: 270, curveRate: 0.28, color: 0xf97316, secondaryColor: 0xfef08a } }),
+        () => ({ pattern: 'SUPERNOVA_KALEIDOSCOPE', params: { petals: 9, speed: 285, withLasers: true } }),
+        () => ({ pattern: 'STAR_POLYGON', params: { petals: 7, layers: 3, density: 7, speed: 275, color: 0x818cf8, secondaryColor: 0xfacc15 } }),
+        () => ({ pattern: 'DIAMOND_LATTICE', params: { arms: 7, layers: 2, repeatBeats: 6, speed: 275, color: 0xef4444, secondaryColor: 0x22d3ee } }),
+        () => ({ pattern: 'DISCO_MIRRORBALL', params: { arms: 8, layers: 3, repeatBeats: 6, speed: 270, color: 0xe879f9, secondaryColor: 0x38bdf8 } }),
+        () => ({ pattern: 'CLOCKWORK_CROSS', params: { arms: 8, repeatBeats: 10, speed: 280, color: 0xf59e0b, secondaryColor: 0xa855f7 } }),
+        () => ({ pattern: 'CHEVRON_HIGHWAY', params: { arms: 5, layers: 3, repeatBeats: 5, speed: 285, color: 0xfacc15, secondaryColor: 0xf43f5e } }),
+        () => ({ pattern: 'TWIN_PENDULUM_ARC', params: { arms: 7, repeatBeats: 8, speed: 275, curveRate: 0.22, color: 0x22d3ee, secondaryColor: 0xf472b6 } }),
+        () => ({ pattern: 'ROSE_BLOOM', params: { petals: 8, layers: 3, speed: 275, curveRate: 0.2, color: 0xff33aa, secondaryColor: 0x38bdf8 } }),
+        () => ({ pattern: 'NEON_GRID_CURTAIN', params: { arms: 12, repeatBeats: 6, speed: 270, color: 0x38bdf8, secondaryColor: 0xf43f5e } }),
+        () => ({ pattern: 'TIDAL_SIN_RIBBON', params: { arms: 10, repeatBeats: 8, speed: 255, waveAmp: 36, waveFreq: 4.0, color: 0x2dd4bf, secondaryColor: 0xa855f7 } }),
+        () => ({ pattern: 'HEARTBEAT_RIPPLE', params: { repeatBeats: 6, arms: 26, speed: 280, curveRate: 0.16, color: 0xef4444, secondaryColor: 0x22d3ee } }),
+        () => ({ pattern: 'PHOENIX_WING_SWEEP', params: { arms: 10, repeatBeats: 6, speed: 285, curveRate: 0.3, color: 0xf43f5e, secondaryColor: 0x38bdf8 } }),
+        () => ({ pattern: 'SUPERNOVA_KALEIDOSCOPE', params: { petals: 10, speed: 300, withLasers: true } }),
     ];
 
-    for (let idx = 0; idx < 32; idx++) {
-        const time = 10 + idx * 15; // 10s, 25s, 40s ... 475s
+    for (let idx = 0; idx < 48; idx++) {
+        const time = 8 + idx * 10; // 8s, 18s, 28s ... 478s (intense 10s cadence!)
         const base = cycle[idx % cycle.length]();
-        const tier = Math.floor(idx / 8); // 0..3
+        const tier = Math.floor(idx / 12); // 0..3
         const speedBoost = Math.min(75, tier * 20);
-        const armBoost = Math.min(3, tier);
+        const armBoost = Math.min(2, tier);
         events.push({
             time,
             pattern: base.pattern,
             params: {
                 ...base.params,
-                speed: (base.params?.speed ?? 235) + speedBoost,
+                speed: (base.params?.speed ?? 265) + speedBoost,
                 ...(base.params?.arms !== undefined ? { arms: base.params.arms + armBoost } : {}),
             },
         });
@@ -718,11 +718,11 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     // ═══════════════════════════════════════════════════════════════════════
     // STAGE 20: ENDLESS FINALE (Unlocked via StarMap capstone `unlock_stage_20`)
-    // Reaching 25B triggers Clear / Victory WITHOUT stopping the run!
+    // Reaching 300B triggers Clear / Victory WITHOUT stopping the run!
     // ═══════════════════════════════════════════════════════════════════════
     20: {
-        // 20. The End of the world (480.0s, 160 BPM) — Endless Mode
-        clearScore: 60000000000,
+        // 20. The End of the world (480.0s, 160 BPM) — Secret Final Boss Endless Mode
+        clearScore: 300000000000,
         allowedResources: ['blue', 'yellow', 'red'],
         bpm: 160,
         beatOffset: 0,
@@ -732,47 +732,225 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
             RAIN: 0,
             BASIC: 0,
             MANDALA: 0,
-            WAVE: 6,
-            LOTUS: 8,
-            LASER: 10,
-            LOCK_ON_LASER: 12,
-            DNA: 12,
-            BOUNCE: 16,
-            HOMING: 16,
-            PRISM: 18,
-            SWEEP: 20,
-            RING: 20,
-            SNIPER: 24,
-            SPIRAL: 24,
-            CHAOTIC_RAIN: 28,
-            CROSSFIRE: 30,
-            CROSS_SWEEP: 34,
-            MULTI_LASER: 36,
-            GALAXY: 40,
+            WAVE: 3,
+            LOTUS: 4,
+            LASER: 6,
+            LOCK_ON_LASER: 8,
+            DNA: 8,
+            BOUNCE: 10,
+            HOMING: 10,
+            PRISM: 12,
+            SWEEP: 14,
+            RING: 14,
+            SNIPER: 15,
+            SPIRAL: 16,
+            CHAOTIC_RAIN: 18,
+            CROSSFIRE: 18,
+            CROSS_SWEEP: 20,
+            MULTI_LASER: 20,
+            GALAXY: 22,
         },
         difficultyStages: [
-            { time: 0, rateCap: 70 },
-            { time: 40, rateCap: 130 },
-            { time: 90, rateCap: 200 },
+            { time: 0, rateCap: 95 },
+            { time: 25, rateCap: 155 },
+            { time: 55, rateCap: 220 },
         ],
-        endlessRampStart: 120,
-        endlessRampRate: 3.0,
+        endlessRampStart: 75,
+        endlessRampRate: 4.5,
         choreographyEvents: buildStage20Choreography(),
     },
+};
+
+/**
+ * Exact real MP3 duration in seconds for every built-in campaign track (Stages 01..20).
+ * Used by Challenge Mode ("Survive until full song ends") and MusicSelect display.
+ */
+export const STAGE_DURATION_SEC: Record<number, number> = {
+    1: 50.6,
+    2: 46.9,
+    3: 54.4,
+    4: 101.5,
+    5: 98.5,
+    6: 124.9,
+    7: 111.1,
+    8: 109.3,
+    9: 119.4,
+    10: 80.0,
+    11: 120.0,
+    12: 103.6,
+    13: 121.9,
+    14: 120.2,
+    15: 128.7,
+    16: 62.0,
+    17: 60.0,
+    18: 51.9,
+    19: 132.4,
+    20: 480.0,
+};
+
+export function getStageNumberFromTrackId(trackId: string): number | null {
+    if (!trackId) return null;
+    const match = trackId.match(/^(\d+)[._\s]/);
+    if (!match) return null;
+    const n = parseInt(match[1], 10);
+    return Number.isFinite(n) && n >= 1 && n <= 20 ? n : null;
+}
+
+export function getStageDurationSec(trackId: string): number {
+    const stageNum = getStageNumberFromTrackId(trackId);
+    if (stageNum && STAGE_DURATION_SEC[stageNum]) {
+        return STAGE_DURATION_SEC[stageNum];
+    }
+    return 90;
+}
+
+/**
+ * Pure-skill clear scores for Tokkun 999 Mode (No superpowers: base Graze 200 + Survival 100/s
+ * + 3-bar base Heat 1.0x..1.3x + Gear 1..5 1.0x..1.35x -> max multiplier 1.755x).
+ * Mathematically calibrated so pure dodging clears smoothly (~25s..115s) and bold high-gear grazing
+ * clears faster (~12s..42s) on every single stage.
+ */
+export const TOKKUN99_CLEAR_SCORES: Record<number, number> = {
+    1: 10000,
+    2: 13000,
+    3: 16500,
+    4: 20500,
+    5: 24500,
+    6: 29000,
+    7: 33000,
+    8: 37000,
+    9: 41000,
+    10: 45000,
+    11: 50000,
+    12: 55000,
+    13: 61000,
+    14: 66000,
+    15: 71000,
+    16: 75000,
+    17: 80000,
+    18: 86000,
+    19: 96000,
+    20: 110000,
+};
+
+/**
+ * Patterns that create unavoidable walls or 4-sided checkmates without Flash/Plasma/Freeze i-frames.
+ * Stripped in Tokkun 999 and replaced with song-matched, 100% manually dodgeable equivalents.
+ */
+export const TOKKUN999_UNFAIR_PATTERNS: ReadonlySet<string> = new Set([
+    'SWEEP',         // 1-degree solid corner wall (gap < bullet diameter — needs Flash)
+    'CROSS_SWEEP',   // Dual-corner scissors wall (physically seals screen without Flash)
+    'CROSSFIRE',     // 4-edge simultaneous 450px/s chaos cross-aim (RNG checkmate without Freeze)
+    'MULTI_LASER',   // 5-beam fan laser (can pin corners during choreography without Flash)
+    'CHAOTIC_RAIN',  // Up to 600px/s random rain (too fast without Freeze)
+    'HOMING',        // 4-corner 400px/s 4-second homing missiles (traps during geometric curtains)
+]);
+
+/**
+ * Thematic pure-dodge replacement schedules for stages whose base campaign uses Flash/Freeze-oriented patterns.
+ * Preserves every track's distinct musical feel while ensuring every lane is readable and fair.
+ */
+const TOKKUN999_THEMATIC_ADDITIONS: Record<number, ScheduleMap> = {
+    8:  { MANDALA: 14, RING: 22 },                 // Electro Groove: rhythmic rings & groove bursts
+    10: { SPIRAL: 14, WAVE: 20 },                  // Turbo Ignition: high-tempo spiral & laser-wave lanes
+    11: { MANDALA: 12, WAVE: 22 },                 // Euphoric Rave: dancefloor mandalas & flowing waves
+    12: { WAVE: 12, SPIRAL: 24 },                  // High-Speed Pursuit: sleek pursuit curves + Sniper & Lock-on Laser
+    13: { WAVE: 12, LOTUS: 24 },                   // Grand Prix Boss: chicane waves & grand finale spirals
+    14: { LASER: 12, WAVE: 18 },                   // Hardcore Strike: crisp horizontal laser waves + Sniper & Bounce
+    15: { LOTUS: 14, LASER: 18, RING: 26 },        // Midnight Touge: sweeping drift waves, DNA & spirals
+    16: { DNA: 12, WAVE: 20 },                     // Awakening Surge: radiant Lotus, Prism, Ring & Spiral flow
+    17: { LASER: 10, RING: 16, SPIRAL: 20 },       // Relentless Assault: relentless fair Sniper, Lock-on Laser & Spiral
+    18: { LOTUS: 10, WAVE: 16 },                   // Cosmic Epic: Galaxy vortex, Prism, DNA & Spiral cosmos
 };
 
 /**
  * Resolve built-in LevelConfig for any campaign trackId (handles both "01_Neon Space_mp3" and "01_ Neon Space_mp3").
  */
 export function getBuiltInLevelConfig(trackId: string): LevelConfig | null {
-    if (!trackId) return null;
-    const match = trackId.match(/^(\d+)[._\s]/);
-    if (!match) return null;
-    const stageNum = parseInt(match[1], 10);
+    const stageNum = getStageNumberFromTrackId(trackId);
+    if (!stageNum) return null;
     const preset = BUILT_IN_LEVELS_BY_STAGE[stageNum];
     if (!preset) return null;
     return {
         trackId,
         ...preset,
+    };
+}
+
+/**
+ * Resolve balanced Pure-Skill Tokkun 999 LevelConfig for any track:
+ * - Preserves each song's unique genre/thematic danmaku & signature geometric curtains
+ * - Strips non-dodgeable i-frame-dependent patterns (SWEEP, CROSS_SWEEP, CROSSFIRE, MULTI_LASER, CHAOTIC_RAIN, HOMING)
+ * - Caps bullet rateCap (14..56), choreography speed & arm density so every curtain has clean manual dodge lanes
+ * - Calibrated pure-skill clearScore thresholds (10K..115K) achievable solely by dodging + gears 1..5
+ */
+export function getTokkun99LevelConfig(trackId: string): LevelConfig | null {
+    const base = getBuiltInLevelConfig(trackId);
+    const stageNum = getStageNumberFromTrackId(trackId);
+    if (!base || !stageNum) return null;
+
+    // Fair pure-dodge rateCap: scales from 14 (Stage 1) up to a crisp, readable 56 (Stage 20)
+    const maxCap = Math.round(14 + ((stageNum - 1) / 19) * 42);
+    const midCap = Math.max(10, Math.round(maxCap * 0.68));
+    const startCap = Math.max(8, Math.round(maxCap * 0.44));
+
+    // Filter out i-frame-dependent unfair patterns and merge song-specific fair replacements
+    const fairSchedule: ScheduleMap = {};
+    for (const [pid, timing] of Object.entries(base.patternSchedule)) {
+        if (!TOKKUN999_UNFAIR_PATTERNS.has(pid)) {
+            fairSchedule[pid] = timing;
+        }
+    }
+    const additions = TOKKUN999_THEMATIC_ADDITIONS[stageNum];
+    if (additions) {
+        for (const [pid, timing] of Object.entries(additions)) {
+            if (fairSchedule[pid] === undefined) {
+                fairSchedule[pid] = timing;
+            }
+        }
+    }
+
+    // Keep each song's signature geometric choreography while guaranteeing pure-dodge gaps & readable speeds
+    const maxChoreoSpeed = Math.round(155 + stageNum * 2.2); // 157px/s (S01) .. 199px/s (S20)
+    const tunedChoreo = (base.choreographyEvents || []).map((ev) => {
+        if (!ev.params) return { ...ev };
+        const armCap =
+            ev.pattern === 'HEARTBEAT_RIPPLE'
+                ? Math.min(18, Math.round(12 + stageNum * 0.3))
+                : ev.pattern === 'NEON_GRID_CURTAIN'
+                    ? Math.min(8, Math.round(5 + stageNum * 0.15))
+                    : ev.pattern === 'ORBITAL_RINGS'
+                        ? Math.min(8, Math.round(6 + stageNum * 0.1))
+                        : Math.min(7, Math.max(4, Math.round(4 + stageNum * 0.15)));
+
+        return {
+            ...ev,
+            params: {
+                ...ev.params,
+                speed: Math.min(ev.params.speed ?? 180, maxChoreoSpeed),
+                ...(ev.params.arms !== undefined ? { arms: Math.min(ev.params.arms, armCap) } : {}),
+                ...(ev.params.petals !== undefined ? { petals: Math.min(ev.params.petals, 7) } : {}),
+                ...(ev.params.layers !== undefined ? { layers: Math.min(ev.params.layers, 2) } : {}),
+                ...(ev.params.density !== undefined ? { density: Math.min(ev.params.density, 5) } : {}),
+                ...(ev.params.repeatBeats !== undefined ? { repeatBeats: Math.min(ev.params.repeatBeats, 6) } : {}),
+                withLasers: false,
+            },
+        };
+    });
+
+    return {
+        ...base,
+        clearScore: TOKKUN99_CLEAR_SCORES[stageNum] ?? 45000,
+        isEndless: false,
+        allowedResources: [],
+        patternSchedule: fairSchedule,
+        difficultyStages: [
+            { time: 0, rateCap: startCap },
+            { time: 20, rateCap: midCap },
+            { time: 45, rateCap: maxCap },
+        ],
+        endlessRampStart: 75,
+        endlessRampRate: 0.7,
+        choreographyEvents: tunedChoreo,
     };
 }

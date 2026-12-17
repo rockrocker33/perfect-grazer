@@ -64,6 +64,7 @@ function App() {
   const [returnToSettlement, setReturnToSettlement] = useState(false); // Navigation State
   const [starMapReturnView, setStarMapReturnView] = useState<'MENU' | 'MUSIC_SELECT' | 'GAME'>('MENU');
   const [musicSelectInitialTrackId, setMusicSelectInitialTrackId] = useState<string | null>(null);
+  const [musicSelectMode, setMusicSelectMode] = useState<'NORMAL' | 'TOKKUN99'>('NORMAL');
 
   // Audio sync with heat
   const heat = useGameStore(state => state.heat);
@@ -144,9 +145,11 @@ function App() {
   }, []);
 
   // Navigation Handlers
-  const handleStartGame = () => {
+  const handleStartGame = (mode: 'NORMAL' | 'TOKKUN99' = 'NORMAL') => {
     setReturnToSettlement(false); // Reset
     setMusicSelectInitialTrackId(null);
+    setMusicSelectMode(mode);
+    useGameStore.getState().setGameMode(mode);
     setView('MUSIC_SELECT');
   };
 
@@ -195,12 +198,16 @@ function App() {
   const handleSelectTrackFromGame = () => {
     setReturnToSettlement(false);
     setMusicSelectInitialTrackId(null);
+    const activeMode = useGameStore.getState().gameMode;
+    setMusicSelectMode(activeMode === 'TOKKUN99' ? 'TOKKUN99' : 'NORMAL');
     setView('MUSIC_SELECT');
   };
 
   const handleRevealStage20 = () => {
     setReturnToSettlement(false);
     setMusicSelectInitialTrackId('20_ The End of the world_mp3');
+    setMusicSelectMode('NORMAL');
+    useGameStore.getState().setGameMode('NORMAL');
     setView('MUSIC_SELECT');
   };
 
@@ -279,6 +286,7 @@ function App() {
         {/* MUSIC SELECTION VIEW */}
         {view === 'MUSIC_SELECT' && (
           <MusicSelectMenu
+            menuMode={musicSelectMode}
             initialTrackId={musicSelectInitialTrackId}
             onStart={() => {
               setMusicSelectInitialTrackId(null);
@@ -286,9 +294,10 @@ function App() {
             }}
             onClose={() => {
               setMusicSelectInitialTrackId(null);
+              useGameStore.getState().setGameMode('NORMAL');
               setView('MENU');
             }}
-            onOpenStarMap={handleUpgradeFromMusicSelect}
+            onOpenStarMap={musicSelectMode === 'TOKKUN99' ? undefined : handleUpgradeFromMusicSelect}
           />
         )}
 

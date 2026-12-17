@@ -9,6 +9,20 @@ export interface ScoreData {
     isCleared?: boolean; // Track if the level has been beaten
 }
 
+export type SaveGameMode = 'NORMAL' | 'CHALLENGE' | 'TOKKUN99';
+
+/** Challenge Mode unlocks once Stage 19 (Main Campaign) is cleared (or Stage 20 cleared). */
+export function isChallengeModeUnlocked(scores?: Record<string, ScoreData>): boolean {
+    if (!scores) return false;
+    return Object.entries(scores).some(([id, data]) => data?.isCleared && (/^19[._\s]/.test(id) || /^20[._\s]/.test(id)));
+}
+
+/** Tokkun 99 Mode unlocks once Stage 20 (True Finale) is cleared. */
+export function isTokkun99Unlocked(scores?: Record<string, ScoreData>): boolean {
+    if (!scores) return false;
+    return Object.entries(scores).some(([id, data]) => data?.isCleared && /^20[._\s]/.test(id));
+}
+
 // StarmapNode definition removed in favor of Shared StarNode
 
 export interface GameSaveState {
@@ -24,7 +38,9 @@ export interface GameSaveState {
         controlScheme?: 'kbm' | 'keyboard';
         showHitbox?: boolean;
     };
-    scores: Record<string, ScoreData>; // Keyed by Track ID (title)
+    scores: Record<string, ScoreData>; // Keyed by Track ID (Normal Campaign)
+    challengeScores: Record<string, ScoreData>; // Keyed by Track ID (Challenge Mode)
+    tokkun99Scores: Record<string, ScoreData>; // Keyed by Track ID (Tokkun 99 Mode)
     starmap: {
         nodes: StarNode[];
         currentPosition: string | null;
@@ -67,6 +83,7 @@ export interface GameSaveState {
     setSettings: (settings: Partial<GameSaveState['settings']>) => void;
     setLastSettlementResult: (result: GameSaveState['lastSettlementResult']) => void;
     saveScore: (trackId: string, score: number, time: number, isCleared: boolean) => void;
+    saveModeScore: (mode: SaveGameMode, trackId: string, score: number, time: number, isCleared: boolean) => void;
     unlockNode: (nodeId: string) => void;
     visitNode: (nodeId: string) => void;
     updateStarmapNodes: (nodes: any[], lastUnlockedId?: string) => void; // Optional tracking
@@ -98,6 +115,8 @@ export const useGameSaveStore = create<GameSaveState>()(
                 showHitbox: true,
             },
             scores: {},
+            challengeScores: {},
+            tokkun99Scores: {},
             starmap: { nodes: [], currentPosition: null, lastUnlockedNodeId: null },
             resources: { blue: 0, yellow: 0, red: 0 },
             tutorials: { grazeSeen: false, introSeen: false, dataIntroSeen: false, settlementGuideSeen: false, starMapGuideSeen: false },
@@ -129,6 +148,22 @@ export const useGameSaveStore = create<GameSaveState>()(
                         }
                     }
                 };
+            }),
+
+            saveModeScore: (mode, trackId, score, time, isCleared) => set((state) => {
+                const bucketKey = mode === 'CHALLENGE' ? 'challengeScores' : mode === 'TOKKUN99' ? 'tokkun99Scores' : 'scores';
+                const bucket = state[bucketKey] || {};
+                const current = bucket[trackId] || { highScore: 0, maxSurvivalTime: 0, isCleared: false };
+                return {
+                    [bucketKey]: {
+                        ...bucket,
+                        [trackId]: {
+                            highScore: Math.max(current.highScore, score),
+                            maxSurvivalTime: Math.max(current.maxSurvivalTime, time),
+                            isCleared: current.isCleared || isCleared,
+                        }
+                    }
+                } as Partial<GameSaveState>;
             }),
 
             unlockNode: (nodeId) => set((state) => ({
@@ -249,6 +284,8 @@ export const useGameSaveStore = create<GameSaveState>()(
 
             resetProgress: () => set({
                 scores: {},
+                challengeScores: {},
+                tokkun99Scores: {},
                 starmap: {
                     nodes: starMapNodes.map(n => ({
                         ...n,

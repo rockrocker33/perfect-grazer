@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock useGameSaveStore BEFORE importing StatsHelper
 // StatsHelper.getUnlockedNodes() falls back to real starMapNodes when nodes.length === 0,
@@ -280,5 +280,73 @@ describe('Stat Scaling Formulas', () => {
         hm.setGear(2);
         expect(hm.getGearMultiplier()).toBeCloseTo(1.0, 5);
         expect(hm.getTotalMultiplier()).toBeCloseTo(1.0, 5);
+    });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 4. TOKKUN 99 PURE-SKILL MODE OVERRIDES
+// ═══════════════════════════════════════════════════════════
+describe('Tokkun 99 Pure-Skill Mode Overrides', () => {
+    afterEach(() => {
+        StatsHelper.setGameMode('NORMAL');
+        setNodes([]);
+    });
+
+    it('strips all superpowers & StarMap passives while granting base Graze, 3-bar Heat, and Gears 1-5', () => {
+        // Simulate a fully maxed save with every major superpower & upgrade unlocked
+        setNodes([
+            makeNode('data_extractor', 'start'),
+            makeNode('synchro_converter', 'special'),
+            makeNode('graze_unlock', 'passive_mechanic'),
+            makeNode('graze_score_1', 'stat_graze_score', { level: 5 }),
+            makeNode('graze_radius_1', 'stat_graze_radius', { level: 3 }),
+            makeNode('score_rate_1', 'stat_score_rate', { level: 5 }),
+            makeNode('heat_unlock', 'passive_mechanic'),
+            makeNode('heat_cap_1', 'stat_heat_capacity', { level: 5 }),
+            makeNode('heat_multiplier_1', 'stat_heat_multiplier', { level: 5 }),
+            makeNode('burst_unlock', 'passive_mechanic'),
+            makeNode('flash_unlock', 'passive_mechanic'),
+            makeNode('freeze_unlock', 'passive_mechanic'),
+            makeNode('overload_unlock', 'passive_mechanic'),
+            makeNode('time_thunder', 'passive_mechanic'),
+            makeNode('thunderstorm_unlock', 'passive_mechanic'),
+            makeNode('unlock_stage_20', 'stage_20_unlock'),
+        ]);
+
+        // Sanity check: in NORMAL mode everything is active
+        StatsHelper.setGameMode('NORMAL');
+        expect(StatsHelper.isPlasmaUnlocked()).toBe(true);
+        expect(StatsHelper.isFlashUnlocked()).toBe(true);
+        expect(StatsHelper.isFreezeUnlocked()).toBe(true);
+        expect(StatsHelper.isOverloadUnlocked()).toBe(true);
+        expect(StatsHelper.isDataCollectionUnlocked()).toBe(true);
+        expect(StatsHelper.getMaxHeat()).toBeGreaterThan(300);
+
+        // Switch to TOKKUN99: all superpowers off, pure-skill baseline active
+        StatsHelper.setGameMode('TOKKUN99');
+        expect(StatsHelper.isTokkun99Mode()).toBe(true);
+        expect(StatsHelper.isPlasmaUnlocked()).toBe(false);
+        expect(StatsHelper.isFlashUnlocked()).toBe(false);
+        expect(StatsHelper.isFreezeUnlocked()).toBe(false);
+        expect(StatsHelper.isOverloadUnlocked()).toBe(false);
+        expect(StatsHelper.isTimeThunderUnlocked()).toBe(false);
+        expect(StatsHelper.isThunderstormUnlocked()).toBe(false);
+        expect(StatsHelper.isDataCollectionUnlocked()).toBe(false);
+        expect(StatsHelper.isSynchroConverterUnlocked()).toBe(false);
+
+        // Pure-skill baseline: Graze, 3-bar Heat, Gears 1-5
+        expect(StatsHelper.isGrazeUnlocked()).toBe(true);
+        expect(StatsHelper.getGrazeScoreReward()).toBe(200);
+        expect(StatsHelper.getGrazeRadius()).toBe(30);
+        expect(StatsHelper.getSurvivalScoreRate()).toBe(100);
+        expect(StatsHelper.isHeatUnlocked()).toBe(true);
+        expect(StatsHelper.getMaxHeat()).toBe(300);
+        expect(StatsHelper.getHeatLevelMultiplierGain()).toBeCloseTo(0.1, 5);
+        expect(StatsHelper.isGearSystemUnlocked()).toBe(true);
+        expect(StatsHelper.getMinGear()).toBe(1);
+        expect(StatsHelper.getMaxGear()).toBe(5);
+
+        // Stage 20 unlock still reads real saved node
+        expect(StatsHelper.isStage20Unlocked()).toBe(true);
     });
 });

@@ -1,15 +1,16 @@
 import { useGameStore } from '../game/managers/HeatManager';
 import React, { useState } from 'react';
 import clsx from 'clsx';
-import { Play, ChevronLeft, ChevronRight, Triangle, Square, Pentagon, Sparkles } from 'lucide-react';
+import { Play, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Triangle, Square, Pentagon, Sparkles, Flame, Gauge } from 'lucide-react';
 import { CyberDeckShell } from './CyberDeckShell';
 import { musicManager } from '../game/audio/MusicManager';
 import * as Tone from 'tone';
 import { useMenuNavigation } from '../hooks/useMenuNavigation';
+import { gamepadManager } from '../game/managers/GamepadManager';
 import { useLanguageStore } from '../game/managers/LanguageManager';
-import { useGameSaveStore } from '../game/managers/GameSaveStore';
+import { useGameSaveStore, isChallengeModeUnlocked } from '../game/managers/GameSaveStore';
 import { StatsHelper } from '../game/data/StatsHelper';
-import { getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
+import { getBuiltInLevelConfig, getStageDurationSec, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
 
 // Define available tracks
 interface Track {
@@ -33,12 +34,40 @@ interface MusicSelectMenuProps {
     onClose: () => void;
     onOpenStarMap?: () => void;
     initialTrackId?: string | null;
+    menuMode?: 'NORMAL' | 'TOKKUN99';
 }
 
-export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClose, onOpenStarMap, initialTrackId = null }) => {
+export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({
+    onStart,
+    onClose,
+    onOpenStarMap,
+    initialTrackId = null,
+    menuMode = 'NORMAL',
+}) => {
     const [tracks, setTracks] = useState<Track[]>(DEFAULT_TRACKS);
     const [carouselIndex, setCarouselIndex] = useState(0); // Visual Track State
     const [showStage20ArrivalGlow, setShowStage20ArrivalGlow] = useState(Boolean(initialTrackId));
+    const [isChallengeMode, setIsChallengeMode] = useState(false);
+
+    const { t, currentLanguage } = useLanguageStore();
+    const scores = useGameSaveStore(state => state.scores);
+    const challengeScores = useGameSaveStore(state => state.challengeScores || {});
+    const tokkun99Scores = useGameSaveStore(state => state.tokkun99Scores || {});
+    const resources = useGameSaveStore(state => state.resources);
+
+    const isTokkun99 = menuMode === 'TOKKUN99';
+    const challengeUnlocked = !isTokkun99 && isChallengeModeUnlocked(scores);
+    const activeChallenge = challengeUnlocked && isChallengeMode;
+
+    const toggleChallengeMode = React.useCallback(() => {
+        if (!challengeUnlocked) return;
+        setIsChallengeMode(prev => {
+            const next = !prev;
+            if (next) musicManager.playPowerUp();
+            else musicManager.playGearDown();
+            return next;
+        });
+    }, [challengeUnlocked]);
 
     // --- NAVIGATION LOGIC ---
     const N = tracks.length;
@@ -50,20 +79,20 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
     const neighbors = React.useMemo(() => {
         const map: any = {};
 
-        // 1. Tracks (0 to N-1)
+        // 1. Tracks (0 to N-1): when Challenge Mode is unlocked, Up/Down toggles Challenge Mode instead of leaving track focus
         for (let i = 0; i < N; i++) {
             map[i] = {
                 left: (i - 1 + N) % N,
                 right: (i + 1) % N,
-                up: onOpenStarMap ? STARMAP_IDX : BACK_IDX,
-                down: PLAY_IDX
+                up: challengeUnlocked ? null : (!isTokkun99 && onOpenStarMap ? STARMAP_IDX : BACK_IDX),
+                down: challengeUnlocked ? null : PLAY_IDX
             };
         }
 
         // 2. Play Button (Bottom Center)
         map[PLAY_IDX] = {
             up: carouselIndex,
-            right: onOpenStarMap ? STARMAP_IDX : BACK_IDX,
+            right: !isTokkun99 && onOpenStarMap ? STARMAP_IDX : BACK_IDX,
             left: undefined
         };
 
@@ -76,13 +105,13 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
 
         // 4. Back Button (Right Console)
         map[BACK_IDX] = {
-            up: onOpenStarMap ? STARMAP_IDX : carouselIndex,
+            up: !isTokkun99 && onOpenStarMap ? STARMAP_IDX : carouselIndex,
             left: carouselIndex,
             down: undefined
         };
 
         return map;
-    }, [N, carouselIndex, onOpenStarMap]);
+    }, [N, carouselIndex, onOpenStarMap, challengeUnlocked, isTokkun99]);
 
     // Actions helpers
     const triggerSelection = async (index: number) => {
@@ -93,6 +122,10 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
             musicManager.stopTrackPreview(100);
             await Tone.start();
             if (Tone.context.state !== 'running') await Tone.context.resume();
+
+            // Commit active GameMode ('NORMAL' | 'CHALLENGE' | 'TOKKUN99') right before launching
+            const nextMode = isTokkun99 ? 'TOKKUN99' : activeChallenge ? 'CHALLENGE' : 'NORMAL';
+            useGameStore.getState().setGameMode(nextMode);
 
             // Store Pending Logic for MainScene to pickup
             musicManager.setPendingTrack(track.id, track.file, track.bpm || null);
@@ -140,6 +173,33 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
         }
     }, [navIndex, N]);
 
+    // Challenge Mode Up/Down Toggle Listener (Keyboard + Gamepad) while focused on a track vinyl
+    React.useEffect(() => {
+        if (!challengeUnlocked) return;
+
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (navIndex >= N) return;
+            const k = e.key.toLowerCase();
+            if (k === 'arrowup' || k === 'w' || k === 'arrowdown' || k === 's') {
+                e.preventDefault();
+                toggleChallengeMode();
+            }
+        };
+
+        window.addEventListener('keydown', onKeyDown);
+        const unsubPad = gamepadManager.subscribeMenu((frame) => {
+            if (navIndex >= N) return;
+            if (frame.actions.includes('up') || frame.actions.includes('down')) {
+                toggleChallengeMode();
+            }
+        });
+
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            unsubPad();
+        };
+    }, [challengeUnlocked, navIndex, N, toggleChallengeMode]);
+
     // Auto-Fetch Campaign Music Manifest
     React.useEffect(() => {
         const loadMusic = async () => {
@@ -163,16 +223,18 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                 const unlockedIds = useGameSaveStore.getState().unlockedTracks;
                 const stage20Unlocked = StatsHelper.isStage20Unlocked();
 
-                const filtered = baseSystemTracks.filter(t => {
-                    // 1. Always show Stage 01
-                    if (t.title.startsWith('01')) return true;
-                    // 2. Stage 20 Endless Finale requires the final StarMap capstone node (`unlock_stage_20`)
-                    if (t.isEndless || t.title.startsWith('20.')) {
-                        return stage20Unlocked;
-                    }
-                    // 3. Stages 02-19 show once unlocked by clearing the previous stage
-                    return unlockedIds.includes(t.id);
-                });
+                const filtered = isTokkun99
+                    ? baseSystemTracks
+                    : baseSystemTracks.filter(t => {
+                        // 1. Always show Stage 01
+                        if (t.title.startsWith('01')) return true;
+                        // 2. Stage 20 Endless Finale requires the final StarMap capstone node (`unlock_stage_20`)
+                        if (t.isEndless || t.title.startsWith('20.')) {
+                            return stage20Unlocked;
+                        }
+                        // 3. Stages 02-19 show once unlocked by clearing the previous stage
+                        return unlockedIds.includes(t.id);
+                    });
 
                 setTracks(filtered);
 
@@ -191,7 +253,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
             }
         };
         loadMusic();
-    }, [initialTrackId]);
+    }, [initialTrackId, isTokkun99]);
 
     // Fade out arrival celebration ring after a few seconds
     React.useEffect(() => {
@@ -213,16 +275,38 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
         return navIndex === idx ? "ring-2 ring-white scale-110 shadow-lg bg-cyan-800" : "opacity-80 hover:opacity-100";
     };
 
-    const { t } = useLanguageStore();
-    const scores = useGameSaveStore(state => state.scores);
-    const resources = useGameSaveStore(state => state.resources);
-
     // Safe Access for Empty State
     const currentTrack = tracks[carouselIndex]; // Can be undefined
-    const trackStats = currentTrack ? (scores[currentTrack.id] || { highScore: 0, isCleared: false }) : { highScore: 0, isCleared: false };
+    const activeScoreBucket = isTokkun99 ? tokkun99Scores : activeChallenge ? challengeScores : scores;
+    const trackStats = currentTrack ? (activeScoreBucket[currentTrack.id] || { highScore: 0, isCleared: false }) : { highScore: 0, isCleared: false };
     const trackAllowedResources = currentTrack
         ? (getBuiltInLevelConfig(currentTrack.id)?.allowedResources ?? ['blue', 'yellow', 'red'])
         : ['blue'];
+    const trackDurationSec = currentTrack ? getStageDurationSec(currentTrack.id) : 60;
+    const trackDurationLabel = `${Math.floor(Math.round(trackDurationSec) / 60)}:${(Math.round(trackDurationSec) % 60).toString().padStart(2, '0')}`;
+    const tokkunClearScore = currentTrack ? (getTokkun99LevelConfig(currentTrack.id)?.clearScore ?? 50000) : 50000;
+
+    const challengeLabel = currentLanguage === 'zh'
+        ? '挑戰模式'
+        : currentLanguage === 'zh-CN'
+            ? '挑战模式'
+            : currentLanguage === 'ja'
+                ? 'チャレンジモード'
+                : 'CHALLENGE MODE';
+    const tokkunLabel = currentLanguage === 'zh'
+        ? '特訓 999 模式'
+        : currentLanguage === 'zh-CN'
+            ? '特训 999 模式'
+            : currentLanguage === 'ja'
+                ? '特訓999モード'
+                : 'TOKKUN 999 MODE';
+    const surviveHint = currentLanguage === 'zh'
+        ? `撐至樂曲結束 (${trackDurationLabel})`
+        : currentLanguage === 'zh-CN'
+            ? `撑至乐曲结束 (${trackDurationLabel})`
+            : currentLanguage === 'ja'
+                ? `曲終了まで生存 (${trackDurationLabel})`
+                : `SURVIVE FULL TRACK (${trackDurationLabel})`;
 
     // Background preview of the highlighted vinyl record at 50% BGM volume (debounced on rapid swipes)
     const previewFile = currentTrack?.file ?? null;
@@ -250,12 +334,29 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
     const musicSidePanel = (
         <div className="flex flex-col gap-2.5 font-mono">
             {/* Card 1: Track Telemetry */}
-            <div className="rounded-xl bg-[#0b101b]/95 border border-cyan-500/40 p-3 shadow-[0_0_16px_rgba(34,211,238,0.12)]">
+            <div className={clsx(
+                "rounded-xl bg-[#0b101b]/95 border p-3 transition-all duration-300",
+                activeChallenge
+                    ? "border-rose-400/70 shadow-[0_0_22px_rgba(244,63,94,0.28)]"
+                    : isTokkun99
+                        ? "border-emerald-400/65 shadow-[0_0_20px_rgba(52,211,153,0.2)]"
+                        : "border-cyan-500/40 shadow-[0_0_16px_rgba(34,211,238,0.12)]"
+            )}>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-[10px] font-bold tracking-[0.2em] text-cyan-400 uppercase">SELECTED TRACK</span>
+                    <span className={clsx(
+                        "text-[10px] font-bold tracking-[0.2em] uppercase",
+                        activeChallenge ? "text-rose-300" : isTokkun99 ? "text-emerald-300" : "text-cyan-400"
+                    )}>
+                        {activeChallenge ? challengeLabel : isTokkun99 ? tokkunLabel : 'SELECTED TRACK'}
+                    </span>
                     {currentTrack && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 border border-emerald-400/40 text-emerald-300">
-                            {currentTrack.bpm || 128} BPM
+                        <span className={clsx(
+                            "px-2 py-0.5 rounded text-[10px] font-bold border",
+                            activeChallenge
+                                ? "bg-rose-500/20 border-rose-400/50 text-amber-200"
+                                : "bg-emerald-500/15 border-emerald-400/40 text-emerald-300"
+                        )}>
+                            {activeChallenge ? trackDurationLabel : `${currentTrack.bpm || 128} BPM`}
                         </span>
                     )}
                 </div>
@@ -266,31 +367,59 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                             {currentTrack.title}
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
-                            <div className="text-[11px] text-slate-400 truncate">{currentTrack.desc}</div>
-                            <div className="flex items-center gap-1.5 shrink-0" title="Stage Resource Drops">
-                                {trackAllowedResources.includes('blue') && (
-                                    <Triangle size={11} className="text-cyan-400 fill-cyan-400/40" />
-                                )}
-                                {trackAllowedResources.includes('yellow') && (
-                                    <Square size={10} className="text-yellow-400 fill-yellow-400/40 rotate-45" />
-                                )}
-                                {trackAllowedResources.includes('red') && (
-                                    <Pentagon size={11} className="text-red-400 fill-red-400/40" />
-                                )}
+                            <div className="text-[11px] text-slate-400 truncate">
+                                {activeChallenge
+                                    ? surviveHint
+                                    : isTokkun99
+                                        ? `TARGET: ${tokkunClearScore.toLocaleString()} • GEAR 1-5`
+                                        : currentTrack.desc}
                             </div>
+                            {!isTokkun99 && (
+                                <div className="flex items-center gap-1.5 shrink-0" title="Stage Resource Drops">
+                                    {trackAllowedResources.includes('blue') && (
+                                        <Triangle size={11} className="text-cyan-400 fill-cyan-400/40" />
+                                    )}
+                                    {trackAllowedResources.includes('yellow') && (
+                                        <Square size={10} className="text-yellow-400 fill-yellow-400/40 rotate-45" />
+                                    )}
+                                    {trackAllowedResources.includes('red') && (
+                                        <Pentagon size={11} className="text-red-400 fill-red-400/40" />
+                                    )}
+                                </div>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-white/10">
-                            <div className="rounded-lg bg-black/45 border border-cyan-900/50 px-2.5 py-1.5">
-                                <div className="text-[9px] text-slate-400 uppercase">{t.musicSelect.highScore}</div>
-                                <div className="text-sm xl:text-base font-black text-cyan-300 tabular-nums truncate">
+                            <div className={clsx(
+                                "rounded-lg bg-black/45 border px-2.5 py-1.5",
+                                activeChallenge ? "border-rose-500/40" : isTokkun99 ? "border-emerald-500/35" : "border-cyan-900/50"
+                            )}>
+                                <div className="text-[9px] text-slate-400 uppercase">
+                                    {activeChallenge ? 'CHALLENGE BEST' : isTokkun99 ? 'TOKKUN BEST' : t.musicSelect.highScore}
+                                </div>
+                                <div className={clsx(
+                                    "text-sm xl:text-base font-black tabular-nums truncate",
+                                    activeChallenge ? "text-amber-300" : isTokkun99 ? "text-emerald-300" : "text-cyan-300"
+                                )}>
                                     {trackStats.highScore.toLocaleString()}
                                 </div>
                             </div>
-                            <div className="rounded-lg bg-black/45 border border-cyan-900/50 px-2.5 py-1.5 flex flex-col justify-center items-center">
+                            <div className={clsx(
+                                "rounded-lg bg-black/45 border px-2.5 py-1.5 flex flex-col justify-center items-center",
+                                activeChallenge ? "border-rose-500/40" : isTokkun99 ? "border-emerald-500/35" : "border-cyan-900/50"
+                            )}>
                                 <div className="text-[9px] text-slate-400 uppercase">STATUS</div>
                                 {trackStats.isCleared ? (
-                                    <span className="text-sm font-black text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]">CLEAR!</span>
+                                    <span className={clsx(
+                                        "text-sm font-black",
+                                        activeChallenge
+                                            ? "text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.85)]"
+                                            : isTokkun99
+                                                ? "text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.85)]"
+                                                : "text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]"
+                                    )}>
+                                        CLEAR!
+                                    </span>
                                 ) : (
                                     <span className="text-sm font-bold text-slate-500">READY</span>
                                 )}
@@ -304,43 +433,61 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
 
             {/* Card 2: Data Totals & Quick Actions */}
             <div className="rounded-xl bg-[#0b101b]/95 border border-slate-700/80 p-3 flex flex-col gap-2">
-                <div className="flex items-center justify-between text-xs bg-black/40 border border-white/5 rounded-lg px-2.5 py-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 tracking-wider">DATA</span>
-                    <div className="flex items-center gap-3 tabular-nums">
-                        <span className="flex items-center gap-1 text-blue-300 font-bold">
-                            <Triangle size={11} className="text-blue-400 fill-blue-500" />
-                            {(resources?.blue || 0).toLocaleString()}
-                        </span>
-                        {(resources?.yellow || 0) > 0 && (
-                            <span className="flex items-center gap-1 text-yellow-300 font-bold">
-                                <Square size={10} className="text-yellow-400 fill-yellow-500" />
-                                {(resources?.yellow || 0).toLocaleString()}
-                            </span>
-                        )}
-                        {(resources?.red || 0) > 0 && (
-                            <span className="flex items-center gap-1 text-red-300 font-bold">
-                                <Pentagon size={11} className="text-red-400 fill-red-500" />
-                                {(resources?.red || 0).toLocaleString()}
-                            </span>
-                        )}
+                {isTokkun99 ? (
+                    <div className="rounded-lg bg-emerald-950/35 border border-emerald-500/35 px-2.5 py-2 text-[11px] text-emerald-200/90 leading-snug">
+                        <div className="flex items-center gap-1.5 font-black text-emerald-300 mb-0.5">
+                            <Gauge size={13} />
+                            <span>PURE SKILL RULES</span>
+                        </div>
+                        {currentLanguage === 'zh'
+                            ? '無主動超能力・保留基礎擦彈、3 格熱量（x1.3）與 1-5 檔變速倍率。'
+                            : currentLanguage === 'zh-CN'
+                                ? '无主动超能力・保留基础擦弹、3 格热量（x1.3）与 1-5 档变速倍率。'
+                                : currentLanguage === 'ja'
+                                    ? '超能力なし・基本グレイズ、3ゲージ熱量（x1.3）、ギア1-5変速のみ。'
+                                    : 'No superpowers. Base Graze, 3-bar Heat (x1.3) & Gear 1-5 only.'}
                     </div>
-                </div>
+                ) : (
+                    <>
+                        <div className="flex items-center justify-between text-xs bg-black/40 border border-white/5 rounded-lg px-2.5 py-1.5">
+                            <span className="text-[10px] font-bold text-slate-400 tracking-wider">DATA</span>
+                            <div className="flex items-center gap-3 tabular-nums">
+                                <span className="flex items-center gap-1 text-blue-300 font-bold">
+                                    <Triangle size={11} className="text-blue-400 fill-blue-500" />
+                                    {(resources?.blue || 0).toLocaleString()}
+                                </span>
+                                {(resources?.yellow || 0) > 0 && (
+                                    <span className="flex items-center gap-1 text-yellow-300 font-bold">
+                                        <Square size={10} className="text-yellow-400 fill-yellow-500" />
+                                        {(resources?.yellow || 0).toLocaleString()}
+                                    </span>
+                                )}
+                                {(resources?.red || 0) > 0 && (
+                                    <span className="flex items-center gap-1 text-red-300 font-bold">
+                                        <Pentagon size={11} className="text-red-400 fill-red-500" />
+                                        {(resources?.red || 0).toLocaleString()}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
 
-                {onOpenStarMap && (
-                    <button
-                        onClick={() => handleConfirmAction(STARMAP_IDX)}
-                        onMouseEnter={() => {
-                            setNavIndex(STARMAP_IDX);
-                            musicManager.playUIHover();
-                        }}
-                        className={clsx(
-                            "w-full py-2.5 px-3 border border-yellow-400/50 text-yellow-200 bg-yellow-500/15 hover:bg-yellow-500/30 rounded-lg font-mono text-xs font-bold flex items-center justify-center gap-2 transition-all",
-                            navIndex === STARMAP_IDX && "ring-2 ring-white"
+                        {onOpenStarMap && (
+                            <button
+                                onClick={() => handleConfirmAction(STARMAP_IDX)}
+                                onMouseEnter={() => {
+                                    setNavIndex(STARMAP_IDX);
+                                    musicManager.playUIHover();
+                                }}
+                                className={clsx(
+                                    "w-full py-2.5 px-3 border border-yellow-400/50 text-yellow-200 bg-yellow-500/15 hover:bg-yellow-500/30 rounded-lg font-mono text-xs font-bold flex items-center justify-center gap-2 transition-all",
+                                    navIndex === STARMAP_IDX && "ring-2 ring-white"
+                                )}
+                            >
+                                <Sparkles size={14} />
+                                {t.menu.starMap}
+                            </button>
                         )}
-                    >
-                        <Sparkles size={14} />
-                        {t.menu.starMap}
-                    </button>
+                    </>
                 )}
 
                 <button
@@ -360,20 +507,55 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
     return (
         <CyberDeckShell
             mode="MUSIC_SELECT"
-            modeLabel="TRACK SELECT"
+            modeLabel={activeChallenge ? 'CHALLENGE SELECT' : isTokkun99 ? 'TOKKUN 999' : 'TRACK SELECT'}
             mascotBpm={currentTrack?.bpm || 128}
-            statusHint="[A / D / ARROWS] SELECT TRACK   |   [ENTER] START   |   [ESC] MAIN MENU"
+            statusHint={challengeUnlocked
+                ? "[A / D / ◀ ▶] SELECT TRACK   |   [W / S / ▲ ▼] TOGGLE CHALLENGE   |   [ENTER] START   |   [ESC] BACK"
+                : "[A / D / ARROWS] SELECT TRACK   |   [ENTER] START   |   [ESC] MAIN MENU"}
             sidePanel={musicSidePanel}
         >
-            <div className="relative w-full h-full flex flex-col items-center justify-between py-6 px-4 bg-gradient-to-b from-[#070b14] via-black to-[#070a12] text-white overflow-hidden">
+            <div className={clsx(
+                "relative w-full h-full flex flex-col items-center justify-between py-5 px-4 text-white overflow-hidden transition-colors duration-500",
+                activeChallenge
+                    ? "bg-gradient-to-b from-[#1a070d] via-[#0b0408] to-[#14070a]"
+                    : isTokkun99
+                        ? "bg-gradient-to-b from-[#061612] via-[#040a08] to-[#06120e]"
+                        : "bg-gradient-to-b from-[#070b14] via-black to-[#070a12]"
+            )}>
                 {/* Header */}
-                <div className="text-center pointer-events-none z-20 shrink-0">
-                    <h2 className="text-3xl xl:text-4xl font-black italic tracking-tighter text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.4)]">
-                        {t.musicSelect.title}
+                <div className="text-center z-20 shrink-0 flex flex-col items-center">
+                    <h2 className={clsx(
+                        "text-3xl xl:text-4xl font-black italic tracking-tighter",
+                        activeChallenge
+                            ? "text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-amber-300 to-yellow-200 drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]"
+                            : isTokkun99
+                                ? "text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-teal-200 to-amber-300 drop-shadow-[0_0_14px_rgba(52,211,153,0.55)]"
+                                : "text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.4)]"
+                    )}>
+                        {activeChallenge ? challengeLabel : isTokkun99 ? tokkunLabel : t.musicSelect.title}
                     </h2>
-                    <div className="text-[11px] font-mono text-slate-500 mt-1">
-                        {t.musicSelect.systemText}
+                    <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                        {activeChallenge ? surviveHint : isTokkun99 ? 'PURE SKILL TRAINING // NO SUPERPOWERS' : t.musicSelect.systemText}
                     </div>
+
+                    {/* Challenge Mode Up/Down Toggle Pill (Post-Stage-19 Unlock) */}
+                    {challengeUnlocked && (
+                        <button
+                            type="button"
+                            onClick={toggleChallengeMode}
+                            className={clsx(
+                                "mt-2 px-3.5 py-1 rounded-full font-mono text-[11px] font-black tracking-widest uppercase border flex items-center gap-2 transition-all cursor-pointer",
+                                activeChallenge
+                                    ? "bg-gradient-to-r from-rose-600/80 to-amber-500/80 border-amber-300 text-white shadow-[0_0_20px_rgba(244,63,94,0.65)]"
+                                    : "bg-slate-900/80 border-slate-600/80 text-slate-300 hover:border-rose-400/70 hover:text-rose-200"
+                            )}
+                        >
+                            <ChevronUp size={13} />
+                            <Flame size={13} className={activeChallenge ? "text-amber-200 animate-pulse" : "text-rose-400/80"} />
+                            <span>{activeChallenge ? `${challengeLabel} ON` : `${challengeLabel} [↑/↓]`}</span>
+                            <ChevronDown size={13} />
+                        </button>
+                    )}
                 </div>
 
                 {tracks.length === 0 ? (
@@ -409,15 +591,38 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                                         )}
                                     >
                                         <div className="relative group cursor-pointer" onClick={() => handleConfirmAction(idx)}>
-                                            {isActive && showStage20ArrivalGlow && (track.isEndless || track.title.startsWith('20.')) && (
+                                            {/* Challenge Mode Fiery Corona + Orbiting Ember Ring VFX on Selected Vinyl */}
+                                            {isActive && activeChallenge && (
+                                                <>
+                                                    <div
+                                                        className="pointer-events-none absolute -inset-5 rounded-full blur-md opacity-90 animate-[spin_2.2s_linear_infinite] z-0"
+                                                        style={{
+                                                            background: 'conic-gradient(from 0deg, #f43f5e, #fb923c, #fde047, #ffffff, #f43f5e, rgba(244,63,94,0.15), #fb923c, #f43f5e)',
+                                                        }}
+                                                    />
+                                                    <div className="pointer-events-none absolute -inset-8 rounded-full border-2 border-dashed border-amber-300/65 animate-[spin_7s_linear_infinite_reverse] z-0" />
+                                                    <div className="pointer-events-none absolute -inset-3 rounded-full border border-rose-400/80 shadow-[0_0_55px_rgba(244,63,94,0.85),0_0_95px_rgba(251,191,36,0.45)] animate-pulse z-0" />
+                                                </>
+                                            )}
+
+                                            {/* Tokkun 99 Tactical Emerald Precision Ring VFX */}
+                                            {isActive && isTokkun99 && (
+                                                <div className="pointer-events-none absolute -inset-4 rounded-full border-2 border-dashed border-emerald-400/60 shadow-[0_0_40px_rgba(52,211,153,0.45)] animate-[spin_10s_linear_infinite] z-0" />
+                                            )}
+
+                                            {isActive && !activeChallenge && showStage20ArrivalGlow && (track.isEndless || track.title.startsWith('20.')) && (
                                                 <div className="pointer-events-none absolute -inset-6 rounded-full border-2 border-cyan-300/80 shadow-[0_0_55px_rgba(34,211,238,0.85),0_0_95px_rgba(239,68,68,0.55)] animate-pulse z-0" />
                                             )}
                                             <div className={clsx(
                                                 "relative z-10 w-64 h-64 xl:w-72 xl:h-72 rounded-full bg-gray-900 border-8 flex items-center justify-center shadow-[0_0_50px_rgba(0,0,0,0.85)] transition-colors",
-                                                isActive && showStage20ArrivalGlow && (track.isEndless || track.title.startsWith('20.'))
-                                                    ? "border-cyan-200 shadow-[0_0_50px_rgba(34,211,238,0.65)]"
-                                                    : isActive && navIndex === idx ? "border-white" : "border-gray-800",
-                                                isActive ? "animate-[spin_4s_linear_infinite]" : ""
+                                                isActive && activeChallenge
+                                                    ? "border-amber-300 shadow-[0_0_55px_rgba(244,63,94,0.75)]"
+                                                    : isActive && isTokkun99
+                                                        ? "border-emerald-300 shadow-[0_0_45px_rgba(52,211,153,0.5)]"
+                                                        : isActive && showStage20ArrivalGlow && (track.isEndless || track.title.startsWith('20.'))
+                                                            ? "border-cyan-200 shadow-[0_0_50px_rgba(34,211,238,0.65)]"
+                                                            : isActive && navIndex === idx ? "border-white" : "border-gray-800",
+                                                isActive ? (activeChallenge ? "animate-[spin_2.2s_linear_infinite]" : "animate-[spin_4s_linear_infinite]") : ""
                                             )}>
                                                 {Array.from({ length: 36 }).map((_, gi) => {
                                                     const insetPx = 4 + gi * 2.4;
@@ -465,10 +670,18 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                                 <button
                                     onClick={() => handleConfirmAction(PLAY_IDX)}
                                     onMouseEnter={() => setNavIndex(PLAY_IDX)}
-                                    className={`px-9 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-full shadow-lg transition-all flex items-center gap-2 z-10 ${getHighlightClass(PLAY_IDX)}`}
+                                    className={clsx(
+                                        "px-9 py-3 text-white font-bold rounded-full shadow-lg transition-all flex items-center gap-2 z-10",
+                                        activeChallenge
+                                            ? "bg-gradient-to-r from-rose-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 shadow-[0_0_25px_rgba(244,63,94,0.55)]"
+                                            : isTokkun99
+                                                ? "bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 shadow-[0_0_22px_rgba(52,211,153,0.45)]"
+                                                : "bg-cyan-600 hover:bg-cyan-500",
+                                        getHighlightClass(PLAY_IDX)
+                                    )}
                                 >
                                     <Play size={22} fill="currentColor" />
-                                    {t.musicSelect.play}
+                                    {activeChallenge ? `${t.musicSelect.play} • CHALLENGE` : isTokkun99 ? `${t.musicSelect.play} • TOKKUN 999` : t.musicSelect.play}
                                 </button>
                             </div>
                         </div>

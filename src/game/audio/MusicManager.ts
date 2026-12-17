@@ -246,9 +246,21 @@ class MusicManager {
     private _isLoadingFile = false; // Prevents resume() race while fetch/decode is in-flight
     private _pendingResumeAfterLoad = false; // Auto-starts playback as soon as in-flight load finishes
     private lastBuffer: AudioBuffer | null = null; // Store for restart
+    private _loopPlayback = true; // Disabled in Challenge Mode so full track plays once cleanly
 
     public isLoadingAudio(): boolean {
         return this._isLoadingFile;
+    }
+
+    public setLoopPlayback(loop: boolean) {
+        this._loopPlayback = loop;
+        if (this.activeSource) {
+            try { this.activeSource.loop = loop; } catch { /* ignore */ }
+        }
+    }
+
+    public getTrackDurationSec(): number {
+        return this.lastBuffer && Number.isFinite(this.lastBuffer.duration) ? this.lastBuffer.duration : 0;
     }
 
     // Beat Quantization Clock
@@ -1895,7 +1907,7 @@ class MusicManager {
         // 1. Source
         const source = ctx.createBufferSource();
         source.buffer = buffer;
-        source.loop = true;
+        source.loop = this._loopPlayback;
 
         // 5. Start Tone.Transport for BEAT events (Visual Sync)
         Tone.Transport.position = 0;

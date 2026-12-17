@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 import { StatsHelper } from '../data/StatsHelper';
 import { useLevelConfigStore } from './LevelConfigStore';
+import { getTokkun99LevelConfig } from '../data/BuiltInLevels';
 import { musicManager } from '../audio/MusicManager';
+
+export type GameMode = 'NORMAL' | 'CHALLENGE' | 'TOKKUN99';
 
 // Plan A: Balanced independent Gear Score Multiplier (Gear 1..5)
 export const GEAR_SCORE_MULTIPLIERS = [1.0, 1.0, 1.1, 1.2, 1.35] as const;
@@ -26,6 +29,9 @@ interface GameState {
     trackVisuals: { title: string; color: string; } | null;
     trackId: string | null;  // <--- Added reactive track ID
     edgePenalty: boolean;
+    gameMode: GameMode;
+    challengeElapsedMs: number;
+    challengeDurationMs: number;
     setScore: (s: number) => void;
     setSplitScores: (survival: number, graze: number) => void;
     setHeat: (h: number) => void;
@@ -33,6 +39,8 @@ interface GameState {
     setTrackVisuals: (v: { title: string; color: string; } | null) => void;
     setTrackId: (id: string | null) => void;
     setEdgePenalty: (active: boolean) => void;
+    setGameMode: (mode: GameMode) => void;
+    setChallengeProgress: (elapsedMs: number, durationMs: number) => void;
 }
 
 export const useGameStore = create<GameState>((set) => ({
@@ -48,6 +56,9 @@ export const useGameStore = create<GameState>((set) => ({
     trackVisuals: null,
     trackId: null, // Initial State
     edgePenalty: false,
+    gameMode: 'NORMAL',
+    challengeElapsedMs: 0,
+    challengeDurationMs: 60000,
     setScore: (s) => set({ score: s }),
     setSplitScores: (survival, graze) => set({ survivalScore: survival, grazeScore: graze }),
     setHeat: (h) => set({ heat: h }),
@@ -61,6 +72,11 @@ export const useGameStore = create<GameState>((set) => ({
     setTrackVisuals: (v) => set({ trackVisuals: v }),
     setTrackId: (id) => set({ trackId: id }),
     setEdgePenalty: (active) => set({ edgePenalty: active }),
+    setGameMode: (mode) => {
+        StatsHelper.setGameMode(mode);
+        set({ gameMode: mode });
+    },
+    setChallengeProgress: (elapsedMs, durationMs) => set({ challengeElapsedMs: elapsedMs, challengeDurationMs: durationMs }),
 }));
 
 export type ScoreType = 'SURVIVAL' | 'TIME_THUNDER' | 'THUNDER_STORM' | 'GRAZE' | 'FREEZE_GRAZE' | 'FLASH_GRAZE' | 'PLASMA' | 'OVERLOAD_BUSTER' | 'OTHER';
@@ -312,19 +328,25 @@ export default class HeatManager {
 
         // Check for Level Clear Condition
         if (!this.isCleared) {
-            const trackId = musicManager.getCurrentTrackId();
-            const config = useLevelConfigStore.getState().getConfig(trackId);
-            const clearScore = config.clearScore || 10000;
-            if (this.score >= clearScore) {
-                this.isCleared = true;
-                if (config.isEndless) {
-                    console.log("[HeatManager] STAGE 20 TARGET REACHED! Endless Clear triggered (continuing run)!");
-                    window.dispatchEvent(new CustomEvent('game:endless-clear', {
-                        detail: { score: Math.floor(this.score), clearScore }
-                    }));
-                } else {
-                    console.log("[HeatManager] TARGET SCORE REACHED! Triggering Level Clear Animation!");
-                    window.dispatchEvent(new CustomEvent('game:level-clear-start'));
+            const mode = useGameStore.getState().gameMode;
+            // In CHALLENGE mode, victory is strictly surviving until the full track finishes (handled by MainScene clock!)
+            if (mode !== 'CHALLENGE') {
+                const trackId = musicManager.getCurrentTrackId();
+                const config = mode === 'TOKKUN99'
+                    ? (getTokkun99LevelConfig(trackId) || useLevelConfigStore.getState().getConfig(trackId))
+                    : useLevelConfigStore.getState().getConfig(trackId);
+                const clearScore = config.clearScore || 10000;
+                if (this.score >= clearScore) {
+                    this.isCleared = true;
+                    if (config.isEndless && mode === 'NORMAL') {
+                        console.log("[HeatManager] STAGE 20 TARGET REACHED! Endless Clear triggered (continuing run)!");
+                        window.dispatchEvent(new CustomEvent('game:endless-clear', {
+                            detail: { score: Math.floor(this.score), clearScore }
+                        }));
+                    } else {
+                        console.log("[HeatManager] TARGET SCORE REACHED! Triggering Level Clear Animation!");
+                        window.dispatchEvent(new CustomEvent('game:level-clear-start'));
+                    }
                 }
             }
         }

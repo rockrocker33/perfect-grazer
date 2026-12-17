@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { clsx } from 'clsx';
-import { Play, RotateCcw, Home, ArrowUpCircle, Triangle, Square, Pentagon, Keyboard, Disc3 } from 'lucide-react';
+import { Play, RotateCcw, Home, ArrowUpCircle, Triangle, Square, Pentagon, Keyboard, Disc3, Flame, Gauge } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { gamepadManager } from '../game/managers/GamepadManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
+import { useGameStore } from '../game/managers/HeatManager';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
 
 import { StatsHelper } from '../game/data/StatsHelper';
@@ -35,7 +36,7 @@ interface SettlementScreenProps {
     onRetry: () => void;
     onSelectTrack?: () => void;
     onMainMenu: () => void;
-    onUpgrade: () => void; // Go to Tech Tree
+    onUpgrade?: () => void; // Optional (omitted in Tokkun 99 Mode)
     onNextLevel?: () => void; // Optional if exists
     initialSkipped?: boolean;
 }
@@ -258,9 +259,23 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     const selectTrackRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLButtonElement>(null);
 
-    // 0: Next Track (Optional), 1: Upgrade, 2: Retry, 3: Select Track (Optional), 4: Menu
-    // If no Next Track, strictly start at 1.
-    const [navIndex, setNavIndex] = useState(onNextLevel ? 0 : 1);
+    const gameMode = useGameStore(state => state.gameMode);
+    const isTokkun99 = gameMode === 'TOKKUN99';
+    const isChallenge = gameMode === 'CHALLENGE';
+    const showUpgradeButton = Boolean(onUpgrade) && !isTokkun99;
+
+    // 0: Next Track (Optional), 1: Upgrade (Hidden in Tokkun 99), 2: Retry, 3: Select Track (Optional), 4: Menu
+    const validNavIndices = React.useMemo(() => {
+        const list: number[] = [];
+        if (onNextLevel) list.push(0);
+        if (showUpgradeButton) list.push(1);
+        list.push(2);
+        if (onSelectTrack) list.push(3);
+        list.push(4);
+        return list;
+    }, [onNextLevel, showUpgradeButton, onSelectTrack]);
+
+    const [navIndex, setNavIndex] = useState(onNextLevel ? 0 : showUpgradeButton ? 1 : 2);
 
     // Handle Skip
     const handleSkip = () => {
@@ -274,14 +289,20 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     useEffect(() => {
         const triggerFocusedButton = () => {
             if (navIndex === 0 && onNextLevel) nextTrackRef.current?.click();
-            if (navIndex === 1) upgradeRef.current?.click();
+            if (navIndex === 1 && showUpgradeButton) upgradeRef.current?.click();
             if (navIndex === 2) retryRef.current?.click();
             if (navIndex === 3 && onSelectTrack) selectTrackRef.current?.click();
-            if (navIndex === (onSelectTrack ? 4 : 3)) menuRef.current?.click();
+            if (navIndex === 4) menuRef.current?.click();
         };
 
-        const minIndex = onNextLevel ? 0 : 1;
-        const maxIndex = onSelectTrack ? 4 : 3;
+        const stepNav = (delta: -1 | 1) => {
+            setNavIndex(prev => {
+                const pos = validNavIndices.indexOf(prev);
+                if (pos === -1) return validNavIndices[0];
+                const nextPos = Math.max(0, Math.min(validNavIndices.length - 1, pos + delta));
+                return validNavIndices[nextPos];
+            });
+        };
 
         const handleKeyDown = (e: KeyboardEvent) => {
             // SKIP Logic: If not done, any key triggering skip
@@ -295,11 +316,11 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             if (phase === 'DONE') {
                 if (e.code === 'ArrowUp' || e.code === 'KeyW') {
                     e.preventDefault();
-                    setNavIndex(prev => Math.max(minIndex, prev - 1));
+                    stepNav(-1);
                     musicManager.playUISwipe();
                 } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
                     e.preventDefault();
-                    setNavIndex(prev => Math.min(maxIndex, prev + 1));
+                    stepNav(1);
                     musicManager.playUISwipe();
                 } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') {
                     triggerFocusedButton();
@@ -321,12 +342,12 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
             for (const action of frame.actions) {
                 if (action === 'up') {
-                    setNavIndex(prev => Math.max(minIndex, prev - 1));
+                    stepNav(-1);
                     musicManager.playUISwipe();
                     return;
                 }
                 if (action === 'down') {
-                    setNavIndex(prev => Math.min(maxIndex, prev + 1));
+                    stepNav(1);
                     musicManager.playUISwipe();
                     return;
                 }
@@ -341,7 +362,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             window.removeEventListener('keydown', handleKeyDown);
             unsubscribeGamepad();
         };
-    }, [phase, onNextLevel, onSelectTrack, navIndex]);
+    }, [phase, onNextLevel, onSelectTrack, showUpgradeButton, validNavIndices, navIndex]);
 
     // SETTLEMENT TUTORIAL POPUP
     const [showGuide, setShowGuide] = useState(false);
@@ -365,26 +386,27 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     useEffect(() => {
         if (phase === 'DONE' && !showGuide) {
             if (navIndex === 0) nextTrackRef.current?.focus();
-            if (navIndex === 1) upgradeRef.current?.focus();
+            if (navIndex === 1 && showUpgradeButton) upgradeRef.current?.focus();
             if (navIndex === 2) retryRef.current?.focus();
             if (navIndex === 3 && onSelectTrack) selectTrackRef.current?.focus();
-            if (navIndex === (onSelectTrack ? 4 : 3)) menuRef.current?.focus();
+            if (navIndex === 4) menuRef.current?.focus();
         }
-    }, [navIndex, phase, showGuide, onSelectTrack]);
+    }, [navIndex, phase, showGuide, onSelectTrack, showUpgradeButton]);
 
     // One-time Resource Add Ref to prevent double-add in React Strict Mode
     const resourcesAddedRef = useRef(false);
     useEffect(() => {
         if (phase === 'DONE' && !resourcesAddedRef.current) {
-            // Add all resources
-            useGameSaveStore.getState().addResources('blue', blueGained);
-            useGameSaveStore.getState().addResources('yellow', yellowGained);
-            useGameSaveStore.getState().addResources('red', redGained);
-
+            // Tokkun 99 is a pure-skill mode with no StarMap resource farming
+            if (!isTokkun99) {
+                useGameSaveStore.getState().addResources('blue', blueGained);
+                useGameSaveStore.getState().addResources('yellow', yellowGained);
+                useGameSaveStore.getState().addResources('red', redGained);
+                console.log(`[Settlement] Added B:${blueGained} Y:${yellowGained} R:${redGained}`);
+            }
             resourcesAddedRef.current = true;
-            console.log(`[Settlement] Added B:${blueGained} Y:${yellowGained} R:${redGained}`);
         }
-    }, [phase, blueGained, yellowGained, redGained]);
+    }, [phase, blueGained, yellowGained, redGained, isTokkun99]);
 
     // Check if any visible StarMap node is currently affordable (updates reactively once resources are credited)
     const savedResources = useGameSaveStore(state => state.resources);
@@ -399,10 +421,22 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             onClick={handleSkip}
             className="absolute inset-0 z-[100] flex bg-black/95 backdrop-blur-md overflow-hidden animate-in fade-in duration-300"
         >
-            <div className="absolute top-12 left-1/2 -translate-x-1/2 z-10 text-center pointer-events-none">
+            <div className="absolute top-10 left-1/2 -translate-x-1/2 z-10 text-center pointer-events-none flex flex-col items-center">
                 <h1 className="text-8xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-gray-400 drop-shadow-[0_0_20px_rgba(255,255,255,0.4)] tracking-tighter">
                     RESULT
                 </h1>
+                {isChallenge && (
+                    <span className="mt-1 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-gradient-to-r from-rose-600/80 to-amber-500/80 border border-amber-300/70 text-white font-mono text-xs font-black tracking-[0.25em] uppercase shadow-[0_0_18px_rgba(244,63,94,0.65)]">
+                        <Flame size={13} />
+                        CHALLENGE MODE
+                    </span>
+                )}
+                {isTokkun99 && (
+                    <span className="mt-1 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-600/40 border border-emerald-400/70 text-emerald-200 font-mono text-xs font-black tracking-[0.25em] uppercase shadow-[0_0_18px_rgba(52,211,153,0.45)]">
+                        <Gauge size={13} />
+                        TOKKUN 999 • PURE SKILL
+                    </span>
+                )}
             </div>
 
             {/* LEFT PANEL: STATS */}
@@ -576,7 +610,32 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     </div>
                 )}
 
-                {/* RESOURCE CONVERSION (Moved to top right) */}
+                {/* RESOURCE CONVERSION (Hidden in Tokkun 99 -> replaced with Pure Skill Telemetry Card) */}
+                {isTokkun99 ? (
+                    <div className={clsx(
+                        "shrink-0 w-80 bg-emerald-950/25 px-6 py-4 rounded-xl border border-emerald-400/35 backdrop-blur-md transition-all duration-700 delay-300",
+                        phase === 'RESOURCE' || phase === 'DONE' ? "opacity-100 translate-x-0" : "opacity-0 translate-x-10"
+                    )}>
+                        <div className="flex justify-between items-center mb-2 border-b border-emerald-500/20 pb-2">
+                            <span className="text-xs font-mono text-emerald-300 tracking-widest flex items-center gap-1.5 font-bold">
+                                <Gauge size={14} />
+                                TOKKUN 999 RECORD
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                                PURE SKILL
+                            </span>
+                        </div>
+                        <div className="text-xs font-mono text-slate-300/85 leading-relaxed">
+                            {currentLanguage === 'zh'
+                                ? '無超能力特訓完成！僅憑 1-5 檔操控、基礎擦彈與 3 格熱量達成本次紀錄。'
+                                : currentLanguage === 'zh-CN'
+                                    ? '无超能力特训完成！仅凭 1-5 档操控、基础擦弹与 3 格热量达成本次纪录。'
+                                    : currentLanguage === 'ja'
+                                        ? '超能力なし特訓完了！ギア1-5・基本グレイズ・3ゲージ熱量のみで記録達成。'
+                                        : 'Pure-skill run logged! Gear 1-5, base Graze & 3-bar Heat only.'}
+                        </div>
+                    </div>
+                ) : (
                 <div className={clsx(
                     "shrink-0 w-80 bg-blue-950/20 px-6 py-4 rounded-xl border border-blue-500/20 backdrop-blur-md transition-all duration-700 delay-300",
                     phase === 'RESOURCE' || phase === 'DONE' ? "opacity-100 translate-x-0" : "opacity-0 translate-x-10"
@@ -639,6 +698,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         </div>
                     </div>
                 </div>
+                )}
 
                 {/* NEXT TRACK (Conditional) */}
                 {onNextLevel && phase === 'DONE' && (
@@ -663,7 +723,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     </button>
                 )}
 
-                {/* UPGRADE BUTTON - PRIMARY CTA */}
+                {/* UPGRADE BUTTON - PRIMARY CTA (Hidden in Tokkun 99 Mode) */}
+                {showUpgradeButton && onUpgrade && (
                 <button
                     ref={upgradeRef}
                     onMouseEnter={() => { if (phase === 'DONE') setNavIndex(1); musicManager.playUISwipe(); }}
@@ -705,6 +766,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         </span>
                     )}
                 </button>
+                )}
 
                 <div className="shrink-0 h-px w-32 bg-gray-800 my-1" />
 
@@ -751,7 +813,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
                     <button
                         ref={menuRef}
-                        onMouseEnter={() => { setNavIndex(onSelectTrack ? 4 : 3); musicManager.playUISwipe(); }}
+                        onMouseEnter={() => { setNavIndex(4); musicManager.playUISwipe(); }}
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
@@ -759,7 +821,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         }}
                         className={clsx(
                             "w-64 px-6 py-2.5 hover:bg-red-500/10 text-gray-500 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm focus:outline-none",
-                            navIndex === (onSelectTrack ? 4 : 3) ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
+                            navIndex === 4 ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
                         )}
                     >
                         <Home size={16} />

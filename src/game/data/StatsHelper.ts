@@ -2,7 +2,23 @@ import { starMapNodes, type StarNode } from './StarMapData';
 import { useGameSaveStore } from '../managers/GameSaveStore';
 
 export class StatsHelper {
+    private static activeMode: 'NORMAL' | 'CHALLENGE' | 'TOKKUN99' = 'NORMAL';
+
+    static setGameMode(mode: 'NORMAL' | 'CHALLENGE' | 'TOKKUN99') {
+        this.activeMode = mode;
+    }
+
+    static getGameMode(): 'NORMAL' | 'CHALLENGE' | 'TOKKUN99' {
+        return this.activeMode;
+    }
+
+    static isTokkun99Mode(): boolean {
+        return this.activeMode === 'TOKKUN99';
+    }
+
     private static getUnlockedNodes(): StarNode[] {
+        // In Tokkun 99 mode, ALL StarMap superpowers & passive upgrades are stripped!
+        if (this.activeMode === 'TOKKUN99') return [];
         const nodes = useGameSaveStore.getState().starmap.nodes;
         return nodes.length > 0 ? nodes : starMapNodes;
     }
@@ -60,10 +76,12 @@ export class StatsHelper {
     }
 
     static isDataCollectionUnlocked(): boolean {
+        if (this.activeMode === 'TOKKUN99') return false;
         return !!useGameSaveStore.getState().starmap.nodes.find(n => n.id === 'data_extractor')?.unlocked;
     }
 
     static isSynchroConverterUnlocked(): boolean {
+        if (this.activeMode === 'TOKKUN99') return false;
         return !!useGameSaveStore.getState().starmap.nodes.find(n => n.id === 'synchro_converter')?.unlocked;
     }
 
@@ -76,7 +94,9 @@ export class StatsHelper {
     }
 
     static isStage20Unlocked(): boolean {
-        return this.getUnlockedNodes().some(n => n.id === 'unlock_stage_20' && n.unlocked);
+        const rawNodes = useGameSaveStore.getState().starmap.nodes;
+        const list = rawNodes.length > 0 ? rawNodes : starMapNodes;
+        return list.some(n => n.id === 'unlock_stage_20' && n.unlocked);
     }
 
     static getInfiniteDamageMultiplier(): number {
@@ -141,11 +161,13 @@ export class StatsHelper {
     }
 
     static isGrazeUnlocked(): boolean {
+        if (this.activeMode === 'TOKKUN99') return true;
         const nodes = this.getUnlockedNodes();
         return !!nodes.find(n => n.id === 'Grazer' && n.unlocked);
     }
 
     static isHeatUnlocked(): boolean {
+        if (this.activeMode === 'TOKKUN99') return true;
         const nodes = this.getUnlockedNodes();
         return !!nodes.find(n => n.id === 'heat_unlock' && n.unlocked);
     }
@@ -259,6 +281,7 @@ export class StatsHelper {
     }
 
     static getMaxHeat(): number {
+        if (this.activeMode === 'TOKKUN99') return 300; // Tokkun 99: strictly 3 heat bars (0-300%)
         if (!this.isHeatUnlocked()) return 0;
 
         // Base 100 (1 Bar)
@@ -629,10 +652,12 @@ export class StatsHelper {
 
     // --- GEAR SYSTEM ---
     static isGearSystemUnlocked(): boolean {
+        if (this.activeMode === 'TOKKUN99') return true;
         return this.getUnlockedNodes().some(n => n.id === 'unlock_gear' && n.unlocked);
     }
 
     static getMinGear(): number {
+        if (this.activeMode === 'TOKKUN99') return 1;
         // Default (before unlock_gear): 2 | If System Unlocked: 2 | If Gear 1 Unlocked: 1
         if (!this.isGearSystemUnlocked()) return 2;
 
@@ -641,6 +666,7 @@ export class StatsHelper {
     }
 
     static getMaxGear(): number {
+        if (this.activeMode === 'TOKKUN99') return 5;
         // Default (before unlock_gear): 2 | If System Unlocked: 3 | If Gear 4/5: higher
         if (!this.isGearSystemUnlocked()) return 2;
 

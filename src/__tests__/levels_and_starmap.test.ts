@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import manifest from '../../public/music_manifest.json';
-import { BUILT_IN_LEVELS_BY_STAGE, getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
+import {
+    BUILT_IN_LEVELS_BY_STAGE,
+    STAGE_DURATION_SEC,
+    TOKKUN99_CLEAR_SCORES,
+    TOKKUN999_UNFAIR_PATTERNS,
+    getBuiltInLevelConfig,
+    getStageDurationSec,
+    getTokkun99LevelConfig,
+} from '../game/data/BuiltInLevels';
+import { isChallengeModeUnlocked, isTokkun99Unlocked } from '../game/managers/GameSaveStore';
 import {
     ALL_GEOMETRIC_PATTERNS,
     estimateChoreographyBullets,
@@ -25,14 +34,14 @@ describe('20-Stage Built-In Level Progression & Manifest Integrity', () => {
         }
     });
 
-    it('marks only Stage 20 as isEndless with 32 choreography movements', () => {
+    it('marks only Stage 20 as isEndless with 48 choreography movements', () => {
         for (let stage = 1; stage <= 19; stage++) {
             expect(BUILT_IN_LEVELS_BY_STAGE[stage].isEndless).toBeFalsy();
         }
         const s20 = BUILT_IN_LEVELS_BY_STAGE[20];
         expect(s20.isEndless).toBe(true);
-        expect(s20.clearScore).toBe(60000000000);
-        expect(s20.choreographyEvents?.length).toBe(32);
+        expect(s20.clearScore).toBe(300000000000);
+        expect(s20.choreographyEvents?.length).toBe(48);
     });
 
     it('features all 14 geometric curtains with distinct per-stage identities and scaling bullet counts', () => {
@@ -309,5 +318,74 @@ describe('20 Achievements & Secret File Localization Integrity', () => {
         expect(zh.starmapNodes['unlock_stage_20']?.title).toContain('秘密檔案');
         expect(en.starmapNodes['unlock_stage_20']?.title).toContain('SECRET FILE');
         expect(ja.starmapNodes['unlock_stage_20']?.title).toContain('極秘ファイル');
+    });
+});
+
+describe('Post-Clear Challenge Mode & Tokkun 999 Integrity', () => {
+    it('provides exact real song durations for all 20 stages', () => {
+        for (let stage = 1; stage <= 20; stage++) {
+            expect(STAGE_DURATION_SEC[stage], `Missing duration for Stage ${stage}`).toBeGreaterThanOrEqual(40);
+        }
+        expect(getStageDurationSec('01_ Neon Space_mp3')).toBeCloseTo(50.6, 1);
+        expect(getStageDurationSec('20_ The End of the world_mp3')).toBeCloseTo(480.0, 1);
+    });
+
+    it('unlocks Challenge Mode after Stage 19 clear and Tokkun 999 after Stage 20 clear', () => {
+        expect(isChallengeModeUnlocked({})).toBe(false);
+        expect(isTokkun99Unlocked({})).toBe(false);
+
+        const cleared19 = {
+            '19_ Eternal Void_mp3': { score: 99999999999, time: 60000, isCleared: true },
+        };
+        expect(isChallengeModeUnlocked(cleared19)).toBe(true);
+        expect(isTokkun99Unlocked(cleared19)).toBe(false);
+
+        const cleared20 = {
+            ...cleared19,
+            '20_ The End of the world_mp3': { score: 350000000000, time: 180000, isCleared: true },
+        };
+        expect(isChallengeModeUnlocked(cleared20)).toBe(true);
+        expect(isTokkun99Unlocked(cleared20)).toBe(true);
+    });
+
+    it('generates song-themed, 100% pure-dodgeable & achievable Tokkun 999 configs for all 20 stages', () => {
+        let prevClear = 0;
+        for (const track of manifest) {
+            const cfg = getTokkun99LevelConfig(track.id);
+            const base = getBuiltInLevelConfig(track.id)!;
+            expect(cfg, `Missing Tokkun 999 config for ${track.id}`).not.toBeNull();
+            expect(cfg!.clearScore).toBe(TOKKUN99_CLEAR_SCORES[track.stageNumber]);
+            expect(cfg!.clearScore!).toBeGreaterThan(prevClear);
+            expect(cfg!.isEndless).toBe(false);
+            expect(cfg!.allowedResources).toEqual([]);
+
+            // Zero unfair / i-frame-requiring patterns allowed in Tokkun 999
+            const activePatterns = Object.keys(cfg!.patternSchedule);
+            expect(activePatterns.length, `Stage ${track.stageNumber} needs >= 2 fair patterns`).toBeGreaterThanOrEqual(2);
+            for (const pid of activePatterns) {
+                expect(TOKKUN999_UNFAIR_PATTERNS.has(pid), `Stage ${track.stageNumber} contains unfair pattern ${pid}`).toBe(false);
+            }
+
+            // Signature geometric choreography preserved for song identity, with fair pure-dodge speed & gaps
+            const choreo = cfg!.choreographyEvents || [];
+            expect(choreo.length).toBe((base.choreographyEvents || []).length);
+            for (const ev of choreo) {
+                if (ev.params) {
+                    expect(ev.params.withLasers).toBe(false);
+                    expect(ev.params.speed ?? 0, `Stage ${track.stageNumber} choreo speed too fast`).toBeLessThanOrEqual(200);
+                    expect(ev.params.layers ?? 1).toBeLessThanOrEqual(2);
+                }
+            }
+
+            // Fair rateCap & pure-dodge achievable clear time (< 135s even for conservative pure dodger)
+            const maxCap = Math.max(...cfg!.difficultyStages.map(d => d.rateCap));
+            expect(maxCap, `Stage ${track.stageNumber} Tokkun 999 rateCap too high`).toBeLessThanOrEqual(56);
+            const safeGrazePerSec = Math.min(4.2, 0.55 + (maxCap * 0.78) * 0.055);
+            const conservativeSps = (100 + safeGrazePerSec * 200 + 25) * 1.18;
+            const estConservativeSec = cfg!.clearScore! / conservativeSps;
+            expect(estConservativeSec, `Stage ${track.stageNumber} clearScore unreachable for pure-dodge`).toBeLessThanOrEqual(135);
+
+            prevClear = cfg!.clearScore!;
+        }
     });
 });
