@@ -353,6 +353,28 @@ export default class MainScene extends Phaser.Scene {
                 this.keyHitboxToggle = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.H);
             }
 
+            // IME-Safe Physical Key Fallback: when Chinese/Japanese IME is active, Windows emits keyCode=229 ('Process')
+            // so Phaser's keyCode-based skill keys miss presses. Handle those strictly via e.code without double-firing.
+            const onImeCombatKeyDown = (e: KeyboardEvent) => {
+                if (e.repeat) return;
+                if (e.keyCode !== 229 && e.key !== 'Process') return;
+                if (this.isWaitingForStart || this.isLevelClearing || this.isPausedOverride || this.time.paused || !this.player?.active) return;
+                if (e.code === 'KeyJ') this.triggerPlasma();
+                else if (e.code === 'KeyK' || e.code === 'Space') this.triggerFlash();
+                else if (e.code === 'KeyL') this.triggerFreeze();
+                else if (e.code === 'KeyI') this.triggerDischarge();
+                else if (e.code === 'BracketLeft') this.changeGear(-1);
+                else if (e.code === 'BracketRight') this.changeGear(1);
+                else if (e.code === 'KeyH') {
+                    const save = useGameSaveStore.getState();
+                    save.setSettings({ showHitbox: save.settings.showHitbox === false });
+                    musicManager.playUIHover();
+                }
+            };
+            window.addEventListener('keydown', onImeCombatKeyDown, true);
+            this.events.once('shutdown', () => window.removeEventListener('keydown', onImeCombatKeyDown, true));
+            this.events.once('destroy', () => window.removeEventListener('keydown', onImeCombatKeyDown, true));
+
             // Disable browser right-click context menu on Phaser canvas & wire Keyboard+Mouse skill clicks
             this.input.mouse?.disableContextMenu();
             this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -1431,12 +1453,13 @@ export default class MainScene extends Phaser.Scene {
                 scoreReward *= 2;
             }
 
-            // SPECIAL BONUS STAR-NOTE BULLET: 3x Graze Score + 2x Heat + Golden Chime!
+            // SPECIAL BONUS STAR-NOTE BULLET: 3x Graze Score + 3x Heat + Golden Chime & ♪ x3 Feedback!
             if (bullet.isBonus) {
                 scoreReward *= 3;
-                heatGain *= 2;
-                vfxIntensity = Math.max(vfxIntensity, 28);
+                heatGain *= 3;
+                vfxIntensity = Math.max(vfxIntensity, 32);
                 musicManager.playBonusGrazeChime();
+                this.spawnBonusNoteGrazePopup(bullet.x, bullet.y);
             }
 
             // SKILL: Ice and Fire
@@ -1667,12 +1690,57 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
+    private spawnBonusNoteGrazePopup(x: number, y: number) {
+        // Golden ring flash + floating "♪ x3" indicator for 3x Score & 3x Heat Star-Note graze
+        const ring = this.add.graphics({ x, y }).setDepth(96).setBlendMode(Phaser.BlendModes.ADD);
+        const ringState = { r: 10, a: 1 };
+        this.tweens.add({
+            targets: ringState,
+            r: 42,
+            a: 0,
+            duration: 380,
+            ease: 'Cubic.out',
+            onUpdate: () => {
+                ring.clear();
+                ring.lineStyle(3 * ringState.a + 1, 0xfde047, ringState.a * 0.9);
+                ring.strokeCircle(0, 0, ringState.r);
+            },
+            onComplete: () => ring.destroy()
+        });
+
+        const label = this.add.text(x, y - 14, '♪ x3', {
+            fontFamily: 'monospace',
+            fontSize: '18px',
+            fontStyle: 'bold',
+            color: '#fef08a',
+            stroke: '#78350f',
+            strokeThickness: 3,
+            shadow: { offsetX: 0, offsetY: 0, color: '#facc15', blur: 10, fill: true, stroke: true }
+        }).setOrigin(0.5).setDepth(97);
+
+        this.tweens.add({
+            targets: label,
+            y: y - 50,
+            scale: { from: 0.75, to: 1.2 },
+            alpha: { from: 1, to: 0 },
+            duration: 680,
+            ease: 'Cubic.out',
+            onComplete: () => label.destroy()
+        });
+    }
+
     private handleHit(player: Player, _bullet?: Bullet) {
         // Flash Combo Counter-Attack Logic
         if (this.isFlashActive && StatsHelper.isBeatFlashUnlocked()) {
             if (_bullet && _bullet.active) {
                 // Determine Score Award (Same as Graze, possibly affected by Flash Combo multiplier)
-                const scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier();
+                let scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier();
+                if (_bullet.isBonus) {
+                    scoreReward *= 3;
+                    this.heatManager.addHeat(StatsHelper.getGrazeHeatReward() * 3);
+                    musicManager.playBonusGrazeChime();
+                    this.spawnBonusNoteGrazePopup(_bullet.x, _bullet.y);
+                }
 
                 // Attribute to Plasma/Skill handled within hit visuals
 
@@ -2498,43 +2566,27 @@ export default class MainScene extends Phaser.Scene {
     }
 
     /**
-     * Soft Center-Bloom Clear Transition: replaces the harsh opaque full-screen white wall so
-     * players can enjoy the slow-motion shattering vinyl shards & stardust drifting into Settlement.
+     * Clean Dark-Veil Clear Transition: smoothly fades the slow-motion shattering vinyl shards
+     * and stardust directly into the Settlement screen without spawning a delayed second flash/halo.
      */
-    private playSoftClearTransition(originX: number, originY: number, onComplete: () => void) {
+    private playSoftClearTransition(_originX: number, _originY: number, onComplete: () => void) {
         const { width, height } = this.scale;
-        const maxR = Math.hypot(width, height) * 0.95;
-
-        const bloom = this.add.graphics().setDepth(108).setBlendMode(Phaser.BlendModes.ADD);
         const veil = this.add.graphics().setDepth(109);
         const state = { p: 0 };
 
         this.tweens.add({
             targets: state,
             p: 1,
-            duration: 950,
+            duration: 650,
             ease: 'Sine.inOut',
             onUpdate: () => {
                 const p = state.p;
-                bloom.clear();
                 veil.clear();
-
-                // Soft expanding luminous halo from the shattered vinyl center
-                const r = 40 + Phaser.Math.Easing.Cubic.Out(p) * maxR;
-                const haloAlpha = Math.sin(p * Math.PI) * 0.45;
-                bloom.fillStyle(0xe0f2fe, haloAlpha * 0.55);
-                bloom.fillCircle(originX, originY, r * 0.55);
-                bloom.lineStyle(18 * (1 - p) + 3, 0xffffff, haloAlpha);
-                bloom.strokeCircle(originX, originY, r);
-
-                // Gentle dark-cyan translucent veil settling into SettlementScreen
-                // Note: Phaser.Math.Easing exports `Quadratic` (not `Quad`); p * p is identical and crash-proof
-                const veilAlpha = (p * p) * 0.82;
+                const veilAlpha = (p * p) * 0.86;
                 veil.fillStyle(0x050814, veilAlpha);
                 veil.fillRect(0, 0, width, height);
             },
             onComplete: () => {
-                bloom.destroy();
                 veil.destroy();
                 onComplete();
             }
@@ -3345,15 +3397,13 @@ export default class MainScene extends Phaser.Scene {
         this.flashPhase = 'INVULNERABLE';
         this.flashPhaseTimer = StatsHelper.getFlashDuration();
 
-        // 3. DETERMINE DIRECTION
-        let dx = 0;
-        let dy = 0;
-        const k = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as any;
-
-        if (k.W.isDown || k.UP.isDown) dy = -1;
-        if (k.S.isDown || k.DOWN.isDown) dy = 1;
-        if (k.A.isDown || k.LEFT.isDown) dx = -1;
-        if (k.D.isDown || k.RIGHT.isDown) dx = 1;
+        // 3. DETERMINE DIRECTION (IME-safe physical keys + gamepad)
+        let { dx, dy } = this.player.getKeyboardMoveVector();
+        const padMove = gamepadManager.getCombatMovement();
+        if (Math.abs(padMove.x) > 0.1 || Math.abs(padMove.y) > 0.1) {
+            dx = padMove.x;
+            dy = padMove.y;
+        }
 
         let vec: Phaser.Math.Vector2;
         if (dx === 0 && dy === 0) {

@@ -1150,7 +1150,7 @@ class MusicManager {
         }
     }
 
-    /** Bright golden star-note chime when grazing a Special Bonus Bullet (3x graze score!) */
+    /** Bright golden star-note chime when grazing a Special Bonus Bullet (3x graze score & 3x heat!) */
     public playBonusGrazeChime() {
         if (Tone.context.state !== 'running') return;
         const ctx = Tone.context.rawContext as AudioContext;

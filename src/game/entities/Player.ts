@@ -13,6 +13,11 @@ export default class Player extends Phaser.GameObjects.Container {
         S: Phaser.Input.Keyboard.Key;
         D: Phaser.Input.Keyboard.Key;
     };
+    /** Physical KeyboardEvent.code tracker (immune to Chinese/Japanese IME keyCode=229 & canvas focus loss) */
+    private heldCodes = new Set<string>();
+    private onWindowKeyDown: (e: KeyboardEvent) => void;
+    private onWindowKeyUp: (e: KeyboardEvent) => void;
+    private onWindowBlur: () => void;
     private shipGraphics!: Phaser.GameObjects.Graphics;
     private comboGlowGraphics!: Phaser.GameObjects.Graphics;
     private isComboGlowActive: boolean = false;
@@ -46,6 +51,31 @@ export default class Player extends Phaser.GameObjects.Container {
             this.cursors = scene.input.keyboard.createCursorKeys();
             this.wasd = scene.input.keyboard.addKeys('W,A,S,D') as any;
         }
+
+        // Physical KeyboardEvent.code listeners so WASD/Arrows work even when Chinese/Japanese IME is active
+        const isEditableTarget = (target: EventTarget | null) => {
+            if (!(target instanceof HTMLElement)) return false;
+            const tag = target.tagName;
+            return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+        };
+        this.onWindowKeyDown = (e: KeyboardEvent) => {
+            if (isEditableTarget(e.target)) return;
+            if (
+                e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD' ||
+                e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight'
+            ) {
+                this.heldCodes.add(e.code);
+            }
+        };
+        this.onWindowKeyUp = (e: KeyboardEvent) => {
+            this.heldCodes.delete(e.code);
+        };
+        this.onWindowBlur = () => {
+            this.heldCodes.clear();
+        };
+        window.addEventListener('keydown', this.onWindowKeyDown, true);
+        window.addEventListener('keyup', this.onWindowKeyUp, true);
+        window.addEventListener('blur', this.onWindowBlur);
 
         // Visuals (Ship Graphics - Neon Triangle)
         this.shipGraphics = scene.add.graphics();
@@ -94,8 +124,12 @@ export default class Player extends Phaser.GameObjects.Container {
         scene.physics.add.existing(this.grazeSensor);
         (this.grazeSensor.body as Phaser.Physics.Arcade.Body).setCircle(grazeRadius);
 
-        // Ensure world-space overlay cleans up if player is destroyed
+        // Ensure world-space overlay and global listeners clean up if player is destroyed
         this.once(Phaser.GameObjects.Events.DESTROY, () => {
+            window.removeEventListener('keydown', this.onWindowKeyDown, true);
+            window.removeEventListener('keyup', this.onWindowKeyUp, true);
+            window.removeEventListener('blur', this.onWindowBlur);
+            this.heldCodes.clear();
             if (this.hitboxOverlay) {
                 this.hitboxOverlay.destroy();
             }
@@ -198,6 +232,28 @@ export default class Player extends Phaser.GameObjects.Container {
         this.shipGraphics.strokePath();
     }
 
+    public getKeyboardMoveVector(): { dx: number; dy: number } {
+        let dx = 0;
+        let dy = 0;
+
+        const leftDown = this.heldCodes.has('KeyA') || this.heldCodes.has('ArrowLeft') ||
+            Boolean(this.cursors?.left?.isDown || this.wasd?.A?.isDown);
+        const rightDown = this.heldCodes.has('KeyD') || this.heldCodes.has('ArrowRight') ||
+            Boolean(this.cursors?.right?.isDown || this.wasd?.D?.isDown);
+        const upDown = this.heldCodes.has('KeyW') || this.heldCodes.has('ArrowUp') ||
+            Boolean(this.cursors?.up?.isDown || this.wasd?.W?.isDown);
+        const downDown = this.heldCodes.has('KeyS') || this.heldCodes.has('ArrowDown') ||
+            Boolean(this.cursors?.down?.isDown || this.wasd?.S?.isDown);
+
+        if (leftDown && !rightDown) dx = -1;
+        else if (rightDown && !leftDown) dx = 1;
+
+        if (upDown && !downDown) dy = -1;
+        else if (downDown && !upDown) dy = 1;
+
+        return { dx, dy };
+    }
+
     update(_time: number, _delta: number) {
         const body = this.body as Phaser.Physics.Arcade.Body;
         body.setVelocity(0);
@@ -205,14 +261,11 @@ export default class Player extends Phaser.GameObjects.Container {
         let dx = 0;
         let dy = 0;
 
-        // Input Handling
-        if (!this._isDisabled && this.scene.input.keyboard) {
-            // Keyboard
-            if (this.cursors.left.isDown || this.wasd.A.isDown) dx = -1;
-            else if (this.cursors.right.isDown || this.wasd.D.isDown) dx = 1;
-
-            if (this.cursors.up.isDown || this.wasd.W.isDown) dy = -1;
-            else if (this.cursors.down.isDown || this.wasd.S.isDown) dy = 1;
+        // Input Handling (Physical KeyboardEvent.code + Phaser fallback — works with any IME)
+        if (!this._isDisabled) {
+            const kb = this.getKeyboardMoveVector();
+            dx = kb.dx;
+            dy = kb.dy;
         }
 
         // Universal Gamepad Handling (PS5 DualSense, Xbox, Switch Pro, PS4, generic HID)

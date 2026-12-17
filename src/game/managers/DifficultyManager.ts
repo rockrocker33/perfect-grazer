@@ -132,7 +132,7 @@ export class DifficultyManager {
         const effectiveIntensity = intensity;
 
         try {
-            // 1. Special Bonus Star-Note Bullet (Golden ♪ — 3x Graze Score + 2x Heat!)
+            // 1. Special Bonus Star-Note Bullet (Golden ♪ — 3x Graze Score + 3x Heat!)
             // Appears gracefully on strong musical downbeats every ~3.5s+ so players can dive in to graze it
             if ((type === 'KICK' || type === 'VOCAL') && survivalSec >= 4) {
                 this.bonusBeatCounter++;
