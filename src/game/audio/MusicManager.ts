@@ -247,6 +247,7 @@ class MusicManager {
     private _pendingResumeAfterLoad = false; // Auto-starts playback as soon as in-flight load finishes
     private lastBuffer: AudioBuffer | null = null; // Store for restart
     private _loopPlayback = true; // Disabled in Challenge Mode so full track plays once cleanly
+    private _trackEndedNaturally = false;
 
     public isLoadingAudio(): boolean {
         return this._isLoadingFile;
@@ -254,9 +255,14 @@ class MusicManager {
 
     public setLoopPlayback(loop: boolean) {
         this._loopPlayback = loop;
+        this._trackEndedNaturally = false;
         if (this.activeSource) {
             try { this.activeSource.loop = loop; } catch { /* ignore */ }
         }
+    }
+
+    public hasTrackEndedNaturally(): boolean {
+        return this._trackEndedNaturally;
     }
 
     public getTrackDurationSec(): number {
@@ -395,6 +401,7 @@ class MusicManager {
         this._isPlaying = false; // CRITICAL: Prevent auto-restart
         this._isLoadingFile = false;
         this._pendingResumeAfterLoad = false;
+        this._trackEndedNaturally = false;
 
         Tone.Transport.stop();
         Tone.Transport.cancel();
@@ -1951,6 +1958,13 @@ class MusicManager {
 
         if (shouldStartNow) {
             Tone.Transport.start(); // Ensure Transport syncs
+            this._trackEndedNaturally = false;
+            source.onended = () => {
+                // Only mark natural end if this source is still the active playing non-looping track
+                if (this.activeSource === source && this._isPlaying && !this._loopPlayback) {
+                    this._trackEndedNaturally = true;
+                }
+            };
             source.start(0);
             this._playbackStartCtxTime = ctx.currentTime;
             this._lastHalfBeatIndex = -1;

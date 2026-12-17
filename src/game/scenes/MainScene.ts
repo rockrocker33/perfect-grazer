@@ -1092,7 +1092,8 @@ export default class MainScene extends Phaser.Scene {
                 this.lastChallengeUiSyncMs = this.gameplayElapsedMs;
                 useGameStore.getState().setChallengeProgress(this.gameplayElapsedMs, this.challengeDurationMs);
             }
-            if (this.gameplayElapsedMs >= this.challengeDurationMs && !this.isLevelClearing) {
+            const reachedEnd = this.gameplayElapsedMs >= this.challengeDurationMs || musicManager.hasTrackEndedNaturally();
+            if (reachedEnd && !this.isLevelClearing) {
                 useGameStore.getState().setChallengeProgress(this.challengeDurationMs, this.challengeDurationMs);
                 this.handleLevelClear();
                 return;
@@ -2522,7 +2523,8 @@ export default class MainScene extends Phaser.Scene {
                 bloom.strokeCircle(originX, originY, r);
 
                 // Gentle dark-cyan translucent veil settling into SettlementScreen
-                const veilAlpha = Phaser.Math.Easing.Quad.In(p) * 0.82;
+                // Note: Phaser.Math.Easing exports `Quadratic` (not `Quad`); p * p is identical and crash-proof
+                const veilAlpha = (p * p) * 0.82;
                 veil.fillStyle(0x050814, veilAlpha);
                 veil.fillRect(0, 0, width, height);
             },
