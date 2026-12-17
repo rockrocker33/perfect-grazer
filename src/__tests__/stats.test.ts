@@ -240,6 +240,19 @@ describe('Stat Scaling Formulas', () => {
         expect(StatsHelper.getOverloadScoreBonus()).toBeCloseTo(6.0, 5);
     });
 
+    it('defaults a fresh game to Gear 2 (no premature Gear 3 x1.10 bonus) until unlock_gear is unlocked', () => {
+        setNodes([]);
+        expect(StatsHelper.isGearSystemUnlocked()).toBe(false);
+        expect(StatsHelper.getMinGear()).toBe(2);
+        expect(StatsHelper.getMaxGear()).toBe(2);
+        expect(getGearTargetMultiplier(StatsHelper.getMaxGear())).toBeCloseTo(1.0, 5);
+
+        setNodes([makeNode('unlock_gear', 'gear_unlock')]);
+        expect(StatsHelper.isGearSystemUnlocked()).toBe(true);
+        expect(StatsHelper.getMinGear()).toBe(2);
+        expect(StatsHelper.getMaxGear()).toBe(3);
+    });
+
     it('Plan A Gear score multiplier scales 1.00 / 1.00 / 1.10 / 1.20 / 1.35 with 1.2s upshift ramp-up and instant downshift', () => {
         expect(getGearTargetMultiplier(1)).toBeCloseTo(1.0, 5);
         expect(getGearTargetMultiplier(2)).toBeCloseTo(1.0, 5);

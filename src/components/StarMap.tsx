@@ -2,6 +2,7 @@ import React from 'react';
 import { useGameStore } from '../game/managers/HeatManager';
 import { starMapNodes, starMapEdges, type StarNode } from '../game/data/StarMapData';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
+import { BLUE_TO_YELLOW_RATIO, YELLOW_TO_RED_RATIO, calculateCompression } from '../game/utils/calculateResources';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { gamepadManager } from '../game/managers/GamepadManager';
@@ -108,7 +109,7 @@ const getNodeIcon = (node: StarNode, isUpgradeable: boolean, canAfford: boolean)
 
 export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const { score, setScore } = useGameStore();
-    const { starmap, resources, updateStarmapNodes, addResources } = useGameSaveStore(); // Destructure addResources
+    const { starmap, resources, updateStarmapNodes, addResources, convertResources } = useGameSaveStore(); // Destructure addResources & convertResources
     const { t, currentLanguage } = useLanguageStore();
 
     // Container measurement for screen-space un-scaled floating node popover
@@ -137,7 +138,23 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const [editingNode, setEditingNode] = React.useState<StarNode | null>(null);
     const [editingLevel, setEditingLevel] = React.useState<number>(0);
     const [zoom, setZoom] = React.useState(1.0);
-    const [tutorialInfo, setTutorialInfo] = React.useState<{ title: string, desc: string } | null>(null);
+    type TutorialModalData = {
+        title: string;
+        desc: string;
+        anchor?: 'center' | 'compression';
+        accent?: 'cyan' | 'yellow' | 'red';
+        next?: TutorialModalData;
+    };
+    const [tutorialInfo, setTutorialInfo] = React.useState<TutorialModalData | null>(null);
+    const dismissTutorialInfo = React.useCallback(() => {
+        setTutorialInfo((prev) => {
+            if (prev?.next) {
+                musicManager.playUISwipe();
+                return prev.next;
+            }
+            return null;
+        });
+    }, []);
 
     // Modal Navigation State
     const [modalSelection, setModalSelection] = React.useState<'CANCEL' | 'CONFIRM'>('CONFIRM');
@@ -310,7 +327,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             // GLOBAL ESCAPE & CONFIRM HANDLER (Priority Order)
             if (e.key === 'Escape' || e.key === 'k') {
                 if (tutorialInfo) {
-                    setTutorialInfo(null);
+                    dismissTutorialInfo();
                     return;
                 }
                 if (editingNode) {
@@ -336,7 +353,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             if (tutorialInfo) {
                 if (['KeyJ', 'Space', 'Enter', 'NumpadEnter'].includes(e.code) || e.key.toLowerCase() === 'j') {
                     musicManager.playUIClick();
-                    setTutorialInfo(null);
+                    dismissTutorialInfo();
                 }
                 return; // Block other inputs
             }
@@ -454,7 +471,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             for (const action of frame.actions) {
                 if (action === 'cancel') {
                     if (tutorialInfo) {
-                        setTutorialInfo(null);
+                        dismissTutorialInfo();
                         return;
                     }
                     if (confirmNode) {
@@ -469,7 +486,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 if (tutorialInfo) {
                     if (action === 'confirm') {
                         musicManager.playUIClick();
-                        setTutorialInfo(null);
+                        dismissTutorialInfo();
                     }
                     return;
                 }
@@ -741,14 +758,52 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     desc: t.tutorial.systems.synchroConverterDesc
                 });
             } else if (node.id === 'data_extractor_yellow') {
+                const yellowCompressGuide: TutorialModalData = {
+                    anchor: 'compression',
+                    accent: 'yellow',
+                    title: currentLanguage === 'zh'
+                        ? '數據壓縮合成已解鎖！'
+                        : currentLanguage === 'zh-CN'
+                            ? '数据压缩合成已解锁！'
+                            : currentLanguage === 'ja'
+                                ? 'データ圧縮合成が解放！'
+                                : 'DATA COMPRESSION ONLINE!',
+                    desc: currentLanguage === 'zh'
+                        ? `過剩的藍色數據現在可以直接在右側【數據壓縮合成】區向上壓縮！\n\n• 壓縮比率：${BLUE_TO_YELLOW_RATIO} 藍色 △ → 1 黃色 ◇\n• 點擊 [50%] 或 [+N (MAX)] 即可一鍵轉換，\n  讓你把溢出的藍色資源全部化為黃色強化動力！`
+                        : currentLanguage === 'zh-CN'
+                            ? `过剩的蓝色数据现在可以直接在右侧【数据压缩合成】区向上压缩！\n\n• 压缩比率：${BLUE_TO_YELLOW_RATIO} 蓝色 △ → 1 黄色 ◇\n• 点击 [50%] 或 [+N (MAX)] 即可一键转换，\n  把溢出的蓝色资源全部化为黄色强化动力！`
+                            : currentLanguage === 'ja'
+                                ? `余った青データは右側の【データ圧縮合成】パネルから上位変換できます！\n\n• 変換レート：青 △ ${BLUE_TO_YELLOW_RATIO} → 黄 ◇ 1\n• [50%] または [+N (MAX)] ボタンで一括変換し、\n  余剰リソースを効率よく強化に活かしましょう！`
+                                : `Excess Blue Data can now be compressed upward using the [DATA COMPRESSION] panel on the right!\n\n• Ratio: ${BLUE_TO_YELLOW_RATIO} Blue △ → 1 Yellow ◇\n• Click [50%] or [+N (MAX)] to convert surplus Blue into Yellow in one click!`,
+                };
                 setTutorialInfo({
                     title: t.tutorial.systems.dataExtractorYellowTitle,
-                    desc: t.tutorial.systems.dataExtractorYellowDesc
+                    desc: t.tutorial.systems.dataExtractorYellowDesc,
+                    next: yellowCompressGuide,
                 });
             } else if (node.id === 'data_extractor_red') {
+                const redCompressGuide: TutorialModalData = {
+                    anchor: 'compression',
+                    accent: 'red',
+                    title: currentLanguage === 'zh'
+                        ? '高階壓縮合成已解鎖！'
+                        : currentLanguage === 'zh-CN'
+                            ? '高阶压缩合成已解锁！'
+                            : currentLanguage === 'ja'
+                                ? '上位データ圧縮が解放！'
+                                : 'RED COMPRESSION ONLINE!',
+                    desc: currentLanguage === 'zh'
+                        ? `右側【數據壓縮合成】已新增黃轉紅通道！\n\n• 壓縮比率：${YELLOW_TO_RED_RATIO} 黃色 ◇ → 1 紅色 ⬠\n• 即使還在第 13 關以前，也能把多餘的黃色（或藍→黃→紅）數據\n  直接壓縮成紅色數據，加速推進終盤強化！`
+                        : currentLanguage === 'zh-CN'
+                            ? `右侧【数据压缩合成】已新增黄转红通道！\n\n• 压缩比率：${YELLOW_TO_RED_RATIO} 黄色 ◇ → 1 红色 ⬠\n• 即使还在第 13 关以前，也能把多余的黄色（或蓝→黄→红）数据\n  直接压缩成红色数据，加速推进终盘强化！`
+                            : currentLanguage === 'ja'
+                                ? `右側の【データ圧縮合成】に黄→赤ルートが追加されました！\n\n• 変換レート：黄 ◇ ${YELLOW_TO_RED_RATIO} → 赤 ⬠ 1\n• 余った黄色データをワンクリックで赤色データへ圧縮し、\n  終盤の強化を加速できます！`
+                                : `Yellow → Red compression is now active in the [DATA COMPRESSION] panel on the right!\n\n• Ratio: ${YELLOW_TO_RED_RATIO} Yellow ◇ → 1 Red ⬠\n• Compress surplus Yellow into Red anytime with [50%] or [+N (MAX)]!`,
+                };
                 setTutorialInfo({
                     title: t.tutorial.systems.dataExtractorRedTitle,
-                    desc: t.tutorial.systems.dataExtractorRedDesc
+                    desc: t.tutorial.systems.dataExtractorRedDesc,
+                    next: redCompressGuide,
                 });
             } else if (node.id === 'time_thunder') {
                 setTutorialInfo({
@@ -791,8 +846,34 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                     : score;
         return avail >= cost;
     });
-    const locateTargets = affordableVisible.length > 0 ? affordableVisible : upgradeableVisible;
+    const locateTargets = affordableVisible;
     const unlockedCount = localNodes.filter(n => n.unlocked).length;
+
+    // Data Compression availability & previews (Blue -> Yellow, Yellow -> Red)
+    const isYellowExtractorUnlocked = localNodes.some(n => n.id === 'data_extractor_yellow' && n.unlocked);
+    const isRedExtractorUnlocked = localNodes.some(n => n.id === 'data_extractor_red' && n.unlocked);
+    const blueAvail = resources?.blue || 0;
+    const yellowAvail = resources?.yellow || 0;
+    const blueHalf = calculateCompression(blueAvail, BLUE_TO_YELLOW_RATIO, 0.5);
+    const blueMax = calculateCompression(blueAvail, BLUE_TO_YELLOW_RATIO, 1);
+    const yellowHalf = calculateCompression(yellowAvail, YELLOW_TO_RED_RATIO, 0.5);
+    const yellowMax = calculateCompression(yellowAvail, YELLOW_TO_RED_RATIO, 1);
+
+    const compressionTitle = currentLanguage === 'zh'
+        ? '數據壓縮合成'
+        : currentLanguage === 'zh-CN'
+            ? '数据压缩合成'
+            : currentLanguage === 'ja'
+                ? 'データ圧縮合成'
+                : 'DATA COMPRESSION';
+
+    const handleCompress = (from: 'blue' | 'yellow', to: 'yellow' | 'red', plan: { inputCost: number; outputGain: number }) => {
+        if (plan.outputGain <= 0) return;
+        const ok = convertResources(from, to, plan.inputCost, plan.outputGain);
+        if (ok) {
+            musicManager.playPowerUp();
+        }
+    };
 
     const starMapSidePanel = (
         <div className="flex flex-col gap-2.5 font-mono">
@@ -807,72 +888,178 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
                 <div className="grid grid-cols-3 gap-2">
                     {/* Blue Data */}
-                    <div className="rounded-lg bg-blue-950/45 border border-blue-500/35 px-2.5 py-2 flex flex-col items-center justify-center">
+                    <div className="rounded-lg bg-blue-950/45 border border-blue-500/35 px-2 py-2 flex flex-col items-center justify-center min-w-0">
                         <div className="flex items-center gap-1.5">
-                            <Triangle className="text-blue-400 fill-blue-500 drop-shadow-[0_0_6px_rgba(59,130,246,0.8)]" size={14} />
+                            <Triangle className="text-blue-400 fill-blue-500 drop-shadow-[0_0_6px_rgba(59,130,246,0.8)] shrink-0" size={14} />
                             <span className="text-[10px] text-blue-300/80 font-bold">BLUE</span>
                         </div>
-                        <span className="text-base xl:text-lg font-black text-blue-300 tabular-nums mt-0.5">
-                            {(resources?.blue || 0).toLocaleString()}
+                        <span className="text-sm xl:text-base font-black text-blue-300 tabular-nums mt-0.5 truncate max-w-full" title={blueAvail.toLocaleString()}>
+                            {blueAvail.toLocaleString()}
                         </span>
                     </div>
 
                     {/* Yellow Data */}
                     <div className={clsx(
-                        "rounded-lg px-2.5 py-2 flex flex-col items-center justify-center border",
-                        (resources?.yellow || 0) > 0
+                        "rounded-lg px-2 py-2 flex flex-col items-center justify-center border min-w-0",
+                        yellowAvail > 0
                             ? "bg-yellow-950/40 border-yellow-500/35"
                             : "bg-slate-900/50 border-slate-800 opacity-50"
                     )}>
                         <div className="flex items-center gap-1.5">
-                            <Square className="text-yellow-400 fill-yellow-500 drop-shadow-[0_0_6px_rgba(234,179,8,0.8)]" size={13} />
+                            <Square className="text-yellow-400 fill-yellow-500 drop-shadow-[0_0_6px_rgba(234,179,8,0.8)] shrink-0" size={13} />
                             <span className="text-[10px] text-yellow-300/80 font-bold">YLW</span>
                         </div>
-                        <span className="text-base xl:text-lg font-black text-yellow-300 tabular-nums mt-0.5">
-                            {(resources?.yellow || 0).toLocaleString()}
+                        <span className="text-sm xl:text-base font-black text-yellow-300 tabular-nums mt-0.5 truncate max-w-full" title={yellowAvail.toLocaleString()}>
+                            {yellowAvail.toLocaleString()}
                         </span>
                     </div>
 
                     {/* Red Data */}
                     <div className={clsx(
-                        "rounded-lg px-2.5 py-2 flex flex-col items-center justify-center border",
+                        "rounded-lg px-2 py-2 flex flex-col items-center justify-center border min-w-0",
                         (resources?.red || 0) > 0
                             ? "bg-red-950/40 border-red-500/35"
                             : "bg-slate-900/50 border-slate-800 opacity-50"
                     )}>
                         <div className="flex items-center gap-1.5">
-                            <Pentagon className="text-red-400 fill-red-500 drop-shadow-[0_0_6px_rgba(239,68,68,0.8)]" size={14} />
+                            <Pentagon className="text-red-400 fill-red-500 drop-shadow-[0_0_6px_rgba(239,68,68,0.8)] shrink-0" size={14} />
                             <span className="text-[10px] text-red-300/80 font-bold">RED</span>
                         </div>
-                        <span className="text-base xl:text-lg font-black text-red-300 tabular-nums mt-0.5">
+                        <span className="text-sm xl:text-base font-black text-red-300 tabular-nums mt-0.5 truncate max-w-full" title={(resources?.red || 0).toLocaleString()}>
                             {(resources?.red || 0).toLocaleString()}
                         </span>
                     </div>
                 </div>
+
+                {/* Data Compression Controls (Blue -> Yellow, Yellow -> Red) */}
+                {(isYellowExtractorUnlocked || isRedExtractorUnlocked) && (
+                    <div className={clsx(
+                        "mt-2.5 pt-2.5 border-t flex flex-col gap-1.5 transition-all duration-300",
+                        tutorialInfo?.anchor === 'compression'
+                            ? (tutorialInfo.accent === 'red'
+                                ? "border-red-400/70 rounded-lg p-2 -mx-1 bg-red-950/35 ring-2 ring-red-400 shadow-[0_0_24px_rgba(248,113,113,0.65)] animate-pulse"
+                                : "border-yellow-400/70 rounded-lg p-2 -mx-1 bg-yellow-950/35 ring-2 ring-yellow-300 shadow-[0_0_24px_rgba(250,204,21,0.65)] animate-pulse")
+                            : "border-cyan-500/20"
+                    )}>
+                        <div className="flex items-center justify-between text-[10px] tracking-wider text-slate-400">
+                            <span className="font-bold text-cyan-300/85">{compressionTitle}</span>
+                            <span className="text-slate-500">50% / MAX</span>
+                        </div>
+
+                        {isYellowExtractorUnlocked && (
+                            <div className="flex items-center justify-between gap-1.5 rounded-lg bg-black/45 border border-yellow-500/25 px-2 py-1.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-slate-300 shrink-0">
+                                    <span className="text-blue-300">{BLUE_TO_YELLOW_RATIO}</span>
+                                    <Triangle size={9} className="text-blue-400 fill-blue-500" />
+                                    <span className="text-slate-500">→</span>
+                                    <span className="text-yellow-300">1</span>
+                                    <Square size={9} className="text-yellow-400 fill-yellow-500" />
+                                </div>
+                                <div className="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        disabled={blueHalf.outputGain <= 0}
+                                        onClick={() => handleCompress('blue', 'yellow', blueHalf)}
+                                        onMouseEnter={() => blueHalf.outputGain > 0 && musicManager.playUIHover()}
+                                        title={`-${blueHalf.inputCost.toLocaleString()} BLUE → +${blueHalf.outputGain.toLocaleString()} YLW`}
+                                        className={clsx(
+                                            "px-1.5 py-0.5 rounded text-[10px] font-bold border transition-all tabular-nums",
+                                            blueHalf.outputGain > 0
+                                                ? "bg-yellow-500/15 border-yellow-400/50 text-yellow-200 hover:bg-yellow-500/30 cursor-pointer"
+                                                : "bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed"
+                                        )}
+                                    >
+                                        50%
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={blueMax.outputGain <= 0}
+                                        onClick={() => handleCompress('blue', 'yellow', blueMax)}
+                                        onMouseEnter={() => blueMax.outputGain > 0 && musicManager.playUIHover()}
+                                        title={`-${blueMax.inputCost.toLocaleString()} BLUE → +${blueMax.outputGain.toLocaleString()} YLW`}
+                                        className={clsx(
+                                            "px-2 py-0.5 rounded text-[10px] font-black border transition-all tabular-nums",
+                                            blueMax.outputGain > 0
+                                                ? "bg-yellow-500/25 border-yellow-400/75 text-yellow-100 hover:bg-yellow-500/45 shadow-[0_0_8px_rgba(250,204,21,0.25)] cursor-pointer"
+                                                : "bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed"
+                                        )}
+                                    >
+                                        {blueMax.outputGain > 0 ? `+${blueMax.outputGain.toLocaleString()}` : 'MAX'}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {isRedExtractorUnlocked && (
+                            <div className="flex items-center justify-between gap-1.5 rounded-lg bg-black/45 border border-red-500/25 px-2 py-1.5">
+                                <div className="flex items-center gap-1 text-[10px] font-bold text-slate-300 shrink-0">
+                                    <span className="text-yellow-300">{YELLOW_TO_RED_RATIO}</span>
+                                    <Square size={9} className="text-yellow-400 fill-yellow-500" />
+                                    <span className="text-slate-500">→</span>
+                                    <span className="text-red-300">1</span>
+                                    <Pentagon size={10} className="text-red-400 fill-red-500" />
+                                </div>
+                                <div className="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        disabled={yellowHalf.outputGain <= 0}
+                                        onClick={() => handleCompress('yellow', 'red', yellowHalf)}
+                                        onMouseEnter={() => yellowHalf.outputGain > 0 && musicManager.playUIHover()}
+                                        title={`-${yellowHalf.inputCost.toLocaleString()} YLW → +${yellowHalf.outputGain.toLocaleString()} RED`}
+                                        className={clsx(
+                                            "px-1.5 py-0.5 rounded text-[10px] font-bold border transition-all tabular-nums",
+                                            yellowHalf.outputGain > 0
+                                                ? "bg-red-500/15 border-red-400/50 text-red-200 hover:bg-red-500/30 cursor-pointer"
+                                                : "bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed"
+                                        )}
+                                    >
+                                        50%
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={yellowMax.outputGain <= 0}
+                                        onClick={() => handleCompress('yellow', 'red', yellowMax)}
+                                        onMouseEnter={() => yellowMax.outputGain > 0 && musicManager.playUIHover()}
+                                        title={`-${yellowMax.inputCost.toLocaleString()} YLW → +${yellowMax.outputGain.toLocaleString()} RED`}
+                                        className={clsx(
+                                            "px-2 py-0.5 rounded text-[10px] font-black border transition-all tabular-nums",
+                                            yellowMax.outputGain > 0
+                                                ? "bg-red-500/25 border-red-400/75 text-red-100 hover:bg-red-500/45 shadow-[0_0_8px_rgba(239,68,68,0.25)] cursor-pointer"
+                                                : "bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed"
+                                        )}
+                                    >
+                                        {yellowMax.outputGain > 0 ? `+${yellowMax.outputGain.toLocaleString()}` : 'MAX'}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Card 2: Quick Navigation & Zoom Shortcuts */}
             <div className="rounded-xl bg-[#0b101b]/95 border border-yellow-500/35 p-3 shadow-[0_0_16px_rgba(250,204,21,0.08)] flex flex-col gap-2">
-                {locateTargets.length > 0 && (
-                    <button
-                        onClick={() => {
-                            musicManager.playUIClick();
-                            const target = locateTargets[upgradeCycleIdx % locateTargets.length];
-                            setUpgradeCycleIdx((upgradeCycleIdx + 1) % locateTargets.length);
-                            focusOnNode(target.id);
-                        }}
-                        onMouseEnter={() => musicManager.playUIHover()}
-                        className={clsx(
-                            "w-full py-2.5 px-3 rounded-lg font-bold font-mono text-xs border transition-all flex items-center justify-center gap-2",
-                            affordableVisible.length > 0
-                                ? "bg-yellow-500/20 border-yellow-400 text-yellow-200 hover:bg-yellow-500/35 shadow-[0_0_14px_rgba(250,204,21,0.3)]"
-                                : "bg-slate-800/80 border-yellow-700/60 text-yellow-400/90 hover:bg-slate-700"
-                        )}
-                    >
-                        <Sparkles size={14} />
-                        {t.starmapUI?.locateUpgradeable || 'LOCATE UPGRADE'} ({affordableVisible.length > 0 ? affordableVisible.length : upgradeableVisible.length})
-                    </button>
-                )}
+                <button
+                    type="button"
+                    disabled={locateTargets.length === 0}
+                    onClick={() => {
+                        if (locateTargets.length === 0) return;
+                        musicManager.playUIClick();
+                        const target = locateTargets[upgradeCycleIdx % locateTargets.length];
+                        setUpgradeCycleIdx((upgradeCycleIdx + 1) % locateTargets.length);
+                        focusOnNode(target.id);
+                    }}
+                    onMouseEnter={() => locateTargets.length > 0 && musicManager.playUIHover()}
+                    className={clsx(
+                        "w-full py-2.5 px-3 rounded-lg font-bold font-mono text-xs border transition-all flex items-center justify-center gap-2",
+                        locateTargets.length > 0
+                            ? "bg-yellow-500/20 border-yellow-400 text-yellow-200 hover:bg-yellow-500/35 shadow-[0_0_14px_rgba(250,204,21,0.3)] cursor-pointer"
+                            : "bg-slate-900/60 border-slate-800 text-slate-500 cursor-not-allowed"
+                    )}
+                >
+                    <Sparkles size={14} />
+                    {t.starmapUI?.locateUpgradeable || 'LOCATE UPGRADE'} ({locateTargets.length})
+                </button>
 
                 <div className="grid grid-cols-2 gap-2">
                     <button
@@ -1507,22 +1694,84 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
             {/* TUTORIAL MODAL */}
             {tutorialInfo && (
-                <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/90 backdrop-blur-md animate-fade-in">
-                    <div className="bg-gray-900 border-2 border-cyan-500 rounded-lg p-8 max-w-md w-full shadow-[0_0_50px_rgba(6,182,212,0.4)] text-center">
-                        <h2 className="text-3xl font-bold text-cyan-400 mb-6 font-mono border-b border-gray-700 pb-4">{tutorialInfo.title}</h2>
-
-                        <div className="text-lg text-gray-200 mb-8 whitespace-pre-wrap leading-relaxed">
-                            {tutorialInfo.desc}
-                        </div>
-
-                        <button
-                            onClick={() => setTutorialInfo(null)}
-                            className="px-8 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded shadow-lg text-xl"
+                tutorialInfo.anchor === 'compression' ? (
+                    <div className="absolute inset-0 z-[70] bg-black/70 backdrop-blur-[3px] animate-fade-in">
+                        <div
+                            className={clsx(
+                                "absolute top-14 right-6 max-w-md w-[min(420px,calc(100%-3rem))] bg-gray-900/95 border-2 rounded-xl p-6 text-left shadow-2xl",
+                                tutorialInfo.accent === 'red'
+                                    ? "border-red-400 shadow-[0_0_45px_rgba(248,113,113,0.45)]"
+                                    : "border-yellow-400 shadow-[0_0_45px_rgba(250,204,21,0.45)]"
+                            )}
                         >
-                            {t.tutorial.acknowledge}
-                        </button>
+                            {/* Glowing right-pointing callout arrow pointing straight to the Data Compression buttons */}
+                            <div
+                                className={clsx(
+                                    "absolute top-14 -right-3 w-5 h-5 rotate-45 bg-gray-900 border-t-2 border-r-2",
+                                    tutorialInfo.accent === 'red' ? "border-red-400" : "border-yellow-400"
+                                )}
+                            />
+
+                            <div className="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-gray-700/80">
+                                <h2 className={clsx(
+                                    "text-2xl font-black font-mono tracking-tight",
+                                    tutorialInfo.accent === 'red' ? "text-red-300" : "text-yellow-300"
+                                )}>
+                                    {tutorialInfo.title}
+                                </h2>
+                                <span className={clsx(
+                                    "text-xs font-mono font-bold px-2 py-0.5 rounded border animate-pulse shrink-0",
+                                    tutorialInfo.accent === 'red'
+                                        ? "bg-red-500/20 border-red-400/60 text-red-200"
+                                        : "bg-yellow-500/20 border-yellow-400/60 text-yellow-200"
+                                )}>
+                                    →
+                                </span>
+                            </div>
+
+                            <div className="text-sm sm:text-base text-gray-200 mb-6 whitespace-pre-wrap leading-relaxed">
+                                {tutorialInfo.desc}
+                            </div>
+
+                            <div className="flex justify-end">
+                                <button
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        dismissTutorialInfo();
+                                    }}
+                                    className={clsx(
+                                        "px-6 py-2.5 font-bold rounded-lg shadow-lg text-base text-black transition-all cursor-pointer",
+                                        tutorialInfo.accent === 'red'
+                                            ? "bg-red-400 hover:bg-red-300"
+                                            : "bg-yellow-400 hover:bg-yellow-300"
+                                    )}
+                                >
+                                    {t.tutorial.acknowledge}
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                </div>
+                ) : (
+                    <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/90 backdrop-blur-md animate-fade-in">
+                        <div className="bg-gray-900 border-2 border-cyan-500 rounded-lg p-8 max-w-md w-full shadow-[0_0_50px_rgba(6,182,212,0.4)] text-center">
+                            <h2 className="text-3xl font-bold text-cyan-400 mb-6 font-mono border-b border-gray-700 pb-4">{tutorialInfo.title}</h2>
+
+                            <div className="text-lg text-gray-200 mb-8 whitespace-pre-wrap leading-relaxed">
+                                {tutorialInfo.desc}
+                            </div>
+
+                            <button
+                                onClick={() => {
+                                    musicManager.playUIClick();
+                                    dismissTutorialInfo();
+                                }}
+                                className="px-8 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded shadow-lg text-xl cursor-pointer"
+                            >
+                                {t.tutorial.acknowledge}
+                            </button>
+                        </div>
+                    </div>
+                )
             )}
             </div>
         </CyberDeckShell>

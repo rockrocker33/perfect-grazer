@@ -401,9 +401,12 @@ export default class MainScene extends Phaser.Scene {
             this.levelClearBgSpeedMult = 1.0;
             (this as any).megaLaserPierceProgress = undefined;
 
-            const defaultStartGear = Phaser.Math.Clamp(2, StatsHelper.getMinGear(), StatsHelper.getMaxGear());
-            this.currentGear = defaultStartGear;
-            useGameSaveStore.getState().setLastSelectedGear(defaultStartGear);
+            const savedGear = useGameSaveStore.getState().lastSelectedGear ?? 2;
+            const restoredGear = Phaser.Math.Clamp(savedGear, StatsHelper.getMinGear(), StatsHelper.getMaxGear());
+            this.currentGear = restoredGear;
+            if (restoredGear !== savedGear) {
+                useGameSaveStore.getState().setLastSelectedGear(restoredGear);
+            }
 
             // Reset Difficulty State
             this.lastSpawnSec = -1;
@@ -1052,13 +1055,7 @@ export default class MainScene extends Phaser.Scene {
         this.player.update(time, delta);
 
 
-        // Update Gold Orbs (Fixed)
-        if (this.goldOrbs) {
-            this.goldOrbs.children.each((child) => {
-                if (child.active) (child as GoldOrb).update(time, delta);
-                return true;
-            });
-        }
+        // GoldOrbs & GemOrbs already run automatically via group runChildUpdate: true (no manual double-update)
 
         // Update Border Pulse
         // Update Border Pulse (Audio Clock Synced)
@@ -1284,11 +1281,11 @@ export default class MainScene extends Phaser.Scene {
             musicManager.playUIHover();
         }
 
-        // Update PLASMA Visuals
+        // Update PLASMA Visuals (use unified scene clock matching plasmaStartTime)
         if (this.isPlasmaActive) {
             const duration = StatsHelper.getPlasmaDuration();
-            const progress = (time - this.plasmaStartTime) / duration;
-            if (progress >= 1) {
+            const progress = (this.time.now - this.plasmaStartTime) / duration;
+            if (progress >= 1 || progress < 0) {
                 this.isPlasmaActive = false;
                 this.plasmaGraphics.clear();
             } else {

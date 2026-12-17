@@ -633,16 +633,16 @@ export class StatsHelper {
     }
 
     static getMinGear(): number {
-        // Default: 3 | If System Unlocked: 2 | If Gear 1 Unlocked: 1
-        if (!this.isGearSystemUnlocked()) return 3;
+        // Default (before unlock_gear): 2 | If System Unlocked: 2 | If Gear 1 Unlocked: 1
+        if (!this.isGearSystemUnlocked()) return 2;
 
         const hasLowGear = this.getUnlockedNodes().some(n => n.id === 'unlock_gear_1' && n.unlocked);
         return hasLowGear ? 1 : 2;
     }
 
     static getMaxGear(): number {
-        // Default: 3 | If System Unlocked: 3 | If Gear 4/5: higher
-        if (!this.isGearSystemUnlocked()) return 3;
+        // Default (before unlock_gear): 2 | If System Unlocked: 3 | If Gear 4/5: higher
+        if (!this.isGearSystemUnlocked()) return 2;
 
         const hasGear5 = this.getUnlockedNodes().some(n => n.id === 'unlock_gear_5' && n.unlocked);
         if (hasGear5) return 5;

@@ -163,8 +163,8 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
     const [freezeState, setFreezeState] = useState({ lastUsed: 0, total: 3000, unlocked: false, heatCost: 70 });
     const [plasmaState, setPlasmaState] = useState({ lastUsed: 0, total: 3000, unlocked: false, heatCost: 50 });
     const [flashState, setFlashState] = useState({ unlocked: false, cost: 30, isActive: false, inComboWindow: false, maxHeat: 0 });
-    const [gear, setGear] = useState(2);
-    const [gearState, setGearState] = useState({ unlocked: false, min: 3, max: 3 });
+    const [gear, setGear] = useState(() => useGameSaveStore.getState().lastSelectedGear ?? 2);
+    const [gearState, setGearState] = useState({ unlocked: false, min: 2, max: 2 });
     const reqRef = useRef<number | null>(null);
 
     const [survivalFlash, setSurvivalFlash] = useState(false);

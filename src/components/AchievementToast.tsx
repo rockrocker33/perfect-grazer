@@ -3,17 +3,31 @@ import { Trophy } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
 
+const SLIDE_IN_MS = 650;
+const HOLD_MS = 5200;
+const SLIDE_OUT_MS = 650;
+const QUEUE_GAP_MS = 250;
+
 export const AchievementToast: React.FC = () => {
     const { t } = useLanguageStore();
     const [queue, setQueue] = useState<string[]>([]);
     const [currentId, setCurrentId] = useState<string | null>(null);
-    const [isVisible, setIsVisible] = useState(false);
+    const [phase, setPhase] = useState<'ENTER' | 'SHOW' | 'EXIT'>('ENTER');
     const processingRef = useRef(false);
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+        };
+    }, []);
 
     // Listener
     useEffect(() => {
         const handleUnlock = (e: CustomEvent) => {
-            const id = e.detail.id;
+            const id = e.detail?.id;
+            if (!id) return;
             setQueue(prev => [...prev, id]);
         };
 
@@ -21,33 +35,41 @@ export const AchievementToast: React.FC = () => {
         return () => window.removeEventListener('achievement-unlocked', handleUnlock as EventListener);
     }, []);
 
-    // Processor
+    // Processor: Smooth slide-in from right edge -> generous hold -> smooth slide-back into edge
     useEffect(() => {
         if (processingRef.current || queue.length === 0 || currentId) return;
+
+        const wait = (ms: number) => new Promise<void>(r => window.setTimeout(r, ms));
+        const nextFrame = () => new Promise<void>(r => requestAnimationFrame(() => r()));
 
         const processNext = async () => {
             processingRef.current = true;
             const nextId = queue[0];
-            
-            // Remove from queue immediately to prevent double processing
+
+            // Pop from queue & mount off-screen on right edge
             setQueue(prev => prev.slice(1));
+            setPhase('ENTER');
             setCurrentId(nextId);
-            setIsVisible(true);
-            
-            // Play Achievement Unlock Chime
+
+            // Wait two animation frames so browser commits off-screen initial transform before sliding in
+            await nextFrame();
+            await nextFrame();
+            if (!mountedRef.current) return;
+
+            setPhase('SHOW');
             musicManager.playBeatFlashSuccess();
 
-            // Wait Display Time (3s)
-            await new Promise(r => setTimeout(r, 3000));
-            
-            // Hide
-            setIsVisible(false);
-            
-            // Wait Animation Out (500ms)
-            await new Promise(r => setTimeout(r, 500));
-            
-            setCurrentId(null);
+            // Hold long enough to comfortably read during intense combat
+            await wait(SLIDE_IN_MS + HOLD_MS);
+            if (!mountedRef.current) return;
+
+            // Glide back into the right edge
+            setPhase('EXIT');
+            await wait(SLIDE_OUT_MS + QUEUE_GAP_MS);
+            if (!mountedRef.current) return;
+
             processingRef.current = false;
+            setCurrentId(null);
         };
 
         processNext();
@@ -56,27 +78,56 @@ export const AchievementToast: React.FC = () => {
     if (!currentId) return null;
 
     const info = t.achievementData[currentId];
-    if (!info) return null; // Should not happen
+    if (!info) return null;
+
+    const isShown = phase === 'SHOW';
 
     return (
-        <div 
-            className={`fixed top-4 right-4 z-[100] transition-all duration-500 transform ${
-                isVisible ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'
-            }`}
+        <div
+            className="fixed top-12 right-0 z-[120] pointer-events-none select-none overflow-hidden pr-3 py-1"
+            aria-live="polite"
         >
-            <div className="bg-gray-900/95 border-l-4 border-yellow-500 rounded shadow-[0_0_20px_rgba(234,179,8,0.3)] p-4 flex items-center gap-4 max-w-sm backdrop-blur">
-                <div className="bg-yellow-500/20 p-2 rounded-full text-yellow-500 shrink-0">
-                    <Trophy size={24} />
+            <div
+                style={{
+                    transitionProperty: 'transform, opacity',
+                    transitionDuration: `${isShown ? SLIDE_IN_MS : SLIDE_OUT_MS}ms`,
+                    transitionTimingFunction: isShown
+                        ? 'cubic-bezier(0.16, 1, 0.3, 1)'
+                        : 'cubic-bezier(0.4, 0, 1, 1)',
+                    transform: isShown ? 'translateX(0)' : 'translateX(115%)',
+                    opacity: isShown ? 1 : 0,
+                }}
+                className="relative overflow-hidden bg-gray-950/95 border border-yellow-400/55 border-l-4 border-l-yellow-400 rounded-l-xl rounded-r-md shadow-[0_0_28px_rgba(234,179,8,0.35),0_8px_24px_rgba(0,0,0,0.75)] px-4 py-3.5 flex items-center gap-3.5 w-[330px] max-w-[90vw] backdrop-blur-md"
+            >
+                <div className="bg-yellow-500/20 border border-yellow-400/40 p-2.5 rounded-full text-yellow-400 shrink-0 shadow-[0_0_12px_rgba(250,204,21,0.35)]">
+                    <Trophy size={22} />
                 </div>
-                <div>
-                    <h4 className="text-yellow-500 text-xs font-bold tracking-widest uppercase mb-1">
+                <div className="min-w-0 flex-1">
+                    <h4 className="text-yellow-400 text-[10px] font-mono font-black tracking-[0.2em] uppercase mb-0.5">
                         {t.achievementsMenu.unlocked}
                     </h4>
-                    <h3 className="text-white font-bold text-sm leading-tight">
+                    <h3 className="text-white font-black text-sm leading-snug truncate">
                         {info.title}
                     </h3>
-                    {/* Optional: Show Desc? Usually just title is enough for toast to not block view */}
-                    {/* <p className="text-gray-400 text-xs mt-1">{info.description}</p> */}
+                    {info.description && (
+                        <p className="text-slate-300/85 text-xs leading-snug mt-0.5 line-clamp-2">
+                            {info.description}
+                        </p>
+                    )}
+                </div>
+
+                {/* Subtle bottom hold-duration progress bar */}
+                <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-yellow-950/70">
+                    <div
+                        className="h-full bg-gradient-to-r from-yellow-400 via-amber-300 to-cyan-300 origin-left"
+                        style={{
+                            transitionProperty: 'transform',
+                            transitionDuration: isShown ? `${HOLD_MS}ms` : '0ms',
+                            transitionDelay: isShown ? `${SLIDE_IN_MS}ms` : '0ms',
+                            transitionTimingFunction: 'linear',
+                            transform: isShown ? 'scaleX(0)' : 'scaleX(1)',
+                        }}
+                    />
                 </div>
             </div>
         </div>

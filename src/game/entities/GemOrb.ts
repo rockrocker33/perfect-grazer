@@ -5,21 +5,28 @@ import HeatManager from '../managers/HeatManager'; // Kept for method signature 
 import { StatsHelper } from '../data/StatsHelper';
 
 export default class GemOrb extends Phaser.Physics.Arcade.Image {
+    private static readonly INITIAL_SPEED = 900;
+    private static readonly MAX_SPEED = 2200;
+    private static readonly MAX_LIFE_MS = 3200;
+
     private player: Player | null = null;
     private scoreValue: number = 50000;
-    private speed: number = 1200;
+    private speed: number = GemOrb.INITIAL_SPEED;
+    private waitTimer: number = 0;
+    private lifeElapsed: number = 0;
+    private isHoming: boolean = false;
 
     constructor(scene: Phaser.Scene) {
         super(scene, 0, 0, 'gem_orb');
     }
 
-    private waitTimer: number = 0;
-    private isHoming: boolean = false;
-
     spawn(x: number, y: number, player: Player, _heatManager: HeatManager) {
         this.player = player;
         // Dynamic 5x Gold Orb jackpot (min 150,000)
         this.scoreValue = StatsHelper.getPlasmaGemScore();
+
+        // Kill any leftover tween from a previous pool reuse
+        this.scene.tweens.killTweensOf(this);
 
         this.setActive(true);
         this.setVisible(true);
@@ -27,8 +34,10 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
         this.setAlpha(0);
         this.setScale(0.5); // Slightly larger than typical orb
 
-        // Reset Logic
+        // Reset Logic (CRITICAL: reset speed & lifetime so recycled gems never tunnel past the Boss)
+        this.speed = GemOrb.INITIAL_SPEED;
         this.waitTimer = 300;
+        this.lifeElapsed = 0;
         this.isHoming = false;
 
         // Appear Animation
@@ -40,7 +49,7 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
             ease: 'Back.out'
         });
 
-        // Initial Scatter 
+        // Initial Scatter
         const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
         const force = Phaser.Math.FloatBetween(30, 80); // Higher scatter for Gem
         this.setVelocity(Math.cos(angle) * force, Math.sin(angle) * force);
@@ -57,17 +66,22 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
     }
 
     update(time: number, delta: number) {
+        if (!this.active) return;
+
         if (!this.player || !this.player.active) {
-            this.destroy();
+            this.deactivate();
             return;
         }
+
+        const clampedDelta = Math.min(Math.max(delta, 0), 50);
+        this.lifeElapsed += clampedDelta;
 
         // Rainbow Effect
         const hue = (time * 0.2) % 360; // Rotating color
         this.setTint(Phaser.Display.Color.HSLToColor(hue / 360, 1, 0.8).color);
 
         if (this.waitTimer > 0) {
-            this.waitTimer -= delta;
+            this.waitTimer -= clampedDelta;
             if (this.waitTimer <= 0) {
                 this.isHoming = true;
                 if (this.body) {
@@ -85,9 +99,12 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
 
             const dx = targetX - this.x;
             const dy = targetY - this.y;
-            const distSq = dx * dx + dy * dy;
+            const dist = Math.hypot(dx, dy);
 
-            if (distSq < 900) {
+            this.speed = Math.min(GemOrb.MAX_SPEED, this.speed + clampedDelta * 1.8);
+            const stepDist = this.speed * (clampedDelta / 1000);
+
+            if (dist <= Math.max(36, stepDist * 1.15) || this.lifeElapsed >= GemOrb.MAX_LIFE_MS) {
                 this.collect();
                 return;
             }
@@ -99,10 +116,18 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
                 if (!b.enable) b.enable = true;
                 b.acceleration.set(0);
                 b.drag.set(0);
-
-                this.speed += delta * 2;
                 b.velocity.setToPolar(angle, this.speed);
             }
+        }
+    }
+
+    private deactivate() {
+        this.scene?.tweens?.killTweensOf(this);
+        this.setActive(false);
+        this.setVisible(false);
+        if (this.body) {
+            (this.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+            this.body.enable = false;
         }
     }
 
@@ -118,8 +143,6 @@ export default class GemOrb extends Phaser.Physics.Arcade.Image {
             mainScene.triggerBossHitVisuals(this.scoreValue, true, 'PLASMA');
         }
 
-        this.setActive(false);
-        this.setVisible(false);
-        if (this.body) this.body.enable = false;
+        this.deactivate();
     }
 }

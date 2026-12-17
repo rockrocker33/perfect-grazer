@@ -9,6 +9,7 @@ import { useMenuNavigation } from '../hooks/useMenuNavigation';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { StatsHelper } from '../game/data/StatsHelper';
+import { getBuiltInLevelConfig } from '../game/data/BuiltInLevels';
 
 // Define available tracks
 interface Track {
@@ -199,6 +200,9 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
     // Safe Access for Empty State
     const currentTrack = tracks[carouselIndex]; // Can be undefined
     const trackStats = currentTrack ? (scores[currentTrack.id] || { highScore: 0, isCleared: false }) : { highScore: 0, isCleared: false };
+    const trackAllowedResources = currentTrack
+        ? (getBuiltInLevelConfig(currentTrack.id)?.allowedResources ?? ['blue', 'yellow', 'red'])
+        : ['blue'];
 
     // Background preview of the highlighted vinyl record at 50% BGM volume (debounced on rapid swipes)
     const previewFile = currentTrack?.file ?? null;
@@ -241,7 +245,20 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                         <div className="text-base xl:text-lg font-black text-white truncate" title={currentTrack.title}>
                             {currentTrack.title}
                         </div>
-                        <div className="text-[11px] text-slate-400 truncate mt-0.5">{currentTrack.desc}</div>
+                        <div className="flex items-center justify-between gap-2 mt-0.5">
+                            <div className="text-[11px] text-slate-400 truncate">{currentTrack.desc}</div>
+                            <div className="flex items-center gap-1.5 shrink-0" title="Stage Resource Drops">
+                                {trackAllowedResources.includes('blue') && (
+                                    <Triangle size={11} className="text-cyan-400 fill-cyan-400/40" />
+                                )}
+                                {trackAllowedResources.includes('yellow') && (
+                                    <Square size={10} className="text-yellow-400 fill-yellow-400/40 rotate-45" />
+                                )}
+                                {trackAllowedResources.includes('red') && (
+                                    <Pentagon size={11} className="text-red-400 fill-red-400/40" />
+                                )}
+                            </div>
+                        </div>
 
                         <div className="grid grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-white/10">
                             <div className="rounded-lg bg-black/45 border border-cyan-900/50 px-2.5 py-1.5">

@@ -76,4 +76,62 @@ import config from './star-map-config.json';
 export const starMapNodes: StarNode[] = config.nodes as unknown as StarNode[];
 export const starMapEdges: StarEdge[] = config.edges;
 
+export function getStarNodeCost(node: StarNode): number {
+    const levelIndex = node.level || 0;
+    if (node.levelCosts && node.levelCosts[levelIndex] !== undefined) {
+        return node.levelCosts[levelIndex];
+    }
+    if (node.scalingCost && (node.maxLevel || 1) >= 999) {
+        return Math.round(node.cost * Math.pow(1.18, levelIndex));
+    }
+    if (node.scalingCost) {
+        return node.cost * (levelIndex + 1);
+    }
+    return node.cost;
+}
+
+export function countAffordableStarNodes(
+    savedNodes: StarNode[] | undefined,
+    resources: { blue?: number; yellow?: number; red?: number } | undefined,
+    score: number = 0
+): number {
+    const nodes = savedNodes && savedNodes.length > 0 ? savedNodes : starMapNodes;
+    const nodeById = new Map<string, StarNode>();
+    for (const n of nodes) nodeById.set(n.id, n);
+
+    const parentMap = new Map<string, string[]>();
+    for (const edge of starMapEdges) {
+        const list = parentMap.get(edge.to);
+        if (list) list.push(edge.from);
+        else parentMap.set(edge.to, [edge.from]);
+    }
+
+    let count = 0;
+    for (const node of nodes) {
+        const maxLv = node.maxLevel || 1;
+        if ((node.level || 0) >= maxLv) continue;
+
+        // Check visibility / prerequisite satisfaction (matches StarMap.isNodeVisible)
+        if (!node.unlocked && node.type !== 'start') {
+            const parents = parentMap.get(node.id);
+            if (parents && parents.length > 0) {
+                const allParentsUnlocked = parents.every((pid) => Boolean(nodeById.get(pid)?.unlocked));
+                if (!allParentsUnlocked) continue;
+            }
+        }
+
+        const cost = getStarNodeCost(node);
+        const avail = node.currencyType === 'blue'
+            ? (resources?.blue || 0)
+            : node.currencyType === 'yellow'
+                ? (resources?.yellow || 0)
+                : node.currencyType === 'red'
+                    ? (resources?.red || 0)
+                    : score;
+
+        if (avail >= cost) count++;
+    }
+    return count;
+}
+
 // Data Definition End

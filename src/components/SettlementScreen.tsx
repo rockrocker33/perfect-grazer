@@ -8,6 +8,7 @@ import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
 
 import { StatsHelper } from '../game/data/StatsHelper';
+import { countAffordableStarNodes } from '../game/data/StarMapData';
 import { calculateResources } from '../game/utils/calculateResources';
 
 // --- CONFIG ---
@@ -66,7 +67,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
     // Fallbacks
     const survivalTimeMs = survivalTime || 0;
-    const { t } = useLanguageStore();
+    const { t, currentLanguage } = useLanguageStore();
     const [isSkipped, setIsSkipped] = useState(initialSkipped);
 
     // Animation States (0 to 1 progress)
@@ -108,6 +109,15 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     const redRate = React.useMemo(() => StatsHelper.getRedConversionRate(), []);
 
     // Resource Calculation
+    const redAllowed = allowed.includes('red');
+    const yellowAllowed = allowed.includes('yellow');
+    const stageNotDroppedText = (minStage: number) => {
+        if (currentLanguage === 'zh') return `第 ${minStage} 關起產出`;
+        if (currentLanguage === 'zh-CN') return `第 ${minStage} 关起产出`;
+        if (currentLanguage === 'ja') return `ステージ${minStage}以降`;
+        return `STAGE ${minStage}+ ONLY`;
+    };
+
     const { redGained, yellowGained, blueGained } = React.useMemo(() => {
         return calculateResources({
             totalScore,
@@ -376,6 +386,14 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         }
     }, [phase, blueGained, yellowGained, redGained]);
 
+    // Check if any visible StarMap node is currently affordable (updates reactively once resources are credited)
+    const savedResources = useGameSaveStore(state => state.resources);
+    const savedStarMapNodes = useGameSaveStore(state => state.starmap?.nodes);
+    const affordableUpgradeCount = React.useMemo(() => {
+        if (phase !== 'DONE') return 0;
+        return countAffordableStarNodes(savedStarMapNodes, savedResources, totalScore);
+    }, [phase, savedStarMapNodes, savedResources, totalScore]);
+
     return (
         <div
             onClick={handleSkip}
@@ -549,7 +567,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             </div>
 
             {/* RIGHT PANEL: ACTIONS */}
-            <div className="w-1/2 h-full flex flex-col justify-center items-center gap-6 relative">
+            <div className="w-1/2 h-full flex flex-col justify-center items-center gap-3.5 py-6 overflow-y-auto relative">
                 {/* Skip Hint */}
                 {phase !== 'DONE' && (
                     <div className="absolute top-12 right-12 flex items-center gap-2 text-gray-600 animate-pulse">
@@ -560,40 +578,52 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
                 {/* RESOURCE CONVERSION (Moved to top right) */}
                 <div className={clsx(
-                    "w-80 bg-blue-950/20 p-6 rounded-xl border border-blue-500/20 backdrop-blur-md transition-all duration-700 delay-300 mb-4",
+                    "shrink-0 w-80 bg-blue-950/20 px-6 py-4 rounded-xl border border-blue-500/20 backdrop-blur-md transition-all duration-700 delay-300",
                     phase === 'RESOURCE' || phase === 'DONE' ? "opacity-100 translate-x-0" : "opacity-0 translate-x-10"
                 )}>
-                    <div className="flex justify-between items-center mb-4 border-b border-blue-500/10 pb-2">
+                    <div className="flex justify-between items-center mb-3 border-b border-blue-500/10 pb-2">
                         <span className="text-xs font-mono text-blue-300 tracking-widest">{t.settlement.scoreConversion}</span>
                         <span className={clsx("text-[10px] font-bold px-2 py-0.5 rounded", phase === 'RESOURCE' ? "bg-amber-500/20 text-amber-400 animate-pulse" : "bg-green-500/20 text-green-400")}>
                             {phase === 'RESOURCE' ? t.settlement.extracting : t.settlement.complete}
                         </span>
                     </div>
 
-                    <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-2.5">
                         {/* RED (Expert) */}
                         {isRedUnlocked && (
-                            <div className="flex items-center justify-between text-red-400">
+                            <div className={clsx("flex items-center justify-between text-red-400", !redAllowed && "opacity-55")}>
                                 <div className="flex items-center gap-3">
                                     <div className="relative">
                                         <Pentagon size={20} className="fill-red-500/20 text-red-500" />
                                     </div>
                                     <span className="font-mono text-white/50 text-xs">RED ({redRate}:1)</span>
                                 </div>
-                                <span className="text-xl font-black font-mono">{displayResourcesRed}</span>
+                                {redAllowed ? (
+                                    <span className="text-xl font-black font-mono">{displayResourcesRed}</span>
+                                ) : (
+                                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-red-500/35 text-red-300/90">
+                                        {stageNotDroppedText(13)}
+                                    </span>
+                                )}
                             </div>
                         )}
 
                         {/* YELLOW (Advanced) */}
                         {isYellowUnlocked && (
-                            <div className="flex items-center justify-between text-yellow-400">
+                            <div className={clsx("flex items-center justify-between text-yellow-400", !yellowAllowed && "opacity-55")}>
                                 <div className="flex items-center gap-3">
                                     <div className="relative">
                                         <Square size={20} className="fill-yellow-500/20 text-yellow-500 rotate-45" />
                                     </div>
                                     <span className="font-mono text-white/50 text-xs">YEL ({yellowRate}:1)</span>
                                 </div>
-                                <span className="text-xl font-black font-mono">{displayResourcesYellow}</span>
+                                {yellowAllowed ? (
+                                    <span className="text-xl font-black font-mono">{displayResourcesYellow}</span>
+                                ) : (
+                                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/35 text-amber-300/90">
+                                        {stageNotDroppedText(6)}
+                                    </span>
+                                )}
                             </div>
                         )}
 
@@ -621,14 +651,14 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                             onNextLevel();
                         }}
                         className={clsx(
-                            "w-80 group relative px-8 py-6 bg-cyan-900/30 border border-cyan-500/50 hover:bg-cyan-800/50 hover:border-cyan-400 text-cyan-400 rounded-xl transition-all hover:scale-105 mb-8 overflow-hidden hover:shadow-[0_0_30px_rgba(34,211,238,0.3)] focus:outline-none",
+                            "shrink-0 w-80 group relative px-8 py-4 bg-cyan-900/30 border border-cyan-500/50 hover:bg-cyan-800/50 hover:border-cyan-400 text-cyan-400 rounded-xl transition-all hover:scale-105 overflow-hidden hover:shadow-[0_0_30px_rgba(34,211,238,0.3)] focus:outline-none flex items-center justify-center",
                             navIndex === 0 ? "ring-4 ring-cyan-400 scale-105" : ""
                         )}
                     >
-                        <div className="absolute inset-0 bg-cyan-500/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 skew-x-12" />
-                        <span className="text-2xl font-black italic flex items-center justify-center gap-4">
+                        <div className="absolute inset-0 bg-cyan-500/10 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000 skew-x-12 pointer-events-none" />
+                        <span className="relative text-2xl font-black italic leading-none flex items-center justify-center gap-3">
                             {t.settlement.nextTrack}
-                            <Play size={24} className="fill-current" />
+                            <Play size={22} className="fill-current" />
                         </span>
                     </button>
                 )}
@@ -643,18 +673,31 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         onUpgrade();
                     }}
                     className={clsx(
-                        "w-80 px-8 py-6 rounded-xl transition-all duration-500 flex flex-col items-center gap-2 group ring-onset focus:outline-none",
+                        "relative shrink-0 w-80 px-8 py-4 rounded-xl transition-all duration-500 flex flex-col items-center justify-center gap-1.5 group ring-onset focus:outline-none",
                         phase === 'DONE'
                             ? "bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-lg cursor-pointer"
                             : "bg-gray-800 scale-90 opacity-50 cursor-not-allowed grayscale",
                         // Focus State
-                        phase === 'DONE' && navIndex === 1 ? "ring-4 ring-white scale-110 z-10" : ""
+                        phase === 'DONE' && navIndex === 1 ? "ring-4 ring-white scale-105 z-10" : ""
                     )}
                     disabled={phase !== 'DONE'}
                 >
+                    {/* Red Notification LED Badge when affordable StarMap upgrades are available */}
+                    {phase === 'DONE' && affordableUpgradeCount > 0 && (
+                        <span
+                            className="absolute -top-2.5 -right-2.5 z-20 flex items-center justify-center pointer-events-none"
+                            aria-label={`${affordableUpgradeCount} upgrades available`}
+                        >
+                            <span className="absolute inline-flex h-7 w-7 rounded-full bg-red-500/80 animate-ping" />
+                            <span className="relative inline-flex items-center justify-center min-w-[26px] h-[26px] px-1.5 rounded-full bg-red-500 border-2 border-red-200 text-white text-xs font-mono font-black shadow-[0_0_16px_rgba(239,68,68,0.95)] tabular-nums">
+                                {affordableUpgradeCount > 99 ? '99+' : affordableUpgradeCount}
+                            </span>
+                        </span>
+                    )}
+
                     <div className="flex items-center gap-3">
-                        <ArrowUpCircle size={32} className="text-white group-hover:animate-bounce" />
-                        <span className="text-3xl font-black italic text-white tracking-widest">{t.settlement.upgrade}</span>
+                        <ArrowUpCircle size={28} className="text-white group-hover:animate-bounce" />
+                        <span className="text-3xl font-black italic text-white tracking-widest leading-none">{t.settlement.upgrade}</span>
                     </div>
                     {phase === 'DONE' && (
                         <span className="text-xs font-mono text-indigo-200 uppercase tracking-[0.2em] group-hover:text-white">
@@ -663,11 +706,11 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     )}
                 </button>
 
-                <div className="h-px w-32 bg-gray-800 my-4" />
+                <div className="shrink-0 h-px w-32 bg-gray-800 my-1" />
 
                 {/* SECONDARY ACTIONS */}
                 <div className={clsx(
-                    "flex flex-col gap-4 transition-all duration-500 delay-200",
+                    "shrink-0 flex flex-col gap-2.5 transition-all duration-500 delay-200",
                     phase === 'DONE' ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
                 )}>
                     <button
@@ -679,7 +722,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                             onRetry();
                         }}
                         className={clsx(
-                            "w-64 px-6 py-3 border hover:border-white hover:bg-white/5 text-gray-400 hover:text-white rounded-lg transition-colors flex items-center justify-center gap-3 focus:outline-none",
+                            "w-64 px-6 py-2.5 border hover:border-white hover:bg-white/5 text-gray-400 hover:text-white rounded-lg transition-colors flex items-center justify-center gap-3 focus:outline-none",
                             navIndex === 2 ? "border-white bg-white/10 text-white ring-2 ring-white/50" : "border-gray-700"
                         )}
                     >
@@ -697,7 +740,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                 onSelectTrack();
                             }}
                             className={clsx(
-                                "w-64 px-6 py-3 border hover:border-cyan-400 hover:bg-cyan-500/15 text-cyan-300/90 hover:text-cyan-200 rounded-lg transition-colors flex items-center justify-center gap-3 focus:outline-none",
+                                "w-64 px-6 py-2.5 border hover:border-cyan-400 hover:bg-cyan-500/15 text-cyan-300/90 hover:text-cyan-200 rounded-lg transition-colors flex items-center justify-center gap-3 focus:outline-none",
                                 navIndex === 3 ? "border-cyan-400 bg-cyan-500/20 text-cyan-200 ring-2 ring-cyan-400/60" : "border-cyan-700/60"
                             )}
                         >
@@ -715,7 +758,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                             onMainMenu();
                         }}
                         className={clsx(
-                            "w-64 px-6 py-3 hover:bg-red-500/10 text-gray-600 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm focus:outline-none",
+                            "w-64 px-6 py-2.5 hover:bg-red-500/10 text-gray-500 hover:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-3 text-sm focus:outline-none",
                             navIndex === (onSelectTrack ? 4 : 3) ? "bg-red-500/20 text-red-400 ring-2 ring-red-500/50" : ""
                         )}
                     >

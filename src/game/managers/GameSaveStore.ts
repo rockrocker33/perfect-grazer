@@ -71,6 +71,7 @@ export interface GameSaveState {
     visitNode: (nodeId: string) => void;
     updateStarmapNodes: (nodes: any[], lastUnlockedId?: string) => void; // Optional tracking
     addResources: (type: 'blue' | 'yellow' | 'red', amount: number) => void;
+    convertResources: (from: 'blue' | 'yellow', to: 'yellow' | 'red', inputCost: number, outputGain: number) => boolean;
     addResearchPoints: (amount: number) => void; // Shortcut for Settlement
     syncWithDefinitions: () => void;
     markTutorialSeen: (key: 'grazeSeen' | 'introSeen' | 'dataIntroSeen' | 'settlementGuideSeen' | 'starMapGuideSeen') => void;
@@ -190,10 +191,28 @@ export const useGameSaveStore = create<GameSaveState>()(
                 return {
                     resources: {
                         ...state.resources,
-                        [type]: current + amount
+                        [type]: Math.max(0, current + amount)
                     }
                 };
             }),
+
+            convertResources: (from, to, inputCost, outputGain) => {
+                if (inputCost <= 0 || outputGain <= 0) return false;
+                let converted = false;
+                set((state) => {
+                    const currentFrom = state.resources[from] || 0;
+                    if (currentFrom < inputCost) return state;
+                    converted = true;
+                    return {
+                        resources: {
+                            ...state.resources,
+                            [from]: currentFrom - inputCost,
+                            [to]: (state.resources[to] || 0) + outputGain,
+                        }
+                    };
+                });
+                return converted;
+            },
 
             addResearchPoints: (amount) => set((state) => {
                 // Defaulting to BLUE for standard score conversion

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { calculateResources, type ResourceCalcParams } from '../game/utils/calculateResources';
+import {
+    calculateResources,
+    calculateCompression,
+    BLUE_TO_YELLOW_RATIO,
+    YELLOW_TO_RED_RATIO,
+    type ResourceCalcParams,
+} from '../game/utils/calculateResources';
 
 // Default rates (no upgrades)
 const BASE_BLUE_RATE = 100;
@@ -179,7 +185,7 @@ describe('Edge Cases', () => {
         expect(result.redGained).toBe(0);
     });
 
-    it('level limits restrict resources to allowed types', () => {
+    it('level limits restrict resources to allowed types without eating lower-tier score', () => {
         const result = calculateResources(makeParams({
             totalScore: 5000000,
             isYellowUnlocked: true,
@@ -188,7 +194,25 @@ describe('Edge Cases', () => {
         }));
         expect(result.redGained).toBe(0);
         expect(result.yellowGained).toBe(0);
-        expect(result.blueGained).toBeGreaterThan(0);
+        // Full 5,000,000 / 100 = 50,000 blue (not eaten by disallowed red/yellow!)
+        expect(result.blueGained).toBe(50000);
+    });
+
+    it('Stage 12 (blue+yellow only) with Red unlocked does NOT eat score away from Yellow', () => {
+        const result = calculateResources(makeParams({
+            totalScore: 400000000,
+            isYellowUnlocked: true,
+            isRedUnlocked: true,
+            conversionRate: 40,
+            yellowRate: 4000,
+            redRate: 1000000,
+            allowed: ['blue', 'yellow'],
+        }));
+        expect(result.redGained).toBe(0);
+        // Full 400,000,000 / 4,000 = 100,000 yellow (not cannibalized by disallowed red!)
+        expect(result.yellowGained).toBe(100000);
+        // Blue gets 10% pity of full blue (10,000,000 * 0.1 = 1,000,000)
+        expect(result.blueGained).toBe(1000000);
     });
 
     it('very small score with all unlocked still gives pity', () => {
@@ -212,5 +236,27 @@ describe('Edge Cases', () => {
         }));
         // 100000 / 40 = 2500 (vs 1000 at base rate)
         expect(result.blueGained).toBe(2500);
+    });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 7. DATA COMPRESSION (Option B Overflow Resource Sink)
+// ═══════════════════════════════════════════════════════════
+describe('Data Compression (Blue -> Yellow, Yellow -> Red)', () => {
+    it('compresses excess blue into yellow at 200:1 for 50% and MAX cleanly', () => {
+        const maxPlan = calculateCompression(1000793, BLUE_TO_YELLOW_RATIO, 1);
+        expect(maxPlan.outputGain).toBe(5003);
+        expect(maxPlan.inputCost).toBe(1000600);
+        expect(1000793 - maxPlan.inputCost).toBe(193); // clean remainder < 200
+
+        const halfPlan = calculateCompression(1000793, BLUE_TO_YELLOW_RATIO, 0.5);
+        expect(halfPlan.outputGain).toBe(2501);
+        expect(halfPlan.inputCost).toBe(500200);
+    });
+
+    it('compresses excess yellow into red at 500:1 and returns 0 below threshold', () => {
+        expect(calculateCompression(499, YELLOW_TO_RED_RATIO, 1)).toEqual({ inputCost: 0, outputGain: 0 });
+        expect(calculateCompression(500, YELLOW_TO_RED_RATIO, 0.5)).toEqual({ inputCost: 500, outputGain: 1 });
+        expect(calculateCompression(100000, YELLOW_TO_RED_RATIO, 1)).toEqual({ inputCost: 100000, outputGain: 200 });
     });
 });
