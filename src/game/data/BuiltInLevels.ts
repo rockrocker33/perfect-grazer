@@ -142,7 +142,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     4: {
         // 04. Slightly (101.5s, 124 BPM) — Breezy Electro: Introduces LOTUS
-        clearScore: 165000,
+        clearScore: 130000,
         allowedResources: ['blue'],
         bpm: 124,
         beatOffset: 0,
@@ -155,9 +155,9 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
             LOTUS: 24,
         },
         difficultyStages: [
-            { time: 0, rateCap: 12 },
-            { time: 25, rateCap: 22 },
-            { time: 55, rateCap: 32 },
+            { time: 0, rateCap: 14 },
+            { time: 20, rateCap: 24 },
+            { time: 42, rateCap: 34 },
         ],
         endlessRampStart: 75,
         endlessRampRate: 1,
@@ -173,7 +173,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     5: {
         // 05. Driving with you (98.5s, 126 BPM) — Highway Synthwave: Introduces LASER + LOCK_ON_LASER
-        clearScore: 540000,
+        clearScore: 450000,
         allowedResources: ['blue'],
         bpm: 126,
         beatOffset: 0,
@@ -187,9 +187,9 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
             LOCK_ON_LASER: 26,
         },
         difficultyStages: [
-            { time: 0, rateCap: 14 },
-            { time: 25, rateCap: 26 },
-            { time: 55, rateCap: 38 },
+            { time: 0, rateCap: 16 },
+            { time: 25, rateCap: 28 },
+            { time: 55, rateCap: 40 },
         ],
         endlessRampStart: 75,
         endlessRampRate: 1.2,
@@ -311,7 +311,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     9: {
         // 09. Flotation (119.4s, 120 BPM) — Deep Sea Drift: Introduces PRISM (rainbow bursts!)
-        clearScore: 44000000,
+        clearScore: 36000000,
         allowedResources: ['blue', 'yellow'],
         bpm: 120,
         beatOffset: 0,
@@ -326,9 +326,9 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
             PRISM: 16,
         },
         difficultyStages: [
-            { time: 0, rateCap: 22 },
-            { time: 28, rateCap: 42 },
-            { time: 58, rateCap: 64 },
+            { time: 0, rateCap: 26 },
+            { time: 26, rateCap: 48 },
+            { time: 54, rateCap: 70 },
         ],
         endlessRampStart: 85,
         endlessRampRate: 1.8,
