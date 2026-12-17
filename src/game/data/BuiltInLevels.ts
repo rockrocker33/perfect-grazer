@@ -205,7 +205,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
 
     6: {
         // 06. Let's Dance (124.9s, 128 BPM) — Act I Boss: Introduces DNA + Disco Choreography
-        clearScore: 2000000,
+        clearScore: 1450000,
         allowedResources: ['blue', 'yellow'],
         bpm: 128,
         beatOffset: 0,
@@ -243,7 +243,7 @@ export const BUILT_IN_LEVELS_BY_STAGE: Record<number, Omit<LevelConfig, 'trackId
     // ═══════════════════════════════════════════════════════════════════════
     7: {
         // 07. Relight your feeling (111.1s, 128 BPM) — Act II Opener: Introduces BOUNCE
-        clearScore: 7000000,
+        clearScore: 5500000,
         allowedResources: ['blue', 'yellow'],
         bpm: 128,
         beatOffset: 0,
