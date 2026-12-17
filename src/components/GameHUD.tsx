@@ -163,7 +163,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
     const [currentTime, setCurrentTime] = useState(0);
     const [freezeState, setFreezeState] = useState({ lastUsed: 0, total: 3000, unlocked: false, heatCost: 70 });
     const [plasmaState, setPlasmaState] = useState({ lastUsed: 0, total: 3000, unlocked: false, heatCost: 50 });
-    const [flashState, setFlashState] = useState({ unlocked: false, cost: 30, isActive: false, inComboWindow: false, maxHeat: 0 });
+    const [flashState, setFlashState] = useState({ unlocked: false, cost: 30, isActive: false, inComboWindow: false, maxHeat: 0, combo: 0, comboMultiplier: 1.0 });
     const [gear, setGear] = useState(() => useGameSaveStore.getState().lastSelectedGear ?? 2);
     const [gearState, setGearState] = useState({ unlocked: false, min: 2, max: 2 });
     const reqRef = useRef<number | null>(null);
@@ -230,7 +230,7 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
         let lastGear = 2;
         let lastFreeze = { lastUsed: 0, total: 3000, unlocked: false, heatCost: 70 };
         let lastPlasma = { lastUsed: 0, total: 3000, unlocked: false, heatCost: 50 };
-        let lastFlash = { unlocked: false, cost: 30, isActive: false, inComboWindow: false, maxHeat: 0 };
+        let lastFlash = { unlocked: false, cost: 30, isActive: false, inComboWindow: false, maxHeat: 0, combo: 0, comboMultiplier: 1.0 };
         let lastGearLim = { unlocked: false, min: 3, max: 3 };
 
         const updateTimer = (perfNow: number) => {
@@ -300,20 +300,24 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
 
                         const flashHud = scene.getFlashHudState
                             ? scene.getFlashHudState()
-                            : { isActive: false, cost: StatsHelper.getFlashCost(), inComboWindow: false, combo: 0 };
+                            : { isActive: false, cost: StatsHelper.getFlashCost(), inComboWindow: false, combo: 0, comboMultiplier: 1.0 };
                         const nextFlash = {
                             unlocked: StatsHelper.isFlashUnlocked(),
                             cost: flashHud.cost,
                             isActive: flashHud.isActive,
                             inComboWindow: flashHud.inComboWindow,
                             maxHeat: StatsHelper.getMaxHeat(),
+                            combo: flashHud.combo || 0,
+                            comboMultiplier: flashHud.comboMultiplier || 1.0,
                         };
                         if (
                             nextFlash.unlocked !== lastFlash.unlocked ||
                             nextFlash.cost !== lastFlash.cost ||
                             nextFlash.isActive !== lastFlash.isActive ||
                             nextFlash.inComboWindow !== lastFlash.inComboWindow ||
-                            nextFlash.maxHeat !== lastFlash.maxHeat
+                            nextFlash.maxHeat !== lastFlash.maxHeat ||
+                            nextFlash.combo !== lastFlash.combo ||
+                            Math.abs(nextFlash.comboMultiplier - lastFlash.comboMultiplier) > 0.001
                         ) {
                             lastFlash = nextFlash;
                             setFlashState(nextFlash);
@@ -420,6 +424,11 @@ export const GameSidePanel: React.FC<GameHUDProps> = ({ gameRef }) => {
                         {iceFireMultiplier > 1.0 && (
                             <span className="bg-cyan-950/85 text-cyan-200 text-[10px] font-bold px-2 py-0.5 rounded border border-cyan-500/50 animate-pulse">
                                 ICE&amp;FIRE x{iceFireMultiplier.toFixed(1)}
+                            </span>
+                        )}
+                        {flashState.combo > 0 && (
+                            <span className="bg-amber-950/90 text-amber-200 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-400/75 shadow-[0_0_8px_rgba(251,191,36,0.45)] tabular-nums">
+                                FLASH x{flashState.combo} (x{flashState.comboMultiplier.toFixed(2)})
                             </span>
                         )}
                     </div>

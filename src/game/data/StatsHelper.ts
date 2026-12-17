@@ -16,6 +16,11 @@ export class StatsHelper {
         return this.activeMode === 'TOKKUN99';
     }
 
+    /** Base global bullet speed multiplier for the active game mode (Tokkun 999 = 2/3 speed for pure-dodge readability). */
+    static getBaseBulletSpeedMultiplier(): number {
+        return this.activeMode === 'TOKKUN99' ? 2 / 3 : 1.0;
+    }
+
     private static getUnlockedNodes(): StarNode[] {
         // In Tokkun 99 mode, ALL StarMap superpowers & passive upgrades are stripped!
         if (this.activeMode === 'TOKKUN99') return [];
@@ -58,6 +63,9 @@ export class StatsHelper {
     }
 
     static getGrazeRadius(): number {
+        // Tokkun 999 pure-skill baseline includes +1 graze radius level (30 + 5 = 35px)
+        if (this.activeMode === 'TOKKUN99') return 35;
+
         const nodes = this.getUnlockedNodes();
         let radius = 30; // Base radius
 
@@ -773,7 +781,8 @@ export class StatsHelper {
     }
 
     static getBeatFlashScoreBonusPerStack(): number {
-        let bonus = 0;
+        if (!this.isBeatFlashUnlocked()) return 0;
+        let bonus = 0.05; // Base +5% Flash Combo multiplier per stack upon unlocking Beat Flash
         const nodes = this.getUnlockedNodes();
         const s1 = nodes.find(n => n.id === 'flash_score_1' && n.unlocked);
         if (s1) bonus += (s1.level || 0) * 0.02;

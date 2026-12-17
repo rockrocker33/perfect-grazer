@@ -85,11 +85,17 @@ export default class MainScene extends Phaser.Scene {
 
     // BEAT FLASH State
     private beatFlashCombo = 0; // Combo Counter
-    private beatComboText!: Phaser.GameObjects.Text; // UI
+    private beatComboContainer!: Phaser.GameObjects.Container;
+    private beatComboBg!: Phaser.GameObjects.Graphics;
+    private beatComboKicker!: Phaser.GameObjects.Text;
+    private beatComboText!: Phaser.GameObjects.Text; // Hero combo count (x3)
+    private beatComboMultText!: Phaser.GameObjects.Text; // Multiplier pill (×1.21)
+    private beatComboTween: Phaser.Tweens.Tween | null = null;
 
     // Flash Phase Logic
     private flashPhase: 'NONE' | 'INVULNERABLE' | 'COMBO_WINDOW' = 'NONE';
     private flashPhaseTimer = 0;
+    private activeFlashBlinkTween: Phaser.Tweens.Tween | null = null;
     private flashInvulnOverlap = 0; // Tracks extended invulnerability from Safety Skill
 
     private goldOrbs!: Phaser.Physics.Arcade.Group;
@@ -250,8 +256,8 @@ export default class MainScene extends Phaser.Scene {
             // Initialize Systems Early
             this.laserManager = new LaserManager(this);
 
-            // Reset Static State
-            Bullet.SpeedMultiplier = 1.0;
+            // Reset Static State (respecting Tokkun 999 2/3 base bullet speed)
+            Bullet.SpeedMultiplier = StatsHelper.getBaseBulletSpeedMultiplier();
             // Reset Instance State (Fix Restart Bug)
             this.isFreezeActive = false;
             this.isInvulnerable = false;
@@ -441,6 +447,13 @@ export default class MainScene extends Phaser.Scene {
             this._accPausedTime = 0;
             this._lastPauseStart = -1;
             this.beatFlashCombo = 0;
+            this.flashPhase = 'NONE';
+            this.flashPhaseTimer = 0;
+            this.flashInvulnOverlap = 0;
+            if (this.activeFlashBlinkTween) {
+                this.activeFlashBlinkTween.stop();
+                this.activeFlashBlinkTween = null;
+            }
             this.levelClearBgSpeedMult = 1.0;
             (this as any).megaLaserPierceProgress = undefined;
 
@@ -622,7 +635,13 @@ export default class MainScene extends Phaser.Scene {
             window.addEventListener('game:tutorial-open', tutorialOpenHandler);
 
             // Register Cleanup
+            const resetCanvasFilter = () => {
+                if (this.game?.canvas) {
+                    this.game.canvas.style.filter = '';
+                }
+            };
             this.events.on('shutdown', () => {
+                resetCanvasFilter();
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
                 window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
@@ -631,6 +650,7 @@ export default class MainScene extends Phaser.Scene {
             });
 
             this.events.on('destroy', () => {
+                resetCanvasFilter();
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
                 window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
@@ -643,6 +663,7 @@ export default class MainScene extends Phaser.Scene {
                 // Guard against ghost listeners on a destroyed Phaser SceneManager (prevents null queueOp error)
                 if (!this.sys || !this.scene || !(this.scene as any).manager) return;
                 console.log("MainScene: Restart Triggered");
+                resetCanvasFilter();
                 musicManager.stopOverloadLaserBeamSound(0.06);
                 // Kill active tweens & timers cleanly before restart so destroyed Graphics never throw queueOp
                 this.tweens?.killAll();
@@ -798,6 +819,7 @@ export default class MainScene extends Phaser.Scene {
 
             // Managers
             this.bulletManager = new BulletManager(this);
+            this.bulletManager.setGlobalSpeedMultiplier(StatsHelper.getBaseBulletSpeedMultiplier());
             this.heatManager = new HeatManager();
             this.difficultyManager = new DifficultyManager();
 
@@ -886,16 +908,44 @@ export default class MainScene extends Phaser.Scene {
             this.flashGraphics = this.add.graphics({ x: 0, y: 0 });
             this.flashGraphics.setDepth(21); // Top Layer
 
-            // UI: Beat Combo Text (Initialized hidden)
-            // COMBO TEXT (Moved down from 120 to 240 to avoid Boss HP bar)
-            this.beatComboText = this.add.text(width / 2, 240, '', {
-                fontFamily: 'monospace',
-                fontSize: '24px',
-                color: '#ffaa00',
-                fontStyle: 'italic',
-                stroke: '#000000',
-                strokeThickness: 4
-            }).setOrigin(0.5).setAlpha(0).setDepth(60);
+            // UI: Sleek Cyberpunk Flash Combo Banner (below Boss HP bar, non-obstructive translucent glass + neon trim)
+            this.beatComboContainer = this.add.container(width / 2, 196).setAlpha(0).setDepth(60);
+            this.beatComboBg = this.add.graphics();
+            this.beatComboKicker = this.add.text(0, -18, 'F L A S H   C O M B O', {
+                fontFamily: "'Bahnschrift', 'Segoe UI', system-ui, sans-serif",
+                fontSize: '10px',
+                fontStyle: 'bold',
+                color: '#fde68a',
+                letterSpacing: 2,
+                shadow: { offsetX: 0, offsetY: 0, color: '#f59e0b', blur: 6, fill: true }
+            }).setOrigin(0.5);
+
+            this.beatComboText = this.add.text(-36, 4, '', {
+                fontFamily: "'Bahnschrift', 'Segoe UI', system-ui, sans-serif",
+                fontSize: '28px',
+                fontStyle: 'bold italic',
+                color: '#fffbeb',
+                stroke: '#78350f',
+                strokeThickness: 4,
+                shadow: { offsetX: 0, offsetY: 0, color: '#fbbf24', blur: 12, fill: true, stroke: true }
+            }).setOrigin(0.5);
+
+            this.beatComboMultText = this.add.text(44, 5, '', {
+                fontFamily: "ui-monospace, 'Cascadia Mono', 'Consolas', monospace",
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: '#fef08a',
+                stroke: '#451a03',
+                strokeThickness: 3,
+                shadow: { offsetX: 0, offsetY: 0, color: '#f59e0b', blur: 8, fill: true }
+            }).setOrigin(0.5);
+
+            this.beatComboContainer.add([
+                this.beatComboBg,
+                this.beatComboKicker,
+                this.beatComboText,
+                this.beatComboMultText,
+            ]);
 
             // Player
             this.player = new Player(this, width / 2, height - 200);
@@ -1191,38 +1241,55 @@ export default class MainScene extends Phaser.Scene {
             this.borderGraphics.strokeRect(0, 0, this.scale.width, this.scale.height);
         }
 
-        // --- FLASH PHASE LOGIC ---
+        // --- FLASH PHASE LOGIC (Single Source of Truth for Invulnerability, Phase Shift & Beat Flash Combo Window) ---
         if (this.flashPhase !== 'NONE') {
             this.flashPhaseTimer -= delta;
+            const beatFlashUnlocked = StatsHelper.isBeatFlashUnlocked();
 
             if (this.flashPhase === 'INVULNERABLE') {
-                // Timer counts down from Duration to 0
-                const safetyOffset = StatsHelper.getFlashSafetyOffset();
+                this.isInvulnerable = true;
+                const safetyOffset = beatFlashUnlocked
+                    ? Math.min(StatsHelper.getFlashSafetyOffset(), Math.max(0, StatsHelper.getFlashDuration() - 100))
+                    : 0;
 
-                // SHRINK ANIMATION TRIGGER (Last 250ms)
-                if (this.flashPhaseTimer <= 250) {
-                    const ratio = Math.max(0, this.flashPhaseTimer / 250); // 1.0 -> 0.0
-                    const startRadius = 55; // Reduced from 80
+                // SHRINK ANIMATION TRIGGER (Last 250ms before entering Golden Combo Window — strictly Beat Flash only!)
+                if (beatFlashUnlocked && this.flashPhaseTimer <= safetyOffset + 250 && this.flashPhaseTimer > safetyOffset) {
+                    const ratio = Math.max(0, Math.min(1, (this.flashPhaseTimer - safetyOffset) / 250));
+                    const startRadius = 55;
                     const currentRadius = startRadius * ratio;
 
-                    // Draw Pale Yellow Thin Ring shrinking to center
-                    this.borderGraphics.lineStyle(2, 0xFFFFCC, 0.8);
+                    this.borderGraphics.lineStyle(2, 0xFFFFCC, 0.85);
                     this.borderGraphics.strokeCircle(this.player.x, this.player.y, currentRadius);
                 }
 
                 if (this.flashPhaseTimer <= safetyOffset) {
-                    // TRANSITION TO COMBO WINDOW (Early or on time)
-                    this.flashPhase = 'COMBO_WINDOW';
-                    this.flashPhaseTimer = StatsHelper.getBeatFlashWindow(); // Dynamic Window
+                    if (beatFlashUnlocked) {
+                        // TRANSITION TO GOLDEN COMBO WINDOW (honors full Phase Shift duration & Safety Offset!)
+                        this.flashPhase = 'COMBO_WINDOW';
+                        this.flashPhaseTimer = StatsHelper.getBeatFlashWindow();
+                        this.flashInvulnOverlap = safetyOffset;
 
-                    // If we transitioned early (Safety Skill), we are STILL invulnerable for the remaining time
-                    // We can track this by adding the remaining time to an overlap timer?
-                    // Or simpler: The Flash logic expects 500ms(base) duration.
-                    // If we cut it short by 300ms, we owe 300ms of invulnerability.
-                    this.flashInvulnOverlap = safetyOffset;
-
-                    // Note: We do NOT set isInvulnerable = false yet.
-                    this.player.alpha = 1;
+                        if (safetyOffset <= 0) {
+                            this.isInvulnerable = false;
+                            if (this.activeFlashBlinkTween) {
+                                this.activeFlashBlinkTween.stop();
+                                this.activeFlashBlinkTween = null;
+                            }
+                            this.player.alpha = 1;
+                        }
+                    } else {
+                        // Base Flash (no Beat Flash unlocked): cleanly end full invulnerability with NO golden window!
+                        this.flashPhase = 'NONE';
+                        this.flashPhaseTimer = 0;
+                        this.flashInvulnOverlap = 0;
+                        this.isInvulnerable = false;
+                        if (this.activeFlashBlinkTween) {
+                            this.activeFlashBlinkTween.stop();
+                            this.activeFlashBlinkTween = null;
+                        }
+                        this.player.alpha = 1;
+                        this.player.setFlashComboVisuals(false);
+                    }
                 }
             }
             else if (this.flashPhase === 'COMBO_WINDOW') {
@@ -1233,25 +1300,37 @@ export default class MainScene extends Phaser.Scene {
                     if (this.flashInvulnOverlap <= 0) {
                         this.flashInvulnOverlap = 0;
                         this.isInvulnerable = false;
+                        if (this.activeFlashBlinkTween) {
+                            this.activeFlashBlinkTween.stop();
+                            this.activeFlashBlinkTween = null;
+                        }
+                        this.player.alpha = 1;
                     }
                 } else {
                     this.isInvulnerable = false;
+                    if (this.activeFlashBlinkTween) {
+                        this.activeFlashBlinkTween.stop();
+                        this.activeFlashBlinkTween = null;
+                    }
+                    this.player.alpha = 1;
                 }
 
-                // Timer counts down from Window to 0
                 // Golden outer frame aura wrapping the ship during Beat Flash timing
-                const pulse = 1.0 + Math.sin(this.time.now * 0.025) * 0.18;
-                this.player.setFlashComboVisuals(true, pulse);
+                if (beatFlashUnlocked) {
+                    const pulse = 1.0 + Math.sin(this.time.now * 0.025) * 0.18;
+                    this.player.setFlashComboVisuals(true, pulse);
+                } else {
+                    this.player.setFlashComboVisuals(false);
+                }
 
-                if (this.flashPhaseTimer <= 0) {
+                if (this.flashPhaseTimer <= 0 || !beatFlashUnlocked) {
                     // TIMEOUT
                     this.flashPhase = 'NONE';
                     this.player.setFlashComboVisuals(false);
-                    // Reset Combo if window missed?
                     if (this.beatFlashCombo > 0) {
                         console.log("[Flash] Combo Dropped (Timeout).");
                         this.beatFlashCombo = 0;
-                        this.tweens.add({ targets: this.beatComboText, alpha: 0, duration: 200 });
+                        this.hideBeatComboBanner();
                     }
                 }
             } else {
@@ -1890,14 +1969,13 @@ export default class MainScene extends Phaser.Scene {
             }
         }));
 
-        // Defined handlers for cleanup
-        const onRestart = () => {
+        // Defined handlers for cleanup (restartHandler in create() already handles 'game:trigger-restart' cleanly)
+        const onKeyRestart = () => {
             cleanupListeners();
-            this.scene.restart();
-            musicManager.restart();
+            window.dispatchEvent(new CustomEvent('game:trigger-restart'));
         };
 
-        const onExit = () => {
+        const onKeyExit = () => {
             cleanupListeners();
             this.scene.restart(); // RESET FOR NEXT SESSION
             musicManager.stop();
@@ -1905,17 +1983,13 @@ export default class MainScene extends Phaser.Scene {
         };
 
         const cleanupListeners = () => {
-            this.input.keyboard!.off('keydown-R', onRestart);
-            this.input.keyboard!.off('keydown-E', onExit);
-            window.removeEventListener('game:trigger-restart', onRestart);
-            window.removeEventListener('game:trigger-exit', onExit);
+            this.input.keyboard!.off('keydown-R', onKeyRestart);
+            this.input.keyboard!.off('keydown-E', onKeyExit);
         };
 
-        // Attach Listeners
-        this.input.keyboard!.once('keydown-R', onRestart);
-        this.input.keyboard!.once('keydown-E', onExit);
-        window.addEventListener('game:trigger-restart', onRestart);
-        window.addEventListener('game:trigger-exit', onExit);
+        // Attach keyboard shortcuts only (window events are already managed by create()'s restartHandler/onExit)
+        this.input.keyboard!.once('keydown-R', onKeyRestart);
+        this.input.keyboard!.once('keydown-E', onKeyExit);
     }
 
     private handleEndlessClear = () => {
@@ -2066,15 +2140,15 @@ export default class MainScene extends Phaser.Scene {
                 const dirX = dist > 0 ? dx / dist : 0;
                 const dirY = dist > 0 ? dy / dist : -1;
 
-                // STAGE 3A: 115ms Anime Impact Frame + Blinding Cross-Starburst Explosion (十字星芒爆炸)!
-                musicManager.stopOverloadLaserBeamSound(0.10);
+                // STAGE 3A: Extended 420ms Anime Hitstop + True Negative-Color Impact Frames + Blinding Cross-Starburst!
+                musicManager.stopOverloadLaserBeamSound(0.08);
                 musicManager.playOverloadImpactFrameSound();
                 this.spawnOverloadImpactFrame(originX, originY, () => {
                     // Snap camera zoom back with heavy kinetic punch
                     this.tweens.add({
                         targets: this.cameras.main,
                         zoom: 1.0,
-                        duration: 240,
+                        duration: 320,
                         ease: 'Expo.out'
                     });
 
@@ -2380,120 +2454,312 @@ export default class MainScene extends Phaser.Scene {
     };
 
     /**
-     * Anime Impact Frame + Blinding Cross-Starburst Explosion (十字星芒爆炸)
-     * Exclusive to Overload Buster finishing kills: 115ms high-contrast hitstop frame before full shatter!
+     * Anime Impact Frame + Lavish Multi-Layer Cross-Starburst Explosion (十字閃焰爆炸)
+     * Exclusive to Overload Buster finishing kills:
+     * - 420ms dramatic multi-beat hitstop with TRUE pixel negative-color inversion + stark black/white manga ink frames
+     * - Followed by a 980ms live-animated 4-layer Cross-Starburst, rotating 16-ray sunburst corona,
+     *   anamorphic cinema lens flare with bokeh nodes, and crackling plasma lightning arcs!
      */
     private spawnOverloadImpactFrame(originX: number, originY: number, onComplete: () => void) {
         const { width, height } = this.scale;
-        const maxSpan = Math.hypot(width, height) * 1.15;
+        const maxSpan = Math.hypot(width, height) * 1.22;
+        const canvas = this.game?.canvas;
 
-        // 1. Stark Ink Contrast Backdrop + Radial Anime Speedlines
+        // 1. Stark Ink Contrast Backdrop + Radial Anime Speedlines + Fractures
         const impactBg = this.add.graphics().setDepth(110);
         const starFx = this.add.graphics().setDepth(112).setBlendMode(Phaser.BlendModes.ADD);
-        const speedlineAngles = Array.from({ length: 36 }, (_, i) => (i / 36) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.04, 0.04));
+        const speedlineAngles = Array.from({ length: 48 }, (_, i) => (i / 48) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.032, 0.032));
+        const crackAngles = Array.from({ length: 10 }, (_, i) => (i / 10) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.18, 0.18));
+        const sunburstAngles = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
 
-        // Chromatic RGB punch camera shake
-        this.cameras.main.shake(460, 0.022);
+        // Helper: Diamond razor ray
+        const drawStarRay = (g: Phaser.GameObjects.Graphics, angle: number, length: number, halfWidth: number, color: number, alpha: number) => {
+            if (length <= 1 || halfWidth <= 0.2 || alpha <= 0.005) return;
+            const ca = Math.cos(angle);
+            const sa = Math.sin(angle);
+            const nx = -sa;
+            const ny = ca;
+            g.fillStyle(color, alpha);
+            g.beginPath();
+            g.moveTo(originX + ca * length, originY + sa * length);
+            g.lineTo(originX + nx * halfWidth, originY + ny * halfWidth);
+            g.lineTo(originX - ca * length, originY - sa * length);
+            g.lineTo(originX - nx * halfWidth, originY - ny * halfWidth);
+            g.closePath();
+            g.fillPath();
+        };
+
+        // Helper: Jagged fracture / plasma lightning bolt radiating from origin
+        const drawJaggedBolt = (
+            g: Phaser.GameObjects.Graphics,
+            angle: number,
+            startR: number,
+            endR: number,
+            segments: number,
+            jitter: number,
+            lineW: number,
+            color: number,
+            alpha: number,
+            seedOffset: number
+        ) => {
+            if (endR <= startR || alpha <= 0.01) return;
+            const ca = Math.cos(angle);
+            const sa = Math.sin(angle);
+            const nx = -sa;
+            const ny = ca;
+            g.lineStyle(lineW, color, alpha);
+            g.beginPath();
+            for (let s = 0; s <= segments; s++) {
+                const frac = s / segments;
+                const r = startR + (endR - startR) * frac;
+                const j = (s === 0 || s === segments) ? 0 : Math.sin(seedOffset + s * 2.7) * jitter * Math.sin(frac * Math.PI);
+                const px = originX + ca * r + nx * j;
+                const py = originY + sa * r + ny * j;
+                if (s === 0) g.moveTo(px, py);
+                else g.lineTo(px, py);
+            }
+            g.strokePath();
+        };
+
+        // Helper: Render lavish multi-layer Cross-Starburst (shared across impact peak & post-hitstop detonation)
+        const renderLavishCrossStarburst = (
+            g: Phaser.GameObjects.Graphics,
+            scale: number,
+            alpha: number,
+            rotRad: number,
+            arcSeed: number,
+            includeBokeh: boolean
+        ) => {
+            if (scale <= 0.01 || alpha <= 0.01) return;
+            const hLen = width * 1.28 * scale;
+            const vLen = height * 1.28 * scale;
+            const diagLen = maxSpan * 0.68 * scale;
+
+            // 1. Broad soft crimson-gold central supernova bloom
+            g.fillStyle(0xff1e00, alpha * 0.24);
+            g.fillCircle(originX, originY, 155 * scale);
+            g.fillStyle(0xff7b00, alpha * 0.34);
+            g.fillCircle(originX, originY, 96 * scale);
+            g.fillStyle(0xffd700, alpha * 0.55);
+            g.fillCircle(originX, originY, 54 * scale);
+
+            // 2. 16-Ray Rotating Golden Sunburst Corona (background fine starlight spikes)
+            for (let i = 0; i < sunburstAngles.length; i++) {
+                const a = sunburstAngles[i] + rotRad * 0.65;
+                const isMajor = i % 2 === 0;
+                const rayLen = (isMajor ? maxSpan * 0.46 : maxSpan * 0.29) * scale;
+                const rayW = (isMajor ? 11 : 5.5) * scale;
+                drawStarRay(g, a, rayLen, rayW, isMajor ? 0xff9500 : 0xffd700, alpha * (isMajor ? 0.52 : 0.38));
+                drawStarRay(g, a, rayLen * 0.78, rayW * 0.4, 0xfffbeb, alpha * 0.55);
+            }
+
+            // 3. Rotating Diagonal 4-Point Flame Diamond Blades (X-axis accent)
+            const diagRot = rotRad * 0.45;
+            drawStarRay(g, Math.PI / 4 + diagRot, diagLen, 34 * scale, 0xff2a00, alpha * 0.64);
+            drawStarRay(g, -Math.PI / 4 + diagRot, diagLen, 34 * scale, 0xff2a00, alpha * 0.64);
+            drawStarRay(g, Math.PI / 4 + diagRot, diagLen * 0.94, 18 * scale, 0xffd700, alpha * 0.88);
+            drawStarRay(g, -Math.PI / 4 + diagRot, diagLen * 0.94, 18 * scale, 0xffd700, alpha * 0.88);
+            drawStarRay(g, Math.PI / 4 + diagRot, diagLen * 0.88, 7.5 * scale, 0xffffff, alpha * 0.98);
+            drawStarRay(g, -Math.PI / 4 + diagRot, diagLen * 0.88, 7.5 * scale, 0xffffff, alpha * 0.98);
+
+            // 4. Primary Horizon-Splitting Cross Blades (4-Layer Crimson -> Orange -> Gold -> Pure White)
+            drawStarRay(g, 0, hLen, 68 * scale, 0xff1e00, alpha * 0.62);
+            drawStarRay(g, Math.PI / 2, vLen, 68 * scale, 0xff1e00, alpha * 0.62);
+
+            drawStarRay(g, 0, hLen * 0.98, 42 * scale, 0xff6b00, alpha * 0.78);
+            drawStarRay(g, Math.PI / 2, vLen * 0.98, 42 * scale, 0xff6b00, alpha * 0.78);
+
+            drawStarRay(g, 0, hLen * 0.96, 24 * scale, 0xffd700, alpha * 0.94);
+            drawStarRay(g, Math.PI / 2, vLen * 0.96, 24 * scale, 0xffd700, alpha * 0.94);
+
+            drawStarRay(g, 0, hLen * 0.94, 11.5 * scale, 0xffffff, alpha);
+            drawStarRay(g, Math.PI / 2, vLen * 0.94, 11.5 * scale, 0xffffff, alpha);
+
+            // 5. Cinema Anamorphic Horizontal Flare Ribbon + Prismatic Lens Bokeh Nodes
+            g.fillStyle(0xffd700, alpha * 0.30);
+            g.fillRect(0, originY - 11 * scale, width, 22 * scale);
+            g.fillStyle(0xffffff, alpha * 0.72);
+            g.fillRect(0, originY - 3 * scale, width, 6 * scale);
+
+            if (includeBokeh) {
+                const bokehSpecs = [
+                    { dist: 145, r: 22, color: 0xffd700, a: 0.42 },
+                    { dist: 255, r: 13, color: 0xff6b00, a: 0.48 },
+                    { dist: 380, r: 28, color: 0x38bdf8, a: 0.28 },
+                    { dist: 510, r: 16, color: 0xfffbeb, a: 0.36 }
+                ];
+                for (const b of bokehSpecs) {
+                    const offset = b.dist * (0.75 + 0.35 * scale);
+                    for (const dir of [-1, 1]) {
+                        const bx = originX + dir * offset;
+                        g.lineStyle(2.5, b.color, alpha * b.a);
+                        g.strokeCircle(bx, originY, b.r * scale);
+                        g.fillStyle(b.color, alpha * b.a * 0.28);
+                        g.fillCircle(bx, originY, b.r * scale * 0.72);
+                    }
+                }
+            }
+
+            // 6. Crackling High-Voltage White-Gold Plasma Arcs whipping outward
+            for (let k = 0; k < 8; k++) {
+                const a = (k / 8) * Math.PI * 2 + rotRad * 0.9;
+                const boltLen = (150 + (k % 3) * 75) * scale;
+                drawJaggedBolt(g, a, 24 * scale, boltLen, 6, 22 * scale, 4.2, 0xff9500, alpha * 0.72, arcSeed + k * 4.1);
+                drawJaggedBolt(g, a, 24 * scale, boltLen * 0.92, 6, 18 * scale, 1.8, 0xffffff, alpha * 0.96, arcSeed + k * 4.1);
+            }
+
+            // 7. Blinding White-Hot Star Core + Double Razor Halo Rings
+            g.lineStyle(4.5, 0xffd700, alpha * 0.88);
+            g.strokeCircle(originX, originY, 44 * scale);
+            g.lineStyle(2.2, 0xffffff, alpha * 0.96);
+            g.strokeCircle(originX, originY, 68 * scale);
+            g.fillStyle(0xffffff, alpha);
+            g.fillCircle(originX, originY, 30 * scale);
+        };
+
+        // Dramatic Hitstop Camera Punch-In (zoom 1.08 -> 1.15) & Heavy Rumble
+        this.tweens.add({
+            targets: this.cameras.main,
+            zoom: 1.15,
+            duration: 95,
+            ease: 'Expo.out'
+        });
+        this.cameras.main.shake(680, 0.025);
 
         const state = { t: 0 };
         this.tweens.add({
             targets: state,
             t: 1,
-            duration: 120,
+            duration: 420, // Extended 420ms anime hitstop & multi-beat negative-color impact frames!
             ease: 'Linear',
             onUpdate: () => {
                 const t = state.t;
                 impactBg.clear();
                 starFx.clear();
 
-                // Frame A (0..0.42): Stark inverted high-contrast black-ink frame with white/crimson radial speedlines
-                // Frame B (0.42..0.78): Blinding stark white-gold inverse flash with pitch-black speedlines
-                // Frame C (0.78..1.0): Crisp decay into shattering color
-                const isInvertedWhite = t >= 0.42 && t < 0.78;
-                const bgAlpha = t < 0.78 ? 0.90 : Math.max(0, (1 - t) / 0.22 * 0.75);
+                // Phase A (0.00..0.31, ~130ms): TRUE pixel negative-color hitstop over live scene + razor ink lines
+                // Phase B (0.31..0.58, ~115ms): Stark pitch-black manga ink frame with white/crimson-gold speedlines
+                // Phase C (0.58..0.87, ~120ms): Blinding white-gold inverse frame with pitch-black/crimson speedlines
+                // Phase D (0.87..1.00,  ~55ms): Final sharp negative-color electric rebound before full-color supernova!
+                const isNegativeA = t < 0.31;
+                const isBlackInkB = t >= 0.31 && t < 0.58;
+                const isWhiteInverseC = t >= 0.58 && t < 0.87;
+                const isNegativeD = t >= 0.87;
 
-                impactBg.fillStyle(isInvertedWhite ? 0xfff8e7 : 0x050208, bgAlpha);
-                impactBg.fillRect(0, 0, width, height);
-
-                // Subtle RGB chromatic edge accent bars
-                if (t < 0.78) {
-                    impactBg.fillStyle(0xff1e00, 0.28);
-                    impactBg.fillRect(0, 0, 10, height);
-                    impactBg.fillStyle(0x00f5ff, 0.24);
-                    impactBg.fillRect(width - 10, 0, 10, height);
+                if (canvas) {
+                    if (isNegativeA) {
+                        canvas.style.filter = 'invert(1) contrast(1.65) saturate(1.35)';
+                    } else if (isNegativeD) {
+                        canvas.style.filter = 'invert(0.92) contrast(1.5) saturate(1.25)';
+                    } else {
+                        canvas.style.filter = '';
+                    }
                 }
 
-                // 36 Razor Radial Anime Speedlines focusing on the Boss vinyl
+                // Backdrop fill
+                if (isBlackInkB) {
+                    impactBg.fillStyle(0x04010a, 0.94);
+                    impactBg.fillRect(0, 0, width, height);
+                } else if (isWhiteInverseC) {
+                    impactBg.fillStyle(0xfff9ea, 0.95);
+                    impactBg.fillRect(0, 0, width, height);
+                } else if (isNegativeA) {
+                    // Dark translucent vignette so negative-inverted laser & vinyl pop vividly!
+                    impactBg.fillStyle(0x0a0414, 0.30);
+                    impactBg.fillRect(0, 0, width, height);
+                } else {
+                    impactBg.fillStyle(0xffffff, 0.42);
+                    impactBg.fillRect(0, 0, width, height);
+                }
+
+                // Twin Chromatic RGB Edge Slashes (wide anime frame border impact)
+                const edgeW = isWhiteInverseC ? 16 : 12;
+                impactBg.fillStyle(0xff1e00, isNegativeA ? 0.45 : 0.34);
+                impactBg.fillRect(0, 0, edgeW, height);
+                impactBg.fillStyle(0x00f5ff, isNegativeA ? 0.45 : 0.30);
+                impactBg.fillRect(width - edgeW, 0, edgeW, height);
+
+                // 48 Razor Radial Anime Speedlines focusing on the Boss Vinyl
+                const lineJitter = Math.floor(t * 14) * 0.008;
                 for (let i = 0; i < speedlineAngles.length; i++) {
-                    const ang = speedlineAngles[i];
-                    const innerR = 54 + (i % 3) * 28;
+                    const ang = speedlineAngles[i] + (i % 2 === 0 ? lineJitter : -lineJitter);
+                    const innerR = (isWhiteInverseC ? 46 : 60) + (i % 4) * 26;
                     const outerR = maxSpan;
-                    const lineColor = isInvertedWhite
-                        ? (i % 4 === 0 ? 0xdc2626 : 0x0a040c)
-                        : (i % 3 === 0 ? 0xffd700 : i % 3 === 1 ? 0xffffff : 0xff2a00);
-                    const lineW = i % 3 === 0 ? 4.5 : 2;
-                    impactBg.lineStyle(lineW, lineColor, bgAlpha * 0.92);
+                    let lineColor: number;
+                    if (isWhiteInverseC) {
+                        lineColor = i % 5 === 0 ? 0xdc2626 : 0x07030c;
+                    } else if (isBlackInkB) {
+                        lineColor = i % 3 === 0 ? 0xffd700 : i % 3 === 1 ? 0xffffff : 0xff2a00;
+                    } else {
+                        lineColor = i % 2 === 0 ? 0xffffff : 0xffd700;
+                    }
+                    const lineW = i % 4 === 0 ? 5.5 : i % 2 === 0 ? 3.0 : 1.6;
+                    const lineAlpha = isNegativeA ? 0.78 : 0.94;
+                    impactBg.lineStyle(lineW, lineColor, lineAlpha);
                     impactBg.beginPath();
                     impactBg.moveTo(originX + Math.cos(ang) * innerR, originY + Math.sin(ang) * innerR);
                     impactBg.lineTo(originX + Math.cos(ang) * outerR, originY + Math.sin(ang) * outerR);
                     impactBg.strokePath();
                 }
 
-                // Stark silhouette burst circle around the vinyl center
-                const coreR = 52 + t * 44;
-                impactBg.fillStyle(isInvertedWhite ? 0x09030c : 0xffffff, bgAlpha);
-                impactBg.fillCircle(originX, originY, coreR * 0.75);
-                impactBg.lineStyle(6, isInvertedWhite ? 0xef2300 : 0xffd700, bgAlpha);
-                impactBg.strokeCircle(originX, originY, coreR);
+                // Stark Silhouette Vinyl Core + Jagged Spatial Fracture Cracks
+                const coreR = 46 + t * 56;
+                if (isBlackInkB || isWhiteInverseC) {
+                    impactBg.fillStyle(isWhiteInverseC ? 0x07020c : 0xffffff, 0.96);
+                    impactBg.fillCircle(originX, originY, coreR * 0.76);
+                    impactBg.lineStyle(7, isWhiteInverseC ? 0xef2300 : 0xffd700, 0.98);
+                    impactBg.strokeCircle(originX, originY, coreR);
+                    impactBg.lineStyle(2.5, isWhiteInverseC ? 0x07020c : 0xffffff, 0.9);
+                    impactBg.strokeCircle(originX, originY, coreR * 1.48);
+                }
 
-                // 2. BLINDING CROSS-STARBURST EXPLOSION (十字星芒爆炸)
-                const burstScale = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.85);
-                const hLen = width * 1.15 * burstScale;
-                const vLen = height * 1.15 * burstScale;
-                const diagLen = maxSpan * 0.55 * burstScale;
+                // 10 Jagged Spatial Crack Bolts ripping outward from the Boss Vinyl
+                const crackLen = 95 + t * 260;
+                const crackColor = isWhiteInverseC ? 0x09030e : 0xffffff;
+                const crackGlow = isWhiteInverseC ? 0xef2300 : 0xffd700;
+                for (let c = 0; c < crackAngles.length; c++) {
+                    drawJaggedBolt(impactBg, crackAngles[c], 22, crackLen, 5, 20, 5.5, crackGlow, 0.85, c * 3.1 + Math.floor(t * 10));
+                    drawJaggedBolt(impactBg, crackAngles[c], 22, crackLen * 0.95, 5, 16, 2.2, crackColor, 0.98, c * 3.1 + Math.floor(t * 10));
+                }
 
-                // Outer crimson-gold diamond cross rays
-                const drawStarRay = (g: Phaser.GameObjects.Graphics, angle: number, length: number, halfWidth: number, color: number, alpha: number) => {
-                    const ca = Math.cos(angle);
-                    const sa = Math.sin(angle);
-                    const nx = -sa;
-                    const ny = ca;
-                    g.fillStyle(color, alpha);
-                    g.beginPath();
-                    g.moveTo(originX + ca * length, originY + sa * length);
-                    g.lineTo(originX + nx * halfWidth, originY + ny * halfWidth);
-                    g.lineTo(originX - ca * length, originY - sa * length);
-                    g.lineTo(originX - nx * halfWidth, originY - ny * halfWidth);
-                    g.closePath();
-                    g.fillPath();
-                };
-
-                // Crimson-gold outer glow cross
-                drawStarRay(starFx, 0, hLen, 42 * burstScale, 0xff2a00, 0.72);
-                drawStarRay(starFx, Math.PI / 2, vLen, 42 * burstScale, 0xff2a00, 0.72);
-                drawStarRay(starFx, Math.PI / 4, diagLen, 22 * burstScale, 0xffb703, 0.65);
-                drawStarRay(starFx, -Math.PI / 4, diagLen, 22 * burstScale, 0xffb703, 0.65);
-
-                // Molten gold mid cross
-                drawStarRay(starFx, 0, hLen * 0.96, 22 * burstScale, 0xffd700, 0.92);
-                drawStarRay(starFx, Math.PI / 2, vLen * 0.96, 22 * burstScale, 0xffd700, 0.92);
-
-                // Blinding pure-white inner cross-star core
-                drawStarRay(starFx, 0, hLen * 0.92, 10 * burstScale, 0xffffff, 1.0);
-                drawStarRay(starFx, Math.PI / 2, vLen * 0.92, 10 * burstScale, 0xffffff, 1.0);
-                drawStarRay(starFx, Math.PI / 4, diagLen * 0.85, 7 * burstScale, 0xffffff, 0.95);
-                drawStarRay(starFx, -Math.PI / 4, diagLen * 0.85, 7 * burstScale, 0xffffff, 0.95);
+                // Cross-Starburst ignition crescendo across Phases B, C, D (builds from pinhole -> blinding climax!)
+                let burstScale = 0.22 + t * 0.32;
+                if (isBlackInkB) {
+                    const pB = (t - 0.31) / 0.27;
+                    burstScale = Phaser.Math.Linear(0.38, 0.92, Phaser.Math.Easing.Cubic.Out(pB));
+                } else if (isWhiteInverseC) {
+                    const pC = (t - 0.58) / 0.29;
+                    burstScale = Phaser.Math.Linear(0.92, 1.24, Phaser.Math.Easing.Back.Out(pC));
+                } else if (isNegativeD) {
+                    burstScale = 1.26;
+                }
+                renderLavishCrossStarburst(starFx, burstScale, isNegativeA ? 0.65 : 1.0, t * 0.42, t * 18, !isNegativeA);
             },
             onComplete: () => {
+                if (canvas) {
+                    canvas.style.filter = '';
+                }
                 impactBg.destroy();
-                // Keep the Cross-Starburst glowing briefly as it snaps cleanly into the vinyl explosion!
+
+                // Live-Animated 980ms Cross-Starburst Afterglow & Supernova Flare Evolution!
+                const flareState = { p: 0 };
                 this.tweens.add({
-                    targets: starFx,
-                    alpha: 0,
-                    duration: 260,
-                    ease: 'Expo.out',
+                    targets: flareState,
+                    p: 1,
+                    duration: 980,
+                    ease: 'Cubic.out',
+                    onUpdate: () => {
+                        const p = flareState.p;
+                        starFx.clear();
+                        // Expands dramatically from 1.28 -> 1.55 while tapering gracefully to blinding razor filaments
+                        const flareScale = Phaser.Math.Linear(1.28, 1.58, p);
+                        const flareAlpha = Math.pow(Math.max(0, 1 - p), 1.45);
+                        const rot = 0.42 + p * 0.55;
+                        renderLavishCrossStarburst(starFx, flareScale, flareAlpha, rot, 18 + p * 26, true);
+                    },
                     onComplete: () => starFx.destroy()
                 });
+
                 onComplete();
             }
         });
@@ -2618,19 +2884,52 @@ export default class MainScene extends Phaser.Scene {
         const { width, height } = this.scale;
 
         // --- LAYER 2: Crisp Impact Shake & Theme-Matched Flash ---
-        this.cameras.main.shake(theme === 'OVERLOAD' ? 440 : 360, theme === 'OVERLOAD' ? 0.018 : 0.014);
+        this.cameras.main.shake(theme === 'OVERLOAD' ? 560 : 360, theme === 'OVERLOAD' ? 0.022 : 0.014);
 
         const impactFlashColor = theme === 'OVERLOAD' ? 0xffe4b5 : theme === 'IAI' ? 0xcffafe : 0xe0f2fe;
         const impactFlash = this.add.graphics().setDepth(105);
-        impactFlash.fillStyle(impactFlashColor, theme === 'OVERLOAD' ? 0.35 : 0.42);
+        impactFlash.fillStyle(impactFlashColor, theme === 'OVERLOAD' ? 0.48 : 0.42);
         impactFlash.fillRect(0, 0, width, height);
         this.tweens.add({
             targets: impactFlash,
             alpha: 0,
-            duration: 160,
+            duration: theme === 'OVERLOAD' ? 260 : 160,
             ease: 'Quad.out',
             onComplete: () => impactFlash.destroy()
         });
+
+        // OVERLOAD Exclusive Supernova Fireball & Molten Plasma Core Explosion!
+        if (theme === 'OVERLOAD') {
+            const novaFx = this.add.graphics({ x: originX, y: originY }).setDepth(103).setBlendMode(Phaser.BlendModes.ADD);
+            const novaState = { p: 0 };
+            this.tweens.add({
+                targets: novaState,
+                p: 1,
+                duration: 680,
+                ease: 'Expo.out',
+                onUpdate: () => {
+                    const p = novaState.p;
+                    const inv = Math.max(0, 1 - p);
+                    novaFx.clear();
+                    // Expanding molten crimson outer fireball
+                    const rOuter = 38 + p * 310;
+                    novaFx.fillStyle(0xef2300, inv * inv * 0.46);
+                    novaFx.fillCircle(0, 0, rOuter);
+                    // Blazing orange-gold plasma dome
+                    const rMid = 26 + p * 215;
+                    novaFx.fillStyle(0xff8c00, inv * 0.54);
+                    novaFx.fillCircle(0, 0, rMid);
+                    // White-hot inner flash core
+                    const rCore = 18 + p * 120;
+                    novaFx.fillStyle(0xfffbeb, inv * inv * 0.85);
+                    novaFx.fillCircle(0, 0, rCore);
+                    // Molten shock corona rim
+                    novaFx.lineStyle(18 * inv + 2, 0xffd700, inv * 0.82);
+                    novaFx.strokeCircle(0, 0, rOuter * 0.92);
+                },
+                onComplete: () => novaFx.destroy()
+            });
+        }
 
         const sparkPalette = theme === 'OVERLOAD'
             ? [0xffffff, 0xffd700, 0xff6b35, 0xef2300]
@@ -2639,22 +2938,39 @@ export default class MainScene extends Phaser.Scene {
                 : [0xffffff, 0x67e8f9, 0xfde047, 0xff6b35];
 
         const shatterSparks = this.add.particles(originX, originY, 'flare_fringe', {
-            speed: { min: 260, max: 1450 },
+            speed: theme === 'OVERLOAD' ? { min: 220, max: 1750 } : { min: 260, max: 1450 },
             angle: { min: 0, max: 360 },
-            scaleX: { start: 3.2, end: 0 },
-            scaleY: { start: 0.45, end: 0 },
+            scaleX: theme === 'OVERLOAD' ? { start: 4.2, end: 0 } : { start: 3.2, end: 0 },
+            scaleY: theme === 'OVERLOAD' ? { start: 0.6, end: 0 } : { start: 0.45, end: 0 },
             blendMode: 'ADD',
-            lifespan: { min: 550, max: 1350 },
+            lifespan: theme === 'OVERLOAD' ? { min: 650, max: 1650 } : { min: 550, max: 1350 },
             gravityY: 0,
             alpha: { start: 1, end: 0 },
             tint: sparkPalette,
             emitting: false
         }).setDepth(100);
-        shatterSparks.explode(220);
-        this.time.delayedCall(1500, () => shatterSparks.destroy());
+        shatterSparks.explode(theme === 'OVERLOAD' ? 340 : 220);
+        this.time.delayedCall(theme === 'OVERLOAD' ? 1800 : 1500, () => shatterSparks.destroy());
 
-        // --- LAYER 3A: 20 Irregular Big Chunks + Razor Splinters (Burst -> 0.35x Slow-Mo Drift) ---
-        const shardCount = 20;
+        // OVERLOAD Exclusive Drifting Golden-Crimson Supernova Ember & Stardust Shower
+        if (theme === 'OVERLOAD') {
+            const emberShower = this.add.particles(originX, originY, 'flare_fringe', {
+                speed: { min: 70, max: 520 },
+                angle: { min: 0, max: 360 },
+                scale: { start: 1.5, end: 0 },
+                blendMode: 'ADD',
+                lifespan: { min: 950, max: 1900 },
+                gravityY: 60,
+                alpha: { start: 1, end: 0 },
+                tint: [0xffffff, 0xfde047, 0xff9500, 0xef2300],
+                emitting: false
+            }).setDepth(104);
+            emberShower.explode(95);
+            this.time.delayedCall(2000, () => emberShower.destroy());
+        }
+
+        // --- LAYER 3A: Irregular Big Chunks + Razor Splinters (Burst -> Slow-Mo Drift) ---
+        const shardCount = theme === 'OVERLOAD' ? 28 : 20;
         const outerR = 48;
         const labelR = 20;
         const innerR = 4;
@@ -2768,7 +3084,7 @@ export default class MainScene extends Phaser.Scene {
             });
         }
 
-        // --- LAYER 3B: 14 Glowing Flying Musical Notes (♪ / ♫ / ♬) ---
+        // --- LAYER 3B: Glowing Flying Musical Notes (♪ / ♫ / ♬) ---
         const noteGlyphs = ['♪', '♫', '♬'];
         const noteHexColors = theme === 'OVERLOAD'
             ? ['#fffbeb', '#fde047', '#fb923c', '#f87171']
@@ -2776,8 +3092,9 @@ export default class MainScene extends Phaser.Scene {
                 ? ['#ffffff', '#67e8f9', '#fef08a', '#38bdf8']
                 : ['#ffffff', '#67e8f9', '#fde047', '#f472b6'];
 
-        for (let n = 0; n < 14; n++) {
-            const ang = (n / 14) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.22, 0.22);
+        const noteCount = theme === 'OVERLOAD' ? 22 : 14;
+        for (let n = 0; n < noteCount; n++) {
+            const ang = (n / noteCount) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.22, 0.22);
             const dist = Phaser.Math.FloatBetween(160, 440);
             const colorHex = noteHexColors[n % noteHexColors.length];
             const note = this.add.text(originX, originY, noteGlyphs[n % noteGlyphs.length], {
@@ -2884,27 +3201,59 @@ export default class MainScene extends Phaser.Scene {
             }
         });
 
-        // Secondary harmonic echo ripple (+110ms delay)
-        this.time.delayedCall(110, () => {
+        // Secondary harmonic echo ripple (+90ms delay for OVERLOAD, +110ms otherwise)
+        this.time.delayedCall(theme === 'OVERLOAD' ? 90 : 110, () => {
             const echoRing = this.add.graphics({ x: originX, y: originY }).setDepth(101).setBlendMode(Phaser.BlendModes.ADD);
-            const echoData = { radius: 18, alpha: 0.85 };
+            const echoData = { radius: 18, alpha: 0.9 };
             const echoOuterColor = theme === 'OVERLOAD' ? 0xef2300 : 0xf472b6;
             this.tweens.add({
                 targets: echoData,
-                radius: maxRadius * 0.88,
+                radius: maxRadius * (theme === 'OVERLOAD' ? 1.02 : 0.88),
                 alpha: 0,
-                duration: 940,
+                duration: theme === 'OVERLOAD' ? 1050 : 940,
                 ease: 'Quart.out',
                 onUpdate: () => {
                     echoRing.clear();
-                    echoRing.lineStyle(7 * echoData.alpha + 1, echoOuterColor, echoData.alpha * 0.45);
+                    echoRing.lineStyle((theme === 'OVERLOAD' ? 11 : 7) * echoData.alpha + 1, echoOuterColor, echoData.alpha * 0.55);
                     echoRing.strokeCircle(0, 0, echoData.radius);
-                    echoRing.lineStyle(2, 0xfef08a, echoData.alpha * 0.8);
+                    echoRing.lineStyle(theme === 'OVERLOAD' ? 3 : 2, 0xfef08a, echoData.alpha * 0.88);
                     echoRing.strokeCircle(0, 0, Math.max(4, echoData.radius - 6));
                 },
                 onComplete: () => echoRing.destroy()
             });
         });
+
+        // OVERLOAD Exclusive Third Segmented Mach-Diamond Golden Shockwave (+185ms)
+        if (theme === 'OVERLOAD') {
+            this.time.delayedCall(185, () => {
+                const machRing = this.add.graphics({ x: originX, y: originY }).setDepth(102).setBlendMode(Phaser.BlendModes.ADD);
+                const machData = { radius: 22, alpha: 0.95, rot: 0 };
+                this.tweens.add({
+                    targets: machData,
+                    radius: maxRadius * 0.92,
+                    alpha: 0,
+                    rot: 0.65,
+                    duration: 1120,
+                    ease: 'Quart.out',
+                    onUpdate: () => {
+                        machRing.clear();
+                        const segs = 12;
+                        const span = (Math.PI * 2) / segs;
+                        machRing.lineStyle(5 * machData.alpha + 1, 0xffd700, machData.alpha * 0.85);
+                        for (let s = 0; s < segs; s++) {
+                            const a0 = machData.rot + s * span + 0.07;
+                            const a1 = machData.rot + (s + 1) * span - 0.14;
+                            machRing.beginPath();
+                            machRing.arc(0, 0, machData.radius, a0, a1, false);
+                            machRing.strokePath();
+                        }
+                        machRing.lineStyle(2, 0xffffff, machData.alpha * 0.9);
+                        machRing.strokeCircle(0, 0, machData.radius * 0.96);
+                    },
+                    onComplete: () => machRing.destroy()
+                });
+            });
+        }
     }
 
     private spawnFlashComboMeteor(startX: number, startY: number, scoreAward: number, initialAngle?: number) {
@@ -3317,9 +3666,128 @@ export default class MainScene extends Phaser.Scene {
 
     }
 
-    public getFlashHudState(): { isActive: boolean; cost: number; inComboWindow: boolean; combo: number } {
+    private showBeatComboBanner(combo: number, comboMult: number) {
+        if (!this.beatComboContainer || !this.beatComboBg) return;
+
+        // Tier-escalating cyberpunk color palette: Gold (1-2) -> Solar Orange (3-5) -> Overdrive Crimson-Gold (6+)
+        const isHigh = combo >= 6;
+        const isMid = combo >= 3 && combo < 6;
+        const borderHex = isHigh ? 0xf43f5e : isMid ? 0xf97316 : 0xfbbf24;
+        const glowColor = isHigh ? '#fb7185' : isMid ? '#fb923c' : '#fbbf24';
+        const strokeColor = isHigh ? '#881337' : isMid ? '#7c2d12' : '#78350f';
+        const kickerColor = isHigh ? '#fecdd3' : isMid ? '#fed7aa' : '#fde68a';
+
+        this.beatComboText.setText(`x${combo}`);
+        this.beatComboText.setStyle({
+            fontFamily: "'Bahnschrift', 'Segoe UI', system-ui, sans-serif",
+            fontSize: combo >= 10 ? '30px' : '28px',
+            fontStyle: 'bold italic',
+            color: '#fffbeb',
+            stroke: strokeColor,
+            strokeThickness: 4,
+            shadow: { offsetX: 0, offsetY: 0, color: glowColor, blur: 14, fill: true, stroke: true }
+        });
+
+        this.beatComboMultText.setText(`×${comboMult.toFixed(2)}`);
+        this.beatComboMultText.setStyle({
+            fontFamily: "ui-monospace, 'Cascadia Mono', 'Consolas', monospace",
+            fontSize: '14px',
+            fontStyle: 'bold',
+            color: kickerColor,
+            stroke: '#1c1917',
+            strokeThickness: 3,
+            shadow: { offsetX: 0, offsetY: 0, color: glowColor, blur: 8, fill: true }
+        });
+
+        this.beatComboKicker.setColor(kickerColor);
+
+        // Dynamic horizontal spacing so x1..x99 and ×1.05..×3.00 stay perfectly balanced
+        const numW = Math.max(36, this.beatComboText.width);
+        const multW = Math.max(54, this.beatComboMultText.width);
+        const gap = 14;
+        const totalContentW = numW + gap + multW;
+        const leftEdge = -totalContentW / 2;
+        this.beatComboText.setPosition(leftEdge + numW / 2, 5);
+        this.beatComboMultText.setPosition(leftEdge + numW + gap + multW / 2, 6);
+
+        // Draw sleek skewed neon backplate + cyber accent brackets
+        const halfW = Math.max(96, totalContentW / 2 + 28);
+        const skew = 10;
+        const topY = -26;
+        const botY = 23;
+        const g = this.beatComboBg;
+        g.clear();
+
+        // Translucent obsidian-amber skewed fill
+        g.fillStyle(0x090d16, 0.72);
+        g.beginPath();
+        g.moveTo(-halfW + skew, topY);
+        g.lineTo(halfW + skew, topY);
+        g.lineTo(halfW - skew, botY);
+        g.lineTo(-halfW - skew, botY);
+        g.closePath();
+        g.fillPath();
+
+        // Top & bottom neon hairline glow borders
+        g.lineStyle(1.6, borderHex, 0.85);
+        g.beginPath();
+        g.moveTo(-halfW + skew, topY);
+        g.lineTo(halfW + skew, topY);
+        g.moveTo(-halfW - skew, botY);
+        g.lineTo(halfW - skew, botY);
+        g.strokePath();
+
+        // Twin angled side cyber slashes (// ... //)
+        g.lineStyle(3, borderHex, 0.95);
+        g.beginPath();
+        g.moveTo(-halfW + skew - 5, topY + 2);
+        g.lineTo(-halfW - skew - 5, botY - 2);
+        g.moveTo(halfW + skew + 5, topY + 2);
+        g.lineTo(halfW - skew + 5, botY - 2);
+        g.strokePath();
+
+        // Subtle vertical divider between xN and ×M.MM
+        const divX = leftEdge + numW + gap / 2;
+        g.lineStyle(1, borderHex, 0.45);
+        g.beginPath();
+        g.moveTo(divX + 2, -4);
+        g.lineTo(divX - 2, 16);
+        g.strokePath();
+
+        // Crisp arcade pop-in animation
+        if (this.beatComboTween) {
+            this.beatComboTween.stop();
+        }
+        this.beatComboContainer.setPosition(this.scale.width / 2, 204);
+        this.beatComboContainer.setAlpha(1);
+        this.beatComboContainer.setScale(1.28);
+        this.beatComboTween = this.tweens.add({
+            targets: this.beatComboContainer,
+            y: 196,
+            scale: 1.0,
+            duration: 210,
+            ease: 'Back.out'
+        });
+    }
+
+    private hideBeatComboBanner() {
+        if (!this.beatComboContainer || this.beatComboContainer.alpha <= 0) return;
+        if (this.beatComboTween) {
+            this.beatComboTween.stop();
+        }
+        this.beatComboTween = this.tweens.add({
+            targets: this.beatComboContainer,
+            alpha: 0,
+            y: 190,
+            duration: 200,
+            ease: 'Sine.out'
+        });
+    }
+
+    public getFlashHudState(): { isActive: boolean; cost: number; inComboWindow: boolean; combo: number; comboMultiplier: number } {
+        const beatUnlocked = StatsHelper.isBeatFlashUnlocked();
         let cost = StatsHelper.getFlashCost();
-        const inComboWindow = this.flashPhase === 'COMBO_WINDOW';
+        const inComboWindow = beatUnlocked && this.flashPhase === 'COMBO_WINDOW';
         if (inComboWindow) {
             const nextCombo = this.beatFlashCombo + 1;
             const reductionPerStack = StatsHelper.getBeatFlashCostReductionPerStack();
@@ -3327,11 +3795,14 @@ export default class MainScene extends Phaser.Scene {
             const costMult = Math.max(minRatio, 1.0 - nextCombo * reductionPerStack);
             cost *= costMult;
         }
+        const combo = beatUnlocked ? this.beatFlashCombo : 0;
+        const comboMultiplier = combo > 0 ? 1 + combo * StatsHelper.getBeatFlashScoreBonusPerStack() : 1.0;
         return {
             isActive: this.isFlashActive,
             cost,
             inComboWindow,
-            combo: this.beatFlashCombo
+            combo,
+            comboMultiplier
         };
     }
 
@@ -3345,64 +3816,59 @@ export default class MainScene extends Phaser.Scene {
         const maxHeat = StatsHelper.getMaxHeat();
         if (maxHeat <= 0) return;
 
+        const beatUnlocked = StatsHelper.isBeatFlashUnlocked();
         let baseCost = StatsHelper.getFlashCost();
         const currentHeat = this.heatManager.getHeat();
 
-        // --- FLASH COMBO LOGIC ---
-        // Combo if triggered within COMBO_WINDOW (Small Yellow Ball phase)
+        // Compute candidate combo & discounted cost BEFORE committing state
         let isChainSuccess = false;
-
-        if (this.flashPhase === 'COMBO_WINDOW') {
-            // SUCCESSFUL CHAIN
-            this.beatFlashCombo++;
+        let nextCombo = 0;
+        if (beatUnlocked && this.flashPhase === 'COMBO_WINDOW') {
+            nextCombo = this.beatFlashCombo + 1;
             isChainSuccess = true;
+            const reductionPerStack = StatsHelper.getBeatFlashCostReductionPerStack();
+            const minRatio = StatsHelper.getBeatFlashMinCostRatio();
+            const costMult = Math.max(minRatio, 1.0 - nextCombo * reductionPerStack);
+            baseCost *= costMult;
+        }
+
+        // Check Affordability BEFORE mutating combo counter or UI!
+        if (currentHeat < baseCost) {
+            return;
+        }
+
+        // Commit combo state
+        if (isChainSuccess) {
+            this.beatFlashCombo = nextCombo;
             console.log(`[Flash] Chain Success! Combo: ${this.beatFlashCombo}`);
+            const comboMult = 1 + this.beatFlashCombo * StatsHelper.getBeatFlashScoreBonusPerStack();
+            this.showBeatComboBanner(this.beatFlashCombo, comboMult);
         } else {
-            // RESET CHAIN
             if (this.beatFlashCombo > 0) {
                 console.log("[Flash] Combo Dropped.");
             }
             this.beatFlashCombo = 0;
-        }
-
-        // Apply Bonus (Cost Reduction)
-        if (this.beatFlashCombo > 0) {
-            const reductionPerStack = StatsHelper.getBeatFlashCostReductionPerStack(); // e.g. 0.05
-            const minRatio = StatsHelper.getBeatFlashMinCostRatio(); // 0.10
-            const reductionRatio = this.beatFlashCombo * reductionPerStack;
-            const costMult = Math.max(minRatio, 1.0 - reductionRatio);
-            baseCost *= costMult;
-
-            // UI Feedback
-            this.beatComboText.setText(`FLASH COMBO x${this.beatFlashCombo}`);
-            this.beatComboText.setAlpha(1);
-            this.beatComboText.setScale(1.5);
-            this.tweens.add({
-                targets: this.beatComboText,
-                scale: 1.0,
-                duration: 200,
-                ease: 'Back.out'
-            });
-        } else {
-            // Hide Combo Text if reset
-            this.tweens.add({ targets: this.beatComboText, alpha: 0, duration: 200 });
-        }
-
-        // Check Affordability
-        if (currentHeat < baseCost) {
-            return;
+            this.hideBeatComboBanner();
         }
 
         // Consumables
         this.heatManager.addHeat(-baseCost);
         this.isFlashActive = true;
+        this.isInvulnerable = true;
+        this.flashInvulnOverlap = 0;
+        this.player.setFlashComboVisuals(false);
+        if (this.activeFlashBlinkTween) {
+            this.activeFlashBlinkTween.stop();
+            this.activeFlashBlinkTween = null;
+        }
+        this.player.alpha = 1;
         window.dispatchEvent(new CustomEvent('mascot:flash'));
         useGameSaveStore.getState().unlockAchievement('ACH_FIRST_FLASH');
         if (this.beatFlashCombo >= 3) {
             useGameSaveStore.getState().unlockAchievement('ACH_BEAT_FLASH_3');
         }
 
-        // SET PHASE: INVULNERABLE START
+        // SET PHASE: INVULNERABLE START (respects full Phase Shift I/II/III duration!)
         this.flashPhase = 'INVULNERABLE';
         this.flashPhaseTimer = StatsHelper.getFlashDuration();
 
@@ -3634,19 +4100,16 @@ export default class MainScene extends Phaser.Scene {
                     }
                 }
 
-                // Flashing Effect
-                const flashTween = this.tweens.add({
+                // Flashing Invulnerability Effect (managed cleanly by flashPhaseTimer — no hardcoded 500ms cutoff!)
+                if (this.activeFlashBlinkTween) {
+                    this.activeFlashBlinkTween.stop();
+                }
+                this.activeFlashBlinkTween = this.tweens.add({
                     targets: this.player,
-                    alpha: 0.2,
-                    duration: 50,
+                    alpha: 0.25,
+                    duration: 55,
                     yoyo: true,
-                    repeat: 9 // 50ms * 2 * 10 = 1000ms? No, 0.5s = 500ms. 50ms * 2 * 5 = 500ms.
-                });
-
-                this.time.delayedCall(500, () => {
-                    this.isInvulnerable = false;
-                    this.player.alpha = 1;
-                    if (flashTween) flashTween.stop();
+                    repeat: -1
                 });
 
                 // Expand Player (Pop effect)
@@ -4799,14 +5262,15 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private updateFreezeSlow() {
+        const modeBase = StatsHelper.getBaseBulletSpeedMultiplier();
         if (this.freezeStack > 0) {
             const baseFactor = StatsHelper.getFreezeSlowFactor(); // e.g., 0.8
-            // Multiplicative: 0.8 ^ stack
-            const finalFactor = Math.pow(baseFactor, this.freezeStack);
+            // Multiplicative: modeBase * (0.8 ^ stack)
+            const finalFactor = modeBase * Math.pow(baseFactor, this.freezeStack);
             this.bulletManager.setGlobalSpeedMultiplier(finalFactor);
             console.log(`[Freeze] Speed Factor: ${finalFactor.toFixed(3)} (Base: ${baseFactor}, Stack: ${this.freezeStack})`);
         } else {
-            this.bulletManager.setGlobalSpeedMultiplier(1.0);
+            this.bulletManager.setGlobalSpeedMultiplier(modeBase);
         }
     }
 
@@ -5188,6 +5652,7 @@ export default class MainScene extends Phaser.Scene {
         this.nextSniperTime = 2000;
         this.triggeredChoreographyIndices.clear();
         this.difficultyManager?.reset();
+        this.bulletManager?.setGlobalSpeedMultiplier(StatsHelper.getBaseBulletSpeedMultiplier());
 
         // Resume Music (if still loading, MusicManager automatically defers and starts immediately on decode!)
         musicManager.resume();

@@ -394,8 +394,8 @@ export const zh: Translations = {
         // Ice & Fire Upgrades
         ice_fire_heat_1: { title: "冰火熱能增幅 I", desc: "冰火熱能獲取 +10%" },
         ice_fire_heat_2: { title: "冰火熱能增幅 II", desc: "冰火熱能獲取 +10%" },
-        ice_fire_score_1: { title: "霜寒字節 I", desc: "冰火分數倍率 +0.2x" },
-        ice_fire_score_2: { title: "霜寒字節 II", desc: "冰火分數倍率 +0.4x" },
+        ice_fire_score_1: { title: "霜焰倍增 I", desc: "冰火分數倍率 +0.2x" },
+        ice_fire_score_2: { title: "霜焰倍增 II", desc: "冰火分數倍率 +0.4x" },
 
         freeze_heat_1: { title: "凍結節能 I", desc: "凍結消耗 -10" },
         freeze_heat_2: { title: "凍結節能 II", desc: "凍結消耗 -10" },

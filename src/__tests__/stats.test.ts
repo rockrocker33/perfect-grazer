@@ -334,10 +334,11 @@ describe('Tokkun 99 Pure-Skill Mode Overrides', () => {
         expect(StatsHelper.isDataCollectionUnlocked()).toBe(false);
         expect(StatsHelper.isSynchroConverterUnlocked()).toBe(false);
 
-        // Pure-skill baseline: Graze, 3-bar Heat, Gears 1-5
+        // Pure-skill baseline: Graze (+1 radius level = 35px), 2/3 bullet speed, 3-bar Heat, Gears 1-5
         expect(StatsHelper.isGrazeUnlocked()).toBe(true);
         expect(StatsHelper.getGrazeScoreReward()).toBe(200);
-        expect(StatsHelper.getGrazeRadius()).toBe(30);
+        expect(StatsHelper.getGrazeRadius()).toBe(35);
+        expect(StatsHelper.getBaseBulletSpeedMultiplier()).toBeCloseTo(2 / 3, 5);
         expect(StatsHelper.getSurvivalScoreRate()).toBe(100);
         expect(StatsHelper.isHeatUnlocked()).toBe(true);
         expect(StatsHelper.getMaxHeat()).toBe(300);
@@ -348,5 +349,25 @@ describe('Tokkun 99 Pure-Skill Mode Overrides', () => {
 
         // Stage 20 unlock still reads real saved node
         expect(StatsHelper.isStage20Unlocked()).toBe(true);
+    });
+
+    it('gates Beat Flash score bonus behind unlock_beat_flash and scales Phase Shift duration cleanly', () => {
+        StatsHelper.setGameMode('NORMAL');
+        setNodes([makeNode('flash_unlock', 'passive_mechanic')]);
+        expect(StatsHelper.isBeatFlashUnlocked()).toBe(false);
+        expect(StatsHelper.getBeatFlashScoreBonusPerStack()).toBe(0);
+        expect(StatsHelper.getFlashDuration()).toBe(500);
+
+        setNodes([
+            makeNode('flash_unlock', 'passive_mechanic'),
+            makeNode('unlock_beat_flash', 'passive_mechanic'),
+            makeNode('flash_duration_1', 'stat_flash_duration'),
+            makeNode('flash_duration_2', 'stat_flash_duration'),
+            makeNode('flash_score_1', 'stat_flash_score', { level: 3 }),
+        ]);
+        expect(StatsHelper.isBeatFlashUnlocked()).toBe(true);
+        expect(StatsHelper.getFlashDuration()).toBe(700);
+        // Base 0.05 + 3 * 0.02 = 0.11 per stack
+        expect(StatsHelper.getBeatFlashScoreBonusPerStack()).toBeCloseTo(0.11, 5);
     });
 });
