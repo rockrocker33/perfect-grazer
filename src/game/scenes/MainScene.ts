@@ -619,6 +619,7 @@ export default class MainScene extends Phaser.Scene {
             // RESTART HANDLER
             const restartHandler = () => {
                 console.log("MainScene: Restart Triggered");
+                musicManager.stopOverloadLaserBeamSound(0.06);
                 // Force unpause everything before restarting, otherwise physics stay frozen
                 this.time.paused = false;
                 if (this.physics && this.physics.world) this.physics.world.resume();
@@ -1989,6 +1990,8 @@ export default class MainScene extends Phaser.Scene {
                 const dirY = dist > 0 ? dy / dist : -1;
 
                 // STAGE 3A: 115ms Anime Impact Frame + Blinding Cross-Starburst Explosion (十字星芒爆炸)!
+                musicManager.stopOverloadLaserBeamSound(0.10);
+                musicManager.playOverloadImpactFrameSound();
                 this.spawnOverloadImpactFrame(originX, originY, () => {
                     // Snap camera zoom back with heavy kinetic punch
                     this.tweens.add({
@@ -2007,7 +2010,7 @@ export default class MainScene extends Phaser.Scene {
                     });
 
                     // STAGE 3B: Shatter Boss Vinyl + Mega Laser Breakthrough Pierce!
-                    musicManager.playMassiveShatterSound(); // 3-stage Vinyl Shatter SFX
+                    musicManager.playMassiveShatterSound('OVERLOAD'); // Heroic Overload Vinyl Shatter SFX
                     window.dispatchEvent(new CustomEvent('boss:shattered'));
                     this.spawnVinylShatterVfx(originX, originY, { pierceDir: { x: dirX, y: dirY }, theme: 'OVERLOAD' });
 
@@ -2120,8 +2123,9 @@ export default class MainScene extends Phaser.Scene {
                             ease: 'Sine.in'
                         });
 
-                        // Crisp nose glint during Iai Slash wind-up
+                        // Crisp nose glint + katana sheen SFX during Iai Slash wind-up
                         if (isIaiSlashClear) {
+                            this.time.delayedCall(250, () => musicManager.playIaiSlashGlintSound());
                             const glint = this.add.graphics().setDepth(104).setBlendMode(Phaser.BlendModes.ADD);
                             const glintState = { p: 0 };
                             this.tweens.add({
@@ -2207,6 +2211,7 @@ export default class MainScene extends Phaser.Scene {
                                             });
 
                                             // Hide DOM vinyl & immediately take over with 2 Canvas split halves sliding apart!
+                                            musicManager.playIaiSlashCutSound();
                                             window.dispatchEvent(new CustomEvent('boss:shattered'));
                                             this.cameras.main.shake(120, 0.008);
 
@@ -2234,7 +2239,7 @@ export default class MainScene extends Phaser.Scene {
                                                 });
 
                                                 // BOOM! Full shatter detonation along the slash vector!
-                                                musicManager.playMassiveShatterSound();
+                                                musicManager.playMassiveShatterSound('IAI');
                                                 this.spawnVinylShatterVfx(originX, originY, { pierceDir: { x: dirX, y: dirY }, theme: 'IAI' });
 
                                                 this.time.delayedCall(1050, () => {
@@ -2278,7 +2283,7 @@ export default class MainScene extends Phaser.Scene {
                                             window.dispatchEvent(new CustomEvent('boss:condense'));
 
                                             this.time.delayedCall(1000, () => {
-                                                musicManager.playMassiveShatterSound();
+                                                musicManager.playMassiveShatterSound('STANDARD');
                                                 window.dispatchEvent(new CustomEvent('boss:shattered'));
                                                 this.spawnVinylShatterVfx(originX, originY, { theme: 'STANDARD' });
 
@@ -3896,9 +3901,8 @@ export default class MainScene extends Phaser.Scene {
             this.bulletManager.setGlobalSpeedMultiplier(0.0);
         }
 
-        musicManager.playExplosion();
-
         if (this.overloadLaserStyle === 'CLASSIC_BACKUP') {
+            musicManager.playExplosion();
             // Classic Backup: Emitting Black Shockwave
             const shockwave = this.add.graphics({ x: this.player.x, y: this.player.y }).setDepth(100);
             this.tweens.addCounter({
@@ -3918,7 +3922,8 @@ export default class MainScene extends Phaser.Scene {
                 }
             });
         } else {
-            // Enhanced Red-Gold: Crimson-Gold Void Singularity + Inward Gravity Collapse
+            // Enhanced Red-Gold: Crimson-Gold Void Singularity + Inward Gravity Collapse + Synced Charge SFX
+            musicManager.playOverloadChargeSound();
             const singularity = this.add.graphics({ x: this.player.x, y: this.player.y }).setDepth(100);
             const singFx = this.add.graphics({ x: this.player.x, y: this.player.y }).setDepth(101).setBlendMode(Phaser.BlendModes.ADD);
             const streakAngles = Array.from({ length: 14 }, (_, idx) => (idx / 14) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.12, 0.12));
@@ -4029,8 +4034,12 @@ export default class MainScene extends Phaser.Scene {
     }
 
     private fireMegaLaser(absorbedCount: number) {
-        // Heavy beam sound
-        musicManager.playPlasmaSound();
+        // Heavy sustained beam sound (synced with 3.0s Enhanced Red-Gold railgun or classic backup)
+        if (this.overloadLaserStyle === 'CLASSIC_BACKUP') {
+            musicManager.playPlasmaSound();
+        } else {
+            musicManager.playOverloadLaserBeamSound(3.0);
+        }
 
         // Ensure Particles exist and recreate to update angle
         if (this.dischargeParticlesEmitter) {
@@ -4556,6 +4565,7 @@ export default class MainScene extends Phaser.Scene {
                 }
 
                 isMegaLaserActive = false;
+                musicManager.stopOverloadLaserBeamSound(0.18);
                 lightningTimer.remove();
                 laser.destroy();
                 laserFx.destroy();

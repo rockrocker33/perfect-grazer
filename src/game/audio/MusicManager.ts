@@ -290,6 +290,10 @@ class MusicManager {
         nodes: AudioScheduledSourceNode[];
         endTime: number;
     }> = [];
+    private _activeOverloadBeam: {
+        master: GainNode;
+        stopNodes: AudioScheduledSourceNode[];
+    } | null = null;
 
     // Fallback Logic
     private lastEventTime = 0;
@@ -1287,97 +1291,674 @@ class MusicManager {
     }
 
     /**
-     * Cinematic 3-Layer Vinyl Boss Shatter SFX:
-     * 1. Clean Sub-Bass Impact Drop (115Hz -> 30Hz, zero clipping distortion)
-     * 2. Multi-Shard Acrylic/Vinyl Shatter Crackle (8 staggered high-frequency shard bursts)
-     * 3. Radiant Cyber Major-9 Victory Chord Shimmer (+220ms)
+     * Stops any sustained Overload Buster beam sound cleanly (e.g., on restart/exit/pierce transition).
      */
-    public playMassiveShatterSound() {
+    public stopOverloadLaserBeamSound(fadeSec: number = 0.12) {
+        const active = this._activeOverloadBeam;
+        if (!active) return;
+        this._activeOverloadBeam = null;
+        try {
+            const ctx = Tone.context.rawContext as AudioContext;
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            active.master.gain.cancelScheduledValues(now);
+            active.master.gain.setValueAtTime(Math.max(0.0001, active.master.gain.value), now);
+            active.master.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+            const stopAt = now + fadeSec + 0.03;
+            for (const n of active.stopNodes) {
+                try { n.stop(stopAt); } catch { /* ignore */ }
+            }
+        } catch { /* ignore */ }
+    }
+
+    /**
+     * Overload Buster Pre-Charge Singularity SFX (~1.18s):
+     * Syncs with Crimson-Gold Void Singularity collapse (580ms) + bullet suction into nose (600ms)
+     * ending with a sharp vacuum breath + high-voltage lock-on ping right before cannon ignition!
+     */
+    public playOverloadChargeSound() {
         const ctx = Tone.context.rawContext as AudioContext;
         if (!ctx) return;
         try {
             if (ctx.state === 'suspended') ctx.resume().catch(() => {});
             const out = this.getNativeSfxGain(ctx);
-            const now = ctx.currentTime;
+            const now = ctx.currentTime + 0.004;
             const noiseBuf = this.getMeteorNoiseBuffer(ctx);
 
-            // 1. Clean Cinematic Sub-Bass Drop (chest punch, no clipping)
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.88, now);
+            master.connect(out);
+
+            // 1. Reverse Gravity Suction Sweep (void pulling energy inward 0 -> 1.12s)
             const sub = ctx.createOscillator();
             const subGain = ctx.createGain();
             sub.type = 'sine';
-            sub.frequency.setValueAtTime(118, now);
-            sub.frequency.exponentialRampToValueAtTime(32, now + 0.55);
+            sub.frequency.setValueAtTime(42, now);
+            sub.frequency.exponentialRampToValueAtTime(128, now + 1.08);
             subGain.gain.setValueAtTime(0.0001, now);
-            subGain.gain.linearRampToValueAtTime(0.68, now + 0.008);
-            subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+            subGain.gain.linearRampToValueAtTime(0.42, now + 0.25);
+            subGain.gain.linearRampToValueAtTime(0.58, now + 1.06);
+            subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.14);
             sub.connect(subGain);
-            subGain.connect(out);
+            subGain.connect(master);
             sub.start(now);
-            sub.stop(now + 1.5);
+            sub.stop(now + 1.16);
 
-            // Mid-bass punch transient
+            // 2. Swirling Singularity Vortex Noise (bandpass sweeping upward as gravity tightens)
+            const vortexSrc = ctx.createBufferSource();
+            vortexSrc.buffer = noiseBuf;
+            vortexSrc.loop = true;
+            const vortexFilter = ctx.createBiquadFilter();
+            vortexFilter.type = 'bandpass';
+            vortexFilter.frequency.setValueAtTime(190, now);
+            vortexFilter.frequency.exponentialRampToValueAtTime(2200, now + 1.08);
+            vortexFilter.Q.setValueAtTime(2.6, now);
+            const vortexGain = ctx.createGain();
+            vortexGain.gain.setValueAtTime(0.0001, now);
+            vortexGain.gain.linearRampToValueAtTime(0.28, now + 0.28);
+            vortexGain.gain.linearRampToValueAtTime(0.45, now + 1.06);
+            vortexGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.14);
+            vortexSrc.connect(vortexFilter);
+            vortexFilter.connect(vortexGain);
+            vortexGain.connect(master);
+            vortexSrc.start(now);
+            vortexSrc.stop(now + 1.16);
+
+            // 3. Rising Harmonic Turbine (dual detuned sawtooth + accelerating FM tremor)
+            const chargeOsc = ctx.createOscillator();
+            const chargeOsc2 = ctx.createOscillator();
+            const chargeFilter = ctx.createBiquadFilter();
+            const chargeGain = ctx.createGain();
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+
+            chargeOsc.type = 'sawtooth';
+            chargeOsc2.type = 'triangle';
+            chargeOsc.frequency.setValueAtTime(110, now);
+            chargeOsc.frequency.exponentialRampToValueAtTime(520, now + 1.08);
+            chargeOsc2.frequency.setValueAtTime(165, now);
+            chargeOsc2.frequency.exponentialRampToValueAtTime(780, now + 1.08);
+
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(7, now);
+            lfo.frequency.exponentialRampToValueAtTime(32, now + 1.08);
+            lfoGain.gain.setValueAtTime(18, now);
+            lfoGain.gain.linearRampToValueAtTime(65, now + 1.08);
+            lfo.connect(lfoGain);
+            lfoGain.connect(chargeOsc.frequency);
+
+            chargeFilter.type = 'lowpass';
+            chargeFilter.frequency.setValueAtTime(380, now);
+            chargeFilter.frequency.exponentialRampToValueAtTime(3600, now + 1.08);
+            chargeFilter.Q.setValueAtTime(3.2, now);
+
+            chargeGain.gain.setValueAtTime(0.0001, now);
+            chargeGain.gain.linearRampToValueAtTime(0.22, now + 0.35);
+            chargeGain.gain.linearRampToValueAtTime(0.36, now + 1.06);
+            chargeGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.13);
+
+            chargeOsc.connect(chargeFilter);
+            chargeOsc2.connect(chargeFilter);
+            chargeFilter.connect(chargeGain);
+            chargeGain.connect(master);
+
+            chargeOsc.start(now); chargeOsc.stop(now + 1.15);
+            chargeOsc2.start(now); chargeOsc2.stop(now + 1.15);
+            lfo.start(now); lfo.stop(now + 1.15);
+
+            // 4. Staggered Bullet-Absorption Energy Ticks (0.56s -> 1.08s)
+            const tickOffsets = [0.56, 0.67, 0.77, 0.86, 0.94, 1.01, 1.07];
+            tickOffsets.forEach((off, i) => {
+                const t0 = now + off;
+                const pOsc = ctx.createOscillator();
+                const pGain = ctx.createGain();
+                pOsc.type = 'sine';
+                const f = 740 + i * 240;
+                pOsc.frequency.setValueAtTime(f, t0);
+                pOsc.frequency.exponentialRampToValueAtTime(f * 1.45, t0 + 0.055);
+                pGain.gain.setValueAtTime(0.0001, t0);
+                pGain.gain.linearRampToValueAtTime(0.11 + i * 0.012, t0 + 0.004);
+                pGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
+                pOsc.connect(pGain);
+                pGain.connect(master);
+                pOsc.start(t0);
+                pOsc.stop(t0 + 0.075);
+            });
+
+            // 5. Crisp Pre-Fire Lock-On Ping at 1.12s (right before vacuum snap -> Mega Laser!)
+            const pingT = now + 1.12;
+            const ping = ctx.createOscillator();
+            const pingGain = ctx.createGain();
+            ping.type = 'sine';
+            ping.frequency.setValueAtTime(2637, pingT);
+            ping.frequency.exponentialRampToValueAtTime(3520, pingT + 0.05);
+            pingGain.gain.setValueAtTime(0.0001, pingT);
+            pingGain.gain.linearRampToValueAtTime(0.24, pingT + 0.003);
+            pingGain.gain.exponentialRampToValueAtTime(0.0001, pingT + 0.09);
+            ping.connect(pingGain);
+            pingGain.connect(master);
+            ping.start(pingT);
+            ping.stop(pingT + 0.11);
+
+            ping.onended = () => {
+                try { master.disconnect(); } catch { /* ignore */ }
+            };
+        } catch (e) {
+            console.error("Audio Error (Overload Charge):", e);
+        }
+    }
+
+    /**
+     * Enhanced Red-Gold Overload Buster Main Cannon SFX (3.0s sustained):
+     * 1. Massive Sub-Cannon Ignition Drop
+     * 2. Sustained Double-Helix Plasma Roar (detuned low saw + FM molten core)
+     * 3. 5 Forward-Racing Railgun Accelerator Ring Whooshes
+     * 4. High-Voltage Gold-White Crackling Electric Arcs
+     */
+    public playOverloadLaserBeamSound(durationSec: number = 3.0) {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            this.stopOverloadLaserBeamSound(0.04);
+
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.003;
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
+            const dur = Math.max(1.2, durationSec);
+
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.90, now);
+            master.connect(out);
+            const stopNodes: AudioScheduledSourceNode[] = [];
+
+            // 1. Massive Sub-Cannon Ignition Boom (0 -> 0.55s)
+            const boom = ctx.createOscillator();
+            const boomGain = ctx.createGain();
+            boom.type = 'sine';
+            boom.frequency.setValueAtTime(175, now);
+            boom.frequency.exponentialRampToValueAtTime(34, now + 0.45);
+            boomGain.gain.setValueAtTime(0.0001, now);
+            boomGain.gain.linearRampToValueAtTime(0.82, now + 0.008);
+            boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+            boom.connect(boomGain);
+            boomGain.connect(master);
+            boom.start(now); boom.stop(now + 0.66);
+            stopNodes.push(boom);
+
+            // Ignition white-hot plasma burst noise
+            const burstSrc = ctx.createBufferSource();
+            burstSrc.buffer = noiseBuf;
+            const burstFilter = ctx.createBiquadFilter();
+            burstFilter.type = 'bandpass';
+            burstFilter.frequency.setValueAtTime(3400, now);
+            burstFilter.frequency.exponentialRampToValueAtTime(820, now + 0.42);
+            burstFilter.Q.setValueAtTime(0.75, now);
+            const burstGain = ctx.createGain();
+            burstGain.gain.setValueAtTime(0.0001, now);
+            burstGain.gain.linearRampToValueAtTime(0.58, now + 0.006);
+            burstGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+            burstSrc.connect(burstFilter);
+            burstFilter.connect(burstGain);
+            burstGain.connect(master);
+            burstSrc.start(now); burstSrc.stop(now + 0.52);
+            stopNodes.push(burstSrc);
+
+            // 2. Sustained Double-Helix Plasma Cannon Roar (full 3.0s)
+            const beamLow1 = ctx.createOscillator();
+            const beamLow2 = ctx.createOscillator();
+            const beamMid = ctx.createOscillator();
+            const beamFm = ctx.createOscillator();
+            const beamFmGain = ctx.createGain();
+            const beamFilter = ctx.createBiquadFilter();
+            const beamGain = ctx.createGain();
+
+            beamLow1.type = 'sawtooth';
+            beamLow2.type = 'sawtooth';
+            beamLow1.frequency.setValueAtTime(55, now);
+            beamLow1.frequency.linearRampToValueAtTime(62, now + dur * 0.45);
+            beamLow1.frequency.exponentialRampToValueAtTime(38, now + dur);
+
+            beamLow2.frequency.setValueAtTime(55.9, now); // Rich beating resonance
+            beamLow2.frequency.linearRampToValueAtTime(63.2, now + dur * 0.45);
+            beamLow2.frequency.exponentialRampToValueAtTime(38.6, now + dur);
+
+            beamMid.type = 'triangle';
+            beamMid.frequency.setValueAtTime(220, now);
+            beamMid.frequency.linearRampToValueAtTime(260, now + dur * 0.4);
+            beamMid.frequency.exponentialRampToValueAtTime(120, now + dur);
+
+            beamFm.type = 'sine';
+            beamFm.frequency.setValueAtTime(110, now);
+            beamFmGain.gain.setValueAtTime(95, now);
+            beamFmGain.gain.exponentialRampToValueAtTime(12, now + dur);
+            beamFm.connect(beamFmGain);
+            beamFmGain.connect(beamMid.frequency);
+
+            beamFilter.type = 'lowpass';
+            beamFilter.frequency.setValueAtTime(2200, now);
+            beamFilter.frequency.linearRampToValueAtTime(1550, now + dur * 0.65);
+            beamFilter.frequency.exponentialRampToValueAtTime(280, now + dur);
+            beamFilter.Q.setValueAtTime(2.2, now);
+
+            beamGain.gain.setValueAtTime(0.0001, now);
+            beamGain.gain.linearRampToValueAtTime(0.36, now + 0.04);
+            beamGain.gain.setValueAtTime(0.34, now + dur * 0.72);
+            beamGain.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.05);
+
+            beamLow1.connect(beamFilter);
+            beamLow2.connect(beamFilter);
+            beamMid.connect(beamFilter);
+            beamFilter.connect(beamGain);
+            beamGain.connect(master);
+
+            // Continuous filtered plasma hiss bed
+            const hissSrc = ctx.createBufferSource();
+            hissSrc.buffer = noiseBuf;
+            hissSrc.loop = true;
+            const hissFilter = ctx.createBiquadFilter();
+            hissFilter.type = 'bandpass';
+            hissFilter.frequency.setValueAtTime(1450, now);
+            hissFilter.frequency.exponentialRampToValueAtTime(480, now + dur);
+            hissFilter.Q.setValueAtTime(1.1, now);
+            const hissGain = ctx.createGain();
+            hissGain.gain.setValueAtTime(0.0001, now);
+            hissGain.gain.linearRampToValueAtTime(0.24, now + 0.06);
+            hissGain.gain.setValueAtTime(0.20, now + dur * 0.75);
+            hissGain.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.04);
+            hissSrc.connect(hissFilter);
+            hissFilter.connect(hissGain);
+            hissGain.connect(master);
+
+            beamLow1.start(now); beamLow1.stop(now + dur + 0.08);
+            beamLow2.start(now); beamLow2.stop(now + dur + 0.08);
+            beamMid.start(now); beamMid.stop(now + dur + 0.08);
+            beamFm.start(now); beamFm.stop(now + dur + 0.08);
+            hissSrc.start(now); hissSrc.stop(now + dur + 0.08);
+            stopNodes.push(beamLow1, beamLow2, beamMid, beamFm, hissSrc);
+
+            // 3. 5 Forward-Racing Railgun Accelerator Ring Whooshes (every ~0.46s)
+            for (let i = 0; i < 5; i++) {
+                const tRing = now + 0.14 + i * 0.46;
+                if (tRing >= now + dur - 0.35) break;
+                const rOsc = ctx.createOscillator();
+                const rGain = ctx.createGain();
+                rOsc.type = 'sine';
+                rOsc.frequency.setValueAtTime(340, tRing);
+                rOsc.frequency.exponentialRampToValueAtTime(1320, tRing + 0.18);
+                rOsc.frequency.exponentialRampToValueAtTime(520, tRing + 0.32);
+                rGain.gain.setValueAtTime(0.0001, tRing);
+                rGain.gain.linearRampToValueAtTime(0.14, tRing + 0.04);
+                rGain.gain.exponentialRampToValueAtTime(0.0001, tRing + 0.34);
+                rOsc.connect(rGain);
+                rGain.connect(master);
+                rOsc.start(tRing);
+                rOsc.stop(tRing + 0.36);
+                stopNodes.push(rOsc);
+            }
+
+            // 4. Staggered High-Voltage Electric Arc Crackles along the beam
+            for (let c = 0; c < 9; c++) {
+                const tArc = now + 0.18 + c * 0.27 + Math.random() * 0.08;
+                if (tArc >= now + dur - 0.25) break;
+                const arcSrc = ctx.createBufferSource();
+                arcSrc.buffer = noiseBuf;
+                const arcHp = ctx.createBiquadFilter();
+                arcHp.type = 'highpass';
+                arcHp.frequency.setValueAtTime(3800 + Math.random() * 1600, tArc);
+                const arcGain = ctx.createGain();
+                arcGain.gain.setValueAtTime(0.0001, tArc);
+                arcGain.gain.linearRampToValueAtTime(0.16, tArc + 0.003);
+                arcGain.gain.exponentialRampToValueAtTime(0.0001, tArc + 0.065);
+                arcSrc.connect(arcHp);
+                arcHp.connect(arcGain);
+                arcGain.connect(master);
+                arcSrc.start(tArc, Math.random() * 0.4, 0.075);
+                stopNodes.push(arcSrc);
+            }
+
+            this._activeOverloadBeam = { master, stopNodes };
+            beamLow1.onended = () => {
+                if (this._activeOverloadBeam?.master === master) {
+                    this._activeOverloadBeam = null;
+                }
+                try { master.disconnect(); } catch { /* ignore */ }
+            };
+        } catch (e) {
+            console.error("Audio Error (Overload Laser Beam):", e);
+        }
+    }
+
+    /**
+     * Overload Buster Finishing Kill Exclusive SFX:
+     * 0..115ms Anime Impact Frame vacuum-pressure hitstop + razor harmonic ring,
+     * followed at 115ms by a massive Cross-Starburst cannon breakthrough boom!
+     */
+    public playOverloadImpactFrameSound() {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.002;
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
+
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.92, now);
+            master.connect(out);
+
+            // 1. 0..115ms Anime Impact Frame: Inverted Bass-Vacuum + Razor High Ring
+            const vac = ctx.createOscillator();
+            const vacGain = ctx.createGain();
+            vac.type = 'sine';
+            vac.frequency.setValueAtTime(92, now);
+            vac.frequency.exponentialRampToValueAtTime(34, now + 0.11);
+            vacGain.gain.setValueAtTime(0.0001, now);
+            vacGain.gain.linearRampToValueAtTime(0.55, now + 0.01);
+            vacGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.115);
+            vac.connect(vacGain);
+            vacGain.connect(master);
+            vac.start(now); vac.stop(now + 0.12);
+
+            const glint = ctx.createOscillator();
+            const glint2 = ctx.createOscillator();
+            const glintGain = ctx.createGain();
+            glint.type = 'sine';
+            glint2.type = 'triangle';
+            glint.frequency.setValueAtTime(2200, now);
+            glint.frequency.exponentialRampToValueAtTime(4400, now + 0.115);
+            glint2.frequency.setValueAtTime(3300, now);
+            glint2.frequency.exponentialRampToValueAtTime(5280, now + 0.115);
+            glintGain.gain.setValueAtTime(0.0001, now);
+            glintGain.gain.linearRampToValueAtTime(0.24, now + 0.012);
+            glintGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+            glint.connect(glintGain);
+            glint2.connect(glintGain);
+            glintGain.connect(master);
+            glint.start(now); glint.stop(now + 0.15);
+            glint2.start(now); glint2.stop(now + 0.15);
+
+            // 2. 115ms Cross-Starburst Breakthrough Detonation!
+            const tBoom = now + 0.115;
+            const starBoom = ctx.createOscillator();
+            const starBoomGain = ctx.createGain();
+            starBoom.type = 'sawtooth';
+            const starLp = ctx.createBiquadFilter();
+            starLp.type = 'lowpass';
+            starLp.frequency.setValueAtTime(1600, tBoom);
+            starLp.frequency.exponentialRampToValueAtTime(120, tBoom + 0.55);
+            starBoom.frequency.setValueAtTime(140, tBoom);
+            starBoom.frequency.exponentialRampToValueAtTime(28, tBoom + 0.50);
+            starBoomGain.gain.setValueAtTime(0.0001, tBoom);
+            starBoomGain.gain.linearRampToValueAtTime(0.55, tBoom + 0.006);
+            starBoomGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.65);
+            starBoom.connect(starLp);
+            starLp.connect(starBoomGain);
+            starBoomGain.connect(master);
+            starBoom.start(tBoom); starBoom.stop(tBoom + 0.68);
+
+            // Razor starburst sky-pierce air rip
+            const ripSrc = ctx.createBufferSource();
+            ripSrc.buffer = noiseBuf;
+            const ripBp = ctx.createBiquadFilter();
+            ripBp.type = 'bandpass';
+            ripBp.frequency.setValueAtTime(4600, tBoom);
+            ripBp.frequency.exponentialRampToValueAtTime(340, tBoom + 0.55);
+            ripBp.Q.setValueAtTime(0.9, tBoom);
+            const ripGain = ctx.createGain();
+            ripGain.gain.setValueAtTime(0.0001, tBoom);
+            ripGain.gain.linearRampToValueAtTime(0.52, tBoom + 0.005);
+            ripGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.60);
+            ripSrc.connect(ripBp);
+            ripBp.connect(ripGain);
+            ripGain.connect(master);
+            ripSrc.start(tBoom, 0, 0.65);
+
+            starBoom.onended = () => {
+                try { master.disconnect(); } catch { /* ignore */ }
+            };
+        } catch (e) {
+            console.error("Audio Error (Overload Impact Frame):", e);
+        }
+    }
+
+    /**
+     * 30% Rare Iai Slash Wind-Up Metallic Katana Glint ("Shing!")
+     */
+    public playIaiSlashGlintSound() {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.002;
+
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.75, now);
+            master.connect(out);
+
+            // Inharmonic metallic katana sheen (2637Hz + 3951Hz + 5873Hz)
+            const freqs = [2637, 3951, 5873];
+            freqs.forEach((f, idx) => {
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = idx === 0 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(f, now);
+                osc.frequency.exponentialRampToValueAtTime(f * 1.03, now + 0.32);
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(idx === 0 ? 0.24 : 0.14, now + 0.004);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36 - idx * 0.05);
+                osc.connect(g);
+                g.connect(master);
+                osc.start(now);
+                osc.stop(now + 0.38);
+                if (idx === 0) {
+                    osc.onended = () => { try { master.disconnect(); } catch { /* ignore */ } };
+                }
+            });
+        } catch (e) {
+            console.error("Audio Error (Iai Glint):", e);
+        }
+    }
+
+    /**
+     * 30% Rare Iai Slash Cut + Vinyl Half-Split Shear Slide SFX (~320ms tension before detonation!)
+     */
+    public playIaiSlashCutSound() {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.002;
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
+
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.85, now);
+            master.connect(out);
+
+            // 1. Supersonic Razor Blade Slice (high-pass wind rip 5800Hz -> 900Hz)
+            const sliceSrc = ctx.createBufferSource();
+            sliceSrc.buffer = noiseBuf;
+            const sliceFilter = ctx.createBiquadFilter();
+            sliceFilter.type = 'bandpass';
+            sliceFilter.frequency.setValueAtTime(5800, now);
+            sliceFilter.frequency.exponentialRampToValueAtTime(850, now + 0.16);
+            sliceFilter.Q.setValueAtTime(1.4, now);
+            const sliceGain = ctx.createGain();
+            sliceGain.gain.setValueAtTime(0.0001, now);
+            sliceGain.gain.linearRampToValueAtTime(0.58, now + 0.004);
+            sliceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            sliceSrc.connect(sliceFilter);
+            sliceFilter.connect(sliceGain);
+            sliceGain.connect(master);
+            sliceSrc.start(now, 0, 0.20);
+
+            // 2. Vinyl Clean Split Shear & Metallic Blade Resonance (0.04s -> 0.32s tension pause)
+            const blade = ctx.createOscillator();
+            const bladeGain = ctx.createGain();
+            blade.type = 'sine';
+            blade.frequency.setValueAtTime(3136, now + 0.02);
+            blade.frequency.exponentialRampToValueAtTime(1568, now + 0.30);
+            bladeGain.gain.setValueAtTime(0.0001, now + 0.02);
+            bladeGain.gain.linearRampToValueAtTime(0.20, now + 0.035);
+            bladeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+            blade.connect(bladeGain);
+            bladeGain.connect(master);
+            blade.start(now + 0.02);
+            blade.stop(now + 0.34);
+
+            // Subtle vinyl fracture creak as the two halves slide apart
+            const tear = ctx.createOscillator();
+            const tearGain = ctx.createGain();
+            tear.type = 'sawtooth';
+            const tearLp = ctx.createBiquadFilter();
+            tearLp.type = 'lowpass';
+            tearLp.frequency.setValueAtTime(420, now + 0.06);
+            tear.frequency.setValueAtTime(175, now + 0.06);
+            tear.frequency.exponentialRampToValueAtTime(72, now + 0.30);
+            tearGain.gain.setValueAtTime(0.0001, now + 0.06);
+            tearGain.gain.linearRampToValueAtTime(0.18, now + 0.09);
+            tearGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.31);
+            tear.connect(tearLp);
+            tearLp.connect(tearGain);
+            tearGain.connect(master);
+            tear.start(now + 0.06);
+            tear.stop(now + 0.33);
+
+            blade.onended = () => {
+                try { master.disconnect(); } catch { /* ignore */ }
+            };
+        } catch (e) {
+            console.error("Audio Error (Iai Slash Cut):", e);
+        }
+    }
+
+    /**
+     * Enhanced 4-Layer Vinyl Boss Shatter SFX (matches irregular shards, ♪/♫ notes, EQ shockwave & slow-mo):
+     * 1. Theme-Tuned Sub-Bass Impact Drop (deeper for OVERLOAD, crisp for IAI, balanced for STANDARD)
+     * 2. Vinyl Needle Snap + 10 Mixed Big-Chunk & Razor-Splinter Shatter Bursts (slow-mo tail)
+     * 3. Purifying Radial EQ Sonic Wave Sweep (matches bullet-to-stardust shockwave)
+     * 4. Sparkling Musical Note Cascade Arpeggio (♪ / ♫ / ♬) + Radiant Victory Chord
+     */
+    public playMassiveShatterSound(theme: 'STANDARD' | 'IAI' | 'OVERLOAD' = 'STANDARD') {
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.002;
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
+
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(theme === 'OVERLOAD' ? 0.96 : 0.88, now);
+            master.connect(out);
+
+            // 1. Theme-Tuned Sub-Bass Impact Drop
+            const sub = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(theme === 'OVERLOAD' ? 132 : theme === 'IAI' ? 142 : 118, now);
+            sub.frequency.exponentialRampToValueAtTime(theme === 'OVERLOAD' ? 26 : 32, now + (theme === 'OVERLOAD' ? 0.72 : 0.55));
+            subGain.gain.setValueAtTime(0.0001, now);
+            subGain.gain.linearRampToValueAtTime(theme === 'OVERLOAD' ? 0.78 : 0.68, now + 0.008);
+            subGain.gain.exponentialRampToValueAtTime(0.0001, now + (theme === 'OVERLOAD' ? 1.75 : 1.48));
+            sub.connect(subGain);
+            subGain.connect(master);
+            sub.start(now);
+            sub.stop(now + 1.82);
+
+            // Mid-bass punch transient + crisp vinyl needle snap
             const punch = ctx.createOscillator();
             const punchGain = ctx.createGain();
             punch.type = 'triangle';
-            punch.frequency.setValueAtTime(240, now);
-            punch.frequency.exponentialRampToValueAtTime(55, now + 0.16);
+            punch.frequency.setValueAtTime(theme === 'IAI' ? 320 : 250, now);
+            punch.frequency.exponentialRampToValueAtTime(52, now + 0.16);
             punchGain.gain.setValueAtTime(0.0001, now);
-            punchGain.gain.linearRampToValueAtTime(0.42, now + 0.004);
-            punchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+            punchGain.gain.linearRampToValueAtTime(0.45, now + 0.004);
+            punchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
             punch.connect(punchGain);
-            punchGain.connect(out);
+            punchGain.connect(master);
             punch.start(now);
-            punch.stop(now + 0.24);
+            punch.stop(now + 0.26);
 
-            // 2. Vinyl / Acrylic Shatter Crackle (initial snap + 8 flying shard tinkles)
+            // 2. Vinyl Shatter Crackle + 10 Mixed Big/Splinter Slow-Mo Shard Bursts
             const crackNoise = ctx.createBufferSource();
             crackNoise.buffer = noiseBuf;
             const crackFilter = ctx.createBiquadFilter();
             crackFilter.type = 'bandpass';
-            crackFilter.frequency.setValueAtTime(2800, now);
-            crackFilter.frequency.exponentialRampToValueAtTime(420, now + 0.75);
+            crackFilter.frequency.setValueAtTime(theme === 'IAI' ? 3800 : 2900, now);
+            crackFilter.frequency.exponentialRampToValueAtTime(360, now + 0.85);
             crackFilter.Q.setValueAtTime(0.85, now);
             const crackGain = ctx.createGain();
             crackGain.gain.setValueAtTime(0.0001, now);
-            crackGain.gain.linearRampToValueAtTime(0.50, now + 0.005);
-            crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+            crackGain.gain.linearRampToValueAtTime(0.52, now + 0.005);
+            crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.92);
             crackNoise.connect(crackFilter);
             crackFilter.connect(crackGain);
-            crackGain.connect(out);
-            crackNoise.start(now, 0, 0.9);
+            crackGain.connect(master);
+            crackNoise.start(now, 0, 0.96);
 
-            const shardFreqs = [2280, 3120, 4180, 2760, 5120, 3640, 4680, 5820];
+            const shardFreqs = [1680, 2280, 3120, 4180, 2760, 5120, 3640, 4680, 5820, 6450];
             shardFreqs.forEach((freq, i) => {
-                const t0 = now + 0.015 + i * 0.026 + Math.random() * 0.012;
+                // Non-linear spacing simulates burst -> slow-mo hang-time!
+                const t0 = now + 0.012 + Math.pow(i / shardFreqs.length, 1.35) * 0.42 + Math.random() * 0.014;
                 const sh = ctx.createOscillator();
                 const shGain = ctx.createGain();
-                sh.type = i % 2 === 0 ? 'triangle' : 'sine';
+                sh.type = i % 3 === 0 ? 'triangle' : 'sine';
                 sh.frequency.setValueAtTime(freq, t0);
-                sh.frequency.exponentialRampToValueAtTime(freq * 0.76, t0 + 0.14);
+                sh.frequency.exponentialRampToValueAtTime(freq * 0.72, t0 + 0.16);
                 shGain.gain.setValueAtTime(0.0001, t0);
-                shGain.gain.linearRampToValueAtTime(0.14, t0 + 0.003);
-                shGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+                shGain.gain.linearRampToValueAtTime(i < 3 ? 0.15 : 0.11, t0 + 0.003);
+                shGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.19);
                 sh.connect(shGain);
-                shGain.connect(out);
+                shGain.connect(master);
                 sh.start(t0);
-                sh.stop(t0 + 0.18);
+                sh.stop(t0 + 0.21);
             });
 
-            // 3. Radiant Cyber Victory Chord Shimmer (C5, G5, B5, D6, E6)
-            const chordNotes = [523.25, 783.99, 987.77, 1174.66, 1318.51];
+            // 3. Purifying Radial EQ Sonic Shockwave Sweep (matches bullet -> stardust wave)
+            const waveSrc = ctx.createBufferSource();
+            waveSrc.buffer = noiseBuf;
+            const waveFilter = ctx.createBiquadFilter();
+            waveFilter.type = 'bandpass';
+            waveFilter.frequency.setValueAtTime(260, now + 0.06);
+            waveFilter.frequency.exponentialRampToValueAtTime(3400, now + 0.72);
+            waveFilter.Q.setValueAtTime(2.8, now + 0.06);
+            const waveGain = ctx.createGain();
+            waveGain.gain.setValueAtTime(0.0001, now + 0.06);
+            waveGain.gain.linearRampToValueAtTime(0.24, now + 0.26);
+            waveGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
+            waveSrc.connect(waveFilter);
+            waveFilter.connect(waveGain);
+            waveGain.connect(master);
+            waveSrc.start(now + 0.06, 0, 0.86);
+
+            // 4. Flying Musical Note Cascade (♪/♫/♬) + Theme-Matched Victory Chord Shimmer
+            const chordNotes = theme === 'OVERLOAD'
+                ? [261.63, 523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98] // Grand Cmaj9 + G6 heroic blaze
+                : theme === 'IAI'
+                    ? [659.25, 987.77, 1318.51, 1567.98, 1975.53, 2637.02]   // Crystalline high Em9 wind-chime
+                    : [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];    // Radiant Cyber Cmaj9 sparkle
+
             chordNotes.forEach((freq, idx) => {
-                const tStart = now + 0.20 + idx * 0.035;
+                const tStart = now + 0.16 + idx * 0.055;
                 const cOsc = ctx.createOscillator();
                 const cGain = ctx.createGain();
-                cOsc.type = 'sine';
+                cOsc.type = idx % 2 === 0 ? 'sine' : 'triangle';
                 cOsc.frequency.setValueAtTime(freq, tStart);
                 cGain.gain.setValueAtTime(0.0001, tStart);
-                cGain.gain.linearRampToValueAtTime(0.11, tStart + 0.06);
+                cGain.gain.linearRampToValueAtTime(theme === 'OVERLOAD' ? 0.115 : 0.105, tStart + 0.025);
                 cGain.gain.exponentialRampToValueAtTime(0.0001, tStart + 1.55);
                 cOsc.connect(cGain);
-                cGain.connect(out);
+                cGain.connect(master);
                 cOsc.start(tStart);
-                cOsc.stop(tStart + 1.6);
+                cOsc.stop(tStart + 1.62);
+                if (idx === chordNotes.length - 1) {
+                    cOsc.onended = () => {
+                        try { master.disconnect(); } catch { /* ignore */ }
+                    };
+                }
             });
         } catch (e) {
             console.error("Audio Error (Massive Shatter):", e);
