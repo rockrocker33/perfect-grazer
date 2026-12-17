@@ -294,6 +294,12 @@ class MusicManager {
         master: GainNode;
         stopNodes: AudioScheduledSourceNode[];
     } | null = null;
+    private _activeFreezeVoice: {
+        master: GainNode;
+        stopNodes: AudioScheduledSourceNode[];
+    } | null = null;
+    private _lastFreezeStartMs = 0;
+    private _lastFreezeShatterMs = 0;
 
     // Fallback Logic
     private lastEventTime = 0;
@@ -485,6 +491,19 @@ class MusicManager {
         this._lastMeteorVoice = null;
         this._nextMeteorLaunchTime = 0;
         this._meteorChainIndex = 0;
+
+        if (this._activeFreezeVoice) {
+            const prev = this._activeFreezeVoice;
+            this._activeFreezeVoice = null;
+            try {
+                prev.master.gain.cancelScheduledValues(now);
+                prev.master.gain.setValueAtTime(0.0001, now);
+                for (const node of prev.stopNodes) {
+                    try { node.stop(now); } catch { /* ignore */ }
+                }
+                prev.master.disconnect();
+            } catch { /* ignore */ }
+        }
     }
 
     public onAudioEvent(callback: AudioEventListener) {
@@ -1180,47 +1199,164 @@ class MusicManager {
         }
     }
 
+    /**
+     * Native Web Audio Time-Freeze Start SFX (Voice-Stealing & Spam-Proof):
+     * Replaces singleton Tone.NoiseSynth + Tone.Filter automation that choked the audio thread on rapid stacking.
+     */
     public playFreezeStart() {
-        if (!this.instruments || !this.instruments.freezeSynth || !this.instruments.freezeFilter) return;
+        const perfNow = performance.now();
+        // Micro-throttle identical-frame double triggers (never blocks real rapid casts)
+        if (perfNow - this._lastFreezeStartMs < 55) return;
+        this._lastFreezeStartMs = perfNow;
+
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
         try {
-            const now = Tone.now();
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.003;
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
 
-            // 1. Filter Sweep (Safe Scheduling)
-            const filter = this.instruments.freezeFilter;
-            // Cancel automation to be safe
-            filter.frequency.cancelScheduledValues(now);
-            // Set immediate start value
-            filter.frequency.setValueAtTime(2000, now);
-            // Schedule ramp using exponentialRampToValueAtTime (more robust than rampTo)
-            filter.frequency.exponentialRampToValueAtTime(200, now + 2);
+            // Cleanly steal/fade out any previous freeze wind voice so rapid stacking never piles up audio nodes
+            if (this._activeFreezeVoice) {
+                const prev = this._activeFreezeVoice;
+                this._activeFreezeVoice = null;
+                try {
+                    prev.master.gain.cancelScheduledValues(now);
+                    prev.master.gain.setValueAtTime(Math.max(0.0001, prev.master.gain.value), now);
+                    prev.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+                    for (const n of prev.stopNodes) {
+                        try { n.stop(now + 0.05); } catch { /* ignore */ }
+                    }
+                } catch { /* ignore */ }
+            }
 
-            // 2. Trigger Noise (Explicit Time)
-            // Explicitly pass 'now' to ensure proper scheduling calculation
-            this.instruments.freezeSynth.triggerAttackRelease("2s", now);
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.72, now);
+            master.connect(out);
+            const stopNodes: AudioScheduledSourceNode[] = [];
+
+            // 1. Icy Time-Slow Wind Sweep (lowpass 2200Hz -> 220Hz over 1.35s)
+            const windSrc = ctx.createBufferSource();
+            windSrc.buffer = noiseBuf;
+            windSrc.loop = true;
+            const windFilter = ctx.createBiquadFilter();
+            windFilter.type = 'lowpass';
+            windFilter.frequency.setValueAtTime(2200, now);
+            windFilter.frequency.exponentialRampToValueAtTime(220, now + 1.35);
+            windFilter.Q.setValueAtTime(1.6, now);
+            const windGain = ctx.createGain();
+            windGain.gain.setValueAtTime(0.0001, now);
+            windGain.gain.linearRampToValueAtTime(0.42, now + 0.045);
+            windGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+            windSrc.connect(windFilter);
+            windFilter.connect(windGain);
+            windGain.connect(master);
+            windSrc.start(now);
+            windSrc.stop(now + 1.50);
+            stopNodes.push(windSrc);
+
+            // 2. Time-Dilation Sub Dip (112Hz -> 48Hz)
+            const sub = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(112, now);
+            sub.frequency.exponentialRampToValueAtTime(48, now + 0.34);
+            subGain.gain.setValueAtTime(0.0001, now);
+            subGain.gain.linearRampToValueAtTime(0.32, now + 0.01);
+            subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+            sub.connect(subGain);
+            subGain.connect(master);
+            sub.start(now);
+            sub.stop(now + 0.45);
+            stopNodes.push(sub);
+
+            // 3. Crystalline Ice-Lock Shimmer (1760Hz & 2637Hz)
+            [1760, 2637].forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.28);
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.09, now + 0.006);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+                osc.connect(g);
+                g.connect(master);
+                osc.start(now);
+                osc.stop(now + 0.35);
+                stopNodes.push(osc);
+            });
+
+            this._activeFreezeVoice = { master, stopNodes };
+            windSrc.onended = () => {
+                if (this._activeFreezeVoice?.master === master) {
+                    this._activeFreezeVoice = null;
+                }
+                try { master.disconnect(); } catch { /* ignore */ }
+            };
         } catch (e) {
             console.error("Audio Error (Freeze Start):", e);
         }
     }
 
+    /**
+     * Native Web Audio Ice-Shatter SFX (Zero Tone.MetalSynth CPU spikes):
+     */
     public playFreezeShatter() {
-        if (!this.instruments || !this.instruments.shatterSynth) return;
+        const perfNow = performance.now();
+        if (perfNow - this._lastFreezeShatterMs < 60) return;
+        this._lastFreezeShatterMs = perfNow;
+
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
 
         try {
-            const now = Tone.now();
-            // Glass Crash: Wide Scattering
-            // Glass Crash: Tighter, Higher, Sharper
-            // 1. Initial Impact (Sharp Highs) - Cluster
-            this.instruments.shatterSynth.triggerAttackRelease(["C6", "E6", "G6"], "32n", now);
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.002;
+            const noiseBuf = this.getMeteorNoiseBuffer(ctx);
 
-            // 2. Scattering Debris (Rapid Fire)
-            // Faster timeline (30ms spacing) for "burst" feel
-            this.instruments.shatterSynth.triggerAttackRelease("B6", "32n", now + 0.03);
-            this.instruments.shatterSynth.triggerAttackRelease("D7", "32n", now + 0.06);
-            this.instruments.shatterSynth.triggerAttackRelease("A6", "32n", now + 0.10);
+            const master = ctx.createGain();
+            master.gain.setValueAtTime(0.75, now);
+            master.connect(out);
 
-            // 3. Final Sparkle (Tail)
-            this.instruments.shatterSynth.triggerAttackRelease(["E7"], "64n", now + 0.15);
+            // Crisp frost-glass burst noise
+            const burst = ctx.createBufferSource();
+            burst.buffer = noiseBuf;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.setValueAtTime(3400, now);
+            const burstGain = ctx.createGain();
+            burstGain.gain.setValueAtTime(0.0001, now);
+            burstGain.gain.linearRampToValueAtTime(0.32, now + 0.004);
+            burstGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+            burst.connect(hp);
+            hp.connect(burstGain);
+            burstGain.connect(master);
+            burst.start(now, 0, 0.26);
+
+            // Sparkling staggered ice crystal shards (C6, E6, G6, B6, D7, E7)
+            const crystalFreqs = [1046.5, 1318.5, 1568.0, 1975.5, 2349.3, 2637.0];
+            crystalFreqs.forEach((freq, idx) => {
+                const t0 = now + idx * 0.028;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(freq, t0);
+                osc.frequency.exponentialRampToValueAtTime(freq * 0.92, t0 + 0.16);
+                g.gain.setValueAtTime(0.0001, t0);
+                g.gain.linearRampToValueAtTime(0.14, t0 + 0.003);
+                g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+                osc.connect(g);
+                g.connect(master);
+                osc.start(t0);
+                osc.stop(t0 + 0.20);
+                if (idx === crystalFreqs.length - 1) {
+                    osc.onended = () => { try { master.disconnect(); } catch { /* ignore */ } };
+                }
+            });
         } catch (e) {
             console.error("Audio Error (Freeze Shatter):", e);
         }
