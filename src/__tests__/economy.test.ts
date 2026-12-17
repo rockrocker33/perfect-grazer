@@ -6,6 +6,7 @@ import {
     YELLOW_TO_RED_RATIO,
     type ResourceCalcParams,
 } from '../game/utils/calculateResources';
+import { useGameSaveStore } from '../game/managers/GameSaveStore';
 
 // Default rates (no upgrades)
 const BASE_BLUE_RATE = 100;
@@ -258,5 +259,56 @@ describe('Data Compression (Blue -> Yellow, Yellow -> Red)', () => {
         expect(calculateCompression(499, YELLOW_TO_RED_RATIO, 1)).toEqual({ inputCost: 0, outputGain: 0 });
         expect(calculateCompression(500, YELLOW_TO_RED_RATIO, 0.5)).toEqual({ inputCost: 500, outputGain: 1 });
         expect(calculateCompression(100000, YELLOW_TO_RED_RATIO, 1)).toEqual({ inputCost: 100000, outputGain: 200 });
+    });
+});
+
+// ═══════════════════════════════════════════════════════════
+// 8. SETTLEMENT RESOURCE CLAIM IDEMPOTENCY (No ESC-to-StarMap Exploit)
+// ═══════════════════════════════════════════════════════════
+describe('Settlement Resource Claim Idempotency', () => {
+    it('credits settlement resources strictly once per run even across repeated StarMap ESC round-trips', () => {
+        const store = useGameSaveStore.getState();
+        store.resetProgress();
+
+        // Simulate run #1 finishing -> fresh settlement result with resourcesClaimed: false
+        store.setLastSettlementResult({
+            survivalTime: 45000,
+            survivalScore: 5000,
+            timeThunderScore: 0,
+            thunderstormScore: 0,
+            grazeScore: 15000,
+            freezeGrazeScore: 0,
+            flashGrazeScore: 0,
+            plasmaScore: 0,
+            overloadBusterScore: 0,
+            isCleared: true,
+            isNewRecord: true,
+            isNewTimeRecord: true,
+            resourcesClaimed: false,
+        });
+
+        // First claim on SettlementScreen DONE -> succeeds once
+        expect(useGameSaveStore.getState().claimSettlementResources(500, 12, 1)).toBe(true);
+        expect(useGameSaveStore.getState().resources).toEqual({ blue: 500, yellow: 12, red: 1 });
+        expect(useGameSaveStore.getState().lastSettlementResult?.resourcesClaimed).toBe(true);
+
+        // User enters StarMap, spends all resources, then presses ESC back to SettlementScreen
+        useGameSaveStore.getState().addResources('blue', -500);
+        useGameSaveStore.getState().addResources('yellow', -12);
+        useGameSaveStore.getState().addResources('red', -1);
+        expect(useGameSaveStore.getState().resources).toEqual({ blue: 0, yellow: 0, red: 0 });
+
+        // Remounted SettlementScreen tries to claim again -> blocked!
+        expect(useGameSaveStore.getState().claimSettlementResources(500, 12, 1)).toBe(false);
+        expect(useGameSaveStore.getState().claimSettlementResources(500, 12, 1)).toBe(false);
+        expect(useGameSaveStore.getState().resources).toEqual({ blue: 0, yellow: 0, red: 0 });
+
+        // Run #2 finishes -> fresh unclaimed settlement result allows claiming once again
+        useGameSaveStore.getState().setLastSettlementResult({
+            ...useGameSaveStore.getState().lastSettlementResult!,
+            resourcesClaimed: false,
+        });
+        expect(useGameSaveStore.getState().claimSettlementResources(120, 3, 0)).toBe(true);
+        expect(useGameSaveStore.getState().resources).toEqual({ blue: 120, yellow: 3, red: 0 });
     });
 });

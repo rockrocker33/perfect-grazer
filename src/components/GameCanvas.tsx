@@ -104,6 +104,7 @@ export const GameCanvas: React.FC<{
         isNewTimeRecord: boolean; // Time Record
         isCleared: boolean;
         isManualExit?: boolean; // Skip animation
+        resourcesClaimed?: boolean;
     } | null>(null);
     const [restoredSettlement, setRestoredSettlement] = React.useState(false);
 
@@ -191,7 +192,8 @@ export const GameCanvas: React.FC<{
                 isNewRecord: !!isNewRecord,
                 isNewTimeRecord: !!isNewTimeRecord,
                 isCleared: !!isCleared,
-                isManualExit: !!isManualExit
+                isManualExit: !!isManualExit,
+                resourcesClaimed: false
             };
 
             setSettlementData(result);
@@ -881,6 +883,7 @@ export const GameCanvas: React.FC<{
                         onUpgrade={gameMode === 'TOKKUN99' ? undefined : handleUpgrade}
                         onNextLevel={nextLevelCallback}
                         initialSkipped={restoredSettlement || settlementData.isManualExit}
+                        resourcesAlreadyClaimed={restoredSettlement || Boolean(settlementData.resourcesClaimed)}
                     />
                 </div>
             )}

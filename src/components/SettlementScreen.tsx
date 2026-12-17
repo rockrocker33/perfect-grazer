@@ -36,9 +36,10 @@ interface SettlementScreenProps {
     onRetry: () => void;
     onSelectTrack?: () => void;
     onMainMenu: () => void;
-    onUpgrade?: () => void; // Optional (omitted in Tokkun 99 Mode)
+    onUpgrade?: () => void; // Optional (omitted in Tokkun 999 Mode)
     onNextLevel?: () => void; // Optional if exists
     initialSkipped?: boolean;
+    resourcesAlreadyClaimed?: boolean;
 }
 
 // Helper for Time Formatting
@@ -56,7 +57,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     onMainMenu,
     onUpgrade,
     onNextLevel,
-    initialSkipped = false
+    initialSkipped = false,
+    resourcesAlreadyClaimed = false
 }) => {
     const {
         survivalTime,
@@ -393,20 +395,20 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         }
     }, [navIndex, phase, showGuide, onSelectTrack, showUpgradeButton]);
 
-    // One-time Resource Add Ref to prevent double-add in React Strict Mode
-    const resourcesAddedRef = useRef(false);
+    // One-time atomic Resource Claim (persisted via GameSaveStore.lastSettlementResult.resourcesClaimed
+    // so returning from StarMap via ESC can NEVER re-grant resources from the same run!)
+    const resourcesAddedRef = useRef(resourcesAlreadyClaimed);
     useEffect(() => {
         if (phase === 'DONE' && !resourcesAddedRef.current) {
-            // Tokkun 99 is a pure-skill mode with no StarMap resource farming
-            if (!isTokkun99) {
-                useGameSaveStore.getState().addResources('blue', blueGained);
-                useGameSaveStore.getState().addResources('yellow', yellowGained);
-                useGameSaveStore.getState().addResources('red', redGained);
-                console.log(`[Settlement] Added B:${blueGained} Y:${yellowGained} R:${redGained}`);
+            if (!isTokkun99 && !resourcesAlreadyClaimed) {
+                const claimed = useGameSaveStore.getState().claimSettlementResources(blueGained, yellowGained, redGained);
+                if (claimed) {
+                    console.log(`[Settlement] Claimed B:${blueGained} Y:${yellowGained} R:${redGained}`);
+                }
             }
             resourcesAddedRef.current = true;
         }
-    }, [phase, blueGained, yellowGained, redGained, isTokkun99]);
+    }, [phase, blueGained, yellowGained, redGained, isTokkun99, resourcesAlreadyClaimed]);
 
     // Check if any visible StarMap node is currently affordable (updates reactively once resources are credited)
     const savedResources = useGameSaveStore(state => state.resources);

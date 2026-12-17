@@ -77,11 +77,13 @@ export interface GameSaveState {
         isCleared: boolean;
         isNewRecord: boolean; // Score Record
         isNewTimeRecord: boolean; // Time Record
+        resourcesClaimed?: boolean; // Prevents re-granting resources when returning from StarMap via ESC
     } | null;
 
     // Actions
     setSettings: (settings: Partial<GameSaveState['settings']>) => void;
     setLastSettlementResult: (result: GameSaveState['lastSettlementResult']) => void;
+    claimSettlementResources: (blue: number, yellow: number, red: number) => boolean;
     saveScore: (trackId: string, score: number, time: number, isCleared: boolean) => void;
     saveModeScore: (mode: SaveGameMode, trackId: string, score: number, time: number, isCleared: boolean) => void;
     unlockNode: (nodeId: string) => void;
@@ -134,6 +136,28 @@ export const useGameSaveStore = create<GameSaveState>()(
             })),
 
             setLastSettlementResult: (result) => set({ lastSettlementResult: result }),
+
+            claimSettlementResources: (blue, yellow, red) => {
+                let claimedNow = false;
+                set((state) => {
+                    if (!state.lastSettlementResult || state.lastSettlementResult.resourcesClaimed) {
+                        return state;
+                    }
+                    claimedNow = true;
+                    return {
+                        resources: {
+                            blue: Math.max(0, (state.resources.blue || 0) + Math.max(0, blue)),
+                            yellow: Math.max(0, (state.resources.yellow || 0) + Math.max(0, yellow)),
+                            red: Math.max(0, (state.resources.red || 0) + Math.max(0, red)),
+                        },
+                        lastSettlementResult: {
+                            ...state.lastSettlementResult,
+                            resourcesClaimed: true,
+                        },
+                    };
+                });
+                return claimedNow;
+            },
 
             // ... (score actions)
             saveScore: (trackId, score, time, isCleared) => set((state) => {
