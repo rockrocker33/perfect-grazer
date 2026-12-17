@@ -32,11 +32,13 @@ interface MusicSelectMenuProps {
     onStart: () => void;
     onClose: () => void;
     onOpenStarMap?: () => void;
+    initialTrackId?: string | null;
 }
 
-export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClose, onOpenStarMap }) => {
+export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClose, onOpenStarMap, initialTrackId = null }) => {
     const [tracks, setTracks] = useState<Track[]>(DEFAULT_TRACKS);
     const [carouselIndex, setCarouselIndex] = useState(0); // Visual Track State
+    const [showStage20ArrivalGlow, setShowStage20ArrivalGlow] = useState(Boolean(initialTrackId));
 
     // --- NAVIGATION LOGIC ---
     const N = tracks.length;
@@ -157,28 +159,46 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                     console.warn("Manifest load failed (dev mode?):", e);
                 }
 
-                setTracks((_) => {
-                    const baseSystemTracks = systemTracks.length > 0 ? systemTracks : DEFAULT_TRACKS;
-                    const unlockedIds = useGameSaveStore.getState().unlockedTracks;
-                    const stage20Unlocked = StatsHelper.isStage20Unlocked();
+                const baseSystemTracks = systemTracks.length > 0 ? systemTracks : DEFAULT_TRACKS;
+                const unlockedIds = useGameSaveStore.getState().unlockedTracks;
+                const stage20Unlocked = StatsHelper.isStage20Unlocked();
 
-                    return baseSystemTracks.filter(t => {
-                        // 1. Always show Stage 01
-                        if (t.title.startsWith('01')) return true;
-                        // 2. Stage 20 Endless Finale requires the final StarMap capstone node (`unlock_stage_20`)
-                        if (t.isEndless || t.title.startsWith('20.')) {
-                            return stage20Unlocked;
-                        }
-                        // 3. Stages 02-19 show once unlocked by clearing the previous stage
-                        return unlockedIds.includes(t.id);
-                    });
+                const filtered = baseSystemTracks.filter(t => {
+                    // 1. Always show Stage 01
+                    if (t.title.startsWith('01')) return true;
+                    // 2. Stage 20 Endless Finale requires the final StarMap capstone node (`unlock_stage_20`)
+                    if (t.isEndless || t.title.startsWith('20.')) {
+                        return stage20Unlocked;
+                    }
+                    // 3. Stages 02-19 show once unlocked by clearing the previous stage
+                    return unlockedIds.includes(t.id);
                 });
+
+                setTracks(filtered);
+
+                // If arriving from the Secret File Stage 20 reveal sequence, focus directly on the newly revealed track!
+                if (initialTrackId) {
+                    const targetIdx = filtered.findIndex(
+                        t => t.id === initialTrackId || t.isEndless || t.title.startsWith('20.')
+                    );
+                    if (targetIdx >= 0) {
+                        setCarouselIndex(targetIdx);
+                        setNavIndex(targetIdx);
+                    }
+                }
             } catch (err) {
                 console.warn("Failed to load music:", err);
             }
         };
         loadMusic();
-    }, []);
+    }, [initialTrackId]);
+
+    // Fade out arrival celebration ring after a few seconds
+    React.useEffect(() => {
+        if (!showStage20ArrivalGlow) return;
+        const timer = window.setTimeout(() => setShowStage20ArrivalGlow(false), 3600);
+        return () => window.clearTimeout(timer);
+    }, [showStage20ArrivalGlow]);
 
     const handleNext = () => {
         if (navIndex < N) musicManager.playUISwipe();
@@ -389,9 +409,14 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({ onStart, onClo
                                         )}
                                     >
                                         <div className="relative group cursor-pointer" onClick={() => handleConfirmAction(idx)}>
+                                            {isActive && showStage20ArrivalGlow && (track.isEndless || track.title.startsWith('20.')) && (
+                                                <div className="pointer-events-none absolute -inset-6 rounded-full border-2 border-cyan-300/80 shadow-[0_0_55px_rgba(34,211,238,0.85),0_0_95px_rgba(239,68,68,0.55)] animate-pulse z-0" />
+                                            )}
                                             <div className={clsx(
-                                                "w-64 h-64 xl:w-72 xl:h-72 rounded-full bg-gray-900 border-8 flex items-center justify-center shadow-[0_0_50px_rgba(0,0,0,0.85)] transition-colors",
-                                                isActive && navIndex === idx ? "border-white" : "border-gray-800",
+                                                "relative z-10 w-64 h-64 xl:w-72 xl:h-72 rounded-full bg-gray-900 border-8 flex items-center justify-center shadow-[0_0_50px_rgba(0,0,0,0.85)] transition-colors",
+                                                isActive && showStage20ArrivalGlow && (track.isEndless || track.title.startsWith('20.'))
+                                                    ? "border-cyan-200 shadow-[0_0_50px_rgba(34,211,238,0.65)]"
+                                                    : isActive && navIndex === idx ? "border-white" : "border-gray-800",
                                                 isActive ? "animate-[spin_4s_linear_infinite]" : ""
                                             )}>
                                                 {Array.from({ length: 36 }).map((_, gi) => {

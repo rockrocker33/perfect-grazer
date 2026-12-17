@@ -63,6 +63,7 @@ function App() {
   const [showQuitModal, setShowQuitModal] = useState(false);
   const [returnToSettlement, setReturnToSettlement] = useState(false); // Navigation State
   const [starMapReturnView, setStarMapReturnView] = useState<'MENU' | 'MUSIC_SELECT' | 'GAME'>('MENU');
+  const [musicSelectInitialTrackId, setMusicSelectInitialTrackId] = useState<string | null>(null);
 
   // Audio sync with heat
   const heat = useGameStore(state => state.heat);
@@ -145,6 +146,7 @@ function App() {
   // Navigation Handlers
   const handleStartGame = () => {
     setReturnToSettlement(false); // Reset
+    setMusicSelectInitialTrackId(null);
     setView('MUSIC_SELECT');
   };
 
@@ -192,6 +194,13 @@ function App() {
 
   const handleSelectTrackFromGame = () => {
     setReturnToSettlement(false);
+    setMusicSelectInitialTrackId(null);
+    setView('MUSIC_SELECT');
+  };
+
+  const handleRevealStage20 = () => {
+    setReturnToSettlement(false);
+    setMusicSelectInitialTrackId('20_ The End of the world_mp3');
     setView('MUSIC_SELECT');
   };
 
@@ -270,8 +279,15 @@ function App() {
         {/* MUSIC SELECTION VIEW */}
         {view === 'MUSIC_SELECT' && (
           <MusicSelectMenu
-            onStart={() => setView('GAME')}
-            onClose={() => setView('MENU')}
+            initialTrackId={musicSelectInitialTrackId}
+            onStart={() => {
+              setMusicSelectInitialTrackId(null);
+              setView('GAME');
+            }}
+            onClose={() => {
+              setMusicSelectInitialTrackId(null);
+              setView('MENU');
+            }}
             onOpenStarMap={handleUpgradeFromMusicSelect}
           />
         )}
@@ -300,7 +316,10 @@ function App() {
 
         {/* UPGRADE VIEW (StarMap) */}
         {view === 'UPGRADE' && (
-          <StarMap onClose={handleCloseUpgrade} />
+          <StarMap
+            onClose={handleCloseUpgrade}
+            onRevealStage20={handleRevealStage20}
+          />
         )}
 
       </div>

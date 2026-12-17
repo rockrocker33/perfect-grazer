@@ -107,7 +107,7 @@ const getNodeIcon = (node: StarNode, isUpgradeable: boolean, canAfford: boolean)
     return { icon, modifier, isUnlock, isLargeModifier };
 };
 
-export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => void }> = ({ onClose, onRevealStage20 }) => {
     const { score, setScore } = useGameStore();
     const { starmap, resources, updateStarmapNodes, addResources, convertResources } = useGameSaveStore(); // Destructure addResources & convertResources
     const { t, currentLanguage } = useLanguageStore();
@@ -146,6 +146,20 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         next?: TutorialModalData;
     };
     const [tutorialInfo, setTutorialInfo] = React.useState<TutorialModalData | null>(null);
+    // Secret File (Stage 20) Cinematic Transformation State:
+    // Node cracks -> shatters into shards + miniature spinning vinyl -> grows to full MusicSelect disc -> transitions to MusicSelect on Stage 20
+    const [secretReveal, setSecretReveal] = React.useState<{
+        phase: 'CRACKING' | 'SHATTERED' | 'GROWING' | 'HANDOFF';
+        originX: number;
+        originY: number;
+    } | null>(null);
+    const secretRevealTimersRef = React.useRef<number[]>([]);
+    React.useEffect(() => {
+        return () => {
+            secretRevealTimersRef.current.forEach(id => window.clearTimeout(id));
+            secretRevealTimersRef.current = [];
+        };
+    }, []);
     const dismissTutorialInfo = React.useCallback(() => {
         setTutorialInfo((prev) => {
             if (prev?.next) {
@@ -325,6 +339,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     React.useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             // GLOBAL ESCAPE & CONFIRM HANDLER (Priority Order)
+            if (secretReveal) return; // Lock keyboard while Secret File transformation cinematic plays
             if (e.key === 'Escape' || e.key === 'k') {
                 if (tutorialInfo) {
                     dismissTutorialInfo();
@@ -468,6 +483,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
         // Universal Gamepad Support in StarMap (D-pad/Stick navigate, L1/R1 zoom, × confirm, ○ back)
         const unsubscribeGamepad = gamepadManager.subscribeMenu((frame) => {
+            if (secretReveal) return;
             for (const action of frame.actions) {
                 if (action === 'cancel') {
                     if (tutorialInfo) {
@@ -525,7 +541,7 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             window.removeEventListener('keydown', handleKeyDown);
             unsubscribeGamepad();
         };
-    }, [localNodes, selectedNodeId, confirmNode, editingNode, tutorialInfo, modalSelection, onClose, isEditing, designCursor, dragNodeId]);
+    }, [localNodes, selectedNodeId, confirmNode, editingNode, tutorialInfo, secretReveal, modalSelection, onClose, isEditing, designCursor, dragNodeId]);
 
     // Drag & Drop Logic
     const handleMouseDown = (e: React.MouseEvent, id: string) => {
@@ -817,11 +833,41 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 });
             } else if (node.id === 'unlock_stage_20') {
                 useGameSaveStore.getState().unlockTrack('20_ The End of the world_mp3');
-                const nodeText = t.starmapNodes['unlock_stage_20'];
-                setTutorialInfo({
-                    title: nodeText ? nodeText.title : 'FINAL GATE OPEN: THE END OF THE WORLD',
-                    desc: nodeText?.desc || 'Stage 20 Endless Mode & Infinite Upgrades are now unlocked!'
-                });
+
+                // Compute exact screen coordinates of the unlocked Secret File node inside the CRT viewport
+                const originX = Math.max(60, Math.min(containerSize.w - 60, containerSize.w / 2 + (node.x - viewportPos.x) * zoom));
+                const originY = Math.max(60, Math.min(containerSize.h - 60, containerSize.h / 2 + (node.y - viewportPos.y) * zoom));
+
+                // Clear any previous timers & launch 3-stage cinematic transformation
+                secretRevealTimersRef.current.forEach(id => window.clearTimeout(id));
+                secretRevealTimersRef.current = [];
+
+                musicManager.playTimeGlitchSound();
+                setSecretReveal({ phase: 'CRACKING', originX, originY });
+
+                const t1 = window.setTimeout(() => {
+                    musicManager.playMassiveShatterSound();
+                    setSecretReveal({ phase: 'SHATTERED', originX, originY });
+                }, 680);
+
+                const t2 = window.setTimeout(() => {
+                    setSecretReveal({ phase: 'GROWING', originX, originY });
+                }, 940);
+
+                const t3 = window.setTimeout(() => {
+                    setSecretReveal({ phase: 'HANDOFF', originX, originY });
+                }, 2620);
+
+                const t4 = window.setTimeout(() => {
+                    setSecretReveal(null);
+                    if (onRevealStage20) {
+                        onRevealStage20();
+                    } else {
+                        onClose();
+                    }
+                }, 2960);
+
+                secretRevealTimersRef.current = [t1, t2, t3, t4];
             }
         }
         setConfirmNode(null);
@@ -1689,6 +1735,188 @@ export const StarMap: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                             </button>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* SECRET FILE -> STAGE 20 VINYL TRANSFORMATION CINEMATIC */}
+            {secretReveal && (
+                <div className="absolute inset-0 z-[95] overflow-hidden pointer-events-auto select-none">
+                    <style>{`
+                        @keyframes secretNodeShake {
+                            0%   { transform: translate(-50%, -50%) translate(-3px, 2px) scale(1.06); }
+                            25%  { transform: translate(-50%, -50%) translate(3px, -3px) scale(1.1); }
+                            50%  { transform: translate(-50%, -50%) translate(-3px, -2px) scale(1.05); }
+                            75%  { transform: translate(-50%, -50%) translate(3px, 3px) scale(1.12); }
+                            100% { transform: translate(-50%, -50%) translate(-2px, 1px) scale(1.07); }
+                        }
+                        @keyframes secretShardFly {
+                            0%   { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) rotate(0deg) scale(1); }
+                            100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(0.35); }
+                        }
+                        @keyframes secretShockRing {
+                            0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.25); }
+                            100% { opacity: 0; transform: translate(-50%, -50%) scale(4.2); }
+                        }
+                    `}</style>
+
+                    {/* Darkening dramatic backdrop matching MusicSelectMenu */}
+                    <div
+                        className={clsx(
+                            "absolute inset-0 bg-gradient-to-b from-[#070b14] via-black to-[#070a12] transition-opacity duration-700",
+                            secretReveal.phase === 'CRACKING' ? "opacity-80" : "opacity-95"
+                        )}
+                    />
+
+                    {/* PHASE 1: Cracking & Vibrating Secret File Node at its exact StarMap position */}
+                    {secretReveal.phase === 'CRACKING' && (
+                        <div
+                            className="absolute w-20 h-20 rounded-full bg-red-950/90 border-2 border-red-400 shadow-[0_0_38px_rgba(248,113,113,0.95),0_0_70px_rgba(34,211,238,0.55)] flex items-center justify-center"
+                            style={{
+                                left: `${secretReveal.originX}px`,
+                                top: `${secretReveal.originY}px`,
+                                animation: 'secretNodeShake 46ms linear infinite',
+                            }}
+                        >
+                            <Pentagon size={34} className="text-red-300 fill-red-500/40" />
+                            {/* Glowing radial fracture cracks across the node shell */}
+                            <svg
+                                viewBox="0 0 100 100"
+                                className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none"
+                                style={{ filter: 'drop-shadow(0 0 6px rgba(255,255,255,1)) drop-shadow(0 0 12px rgba(34,211,238,0.95))' }}
+                            >
+                                <g fill="none" stroke="#f0f9ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                                    <polyline points="50,50 45,32 54,18 46,4" />
+                                    <polyline points="50,50 68,42 82,28 96,22" />
+                                    <polyline points="50,50 69,58 84,72 95,84" />
+                                    <polyline points="50,50 53,70 46,85 52,97" />
+                                    <polyline points="50,50 32,64 16,78 5,86" />
+                                    <polyline points="50,50 28,44 12,38 3,30" />
+                                </g>
+                            </svg>
+                            <div className="absolute -bottom-8 whitespace-nowrap font-mono text-xs font-black tracking-[0.25em] text-red-300 animate-pulse">
+                                §▓Ø#Æ9×¥¡Δ
+                            </div>
+                        </div>
+                    )}
+
+                    {/* PHASE 2+: Shattered Node Shell Shards & Shockwave Burst */}
+                    {secretReveal.phase !== 'CRACKING' && (
+                        <>
+                            <div
+                                className="absolute w-36 h-36 rounded-full border-4 border-cyan-300 shadow-[0_0_40px_rgba(34,211,238,0.9)] pointer-events-none"
+                                style={{
+                                    left: `${secretReveal.originX}px`,
+                                    top: `${secretReveal.originY}px`,
+                                    animation: 'secretShockRing 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                }}
+                            />
+                            {Array.from({ length: 12 }).map((_, idx) => {
+                                const ang = (idx / 12) * Math.PI * 2 + (idx % 2 === 0 ? 0.12 : -0.1);
+                                const dist = 110 + (idx % 3) * 55;
+                                const sx = `${Math.round(Math.cos(ang) * dist)}px`;
+                                const sy = `${Math.round(Math.sin(ang) * dist)}px`;
+                                const sr = `${(idx % 2 === 0 ? 1 : -1) * (180 + idx * 24)}deg`;
+                                return (
+                                    <div
+                                        key={idx}
+                                        className={clsx(
+                                            "absolute pointer-events-none",
+                                            idx % 3 === 0 ? "w-5 h-3 bg-red-400 shadow-[0_0_12px_rgba(248,113,113,0.95)]"
+                                                : idx % 3 === 1 ? "w-4 h-3 bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.95)]"
+                                                    : "w-4 h-2.5 bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.95)]"
+                                        )}
+                                        style={{
+                                            left: `${secretReveal.originX}px`,
+                                            top: `${secretReveal.originY}px`,
+                                            clipPath: 'polygon(10% 0%, 100% 25%, 75% 100%, 0% 80%)',
+                                            ['--sx' as any]: sx,
+                                            ['--sy' as any]: sy,
+                                            ['--sr' as any]: sr,
+                                            animation: 'secretShardFly 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                        }}
+                                    />
+                                );
+                            })}
+
+                            {/* Emerging Miniature Spinning Stage 20 Vinyl -> Glides to Center & Grows 1:1 to MusicSelect Size */}
+                            <div
+                                className="absolute flex flex-col items-center justify-center pointer-events-none"
+                                style={{
+                                    left: secretReveal.phase === 'SHATTERED' ? `${secretReveal.originX}px` : '50%',
+                                    top: secretReveal.phase === 'SHATTERED' ? `${secretReveal.originY}px` : '50%',
+                                    transform: secretReveal.phase === 'SHATTERED'
+                                        ? 'translate(-50%, -50%) scale(0.22)'
+                                        : 'translate(-50%, -50%) scale(1)',
+                                    transitionProperty: 'left, top, transform',
+                                    transitionDuration: '1600ms',
+                                    transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                                }}
+                            >
+                                {/* Cosmic Halo behind the growing Stage 20 Vinyl */}
+                                <div
+                                    className={clsx(
+                                        "absolute -inset-8 rounded-full blur-2xl bg-gradient-to-tr from-red-600/45 via-purple-600/35 to-cyan-400/50 transition-opacity duration-1000",
+                                        secretReveal.phase === 'SHATTERED' ? "opacity-40" : "opacity-100"
+                                    )}
+                                />
+
+                                {/* Exact 1:1 Replica of MusicSelectMenu's Stage 20 Vinyl Record */}
+                                <div className="relative w-64 h-64 xl:w-72 xl:h-72 rounded-full bg-gray-900 border-8 border-white flex items-center justify-center shadow-[0_0_65px_rgba(34,211,238,0.6),0_0_110px_rgba(239,68,68,0.45)] animate-[spin_4s_linear_infinite]">
+                                    {Array.from({ length: 36 }).map((_, gi) => {
+                                        const insetPx = 4 + gi * 2.4;
+                                        const isLight = gi % 3 === 0;
+                                        const isMid = gi % 3 === 1;
+                                        const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
+                                        return (
+                                            <div
+                                                key={gi}
+                                                className="absolute rounded-full"
+                                                style={{
+                                                    inset: `${insetPx}px`,
+                                                    border: `0.5px solid ${borderColor}`,
+                                                }}
+                                            />
+                                        );
+                                    })}
+                                    <div className="absolute w-28 h-28 rounded-full flex items-center justify-center bg-gradient-to-br from-red-600 via-purple-600 to-cyan-400 shadow-inner">
+                                        <div className="w-4 h-4 rounded-full bg-black" />
+                                    </div>
+                                    <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
+                                </div>
+                            </div>
+
+                            {/* Decrypted Track Banner fading in beneath the full-size vinyl */}
+                            <div
+                                className={clsx(
+                                    "absolute inset-x-0 bottom-10 flex flex-col items-center text-center font-mono transition-all duration-700",
+                                    secretReveal.phase === 'GROWING' || secretReveal.phase === 'HANDOFF'
+                                        ? "opacity-100 translate-y-0"
+                                        : "opacity-0 translate-y-4"
+                                )}
+                            >
+                                <span className="px-3 py-0.5 rounded bg-red-500/20 border border-red-400/60 text-red-300 text-xs font-black tracking-[0.28em] uppercase mb-2">
+                                    {currentLanguage === 'zh'
+                                        ? '秘密檔案解密完成 // 第 20 關解鎖'
+                                        : currentLanguage === 'zh-CN'
+                                            ? '秘密档案解密完成 // 第 20 关解锁'
+                                            : currentLanguage === 'ja'
+                                                ? '極秘ファイル解読完了 // STAGE 20 解放'
+                                                : 'ARCHIVE DECRYPTED // STAGE 20 UNLOCKED'}
+                                </span>
+                                <span className="text-2xl xl:text-3xl font-black italic tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-red-300 via-white to-cyan-300 drop-shadow-[0_0_18px_rgba(34,211,238,0.8)]">
+                                    20. The End of the world
+                                </span>
+                            </div>
+                        </>
+                    )}
+
+                    {/* PHASE 3: Soft Luminous Handoff Flash into MusicSelectMenu */}
+                    <div
+                        className={clsx(
+                            "absolute inset-0 bg-cyan-100 pointer-events-none transition-opacity duration-300",
+                            secretReveal.phase === 'HANDOFF' ? "opacity-75" : "opacity-0"
+                        )}
+                    />
                 </div>
             )}
 
