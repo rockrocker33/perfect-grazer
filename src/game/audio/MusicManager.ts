@@ -265,6 +265,10 @@ class MusicManager {
         return this._trackEndedNaturally;
     }
 
+    public resetTrackEndedFlag() {
+        this._trackEndedNaturally = false;
+    }
+
     public getTrackDurationSec(): number {
         return this.lastBuffer && Number.isFinite(this.lastBuffer.duration) ? this.lastBuffer.duration : 0;
     }
@@ -407,14 +411,20 @@ class MusicManager {
 
     // --- UTILS ---
     public stop() {
+        const wasLoading = this._isLoadingFile;
         this._loadGenerationId++; // Invalidate pending starts
         this._isPlaying = false; // CRITICAL: Prevent auto-restart
         this._isLoadingFile = false;
         this._pendingResumeAfterLoad = false;
         this._trackEndedNaturally = false;
+        if (wasLoading) {
+            window.dispatchEvent(new CustomEvent('game:music-loaded'));
+        }
 
-        Tone.Transport.stop();
-        Tone.Transport.cancel();
+        try {
+            Tone.Transport.stop();
+            Tone.Transport.cancel();
+        } catch { /* ignore Tone scheduling race */ }
 
         // KILL SWITCH: Silence lingering notes (Bass/Pad tails)
         if (this.instruments) {
@@ -462,8 +472,10 @@ class MusicManager {
 
         if (this.player) this.player.stop();
         if (this.activeSource) {
-            try { this.activeSource.stop(); this.activeSource.disconnect(); } catch (e) { }
+            const oldSrc = this.activeSource;
             this.activeSource = null;
+            oldSrc.onended = null;
+            try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) { }
         }
         if (this.nativeAnalyser) {
             try { this.nativeAnalyser.disconnect(); } catch (e) { }
@@ -567,12 +579,12 @@ class MusicManager {
             }
         }
 
-        // Restart transport if not running
-        if (Tone.Transport.state !== 'started') {
-            // Revert to immediate start to fix "Noise/Glitches" reported by user
-            // The +0.5 delay seemed to cause scheduling misalignment/artifacts
-            Tone.Transport.start();
-        }
+        // Restart transport if not running (guarded against Tone.js same-timestamp throw)
+        try {
+            if (Tone.Transport.state !== 'started') {
+                Tone.Transport.start(Tone.now() + 0.01);
+            }
+        } catch { /* ignore Tone transport race */ }
     }
 
     private emit(type: 'KICK' | 'HAT' | 'PAD' | 'VOCAL' | 'FALLBACK' | 'BEAT', intensity: number) {
@@ -589,7 +601,7 @@ class MusicManager {
     // SFX
     public playHeatLevelUp() {
         if (this.instruments && this.instruments.revSynth) {
-            this.instruments.revSynth.triggerAttackRelease("C4", "2n");
+            try { this.instruments.revSynth.triggerAttackRelease("C4", "2n"); } catch { /* ignore rapid Tone schedule */ }
         }
     }
     private _grazeComboStep = 0;
@@ -1050,7 +1062,7 @@ class MusicManager {
     public playUIClick() {
         if (this.instruments && this.instruments.uiConfirm) {
             // Cool Sci-Fi Chord (Confirm) - Sus4 for slick feel
-            this.instruments.uiConfirm.triggerAttackRelease(["C5", "F5"], "16n");
+            try { this.instruments.uiConfirm.triggerAttackRelease(["C5", "F5"], "16n"); } catch { /* ignore rapid Tone schedule */ }
         }
     }
 
@@ -2103,15 +2115,14 @@ class MusicManager {
 
     public playUISwipe() {
         if (this.instruments && this.instruments.uiSwipe) {
-            this.instruments.uiSwipe.triggerAttackRelease("C6", "16n");
+            try { this.instruments.uiSwipe.triggerAttackRelease("C6", "16n"); } catch { /* ignore rapid Tone schedule */ }
         }
     }
 
     // --- NEW UI SOUNDS ---
     public playMenuSelect() {
         if (this.instruments && this.instruments.uiHover) {
-            // Re-pitch for distinct select sound
-            this.instruments.uiHover.triggerAttackRelease("G6", "32n");
+            try { this.instruments.uiHover.triggerAttackRelease("G6", "32n"); } catch { /* ignore rapid Tone schedule */ }
         }
     }
 
@@ -2121,16 +2132,13 @@ class MusicManager {
 
     public playUiTick() {
         if (this.instruments && this.instruments.uiHover) {
-            // Very short blip
-            this.instruments.uiHover.triggerAttackRelease("C7", "64n");
+            try { this.instruments.uiHover.triggerAttackRelease("C7", "64n"); } catch { /* ignore rapid Tone schedule */ }
         }
     }
 
     public playPowerUp() {
         if (this.instruments && this.instruments.revSynth) {
-            // Rising tone
-            this.instruments.revSynth.triggerAttackRelease("C5", "4n");
-            // Add sparkle if avail
+            try { this.instruments.revSynth.triggerAttackRelease("C5", "4n"); } catch { /* ignore rapid Tone schedule */ }
             this.playElectricSpark();
         }
     }
@@ -2139,8 +2147,7 @@ class MusicManager {
 
     public playBurstSound() {
         if (this.instruments && this.instruments.zap) {
-            // Heavy Electrical Impact
-            this.instruments.zap.triggerAttackRelease("C3", "8n");
+            try { this.instruments.zap.triggerAttackRelease("C3", "8n"); } catch { /* ignore rapid Tone schedule */ }
         }
     }
 
@@ -2349,8 +2356,8 @@ class MusicManager {
                         this._previewFadeRaf = null;
                         return;
                     }
-                    const t = Math.min(1, (nowMs - startAt) / fadeMs);
-                    audio.volume = targetVol() * t;
+                    const t = Math.max(0, Math.min(1, (nowMs - startAt) / fadeMs));
+                    audio.volume = Math.max(0, Math.min(1, targetVol() * t));
                     if (t < 1) {
                         this._previewFadeRaf = requestAnimationFrame(step);
                     } else {
@@ -2404,7 +2411,7 @@ class MusicManager {
                 this._previewFadeRaf = null;
                 return;
             }
-            const t = Math.min(1, (nowMs - startAt) / rampMs);
+            const t = Math.max(0, Math.min(1, (nowMs - startAt) / rampMs));
             const goal = targetVol();
             audio.volume = Math.max(0, Math.min(1, startVol + (goal - startVol) * t));
             if (t < 1) {
@@ -2444,9 +2451,9 @@ class MusicManager {
         const startVol = audio.volume;
         const startAt = performance.now();
         const step = (nowMs: number) => {
-            const t = Math.min(1, (nowMs - startAt) / fadeOutMs);
+            const t = Math.max(0, Math.min(1, (nowMs - startAt) / fadeOutMs));
             try {
-                audio.volume = Math.max(0, startVol * (1 - t));
+                audio.volume = Math.max(0, Math.min(1, startVol * (1 - t)));
             } catch { /* ignore */ }
             if (t < 1) {
                 requestAnimationFrame(step);
@@ -2493,6 +2500,14 @@ class MusicManager {
     }
 
     public setPendingTrack(id: string, file: string | null, bpm: number | null = null) {
+        if (id !== this._currentTrackId) {
+            // Prevent previous track's duration/buffer from leaking into the newly selected track
+            this.lastBuffer = null;
+        }
+        if (bpm && bpm > 0) {
+            try { Tone.Transport.bpm.value = bpm; } catch { /* ignore */ }
+        }
+        this._trackEndedNaturally = false;
         this._pendingTrackId = id;
         this._pendingFile = file;
         this._pendingBpm = bpm;
@@ -2625,7 +2640,10 @@ class MusicManager {
         console.log("Creating Native Audio Graph via rawContext...");
 
         if (this.activeSource) {
-            try { this.activeSource.stop(); this.activeSource.disconnect(); } catch (e) { }
+            const oldSrc = this.activeSource;
+            this.activeSource = null;
+            oldSrc.onended = null;
+            try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) { }
         }
 
         // 1. Source
@@ -2633,8 +2651,10 @@ class MusicManager {
         source.buffer = buffer;
         source.loop = this._loopPlayback;
 
-        // 5. Start Tone.Transport for BEAT events (Visual Sync)
-        Tone.Transport.position = 0;
+        // 5. Reset Tone.Transport safely (never let Tone throw abort native playback)
+        try {
+            Tone.Transport.position = 0;
+        } catch { /* ignore */ }
 
         // Note: Native Source Handling moved to after connections to avoid "start twice" error.
 
@@ -2674,7 +2694,11 @@ class MusicManager {
         this._pendingResumeAfterLoad = false;
 
         if (shouldStartNow) {
-            Tone.Transport.start(); // Ensure Transport syncs
+            try {
+                if (Tone.Transport.state !== 'started') {
+                    Tone.Transport.start(Tone.now() + 0.01);
+                }
+            } catch { /* ignore Tone scheduling race — NEVER block native BGM start */ }
             this._trackEndedNaturally = false;
             source.onended = () => {
                 // Only mark natural end if this source is still the active playing non-looping track

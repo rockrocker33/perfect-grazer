@@ -640,10 +640,15 @@ export default class MainScene extends Phaser.Scene {
 
             // RESTART HANDLER
             const restartHandler = () => {
+                // Guard against ghost listeners on a destroyed Phaser SceneManager (prevents null queueOp error)
+                if (!this.sys || !this.scene || !(this.scene as any).manager) return;
                 console.log("MainScene: Restart Triggered");
                 musicManager.stopOverloadLaserBeamSound(0.06);
+                // Kill active tweens & timers cleanly before restart so destroyed Graphics never throw queueOp
+                this.tweens?.killAll();
+                this.time?.removeAllEvents();
                 // Force unpause everything before restarting, otherwise physics stay frozen
-                this.time.paused = false;
+                if (this.time) this.time.paused = false;
                 if (this.physics && this.physics.world) this.physics.world.resume();
                 this.scene.resume();
                 this.scene.restart();
@@ -652,6 +657,7 @@ export default class MainScene extends Phaser.Scene {
 
             // Handle Exit -> Settlement
             const onExit = () => {
+                if (!this.sys || !this.scene || !(this.scene as any).manager) return;
                 console.log("MainScene.init: EXIT DETECTED");
                 this.scene.resume(); // Ensure it isn't locked in pause
 
@@ -715,13 +721,12 @@ export default class MainScene extends Phaser.Scene {
             gearUpKey.on('down', () => this.changeGear(1));
             gearDownKey.on('down', () => this.changeGear(-1));
 
-            this.events.once('shutdown', () => {
+            const cleanupWindowListeners = () => {
                 this.clearPendingMouseSkill();
                 this.activeAntiCampLasers = [];
                 this.edgeCampTimeMs = 0;
                 this.edgePenaltyActive = false;
                 useGameStore.getState().setEdgePenalty(false);
-                window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
                 window.removeEventListener('game:tutorial-open', tutorialOpenHandler);
@@ -730,7 +735,7 @@ export default class MainScene extends Phaser.Scene {
                 window.removeEventListener('blur', blurHandler);
                 window.removeEventListener('game:level-clear-start', this.handleLevelClear);
                 window.removeEventListener('game:endless-clear', this.handleEndlessClear);
-                console.log("MainScene SHUTDOWN: Cleanup");
+                console.log("MainScene SHUTDOWN/DESTROY: Cleanup");
                 Bullet.SpeedMultiplier = 1.0;
 
                 // Cleanup Music Listener
@@ -739,7 +744,9 @@ export default class MainScene extends Phaser.Scene {
                     this._audioListener = null;
                 }
                 musicManager.stop();
-            });
+            };
+            this.events.once('shutdown', cleanupWindowListeners);
+            this.events.once('destroy', cleanupWindowListeners);
 
             // Initialize Textures FIRST (Before Managers/Particles use them)
             if (!this.textures.exists('flare')) {
@@ -1115,7 +1122,9 @@ export default class MainScene extends Phaser.Scene {
                 this.lastChallengeUiSyncMs = this.gameplayElapsedMs;
                 useGameStore.getState().setChallengeProgress(this.gameplayElapsedMs, this.challengeDurationMs);
             }
-            const reachedEnd = this.gameplayElapsedMs >= this.challengeDurationMs || musicManager.hasTrackEndedNaturally();
+            // Guard natural audio-end check against spurious early firing (must be near end of song)
+            const nearSongEnd = this.gameplayElapsedMs >= Math.max(5000, this.challengeDurationMs - 3000);
+            const reachedEnd = this.gameplayElapsedMs >= this.challengeDurationMs || (nearSongEnd && musicManager.hasTrackEndedNaturally());
             if (reachedEnd && !this.isLevelClearing) {
                 useGameStore.getState().setChallengeProgress(this.challengeDurationMs, this.challengeDurationMs);
                 this.handleLevelClear();
@@ -5162,6 +5171,14 @@ export default class MainScene extends Phaser.Scene {
         // Reset unified gameplay clock cleanly so update() latches frame 0
         this._gameStartTime = -1;
         this.gameplayElapsedMs = 0;
+        musicManager.resetTrackEndedFlag();
+        if (useGameStore.getState().gameMode === 'CHALLENGE') {
+            const activeTrackId = musicManager.getCurrentTrackId();
+            const fallbackDurMs = getStageDurationSec(activeTrackId) * 1000;
+            const decodedDurSec = musicManager.getTrackDurationSec();
+            this.challengeDurationMs = decodedDurSec > 1 ? decodedDurSec * 1000 : fallbackDurMs;
+            useGameStore.getState().setChallengeProgress(0, this.challengeDurationMs);
+        }
         this.isSafetyActive = true;
         this.lastAudioEventTime = 0;
         this.lastSurvivalScoreTime = 0;

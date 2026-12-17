@@ -61,13 +61,11 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({
 
     const toggleChallengeMode = React.useCallback(() => {
         if (!challengeUnlocked) return;
-        setIsChallengeMode(prev => {
-            const next = !prev;
-            if (next) musicManager.playPowerUp();
-            else musicManager.playGearDown();
-            return next;
-        });
-    }, [challengeUnlocked]);
+        const next = !isChallengeMode;
+        setIsChallengeMode(next);
+        if (next) musicManager.playPowerUp();
+        else musicManager.playGearDown();
+    }, [challengeUnlocked, isChallengeMode]);
 
     // --- NAVIGATION LOGIC ---
     const N = tracks.length;

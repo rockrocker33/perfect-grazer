@@ -106,15 +106,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onStart, onSettings, onQuit 
 
     const toggleStartMode = React.useCallback((dir?: 'LEFT' | 'RIGHT') => {
         if (!tokkunUnlocked) return;
-        setStartMode(prev => {
-            const next = dir === 'RIGHT' ? (prev === 'NORMAL' ? 'TOKKUN99' : 'NORMAL')
-                : dir === 'LEFT' ? (prev === 'TOKKUN99' ? 'NORMAL' : 'TOKKUN99')
-                    : (prev === 'NORMAL' ? 'TOKKUN99' : 'NORMAL');
-            if (next === 'TOKKUN99') musicManager.playGearUp();
-            else musicManager.playGearDown();
-            return next;
-        });
-    }, [tokkunUnlocked]);
+        const next: 'NORMAL' | 'TOKKUN99' = dir === 'RIGHT'
+            ? (startMode === 'NORMAL' ? 'TOKKUN99' : 'NORMAL')
+            : dir === 'LEFT'
+                ? (startMode === 'TOKKUN99' ? 'NORMAL' : 'TOKKUN99')
+                : (startMode === 'NORMAL' ? 'TOKKUN99' : 'NORMAL');
+        setStartMode(next);
+        if (next === 'TOKKUN99') musicManager.playGearUp();
+        else musicManager.playGearDown();
+    }, [tokkunUnlocked, startMode]);
 
     const menuItems = [
         {
