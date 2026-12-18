@@ -13,7 +13,7 @@ import { ALL_GEOMETRIC_PATTERNS } from '../patterns/GeometricChoreographyPattern
 import GoldOrb from '../entities/GoldOrb';
 import GemOrb from '../entities/GemOrb'; // Import GemOrb
 import { useLevelConfigStore } from '../managers/LevelConfigStore';
-import { getStageDurationSec, getTokkun99LevelConfig } from '../data/BuiltInLevels';
+import { getStageDurationSec, getStageNumberFromTrackId, getTokkun99LevelConfig } from '../data/BuiltInLevels';
 import { gamepadManager, GAMEPAD_BUTTON } from '../managers/GamepadManager';
 
 export default class MainScene extends Phaser.Scene {
@@ -69,6 +69,21 @@ export default class MainScene extends Phaser.Scene {
         age: number;
         duration: number;
     }> = [];
+    // Proposal A v2 (Silk Starlight) — Low-Glare Batched Counter Meteor System (rendered BELOW enemy bullets!)
+    private counterMeteorGraphics!: Phaser.GameObjects.Graphics;
+    private counterMeteorImpactGraphics!: Phaser.GameObjects.Graphics;
+    private activeCounterMeteors: Array<{
+        p0x: number; p0y: number;
+        p1x: number; p1y: number;
+        p2x: number; p2y: number;
+        ageSec: number;
+        durSec: number;
+        scoreAward: number;
+        hit: boolean;
+        trail: Array<{ x: number; y: number; ang: number; age: number }>;
+    }> = [];
+    private counterMeteorLaunches: Array<{ x: number; y: number; ang: number; age: number; dur: number }> = [];
+    private counterMeteorImpacts: Array<{ x: number; y: number; ang: number; age: number; dur: number }> = [];
     private overloadOverlay!: Phaser.GameObjects.Graphics; // Fix Lint Error
     private borderGraphics!: Phaser.GameObjects.Graphics; // NEW
     private borderIntensity = 0; // NEW
@@ -119,12 +134,15 @@ export default class MainScene extends Phaser.Scene {
     private keyCheat?: Phaser.Input.Keyboard.Key;
     private keyHitboxToggle?: Phaser.Input.Keyboard.Key;
 
-    // Anti-Camp System (Option A: Escalating Lock-On Sniper Laser + Option B: Edge Penalty)
+    // Anti-Camp & Anti-Flash-Spam Hazard Laser System (Plasma-immune & pierces Flash invulnerability!)
     private antiCampLaserGraphics!: Phaser.GameObjects.Graphics;
     private edgeCampTimeMs = 0;
     private edgePenaltyActive = false;
     private edgeNextLaserAtMs = 2500;
     private edgeEscalationLevel = 0;
+    private flashSpamTimestamps: number[] = [];
+    private flashAntiSpamEscalation = 0;
+    private nextFlashLaserAllowedAtMs = 0;
     private activeAntiCampLasers: Array<{
         startX: number;
         startY: number;
@@ -134,6 +152,8 @@ export default class MainScene extends Phaser.Scene {
         targetY: number;
         phase: 'WARNING' | 'FIRING' | 'FADING';
         elapsedMs: number;
+        firingDurationMs: number;
+        source: 'EDGE_CAMP' | 'ANTI_FLASH';
         grazed: boolean;
     }> = [];
 
@@ -175,6 +195,7 @@ export default class MainScene extends Phaser.Scene {
 
     // Discharge Ultimate Skill
     private isDischargeActive = false;
+    private isOverloadImpactFrozen = false;
     private dischargeParticlesEmitter!: Phaser.GameObjects.Particles.ParticleEmitter;
     /** Switch to 'CLASSIC_BACKUP' to restore the original 3-layer Overload Laser visual */
     private overloadLaserStyle: 'ENHANCED_RED_GOLD' | 'CLASSIC_BACKUP' = 'ENHANCED_RED_GOLD';
@@ -263,13 +284,21 @@ export default class MainScene extends Phaser.Scene {
             this.isInvulnerable = false;
             this.isSafetyActive = false;
             this.isDischargeActive = false;
+            this.isOverloadImpactFrozen = false;
 
             const { width, height } = this.scale;
             Bullet.updateBounds(width, height); // Cache screen bounds for bullet OOB checks
 
-            // Infinity Grid & EQ Background
-            this.bgGridGraphics = this.add.graphics().setDepth(0);
+            // Infinity Grid & EQ Background (depth -2 so low-glare Counter Meteors sit cleanly at -1 BELOW enemy bullets at 0!)
+            this.bgGridGraphics = this.add.graphics().setDepth(-2);
             this.bgGridGraphics.setAlpha(0.6);
+
+            // Proposal A v2 Silk Starlight Counter Meteor Layers (below enemy bullets + compact impact on Boss Vinyl)
+            this.counterMeteorGraphics = this.add.graphics().setDepth(-1);
+            this.counterMeteorImpactGraphics = this.add.graphics().setDepth(18);
+            this.activeCounterMeteors = [];
+            this.counterMeteorLaunches = [];
+            this.counterMeteorImpacts = [];
 
             // Initialize Stars
             this.stars = [];
@@ -294,6 +323,9 @@ export default class MainScene extends Phaser.Scene {
             this.edgePenaltyActive = false;
             this.edgeNextLaserAtMs = 2500;
             this.edgeEscalationLevel = 0;
+            this.flashSpamTimestamps = [];
+            this.flashAntiSpamEscalation = 0;
+            this.nextFlashLaserAllowedAtMs = 0;
             useGameStore.getState().setEdgePenalty(false);
             this.borderGraphics = this.add.graphics().setDepth(100); // Top Layer Border
             this.freezeOverlay = this.add.graphics().setDepth(5); // Filter layer
@@ -636,6 +668,7 @@ export default class MainScene extends Phaser.Scene {
 
             // Register Cleanup
             const resetCanvasFilter = () => {
+                this.isOverloadImpactFrozen = false;
                 if (this.game?.canvas) {
                     this.game.canvas.style.filter = '';
                 }
@@ -747,6 +780,9 @@ export default class MainScene extends Phaser.Scene {
                 this.activeAntiCampLasers = [];
                 this.edgeCampTimeMs = 0;
                 this.edgePenaltyActive = false;
+                this.flashSpamTimestamps = [];
+                this.flashAntiSpamEscalation = 0;
+                this.nextFlashLaserAllowedAtMs = 0;
                 useGameStore.getState().setEdgePenalty(false);
                 window.removeEventListener('game:trigger-resume', uiResumeHandler);
                 window.removeEventListener('game:tutorial-close', tutorialResumeHandler);
@@ -816,6 +852,9 @@ export default class MainScene extends Phaser.Scene {
                 graphics.generateTexture('spindle', 30, 10);
                 graphics.destroy();
             }
+
+            // Pre-render HDR CanvasTextures for Proposal A v6 Orbital Buster & Light-Orb Supernova Explosion
+            this.ensureOverloadVfxTextures();
 
             // Managers
             this.bulletManager = new BulletManager(this);
@@ -1455,8 +1494,9 @@ export default class MainScene extends Phaser.Scene {
             }
         }
 
-        // Update Batched Thunder / Thunderstorm Bolts (Single Graphics pass, zero per-bolt allocations)
+        // Update Batched Thunder / Thunderstorm Bolts & Low-Glare Silk Starlight Counter Meteors
         this.renderThunderBolts(delta);
+        this.renderCounterMeteors(delta);
 
         // Poll MusicManager for analysis (File Playback Mode)
         musicManager.updateAnalysis();
@@ -1817,9 +1857,11 @@ export default class MainScene extends Phaser.Scene {
         });
     }
 
-    private handleHit(player: Player, _bullet?: Bullet) {
-        // Flash Combo Counter-Attack Logic
-        if (this.isFlashActive && StatsHelper.isBeatFlashUnlocked()) {
+    private handleHit(player: Player, _bullet?: Bullet, options?: { bypassFlashInvuln?: boolean }) {
+        const bypassFlashInvuln = options?.bypassFlashInvuln === true;
+
+        // Flash Combo Counter-Attack Logic (cannot counter unblockable Hazard Lasers!)
+        if (!bypassFlashInvuln && this.isFlashActive && StatsHelper.isBeatFlashUnlocked()) {
             if (_bullet && _bullet.active) {
                 // Determine Score Award (Same as Graze, possibly affected by Flash Combo multiplier)
                 let scoreReward = StatsHelper.getGrazeScoreReward() * StatsHelper.getFlashMeteorMultiplier();
@@ -1852,7 +1894,8 @@ export default class MainScene extends Phaser.Scene {
             return; // Immune to hit
         }
 
-        if (!this.player.active || this.isFlashActive || this.isInvulnerable || this.isDischargeActive) return;
+        if (!this.player.active || this.isDischargeActive || this.isLevelClearing || this.isSafetyActive) return;
+        if (!bypassFlashInvuln && (this.isFlashActive || this.isInvulnerable)) return;
 
         console.log("Player Hit! Game Over.");
 
@@ -1869,11 +1912,19 @@ export default class MainScene extends Phaser.Scene {
         if (this.plasmaGraphics) this.plasmaGraphics.clear();
         if (this.flashGraphics) this.flashGraphics.clear();
         if (this.thunderGraphics) this.thunderGraphics.clear();
+        if (this.counterMeteorGraphics) this.counterMeteorGraphics.clear();
+        if (this.counterMeteorImpactGraphics) this.counterMeteorImpactGraphics.clear();
         if (this.antiCampLaserGraphics) this.antiCampLaserGraphics.clear();
         this.activeThunderBolts = [];
+        this.activeCounterMeteors = [];
+        this.counterMeteorLaunches = [];
+        this.counterMeteorImpacts = [];
         this.activeAntiCampLasers = [];
         this.edgeCampTimeMs = 0;
         this.edgeEscalationLevel = 0;
+        this.flashSpamTimestamps = [];
+        this.flashAntiSpamEscalation = 0;
+        this.nextFlashLaserAllowedAtMs = 0;
         if (this.edgePenaltyActive) {
             this.edgePenaltyActive = false;
             useGameStore.getState().setEdgePenalty(false);
@@ -2061,7 +2112,15 @@ export default class MainScene extends Phaser.Scene {
         this.player.hideHitboxOverlay();
         this.player.setHeatGaugeVisible(false); // Hide orbiting heat arc before dashing into the Boss vinyl record
         if (this.antiCampLaserGraphics) this.antiCampLaserGraphics.clear();
+        if (this.counterMeteorGraphics) this.counterMeteorGraphics.clear();
+        if (this.counterMeteorImpactGraphics) this.counterMeteorImpactGraphics.clear();
         this.activeAntiCampLasers = [];
+        this.flashSpamTimestamps = [];
+        this.flashAntiSpamEscalation = 0;
+        this.nextFlashLaserAllowedAtMs = 0;
+        this.activeCounterMeteors = [];
+        this.counterMeteorLaunches = [];
+        this.counterMeteorImpacts = [];
         if (this.edgePenaltyActive) {
             this.edgePenaltyActive = false;
             useGameStore.getState().setEdgePenalty(false);
@@ -2140,10 +2199,12 @@ export default class MainScene extends Phaser.Scene {
                 const dirX = dist > 0 ? dx / dist : 0;
                 const dirY = dist > 0 ? dy / dist : -1;
 
-                // STAGE 3A: Extended 420ms Anime Hitstop + True Negative-Color Impact Frames + Blinding Cross-Starburst!
-                musicManager.stopOverloadLaserBeamSound(0.08);
-                musicManager.playOverloadImpactFrameSound();
+                // STAGE 3A: 1.00s Frozen Negative-Color Anime Hitstop + Dynamically-Thinning Feathered Cross-Starburst!
+                this.isOverloadImpactFrozen = true;
+                musicManager.stopOverloadLaserBeamSound(0.06);
+                musicManager.playOverloadImpactFrameSound(1.0);
                 this.spawnOverloadImpactFrame(originX, originY, () => {
+                    this.isOverloadImpactFrozen = false;
                     // Snap camera zoom back with heavy kinetic punch
                     this.tweens.add({
                         targets: this.cameras.main,
@@ -2454,40 +2515,87 @@ export default class MainScene extends Phaser.Scene {
     };
 
     /**
-     * Anime Impact Frame + Lavish Multi-Layer Cross-Starburst Explosion (十字閃焰爆炸)
+     * Proposal A v6 Anime Impact Frame + Zero-Color-Block Feathered Cross-Starburst (十字閃焰爆炸)
      * Exclusive to Overload Buster finishing kills:
-     * - 420ms dramatic multi-beat hitstop with TRUE pixel negative-color inversion + stark black/white manga ink frames
-     * - Followed by a 980ms live-animated 4-layer Cross-Starburst, rotating 16-ray sunburst corona,
-     *   anamorphic cinema lens flare with bokeh nodes, and crackling plasma lightning arcs!
+     * - Full 1,000ms (1.00s) dramatic multi-beat hitstop while the full-power Orbital Buster beam freezes dead-still:
+     *     0–550ms: Pure negative-color freeze (invert + high contrast) over the frozen beam & Boss Vinyl
+     *   550–740ms: Stark pitch-black manga ink cut with molten gold/crimson speedlines
+     *   740–910ms: Blinding white-gold inverse cut with pitch-black ink speedlines
+     *   910–1000ms: Sharp negative-color electric rebound snap before detonation
+     * - Followed by a 1,350ms GPU-accelerated Gaussian-feathered Cross-Starburst whose blades dynamically thin
+     *   in height as they fade out — ZERO color blocks, ZERO hard cutoffs!
      */
     private spawnOverloadImpactFrame(originX: number, originY: number, onComplete: () => void) {
         const { width, height } = this.scale;
-        const maxSpan = Math.hypot(width, height) * 1.22;
+        const maxSpan = Math.hypot(width, height) * 1.24;
         const canvas = this.game?.canvas;
+        this.ensureOverloadVfxTextures();
 
-        // 1. Stark Ink Contrast Backdrop + Radial Anime Speedlines + Fractures
+        // 1. Stark Ink Contrast Backdrop + Radial Anime Speedlines + Spatial Fractures
         const impactBg = this.add.graphics().setDepth(110);
-        const starFx = this.add.graphics().setDepth(112).setBlendMode(Phaser.BlendModes.ADD);
+        const starArcs = this.add.graphics().setDepth(113).setBlendMode(Phaser.BlendModes.ADD);
         const speedlineAngles = Array.from({ length: 48 }, (_, i) => (i / 48) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.032, 0.032));
         const crackAngles = Array.from({ length: 10 }, (_, i) => (i / 10) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.18, 0.18));
-        const sunburstAngles = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2);
 
-        // Helper: Diamond razor ray
-        const drawStarRay = (g: Phaser.GameObjects.Graphics, angle: number, length: number, halfWidth: number, color: number, alpha: number) => {
-            if (length <= 1 || halfWidth <= 0.2 || alpha <= 0.005) return;
-            const ca = Math.cos(angle);
-            const sa = Math.sin(angle);
-            const nx = -sa;
-            const ny = ca;
-            g.fillStyle(color, alpha);
-            g.beginPath();
-            g.moveTo(originX + ca * length, originY + sa * length);
-            g.lineTo(originX + nx * halfWidth, originY + ny * halfWidth);
-            g.lineTo(originX - ca * length, originY - sa * length);
-            g.lineTo(originX - nx * halfWidth, originY - ny * halfWidth);
-            g.closePath();
-            g.fillPath();
+        // 2. Pre-allocated GPU Gaussian-Feathered Cross-Starburst Sprites (ZERO flat polygons!)
+        const burstSprites: Phaser.GameObjects.Image[] = [];
+        const makeBurstSprite = (tex: string, tint: number, depth: number): Phaser.GameObjects.Image => {
+            const img = this.add.image(originX, originY, tex)
+                .setDepth(depth)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(tint)
+                .setAlpha(0);
+            burstSprites.push(img);
+            return img;
         };
+
+        const bloomOuter = makeBurstSprite('overload_soft_orb', 0xff3b00, 111);
+        const bloomMid = makeBurstSprite('overload_soft_orb', 0xffb830, 111);
+        const bloomCore = makeBurstSprite('overload_soft_orb', 0xffffff, 113);
+
+        // Primary Horizon-Splitting Cross Blades (Crimson-Orange Outer + White-Gold Core)
+        const rayHOuter = makeBurstSprite('overload_feathered_ray', 0xff4d00, 112);
+        const rayVOuter = makeBurstSprite('overload_feathered_ray', 0xff4d00, 112);
+        const rayHMid = makeBurstSprite('overload_feathered_ray', 0xffd700, 112);
+        const rayVMid = makeBurstSprite('overload_feathered_ray', 0xffd700, 112);
+        const rayHCore = makeBurstSprite('overload_feathered_ray', 0xfffef5, 113);
+        const rayVCore = makeBurstSprite('overload_feathered_ray', 0xfffef5, 113);
+
+        // Subtle Pale-Cyan Prismatic Anamorphic Fringe
+        const rayCyan = makeBurstSprite('overload_feathered_ray', 0x7dd3fc, 112);
+
+        // Rotating Diagonal X-Axis Blades
+        const rayD1Outer = makeBurstSprite('overload_feathered_ray', 0xff8c00, 112);
+        const rayD2Outer = makeBurstSprite('overload_feathered_ray', 0xff8c00, 112);
+        const rayD1Core = makeBurstSprite('overload_feathered_ray', 0xffffff, 113);
+        const rayD2Core = makeBurstSprite('overload_feathered_ray', 0xffffff, 113);
+
+        // 8 Fine Rotating Sunburst Corona Needles
+        const sunburstRays = Array.from({ length: 8 }, (_, i) => ({
+            sprite: makeBurstSprite('overload_feathered_ray', i % 2 === 0 ? 0xffd700 : 0xfff3c4, 112),
+            baseAngle: (i / 8) * Math.PI,
+            lenFactor: i % 2 === 0 ? 0.56 : 0.38,
+            baseH: i % 2 === 0 ? 18 : 11
+        }));
+
+        // 6 Soft Cinema Anamorphic Bokeh Orbs (3 symmetric pairs)
+        const bokehSpecs = [
+            { dist: 155, r: 44, tint: 0xffd700, a: 0.44 },
+            { dist: 295, r: 28, tint: 0xff8c00, a: 0.42 },
+            { dist: 455, r: 52, tint: 0x7dd3fc, a: 0.30 }
+        ];
+        const bokehNodes: Array<{ sprite: Phaser.GameObjects.Image; dir: number; dist: number; r: number; a: number }> = [];
+        for (const b of bokehSpecs) {
+            for (const dir of [-1, 1]) {
+                bokehNodes.push({
+                    sprite: makeBurstSprite('overload_soft_orb', b.tint, 112),
+                    dir,
+                    dist: b.dist,
+                    r: b.r,
+                    a: b.a
+                });
+            }
+        }
 
         // Helper: Jagged fracture / plasma lightning bolt radiating from origin
         const drawJaggedBolt = (
@@ -2521,136 +2629,115 @@ export default class MainScene extends Phaser.Scene {
             g.strokePath();
         };
 
-        // Helper: Render lavish multi-layer Cross-Starburst (shared across impact peak & post-hitstop detonation)
-        const renderLavishCrossStarburst = (
-            g: Phaser.GameObjects.Graphics,
-            scale: number,
+        // Update all Gaussian-feathered Cross-Starburst sprites with dynamic height thinning (zero color blocks!)
+        const updateFeatheredStarburst = (
+            lenScale: number,
+            thickScale: number,
             alpha: number,
             rotRad: number,
+            arcAlpha: number,
             arcSeed: number,
-            includeBokeh: boolean
+            showBokeh: boolean
         ) => {
-            if (scale <= 0.01 || alpha <= 0.01) return;
-            const hLen = width * 1.28 * scale;
-            const vLen = height * 1.28 * scale;
-            const diagLen = maxSpan * 0.68 * scale;
-
-            // 1. Broad soft crimson-gold central supernova bloom
-            g.fillStyle(0xff1e00, alpha * 0.24);
-            g.fillCircle(originX, originY, 155 * scale);
-            g.fillStyle(0xff7b00, alpha * 0.34);
-            g.fillCircle(originX, originY, 96 * scale);
-            g.fillStyle(0xffd700, alpha * 0.55);
-            g.fillCircle(originX, originY, 54 * scale);
-
-            // 2. 16-Ray Rotating Golden Sunburst Corona (background fine starlight spikes)
-            for (let i = 0; i < sunburstAngles.length; i++) {
-                const a = sunburstAngles[i] + rotRad * 0.65;
-                const isMajor = i % 2 === 0;
-                const rayLen = (isMajor ? maxSpan * 0.46 : maxSpan * 0.29) * scale;
-                const rayW = (isMajor ? 11 : 5.5) * scale;
-                drawStarRay(g, a, rayLen, rayW, isMajor ? 0xff9500 : 0xffd700, alpha * (isMajor ? 0.52 : 0.38));
-                drawStarRay(g, a, rayLen * 0.78, rayW * 0.4, 0xfffbeb, alpha * 0.55);
+            starArcs.clear();
+            if (lenScale <= 0.01 || alpha <= 0.005) {
+                burstSprites.forEach(s => s.setAlpha(0));
+                return;
             }
 
-            // 3. Rotating Diagonal 4-Point Flame Diamond Blades (X-axis accent)
-            const diagRot = rotRad * 0.45;
-            drawStarRay(g, Math.PI / 4 + diagRot, diagLen, 34 * scale, 0xff2a00, alpha * 0.64);
-            drawStarRay(g, -Math.PI / 4 + diagRot, diagLen, 34 * scale, 0xff2a00, alpha * 0.64);
-            drawStarRay(g, Math.PI / 4 + diagRot, diagLen * 0.94, 18 * scale, 0xffd700, alpha * 0.88);
-            drawStarRay(g, -Math.PI / 4 + diagRot, diagLen * 0.94, 18 * scale, 0xffd700, alpha * 0.88);
-            drawStarRay(g, Math.PI / 4 + diagRot, diagLen * 0.88, 7.5 * scale, 0xffffff, alpha * 0.98);
-            drawStarRay(g, -Math.PI / 4 + diagRot, diagLen * 0.88, 7.5 * scale, 0xffffff, alpha * 0.98);
+            const hSpan = width * 2.15 * lenScale;
+            const vSpan = height * 2.15 * lenScale;
+            const dSpan = maxSpan * 1.15 * lenScale;
 
-            // 4. Primary Horizon-Splitting Cross Blades (4-Layer Crimson -> Orange -> Gold -> Pure White)
-            drawStarRay(g, 0, hLen, 68 * scale, 0xff1e00, alpha * 0.62);
-            drawStarRay(g, Math.PI / 2, vLen, 68 * scale, 0xff1e00, alpha * 0.62);
+            // 1. Silky Gaussian Supernova Bloom Core
+            bloomOuter.setDisplaySize(370 * lenScale, 370 * lenScale).setAlpha(Math.min(1, alpha * 0.56));
+            bloomMid.setDisplaySize(220 * lenScale, 220 * lenScale).setAlpha(Math.min(1, alpha * 0.78));
+            bloomCore.setDisplaySize(118 * (0.55 + 0.45 * thickScale), 118 * (0.55 + 0.45 * thickScale)).setAlpha(Math.min(1, alpha));
 
-            drawStarRay(g, 0, hLen * 0.98, 42 * scale, 0xff6b00, alpha * 0.78);
-            drawStarRay(g, Math.PI / 2, vLen * 0.98, 42 * scale, 0xff6b00, alpha * 0.78);
+            // 2. Primary Horizon-Splitting Feathered Cross Blades (dynamically thinning in height!)
+            rayHOuter.setRotation(0).setDisplaySize(hSpan, Math.max(1.5, 96 * thickScale)).setAlpha(alpha * 0.68);
+            rayVOuter.setRotation(Math.PI * 0.5).setDisplaySize(vSpan, Math.max(1.5, 92 * thickScale)).setAlpha(alpha * 0.66);
 
-            drawStarRay(g, 0, hLen * 0.96, 24 * scale, 0xffd700, alpha * 0.94);
-            drawStarRay(g, Math.PI / 2, vLen * 0.96, 24 * scale, 0xffd700, alpha * 0.94);
+            rayHMid.setRotation(0).setDisplaySize(hSpan * 0.96, Math.max(1.2, 48 * thickScale)).setAlpha(alpha * 0.88);
+            rayVMid.setRotation(Math.PI * 0.5).setDisplaySize(vSpan * 0.96, Math.max(1.2, 46 * thickScale)).setAlpha(alpha * 0.85);
 
-            drawStarRay(g, 0, hLen * 0.94, 11.5 * scale, 0xffffff, alpha);
-            drawStarRay(g, Math.PI / 2, vLen * 0.94, 11.5 * scale, 0xffffff, alpha);
+            rayHCore.setRotation(0).setDisplaySize(hSpan * 0.92, Math.max(1.0, 20 * thickScale)).setAlpha(alpha);
+            rayVCore.setRotation(Math.PI * 0.5).setDisplaySize(vSpan * 0.92, Math.max(1.0, 18 * thickScale)).setAlpha(alpha * 0.98);
 
-            // 5. Cinema Anamorphic Horizontal Flare Ribbon + Prismatic Lens Bokeh Nodes
-            g.fillStyle(0xffd700, alpha * 0.30);
-            g.fillRect(0, originY - 11 * scale, width, 22 * scale);
-            g.fillStyle(0xffffff, alpha * 0.72);
-            g.fillRect(0, originY - 3 * scale, width, 6 * scale);
+            // Subtle anamorphic pale-cyan edge accent
+            rayCyan.setRotation(0).setDisplaySize(hSpan * 0.84, Math.max(1.0, 14 * thickScale)).setAlpha(alpha * 0.34);
 
-            if (includeBokeh) {
-                const bokehSpecs = [
-                    { dist: 145, r: 22, color: 0xffd700, a: 0.42 },
-                    { dist: 255, r: 13, color: 0xff6b00, a: 0.48 },
-                    { dist: 380, r: 28, color: 0x38bdf8, a: 0.28 },
-                    { dist: 510, r: 16, color: 0xfffbeb, a: 0.36 }
-                ];
-                for (const b of bokehSpecs) {
-                    const offset = b.dist * (0.75 + 0.35 * scale);
-                    for (const dir of [-1, 1]) {
-                        const bx = originX + dir * offset;
-                        g.lineStyle(2.5, b.color, alpha * b.a);
-                        g.strokeCircle(bx, originY, b.r * scale);
-                        g.fillStyle(b.color, alpha * b.a * 0.28);
-                        g.fillCircle(bx, originY, b.r * scale * 0.72);
-                    }
+            // 3. Rotating Diagonal Flame Blades
+            const diagRot = rotRad * 0.36;
+            rayD1Outer.setRotation(Math.PI * 0.25 + diagRot).setDisplaySize(dSpan, Math.max(1.2, 46 * thickScale)).setAlpha(alpha * 0.64);
+            rayD2Outer.setRotation(-Math.PI * 0.25 + diagRot).setDisplaySize(dSpan, Math.max(1.2, 46 * thickScale)).setAlpha(alpha * 0.64);
+            rayD1Core.setRotation(Math.PI * 0.25 + diagRot).setDisplaySize(dSpan * 0.88, Math.max(0.8, 15 * thickScale)).setAlpha(alpha * 0.92);
+            rayD2Core.setRotation(-Math.PI * 0.25 + diagRot).setDisplaySize(dSpan * 0.88, Math.max(0.8, 15 * thickScale)).setAlpha(alpha * 0.92);
+
+            // 4. 8 Fine Rotating Sunburst Corona Needles
+            for (const sr of sunburstRays) {
+                sr.sprite
+                    .setRotation(sr.baseAngle + rotRad * 0.52)
+                    .setDisplaySize(maxSpan * sr.lenFactor * lenScale, Math.max(0.8, sr.baseH * thickScale))
+                    .setAlpha(alpha * 0.44);
+            }
+
+            // 5. Soft Gaussian Anamorphic Bokeh Orbs
+            for (const bn of bokehNodes) {
+                if (!showBokeh) {
+                    bn.sprite.setAlpha(0);
+                    continue;
+                }
+                const bx = originX + bn.dir * bn.dist * (0.76 + 0.30 * lenScale);
+                const size = bn.r * (0.72 + 0.35 * lenScale);
+                bn.sprite.setPosition(bx, originY).setDisplaySize(size, size).setAlpha(alpha * bn.a);
+            }
+
+            // 6. Crisp Crackling High-Voltage White-Gold Plasma Arcs (fast fade so zero hard artifacts linger)
+            if (arcAlpha > 0.02) {
+                for (let k = 0; k < 6; k++) {
+                    const a = (k / 6) * Math.PI * 2 + rotRad * 0.85;
+                    const boltLen = (135 + (k % 3) * 65) * lenScale;
+                    drawJaggedBolt(starArcs, a, 20 * lenScale, boltLen, 6, 20 * lenScale, 3.2, 0xff9500, arcAlpha * 0.65, arcSeed + k * 4.1);
+                    drawJaggedBolt(starArcs, a, 20 * lenScale, boltLen * 0.92, 6, 16 * lenScale, 1.4, 0xffffff, arcAlpha * 0.92, arcSeed + k * 4.1);
                 }
             }
-
-            // 6. Crackling High-Voltage White-Gold Plasma Arcs whipping outward
-            for (let k = 0; k < 8; k++) {
-                const a = (k / 8) * Math.PI * 2 + rotRad * 0.9;
-                const boltLen = (150 + (k % 3) * 75) * scale;
-                drawJaggedBolt(g, a, 24 * scale, boltLen, 6, 22 * scale, 4.2, 0xff9500, alpha * 0.72, arcSeed + k * 4.1);
-                drawJaggedBolt(g, a, 24 * scale, boltLen * 0.92, 6, 18 * scale, 1.8, 0xffffff, alpha * 0.96, arcSeed + k * 4.1);
-            }
-
-            // 7. Blinding White-Hot Star Core + Double Razor Halo Rings
-            g.lineStyle(4.5, 0xffd700, alpha * 0.88);
-            g.strokeCircle(originX, originY, 44 * scale);
-            g.lineStyle(2.2, 0xffffff, alpha * 0.96);
-            g.strokeCircle(originX, originY, 68 * scale);
-            g.fillStyle(0xffffff, alpha);
-            g.fillCircle(originX, originY, 30 * scale);
         };
 
-        // Dramatic Hitstop Camera Punch-In (zoom 1.08 -> 1.15) & Heavy Rumble
+        // Dramatic Hitstop Camera Punch-In (zoom 1.08 -> 1.15) & Sustained Pressure Rumble
         this.tweens.add({
             targets: this.cameras.main,
             zoom: 1.15,
-            duration: 95,
+            duration: 180,
             ease: 'Expo.out'
         });
-        this.cameras.main.shake(680, 0.025);
+        this.cameras.main.shake(980, 0.012);
 
         const state = { t: 0 };
         this.tweens.add({
             targets: state,
             t: 1,
-            duration: 420, // Extended 420ms anime hitstop & multi-beat negative-color impact frames!
+            duration: 1000, // Full 1.00-second negative-color anime freeze-frame climax!
             ease: 'Linear',
             onUpdate: () => {
                 const t = state.t;
                 impactBg.clear();
-                starFx.clear();
 
-                // Phase A (0.00..0.31, ~130ms): TRUE pixel negative-color hitstop over live scene + razor ink lines
-                // Phase B (0.31..0.58, ~115ms): Stark pitch-black manga ink frame with white/crimson-gold speedlines
-                // Phase C (0.58..0.87, ~120ms): Blinding white-gold inverse frame with pitch-black/crimson speedlines
-                // Phase D (0.87..1.00,  ~55ms): Final sharp negative-color electric rebound before full-color supernova!
-                const isNegativeA = t < 0.31;
-                const isBlackInkB = t >= 0.31 && t < 0.58;
-                const isWhiteInverseC = t >= 0.58 && t < 0.87;
-                const isNegativeD = t >= 0.87;
+                // v6 1.00s Cadence:
+                // Phase A (0.00..0.55, 550ms): Pure negative-color freeze showing the frozen Orbital Buster & Boss Vinyl
+                // Phase B (0.55..0.74, 190ms): Stark pitch-black manga ink frame with golden/crimson/white speedlines
+                // Phase C (0.74..0.91, 170ms): Blinding white-gold inverse frame with pitch-black/crimson speedlines
+                // Phase D (0.91..1.00,  90ms): Final sharp negative-color electric rebound snap before full-color supernova!
+                const isNegativeA = t < 0.55;
+                const isBlackInkB = t >= 0.55 && t < 0.74;
+                const isWhiteInverseC = t >= 0.74 && t < 0.91;
+                const isNegativeD = t >= 0.91;
 
                 if (canvas) {
                     if (isNegativeA) {
-                        canvas.style.filter = 'invert(1) contrast(1.65) saturate(1.35)';
+                        canvas.style.filter = 'invert(1) contrast(1.58) saturate(1.28)';
                     } else if (isNegativeD) {
-                        canvas.style.filter = 'invert(0.92) contrast(1.5) saturate(1.25)';
+                        canvas.style.filter = 'invert(0.95) contrast(1.65) saturate(1.30)';
                     } else {
                         canvas.style.filter = '';
                     }
@@ -2661,29 +2748,30 @@ export default class MainScene extends Phaser.Scene {
                     impactBg.fillStyle(0x04010a, 0.94);
                     impactBg.fillRect(0, 0, width, height);
                 } else if (isWhiteInverseC) {
-                    impactBg.fillStyle(0xfff9ea, 0.95);
+                    impactBg.fillStyle(0xfff9ea, 0.96);
                     impactBg.fillRect(0, 0, width, height);
                 } else if (isNegativeA) {
-                    // Dark translucent vignette so negative-inverted laser & vinyl pop vividly!
-                    impactBg.fillStyle(0x0a0414, 0.30);
+                    // Subtle tint so the frozen negative-color beam & vinyl pop razor-sharp!
+                    impactBg.fillStyle(0x0a0414, 0.16);
                     impactBg.fillRect(0, 0, width, height);
                 } else {
-                    impactBg.fillStyle(0xffffff, 0.42);
+                    impactBg.fillStyle(0xffffff, 0.36);
                     impactBg.fillRect(0, 0, width, height);
                 }
 
-                // Twin Chromatic RGB Edge Slashes (wide anime frame border impact)
-                const edgeW = isWhiteInverseC ? 16 : 12;
-                impactBg.fillStyle(0xff1e00, isNegativeA ? 0.45 : 0.34);
+                // Twin Chromatic RGB Edge Slashes
+                const edgeW = isWhiteInverseC ? 16 : 11;
+                impactBg.fillStyle(0xff1e00, isNegativeA ? 0.42 : 0.34);
                 impactBg.fillRect(0, 0, edgeW, height);
-                impactBg.fillStyle(0x00f5ff, isNegativeA ? 0.45 : 0.30);
+                impactBg.fillStyle(0x00f5ff, isNegativeA ? 0.42 : 0.30);
                 impactBg.fillRect(width - edgeW, 0, edgeW, height);
 
                 // 48 Razor Radial Anime Speedlines focusing on the Boss Vinyl
-                const lineJitter = Math.floor(t * 14) * 0.008;
+                // Frozen dead-still during Phase A (negative hold), then snapping sharply across B/C/D!
+                const lineJitter = isNegativeA ? 0 : Math.floor((t - 0.55) * 28) * 0.008;
                 for (let i = 0; i < speedlineAngles.length; i++) {
                     const ang = speedlineAngles[i] + (i % 2 === 0 ? lineJitter : -lineJitter);
-                    const innerR = (isWhiteInverseC ? 46 : 60) + (i % 4) * 26;
+                    const innerR = (isWhiteInverseC ? 52 : isNegativeA ? 82 : 62) + (i % 4) * 26;
                     const outerR = maxSpan;
                     let lineColor: number;
                     if (isWhiteInverseC) {
@@ -2693,8 +2781,8 @@ export default class MainScene extends Phaser.Scene {
                     } else {
                         lineColor = i % 2 === 0 ? 0xffffff : 0xffd700;
                     }
-                    const lineW = i % 4 === 0 ? 5.5 : i % 2 === 0 ? 3.0 : 1.6;
-                    const lineAlpha = isNegativeA ? 0.78 : 0.94;
+                    const lineW = i % 4 === 0 ? 4.8 : i % 2 === 0 ? 2.6 : 1.4;
+                    const lineAlpha = isNegativeA ? 0.56 : 0.92;
                     impactBg.lineStyle(lineW, lineColor, lineAlpha);
                     impactBg.beginPath();
                     impactBg.moveTo(originX + Math.cos(ang) * innerR, originY + Math.sin(ang) * innerR);
@@ -2702,38 +2790,51 @@ export default class MainScene extends Phaser.Scene {
                     impactBg.strokePath();
                 }
 
-                // Stark Silhouette Vinyl Core + Jagged Spatial Fracture Cracks
-                const coreR = 46 + t * 56;
+                // Stark Silhouette Vinyl Core + Fracture Rings during Manga Ink Cuts (B & C)
+                const coreR = 48 + Math.max(0, t - 0.50) * 105;
                 if (isBlackInkB || isWhiteInverseC) {
                     impactBg.fillStyle(isWhiteInverseC ? 0x07020c : 0xffffff, 0.96);
                     impactBg.fillCircle(originX, originY, coreR * 0.76);
-                    impactBg.lineStyle(7, isWhiteInverseC ? 0xef2300 : 0xffd700, 0.98);
+                    impactBg.lineStyle(6.5, isWhiteInverseC ? 0xef2300 : 0xffd700, 0.98);
                     impactBg.strokeCircle(originX, originY, coreR);
-                    impactBg.lineStyle(2.5, isWhiteInverseC ? 0x07020c : 0xffffff, 0.9);
+                    impactBg.lineStyle(2.2, isWhiteInverseC ? 0x07020c : 0xffffff, 0.9);
                     impactBg.strokeCircle(originX, originY, coreR * 1.48);
                 }
 
-                // 10 Jagged Spatial Crack Bolts ripping outward from the Boss Vinyl
-                const crackLen = 95 + t * 260;
+                // 10 Jagged Spatial Crack Bolts growing as pressure spikes across the 1.00s freeze
+                const crackLen = isNegativeA
+                    ? 85 + (t / 0.55) * 115
+                    : 200 + ((t - 0.55) / 0.45) * 190;
                 const crackColor = isWhiteInverseC ? 0x09030e : 0xffffff;
                 const crackGlow = isWhiteInverseC ? 0xef2300 : 0xffd700;
+                const crackStep = isNegativeA ? 0 : Math.floor((t - 0.55) * 18);
                 for (let c = 0; c < crackAngles.length; c++) {
-                    drawJaggedBolt(impactBg, crackAngles[c], 22, crackLen, 5, 20, 5.5, crackGlow, 0.85, c * 3.1 + Math.floor(t * 10));
-                    drawJaggedBolt(impactBg, crackAngles[c], 22, crackLen * 0.95, 5, 16, 2.2, crackColor, 0.98, c * 3.1 + Math.floor(t * 10));
+                    drawJaggedBolt(impactBg, crackAngles[c], 22, crackLen, 5, 18, 4.8, crackGlow, isNegativeA ? 0.65 : 0.88, c * 3.1 + crackStep);
+                    drawJaggedBolt(impactBg, crackAngles[c], 22, crackLen * 0.95, 5, 14, 2.0, crackColor, isNegativeA ? 0.85 : 0.98, c * 3.1 + crackStep);
                 }
 
-                // Cross-Starburst ignition crescendo across Phases B, C, D (builds from pinhole -> blinding climax!)
-                let burstScale = 0.22 + t * 0.32;
+                // Feathered Cross-Starburst ignition crescendo (taut glint in A -> blinding ignition across B/C/D)
+                let lenScale = 0.24 + (t / 0.55) * 0.16;
+                let thickScale = 0.28 + (t / 0.55) * 0.14;
+                let starAlpha = 0.58;
                 if (isBlackInkB) {
-                    const pB = (t - 0.31) / 0.27;
-                    burstScale = Phaser.Math.Linear(0.38, 0.92, Phaser.Math.Easing.Cubic.Out(pB));
+                    const pB = (t - 0.55) / 0.19;
+                    const eB = Phaser.Math.Easing.Cubic.Out(pB);
+                    lenScale = Phaser.Math.Linear(0.42, 0.94, eB);
+                    thickScale = Phaser.Math.Linear(0.45, 0.95, eB);
+                    starAlpha = 0.95;
                 } else if (isWhiteInverseC) {
-                    const pC = (t - 0.58) / 0.29;
-                    burstScale = Phaser.Math.Linear(0.92, 1.24, Phaser.Math.Easing.Back.Out(pC));
+                    const pC = (t - 0.74) / 0.17;
+                    const eC = Phaser.Math.Easing.Back.Out(pC);
+                    lenScale = Phaser.Math.Linear(0.94, 1.18, eC);
+                    thickScale = Phaser.Math.Linear(0.95, 1.15, eC);
+                    starAlpha = 1.0;
                 } else if (isNegativeD) {
-                    burstScale = 1.26;
+                    lenScale = 1.22;
+                    thickScale = 1.20;
+                    starAlpha = 1.0;
                 }
-                renderLavishCrossStarburst(starFx, burstScale, isNegativeA ? 0.65 : 1.0, t * 0.42, t * 18, !isNegativeA);
+                updateFeatheredStarburst(lenScale, thickScale, starAlpha, t * 0.28, isNegativeA ? 0.25 : 0.85, t * 14, !isNegativeA);
             },
             onComplete: () => {
                 if (canvas) {
@@ -2741,23 +2842,28 @@ export default class MainScene extends Phaser.Scene {
                 }
                 impactBg.destroy();
 
-                // Live-Animated 980ms Cross-Starburst Afterglow & Supernova Flare Evolution!
+                // Live-Animated 1,350ms Dynamically-Thinning Feathered Cross-Starburst Afterglow (ZERO Color Blocks!)
                 const flareState = { p: 0 };
                 this.tweens.add({
                     targets: flareState,
                     p: 1,
-                    duration: 980,
+                    duration: 1350,
                     ease: 'Cubic.out',
                     onUpdate: () => {
                         const p = flareState.p;
-                        starFx.clear();
-                        // Expands dramatically from 1.28 -> 1.55 while tapering gracefully to blinding razor filaments
-                        const flareScale = Phaser.Math.Linear(1.28, 1.58, p);
-                        const flareAlpha = Math.pow(Math.max(0, 1 - p), 1.45);
-                        const rot = 0.42 + p * 0.55;
-                        renderLavishCrossStarburst(starFx, flareScale, flareAlpha, rot, 18 + p * 26, true);
+                        const inv = Math.max(0, 1 - p);
+                        // Blades stretch gracefully while dynamically thinning to razor silk filaments!
+                        const lenScale = Phaser.Math.Linear(1.22, 1.52, p);
+                        const thickScale = Math.pow(inv, 1.35) * 1.18;
+                        const flareAlpha = Math.pow(inv, 1.75);
+                        const arcAlpha = Math.pow(Math.max(0, 1 - p * 2.4), 1.6);
+                        const rot = 0.28 + p * 0.42;
+                        updateFeatheredStarburst(lenScale, thickScale, flareAlpha, rot, arcAlpha, 14 + p * 20, true);
                     },
-                    onComplete: () => starFx.destroy()
+                    onComplete: () => {
+                        starArcs.destroy();
+                        burstSprites.forEach(s => s.destroy());
+                    }
                 });
 
                 onComplete();
@@ -2898,36 +3004,117 @@ export default class MainScene extends Phaser.Scene {
             onComplete: () => impactFlash.destroy()
         });
 
-        // OVERLOAD Exclusive Supernova Fireball & Molten Plasma Core Explosion!
+        // OVERLOAD Exclusive Silky Gaussian Supernova Nebula + Motion-Blurred Ember Streaks + Residual Arcs (ZERO Color Blocks!)
         if (theme === 'OVERLOAD') {
-            const novaFx = this.add.graphics({ x: originX, y: originY }).setDepth(103).setBlendMode(Phaser.BlendModes.ADD);
+            this.ensureOverloadVfxTextures();
+            const nebOuter = this.add.image(originX, originY, 'overload_soft_orb')
+                .setDepth(103).setBlendMode(Phaser.BlendModes.ADD).setTint(0xd92600);
+            const nebMid = this.add.image(originX, originY, 'overload_soft_orb')
+                .setDepth(103).setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9220);
+            const nebCore = this.add.image(originX, originY, 'overload_soft_orb')
+                .setDepth(104).setBlendMode(Phaser.BlendModes.ADD).setTint(0xfffdf2);
+            const shockCrest = this.add.graphics({ x: originX, y: originY }).setDepth(103).setBlendMode(Phaser.BlendModes.ADD);
             const novaState = { p: 0 };
             this.tweens.add({
                 targets: novaState,
                 p: 1,
-                duration: 680,
+                duration: 1150,
                 ease: 'Expo.out',
                 onUpdate: () => {
                     const p = novaState.p;
                     const inv = Math.max(0, 1 - p);
-                    novaFx.clear();
-                    // Expanding molten crimson outer fireball
-                    const rOuter = 38 + p * 310;
-                    novaFx.fillStyle(0xef2300, inv * inv * 0.46);
-                    novaFx.fillCircle(0, 0, rOuter);
-                    // Blazing orange-gold plasma dome
-                    const rMid = 26 + p * 215;
-                    novaFx.fillStyle(0xff8c00, inv * 0.54);
-                    novaFx.fillCircle(0, 0, rMid);
-                    // White-hot inner flash core
-                    const rCore = 18 + p * 120;
-                    novaFx.fillStyle(0xfffbeb, inv * inv * 0.85);
-                    novaFx.fillCircle(0, 0, rCore);
-                    // Molten shock corona rim
-                    novaFx.lineStyle(18 * inv + 2, 0xffd700, inv * 0.82);
-                    novaFx.strokeCircle(0, 0, rOuter * 0.92);
+                    const rOuter = 90 + p * 680;
+                    const rMid = 64 + p * 440;
+                    const rCore = 44 + p * 230;
+                    nebOuter.setDisplaySize(rOuter, rOuter).setAlpha(Math.pow(inv, 1.85) * 0.65);
+                    nebMid.setDisplaySize(rMid, rMid).setAlpha(Math.pow(inv, 1.65) * 0.78);
+                    nebCore.setDisplaySize(rCore, rCore).setAlpha(Math.pow(inv, 2.2) * 0.96);
+
+                    shockCrest.clear();
+                    if (inv > 0.08) {
+                        shockCrest.lineStyle(5 * inv + 0.8, 0xffd700, Math.pow(inv, 1.8) * 0.72);
+                        shockCrest.strokeCircle(0, 0, rOuter * 0.44);
+                    }
                 },
-                onComplete: () => novaFx.destroy()
+                onComplete: () => {
+                    nebOuter.destroy();
+                    nebMid.destroy();
+                    nebCore.destroy();
+                    shockCrest.destroy();
+                }
+            });
+
+            // 65 Motion-Blurred Tapered Ember Streaks bursting smoothly outward
+            const streakTints = [0xffffff, 0xfff3b0, 0xffd700, 0xff8c2b, 0xff4518];
+            for (let s = 0; s < 65; s++) {
+                const ang = Phaser.Math.FloatBetween(0, Math.PI * 2);
+                const dist = Phaser.Math.FloatBetween(180, 740);
+                const len = Phaser.Math.FloatBetween(26, 78);
+                const thick = Phaser.Math.FloatBetween(2.2, 5.2);
+                const streak = this.add.image(originX, originY, 'overload_streak')
+                    .setDepth(103)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setRotation(ang)
+                    .setTint(streakTints[s % streakTints.length])
+                    .setDisplaySize(len, thick)
+                    .setAlpha(0.95);
+                const sState = { p: 0 };
+                const dur = Phaser.Math.Between(750, 1550);
+                const biasX = pierceDir ? pierceDir.x * Phaser.Math.FloatBetween(60, 180) : 0;
+                const biasY = pierceDir ? pierceDir.y * Phaser.Math.FloatBetween(60, 180) : 0;
+                this.tweens.add({
+                    targets: sState,
+                    p: 1,
+                    duration: dur,
+                    ease: 'Quart.out',
+                    onUpdate: () => {
+                        const p = sState.p;
+                        const inv = Math.max(0, 1 - p);
+                        streak.setPosition(
+                            originX + Math.cos(ang) * dist * p + biasX * p,
+                            originY + Math.sin(ang) * dist * p + biasY * p
+                        );
+                        streak.setDisplaySize(Math.max(4, len * (1 - p * 0.65)), Math.max(0.8, thick * Math.pow(inv, 1.2)));
+                        streak.setAlpha(Math.pow(inv, 1.55));
+                    },
+                    onComplete: () => streak.destroy()
+                });
+            }
+
+            // 6 Brief Residual High-Voltage Discharge Arcs whipping out from the shattered core
+            const arcGfx = this.add.graphics({ x: originX, y: originY }).setDepth(104).setBlendMode(Phaser.BlendModes.ADD);
+            const arcAngles = Array.from({ length: 6 }, (_, k) => (k / 6) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.25, 0.25));
+            const arcState = { p: 0 };
+            this.tweens.add({
+                targets: arcState,
+                p: 1,
+                duration: 380,
+                ease: 'Quad.out',
+                onUpdate: () => {
+                    const p = arcState.p;
+                    const inv = Math.max(0, 1 - p);
+                    arcGfx.clear();
+                    const seed = Math.floor(p * 12);
+                    for (let k = 0; k < arcAngles.length; k++) {
+                        const a = arcAngles[k];
+                        const ca = Math.cos(a);
+                        const sa = Math.sin(a);
+                        const nx = -sa;
+                        const ny = ca;
+                        const maxR = 110 + p * 185;
+                        arcGfx.lineStyle(2.8 * inv + 0.6, 0xffaa2b, inv * 0.72);
+                        arcGfx.beginPath();
+                        for (let j = 0; j <= 6; j++) {
+                            const f = j / 6;
+                            const r = 18 + (maxR - 18) * f;
+                            const jig = (j === 0 || j === 6) ? 0 : Math.sin(seed * 3.1 + k * 5.7 + j * 2.9) * 18 * Math.sin(f * Math.PI);
+                            if (j === 0) arcGfx.moveTo(ca * r + nx * jig, sa * r + ny * jig);
+                            else arcGfx.lineTo(ca * r + nx * jig, sa * r + ny * jig);
+                        }
+                        arcGfx.strokePath();
+                    }
+                },
+                onComplete: () => arcGfx.destroy()
             });
         }
 
@@ -2938,36 +3125,19 @@ export default class MainScene extends Phaser.Scene {
                 : [0xffffff, 0x67e8f9, 0xfde047, 0xff6b35];
 
         const shatterSparks = this.add.particles(originX, originY, 'flare_fringe', {
-            speed: theme === 'OVERLOAD' ? { min: 220, max: 1750 } : { min: 260, max: 1450 },
+            speed: theme === 'OVERLOAD' ? { min: 180, max: 1250 } : { min: 260, max: 1450 },
             angle: { min: 0, max: 360 },
-            scaleX: theme === 'OVERLOAD' ? { start: 4.2, end: 0 } : { start: 3.2, end: 0 },
-            scaleY: theme === 'OVERLOAD' ? { start: 0.6, end: 0 } : { start: 0.45, end: 0 },
+            scaleX: theme === 'OVERLOAD' ? { start: 2.8, end: 0 } : { start: 3.2, end: 0 },
+            scaleY: theme === 'OVERLOAD' ? { start: 0.42, end: 0 } : { start: 0.45, end: 0 },
             blendMode: 'ADD',
-            lifespan: theme === 'OVERLOAD' ? { min: 650, max: 1650 } : { min: 550, max: 1350 },
+            lifespan: theme === 'OVERLOAD' ? { min: 550, max: 1350 } : { min: 550, max: 1350 },
             gravityY: 0,
-            alpha: { start: 1, end: 0 },
+            alpha: { start: 0.9, end: 0 },
             tint: sparkPalette,
             emitting: false
         }).setDepth(100);
-        shatterSparks.explode(theme === 'OVERLOAD' ? 340 : 220);
-        this.time.delayedCall(theme === 'OVERLOAD' ? 1800 : 1500, () => shatterSparks.destroy());
-
-        // OVERLOAD Exclusive Drifting Golden-Crimson Supernova Ember & Stardust Shower
-        if (theme === 'OVERLOAD') {
-            const emberShower = this.add.particles(originX, originY, 'flare_fringe', {
-                speed: { min: 70, max: 520 },
-                angle: { min: 0, max: 360 },
-                scale: { start: 1.5, end: 0 },
-                blendMode: 'ADD',
-                lifespan: { min: 950, max: 1900 },
-                gravityY: 60,
-                alpha: { start: 1, end: 0 },
-                tint: [0xffffff, 0xfde047, 0xff9500, 0xef2300],
-                emitting: false
-            }).setDepth(104);
-            emberShower.explode(95);
-            this.time.delayedCall(2000, () => emberShower.destroy());
-        }
+        shatterSparks.explode(theme === 'OVERLOAD' ? 140 : 220);
+        this.time.delayedCall(theme === 'OVERLOAD' ? 1500 : 1500, () => shatterSparks.destroy());
 
         // --- LAYER 3A: Irregular Big Chunks + Razor Splinters (Burst -> Slow-Mo Drift) ---
         const shardCount = theme === 'OVERLOAD' ? 28 : 20;
@@ -3084,38 +3254,103 @@ export default class MainScene extends Phaser.Scene {
             });
         }
 
-        // --- LAYER 3B: Glowing Flying Musical Notes (♪ / ♫ / ♬) ---
-        const noteGlyphs = ['♪', '♫', '♬'];
-        const noteHexColors = theme === 'OVERLOAD'
-            ? ['#fffbeb', '#fde047', '#fb923c', '#f87171']
-            : theme === 'IAI'
+        // --- LAYER 3B: OVERLOAD uses 34 Varied-Size Floating Glowing Light Orbs; STANDARD/IAI keep Flying Musical Notes ---
+        if (theme === 'OVERLOAD') {
+            this.ensureOverloadVfxTextures();
+            const orbPalette = [0xfffbeb, 0xfde047, 0xffa94d, 0xff6b35, 0xbae6fd];
+            const orbCount = 34;
+            for (let n = 0; n < orbCount; n++) {
+                const ang = (n / orbCount) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.24, 0.24);
+                // Mix of small (12-22px), medium (26-44px), and large (50-76px) Gaussian bokeh halos + crisp white-gold core
+                const tier = n % 5;
+                const haloDiam = tier === 0
+                    ? Phaser.Math.FloatBetween(52, 78)
+                    : tier <= 2
+                        ? Phaser.Math.FloatBetween(28, 46)
+                        : Phaser.Math.FloatBetween(14, 24);
+                const coreDiam = haloDiam * 0.36;
+                const dist = tier === 0
+                    ? Phaser.Math.FloatBetween(140, 390)
+                    : Phaser.Math.FloatBetween(180, 560);
+                const driftY = Phaser.Math.FloatBetween(-55, 65);
+                const tint = orbPalette[n % orbPalette.length];
+                const twinkleFreq = Phaser.Math.FloatBetween(5.5, 11.5);
+                const twinklePhase = Phaser.Math.FloatBetween(0, Math.PI * 2);
+
+                const halo = this.add.image(originX, originY, 'overload_soft_orb')
+                    .setDepth(104)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setTint(tint)
+                    .setDisplaySize(haloDiam * 0.4, haloDiam * 0.4)
+                    .setAlpha(0.92);
+                const core = this.add.image(originX, originY, 'overload_soft_orb')
+                    .setDepth(104)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setTint(0xffffff)
+                    .setDisplaySize(coreDiam * 0.4, coreDiam * 0.4)
+                    .setAlpha(0.98);
+
+                const oState = { p: 0 };
+                const dur = Phaser.Math.Between(1350, 2250);
+                const targetX = originX + Math.cos(ang) * dist + (pierceDir ? pierceDir.x * 75 : 0);
+                const targetY = originY + Math.sin(ang) * dist + driftY + (pierceDir ? pierceDir.y * 75 : 0);
+
+                this.tweens.add({
+                    targets: oState,
+                    p: 1,
+                    duration: dur,
+                    ease: 'Quart.out',
+                    onUpdate: () => {
+                        const p = oState.p;
+                        const inv = Math.max(0, 1 - p);
+                        const px = Phaser.Math.Linear(originX, targetX, p);
+                        const py = Phaser.Math.Linear(originY, targetY, p);
+                        const twinkle = 0.78 + 0.22 * Math.sin(p * twinkleFreq + twinklePhase);
+                        const growth = 0.45 + 0.75 * Math.min(1, p * 3.5) * (0.72 + 0.28 * inv);
+                        const hSize = haloDiam * growth * (0.9 + 0.1 * twinkle);
+                        const cSize = coreDiam * growth * twinkle;
+                        const alphaFade = Math.pow(inv, 1.55) * twinkle;
+
+                        halo.setPosition(px, py).setDisplaySize(hSize, hSize).setAlpha(alphaFade * 0.78);
+                        core.setPosition(px, py).setDisplaySize(cSize, cSize).setAlpha(alphaFade);
+                    },
+                    onComplete: () => {
+                        halo.destroy();
+                        core.destroy();
+                    }
+                });
+            }
+        } else {
+            const noteGlyphs = ['♪', '♫', '♬'];
+            const noteHexColors = theme === 'IAI'
                 ? ['#ffffff', '#67e8f9', '#fef08a', '#38bdf8']
                 : ['#ffffff', '#67e8f9', '#fde047', '#f472b6'];
 
-        const noteCount = theme === 'OVERLOAD' ? 22 : 14;
-        for (let n = 0; n < noteCount; n++) {
-            const ang = (n / noteCount) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.22, 0.22);
-            const dist = Phaser.Math.FloatBetween(160, 440);
-            const colorHex = noteHexColors[n % noteHexColors.length];
-            const note = this.add.text(originX, originY, noteGlyphs[n % noteGlyphs.length], {
-                fontFamily: 'monospace',
-                fontSize: `${Phaser.Math.Between(20, 34)}px`,
-                fontStyle: 'bold',
-                color: colorHex,
-                shadow: { offsetX: 0, offsetY: 0, color: colorHex, blur: 12, fill: true, stroke: true }
-            }).setOrigin(0.5).setDepth(104).setBlendMode(Phaser.BlendModes.ADD);
+            const noteCount = 14;
+            for (let n = 0; n < noteCount; n++) {
+                const ang = (n / noteCount) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.22, 0.22);
+                const dist = Phaser.Math.FloatBetween(160, 440);
+                const colorHex = noteHexColors[n % noteHexColors.length];
+                const note = this.add.text(originX, originY, noteGlyphs[n % noteGlyphs.length], {
+                    fontFamily: 'monospace',
+                    fontSize: `${Phaser.Math.Between(20, 34)}px`,
+                    fontStyle: 'bold',
+                    color: colorHex,
+                    shadow: { offsetX: 0, offsetY: 0, color: colorHex, blur: 12, fill: true, stroke: true }
+                }).setOrigin(0.5).setDepth(104).setBlendMode(Phaser.BlendModes.ADD);
 
-            this.tweens.add({
-                targets: note,
-                x: originX + Math.cos(ang) * dist,
-                y: originY + Math.sin(ang) * dist + Phaser.Math.FloatBetween(30, 120),
-                rotation: Phaser.Math.FloatBetween(-1.4, 1.4),
-                scale: { from: 0.6, to: 1.25 },
-                alpha: { from: 1, to: 0 },
-                duration: Phaser.Math.Between(1100, 1750),
-                ease: 'Quart.out',
-                onComplete: () => note.destroy()
-            });
+                this.tweens.add({
+                    targets: note,
+                    x: originX + Math.cos(ang) * dist,
+                    y: originY + Math.sin(ang) * dist + Phaser.Math.FloatBetween(30, 120),
+                    rotation: Phaser.Math.FloatBetween(-1.4, 1.4),
+                    scale: { from: 0.6, to: 1.25 },
+                    alpha: { from: 1, to: 0 },
+                    duration: Phaser.Math.Between(1100, 1750),
+                    ease: 'Quart.out',
+                    onComplete: () => note.destroy()
+                });
+            }
         }
 
         // --- LAYER 4: 32-Bar Radial EQ Sonic Shockwave + Enemy Bullet Stardust Purification ---
@@ -3134,7 +3369,7 @@ export default class MainScene extends Phaser.Scene {
 
         const primaryRing = this.add.graphics({ x: originX, y: originY }).setDepth(101).setBlendMode(Phaser.BlendModes.ADD);
         const primaryData = { radius: 24, alpha: 1 };
-        const eqBars = 32;
+        const eqBars = theme === 'OVERLOAD' ? 36 : 32;
         const eqPhases = Array.from({ length: eqBars }, (_, i) => i * 0.65 + Phaser.Math.FloatBetween(0, 1.5));
         const primaryAuraColor = theme === 'OVERLOAD' ? 0xff5500 : 0x22d3ee;
         const primaryEqColor = theme === 'OVERLOAD' ? 0xffd700 : 0x67e8f9;
@@ -3256,103 +3491,260 @@ export default class MainScene extends Phaser.Scene {
         }
     }
 
+    /**
+     * Proposal A v2: Silk Starlight Counter Meteor (細絲星塵針)
+     * - Batched single-Graphics rendering strictly BELOW enemy bullets (depth -1) with NORMAL blending
+     *   and automatic density ducking so nonstop late-game Flash Combo chains NEVER wash out enemy bullets!
+     * - Minimal micro-star launch glint, ultra-fine golden-white tapered silk ribbon, crisp miniature 4-point star head,
+     *   and compact localized impact sparkle on the Boss Vinyl.
+     */
     private spawnFlashComboMeteor(startX: number, startY: number, scoreAward: number, initialAngle?: number) {
-        // Visually Explosive Muzzle Flash at Spawn Point
-        const flash = this.add.image(startX, startY, 'flare_fringe')
-            .setTint(0xffaa00) // Golden/Orange
-            .setBlendMode('ADD')
-            .setDepth(84)
-            .setScale(1);
-        this.activeTransientVfx.add(flash);
-
-        this.tweens.add({
-            targets: flash,
-            scale: 2.0,
-            alpha: 0,
-            duration: 250,
-            ease: 'Expo.out',
-            onComplete: () => {
-                this.activeTransientVfx.delete(flash);
-                flash.destroy();
+        // Hard-cap active visual trajectories at 64 (settle oldest score cleanly so zero damage/score is ever lost!)
+        if (this.activeCounterMeteors.length >= 64) {
+            const oldest = this.activeCounterMeteors.shift();
+            if (oldest && !oldest.hit && this.player && this.player.active) {
+                this.triggerBossHitVisuals(oldest.scoreAward, false, 'FLASH_GRAZE');
             }
-        });
+        }
 
-        // Create Graphic (Meteor Core)
-        const projectile = this.add.graphics({ x: startX, y: startY }).setDepth(85);
-        this.activeTransientVfx.add(projectile);
-        const coreColors = [0xff0000, 0x0055ff, 0x00ff00, 0xaa00ff, 0xffff00, 0xffffff]; // Red, Blue, Green, Purple, Yellow, White
-        const coreColor = Phaser.Utils.Array.GetRandom(coreColors) as number;
+        const { width, height } = this.scale;
+        const targetX = this.BOSS_TARGET_X + Phaser.Math.FloatBetween(-16, 16);
+        const targetY = this.BOSS_TARGET_Y + Phaser.Math.FloatBetween(-14, 14);
+        const dist = Phaser.Math.Distance.Between(startX, startY, targetX, targetY);
 
-        projectile.fillStyle(coreColor, 1);
-        projectile.fillCircle(0, 0, 4);
-        projectile.lineStyle(2, 0xffaa00, 1); // Keep golden halo
-        projectile.strokeCircle(0, 0, 6);
-
-        // Calculate Flight Path
-        const dist = Phaser.Math.Distance.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
-        const duration = (dist / 1200) * 1000; // Fast!
-        let trailTick = 0;
+        let ctrlX: number;
+        let ctrlY: number;
+        let durSec: number;
+        let launchAng: number;
 
         if (initialAngle !== undefined) {
-            // Apply randomized spread cone
-            const spreadAngle = initialAngle + (Math.random() - 0.5) * (Math.PI / 1.5); // ~120 degree cone
-            const spreadDist = Phaser.Math.Between(150, 400); // Shoot out by 150~400 px
-
-            const ctrlX = startX + Math.cos(spreadAngle) * spreadDist;
-            const ctrlY = startY + Math.sin(spreadAngle) * spreadDist;
-
-            const curve = new Phaser.Curves.QuadraticBezier(
-                new Phaser.Math.Vector2(startX, startY),
-                new Phaser.Math.Vector2(ctrlX, ctrlY),
-                new Phaser.Math.Vector2(this.BOSS_TARGET_X, this.BOSS_TARGET_Y)
-            );
-
-            const pathConfig = { t: 0 };
-            const curveDur = duration + 300 + Math.random() * 200; // Extra time for the curve
-
-            this.tweens.add({
-                targets: pathConfig,
-                t: 1,
-                duration: curveDur,
-                ease: 'Sine.inOut',
-                onUpdate: () => {
-                    const point = curve.getPoint(pathConfig.t);
-                    projectile.setPosition(point.x, point.y);
-                    if (++trailTick % 2 === 0 && this.meteorTrailEmitter) {
-                        this.meteorTrailEmitter.emitParticleAt(point.x, point.y);
-                    }
-                },
-                onComplete: () => {
-                    this.activeTransientVfx.delete(projectile);
-                    projectile.destroy();
-                    if (this.player && this.player.active) {
-                        musicManager.playMeteorImpactSound();
-                        this.triggerBossHitVisuals(scoreAward, false, 'FLASH_GRAZE');
-                    }
-                }
-            });
+            const spreadAngle = initialAngle + (Math.random() - 0.5) * (Math.PI / 1.5);
+            const spreadDist = Phaser.Math.Between(140, 340);
+            ctrlX = Phaser.Math.Clamp(startX + Math.cos(spreadAngle) * spreadDist, 18, width - 18);
+            ctrlY = Phaser.Math.Clamp(startY + Math.sin(spreadAngle) * spreadDist, 36, height - 18);
+            durSec = Math.max(0.36, dist / 1350 + 0.22 + Math.random() * 0.16);
+            launchAng = Math.atan2(ctrlY - startY, ctrlX - startX);
         } else {
-            this.tweens.add({
-                targets: projectile,
-                x: this.BOSS_TARGET_X,
-                y: this.BOSS_TARGET_Y,
-                duration: duration,
-                ease: 'Power2', // Accelerate slightly
-                onUpdate: () => {
-                    if (++trailTick % 2 === 0 && this.meteorTrailEmitter) {
-                        this.meteorTrailEmitter.emitParticleAt(projectile.x, projectile.y);
-                    }
-                },
-                onComplete: () => {
-                    this.activeTransientVfx.delete(projectile);
-                    projectile.destroy();
-                    if (this.player && this.player.active) {
-                        musicManager.playMeteorImpactSound();
-                        this.triggerBossHitVisuals(scoreAward, false, 'FLASH_GRAZE');
-                    }
-                }
+            const midX = (startX + targetX) * 0.5 + Phaser.Math.FloatBetween(-45, 45);
+            const midY = (startY + targetY) * 0.5;
+            ctrlX = Phaser.Math.Clamp(midX, 18, width - 18);
+            ctrlY = Phaser.Math.Clamp(midY, 36, height - 18);
+            durSec = Math.max(0.28, dist / 1350);
+            launchAng = Math.atan2(ctrlY - startY, ctrlX - startX);
+        }
+
+        // Minimal micro-star launch glint (zero blinding flash over the player's dodge zone!)
+        if (this.counterMeteorLaunches.length < 36) {
+            this.counterMeteorLaunches.push({
+                x: startX,
+                y: startY,
+                ang: launchAng,
+                age: 0,
+                dur: 0.18
             });
         }
+
+        this.activeCounterMeteors.push({
+            p0x: startX,
+            p0y: startY,
+            p1x: ctrlX,
+            p1y: ctrlY,
+            p2x: targetX,
+            p2y: targetY,
+            ageSec: 0,
+            durSec,
+            scoreAward,
+            hit: false,
+            trail: [{ x: startX, y: startY, ang: launchAng, age: 0 }]
+        });
+    }
+
+    private drawCrispStar4(
+        g: Phaser.GameObjects.Graphics,
+        x: number,
+        y: number,
+        lenH: number,
+        lenV: number,
+        thick: number,
+        rot: number,
+        color: number,
+        alpha: number
+    ) {
+        if (lenH < 1 || thick < 0.25 || alpha <= 0.01) return;
+        const ca = Math.cos(rot);
+        const sa = Math.sin(rot);
+        const pt = (lx: number, ly: number) => ({
+            x: x + lx * ca - ly * sa,
+            y: y + lx * sa + ly * ca
+        });
+        const p0 = pt(lenH, 0);
+        const p1 = pt(thick, thick);
+        const p2 = pt(0, lenV);
+        const p3 = pt(-thick, thick);
+        const p4 = pt(-lenH, 0);
+        const p5 = pt(-thick, -thick);
+        const p6 = pt(0, -lenV);
+        const p7 = pt(thick, -thick);
+
+        g.fillStyle(color, alpha);
+        g.beginPath();
+        g.moveTo(p0.x, p0.y);
+        g.lineTo(p1.x, p1.y);
+        g.lineTo(p2.x, p2.y);
+        g.lineTo(p3.x, p3.y);
+        g.lineTo(p4.x, p4.y);
+        g.lineTo(p5.x, p5.y);
+        g.lineTo(p6.x, p6.y);
+        g.lineTo(p7.x, p7.y);
+        g.closePath();
+        g.fillPath();
+    }
+
+    private renderCounterMeteors(deltaMs: number) {
+        if (!this.counterMeteorGraphics || !this.counterMeteorImpactGraphics) return;
+        if (
+            this.activeCounterMeteors.length === 0 &&
+            this.counterMeteorLaunches.length === 0 &&
+            this.counterMeteorImpacts.length === 0
+        ) {
+            return;
+        }
+
+        const dt = Math.min(Math.max(deltaMs, 0), 50) / 1000;
+        const g = this.counterMeteorGraphics;
+        const gImp = this.counterMeteorImpactGraphics;
+        g.clear();
+        gImp.clear();
+
+        // Automatic Density Ducking: softens ribbon opacity when >4 meteors are in flight simultaneously!
+        const densityScale = Phaser.Math.Clamp(
+            1.08 - Math.max(0, this.activeCounterMeteors.length - 4) * 0.038,
+            0.46,
+            1.0
+        );
+
+        // 1. Minimal Micro-Star Launch Glints (depth -1, below enemy bullets)
+        let launchWrite = 0;
+        for (let i = 0; i < this.counterMeteorLaunches.length; i++) {
+            const l = this.counterMeteorLaunches[i];
+            l.age += dt;
+            if (l.age >= l.dur) continue;
+            const p = l.age / l.dur;
+            const inv = 1 - p;
+            const a = inv * 0.42 * densityScale;
+            this.drawCrispStar4(g, l.x, l.y, 4 + p * 6, 4 + p * 6, 1.15 * inv, l.ang, 0xfef08a, a);
+            this.counterMeteorLaunches[launchWrite++] = l;
+        }
+        this.counterMeteorLaunches.length = launchWrite;
+
+        // 2. Update & Render Silk Starlight Trails + Crisp Miniature 4-Point Star Heads
+        const maxTrailLife = 0.19;
+        let meteorWrite = 0;
+        for (let i = 0; i < this.activeCounterMeteors.length; i++) {
+            const m = this.activeCounterMeteors[i];
+            m.ageSec += dt;
+
+            const rawT = Math.min(1, m.ageSec / m.durSec);
+            // Smooth Sine-inOut curve acceleration (graceful fan-out -> crisp whip into Boss Vinyl)
+            const t = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+            const mt = 1 - t;
+
+            const px = mt * mt * m.p0x + 2 * mt * t * m.p1x + t * t * m.p2x;
+            const py = mt * mt * m.p0y + 2 * mt * t * m.p1y + t * t * m.p2y;
+            const tx = 2 * mt * (m.p1x - m.p0x) + 2 * t * (m.p2x - m.p1x);
+            const ty = 2 * mt * (m.p1y - m.p0y) + 2 * t * (m.p2y - m.p1y);
+            const ang = Math.atan2(ty, tx);
+
+            if (!m.hit) {
+                m.trail.push({ x: px, y: py, ang, age: 0 });
+            }
+
+            // Age & prune tail points cleanly
+            let trailWrite = 0;
+            for (let k = 0; k < m.trail.length; k++) {
+                const pt = m.trail[k];
+                pt.age += dt;
+                if (pt.age <= maxTrailLife) {
+                    m.trail[trailWrite++] = pt;
+                }
+            }
+            m.trail.length = trailWrite;
+
+            // Trigger Boss hit on arrival (tail gracefully finishes dissolving over remaining 0.19s!)
+            if (rawT >= 1 && !m.hit) {
+                m.hit = true;
+                if (this.player && this.player.active) {
+                    musicManager.playMeteorImpactSound();
+                    this.triggerBossHitVisuals(m.scoreAward, false, 'FLASH_GRAZE');
+                }
+                if (this.counterMeteorImpacts.length < 28) {
+                    this.counterMeteorImpacts.push({
+                        x: m.p2x,
+                        y: m.p2y,
+                        ang,
+                        age: 0,
+                        dur: 0.24
+                    });
+                }
+            }
+
+            // Draw ultra-fine tapered golden-white silk ribbon
+            const pts = m.trail;
+            const n = pts.length;
+            if (n >= 2) {
+                for (let k = 1; k < n; k++) {
+                    const frac = k / (n - 1);
+                    const fade = Math.pow(frac, 1.75) * densityScale;
+                    const pPrev = pts[k - 1];
+                    const pCurr = pts[k];
+
+                    // Outer champagne-gold silk halo (subtle, zero additive glare)
+                    g.lineStyle(Math.max(0.5, 3.6 * frac), 0xfbbf24, fade * 0.34);
+                    g.beginPath();
+                    g.moveTo(pPrev.x, pPrev.y);
+                    g.lineTo(pCurr.x, pCurr.y);
+                    g.strokePath();
+
+                    // Inner warm ivory hair-line
+                    g.lineStyle(Math.max(0.4, 1.2 * frac), 0xfffdf0, fade * 0.62);
+                    g.beginPath();
+                    g.moveTo(pPrev.x, pPrev.y);
+                    g.lineTo(pCurr.x, pCurr.y);
+                    g.strokePath();
+                }
+            }
+
+            // Draw crisp miniature 4-point star head while flying
+            if (!m.hit && n > 0) {
+                const head = pts[n - 1];
+                const headAlpha = Math.min(0.92, 0.45 + 0.48 * densityScale);
+                this.drawCrispStar4(g, head.x, head.y, 7.8, 4.9, 1.5, head.ang, 0xfef08a, headAlpha * 0.86);
+                this.drawCrispStar4(g, head.x, head.y, 4.6, 2.8, 0.9, head.ang, 0xffffff, headAlpha);
+            }
+
+            if (!m.hit || m.trail.length > 0) {
+                this.activeCounterMeteors[meteorWrite++] = m;
+            }
+        }
+        this.activeCounterMeteors.length = meteorWrite;
+
+        // 3. Compact Localized Impacts on the Boss Vinyl (depth 18, far from player dodge zone)
+        let impWrite = 0;
+        for (let i = 0; i < this.counterMeteorImpacts.length; i++) {
+            const imp = this.counterMeteorImpacts[i];
+            imp.age += dt;
+            if (imp.age >= imp.dur) continue;
+            const p = imp.age / imp.dur;
+            const inv = 1 - p;
+            const easeOut = 1 - inv * inv * inv;
+            const a = Math.pow(inv, 1.5) * 0.72 * densityScale;
+
+            this.drawCrispStar4(gImp, imp.x, imp.y, 7 + p * 11, 5 + p * 8, 1.4 * inv, imp.ang + 0.3, 0xfef08a, a);
+            gImp.lineStyle(Math.max(0.4, 1.2 * inv), 0xfffbeb, a * 0.65);
+            gImp.strokeCircle(imp.x, imp.y, 4 + easeOut * 14);
+            this.counterMeteorImpacts[impWrite++] = imp;
+        }
+        this.counterMeteorImpacts.length = impWrite;
     }
 
     private processSniperLogic(time: number) {
@@ -3888,8 +4280,13 @@ export default class MainScene extends Phaser.Scene {
         }
 
         const distance = 250;
-        const targetX = Phaser.Math.Clamp(this.player.x + vec.x * distance, 20, this.scale.width - 20);
-        const targetY = Phaser.Math.Clamp(this.player.y + vec.y * distance, 50, this.scale.height - 50);
+        const startX = this.player.x;
+        const startY = this.player.y;
+        const targetX = Phaser.Math.Clamp(startX + vec.x * distance, 20, this.scale.width - 20);
+        const targetY = Phaser.Math.Clamp(startY + vec.y * distance, 50, this.scale.height - 50);
+
+        // Track consecutive Flash usage to spawn sustained Anti-Flash Hazard Lasers against mindless Flash-farming!
+        this.recordFlashForAntiSpam(startX, startY, targetX, targetY);
 
         // 4. EXECUTE & VISUALS
         // Disable Physics
@@ -3904,6 +4301,23 @@ export default class MainScene extends Phaser.Scene {
             scaleY: 0.1,
             duration: 50,
             onComplete: () => {
+                // UNBLOCKABLE HAZARD LASER CHECK: Flashing through ANY active Anti-Camp or Anti-Flash Laser kills the player!
+                const hitboxRadius = StatsHelper.getPlayerHitboxSize() / 2;
+                const laserIntercept = this.findActiveHazardLaserIntercept(
+                    this.player.x,
+                    this.player.y,
+                    targetX,
+                    targetY,
+                    hitboxRadius + 4
+                );
+                if (laserIntercept && !this.isDischargeActive && !this.isLevelClearing && !this.isSafetyActive) {
+                    this.player.setPosition(laserIntercept.x, laserIntercept.y);
+                    this.player.setScale(1, 1);
+                    this.flashGraphics.clear();
+                    this.handleHit(this.player, undefined, { bypassFlashInvuln: true });
+                    return;
+                }
+
                 if (isChainSuccess) {
                     musicManager.playBeatFlashSuccess(); // High pitch success
 
@@ -4444,69 +4858,116 @@ export default class MainScene extends Phaser.Scene {
                 }
             });
         } else {
-            // Enhanced Red-Gold: Crimson-Gold Void Singularity + Inward Gravity Collapse + Synced Charge SFX
+            // Proposal A v6 Orbital Buster Charge:
+            // Battlefield dim + 2 gossamer optical convergence rings + pinpoint radial bloom + hairline targeting sight
             musicManager.playOverloadChargeSound();
-            const singularity = this.add.graphics({ x: this.player.x, y: this.player.y }).setDepth(100);
-            const singFx = this.add.graphics({ x: this.player.x, y: this.player.y }).setDepth(101).setBlendMode(Phaser.BlendModes.ADD);
-            const streakAngles = Array.from({ length: 14 }, (_, idx) => (idx / 14) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.12, 0.12));
+            const { width, height } = this.scale;
+            const dimVignette = this.add.image(width * 0.5, height * 0.5, 'overload_dim_vignette')
+                .setDisplaySize(width, height)
+                .setDepth(82)
+                .setAlpha(0);
+            const chargeRingFx = this.add.graphics({ x: this.player.x, y: this.player.y })
+                .setDepth(101)
+                .setBlendMode(Phaser.BlendModes.ADD);
+            const chargeCoreGlow = this.add.image(this.player.x, this.player.y, 'overload_soft_orb')
+                .setDepth(102)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xffd27d)
+                .setScale(0.25)
+                .setAlpha(0);
+            const chargeStarH = this.add.image(this.player.x, this.player.y, 'overload_feathered_ray')
+                .setDepth(103)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xfffbeb)
+                .setDisplaySize(16, 4)
+                .setAlpha(0);
+            const chargeStarV = this.add.image(this.player.x, this.player.y, 'overload_feathered_ray')
+                .setDepth(103)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xffd700)
+                .setRotation(Math.PI * 0.5)
+                .setDisplaySize(16, 4)
+                .setAlpha(0);
+            const lockSight = this.add.graphics()
+                .setDepth(102)
+                .setBlendMode(Phaser.BlendModes.ADD);
+
+            // Store charge vignette so fireMegaLaser inherits it seamlessly
+            (this as any)._activeOverloadDimVignette = dimVignette;
 
             this.tweens.addCounter({
                 from: 0,
                 to: 1,
                 duration: 580,
-                ease: 'Cubic.inOut',
+                ease: 'Linear',
                 onUpdate: (tween) => {
                     const p = tween.getValue() || 0;
-                    singularity.clear();
-                    singFx.clear();
+                    const tipPos = this.player.getTipPosition();
+                    chargeRingFx.setPosition(tipPos.x, tipPos.y);
+                    chargeRingFx.clear();
 
-                    // 1. Outward crimson-gold shock pulse
-                    const shockR = 20 + Phaser.Math.Easing.Expo.Out(p) * 900;
-                    const shockA = Math.max(0, 1 - p);
-                    singFx.lineStyle(18 * shockA, 0xef2300, shockA * 0.45);
-                    singFx.strokeCircle(0, 0, shockR);
-                    singFx.lineStyle(5 * shockA, 0xffd700, shockA * 0.85);
-                    singFx.strokeCircle(0, 0, shockR * 0.96);
+                    dimVignette.setAlpha(p * 0.45);
 
-                    // 2. Three inward-collapsing gravity rings converging onto the ship
-                    for (let i = 0; i < 3; i++) {
-                        const localP = Phaser.Math.Clamp((p - i * 0.12) / 0.76, 0, 1);
-                        if (localP <= 0 || localP >= 1) continue;
-                        const collapseR = Phaser.Math.Linear(340 - i * 45, 14, Phaser.Math.Easing.Cubic.In(localP));
-                        const ringAlpha = Math.sin(localP * Math.PI);
-                        const color = i === 0 ? 0xdc2626 : i === 1 ? 0xff9500 : 0xfffbeb;
-                        singFx.lineStyle(4 + (1 - localP) * 4, color, ringAlpha * 0.85);
-                        singFx.strokeCircle(0, 0, collapseR);
+                    // 1. Two gossamer optical convergence rings collapsing cleanly into the muzzle
+                    for (let k = 0; k < 2; k++) {
+                        const lp = Phaser.Math.Clamp((p - k * 0.14) / 0.78, 0, 1);
+                        if (lp <= 0 || lp >= 1) continue;
+                        const r = Phaser.Math.Linear(210 - k * 45, 10, Phaser.Math.Easing.Cubic.In(lp));
+                        const a = Math.sin(lp * Math.PI) * 0.88;
+                        chargeRingFx.lineStyle(k === 0 ? 2.4 : 1.5, k === 0 ? 0xff8c28 : 0xfff5d2, k === 0 ? a * 0.72 : a * 0.95);
+                        chargeRingFx.strokeCircle(0, 0, r);
                     }
 
-                    // 3. Radial suction energy streaks pulled toward the core
-                    for (let i = 0; i < streakAngles.length; i++) {
-                        const ang = streakAngles[i] + p * 0.55;
-                        const outer = Phaser.Math.Linear(260, 22, p);
-                        const inner = Math.max(10, outer - (75 * (1 - p * 0.6)));
-                        singFx.lineStyle(2.5, i % 2 === 0 ? 0xffd700 : 0xff4500, Math.sin(p * Math.PI) * 0.9);
-                        singFx.beginPath();
-                        singFx.moveTo(Math.cos(ang) * outer, Math.sin(ang) * outer);
-                        singFx.lineTo(Math.cos(ang) * inner, Math.sin(ang) * inner);
-                        singFx.strokePath();
-                    }
+                    // 2. Pinpoint radial bloom condensing at ship nose
+                    chargeCoreGlow.setPosition(tipPos.x, tipPos.y);
+                    chargeCoreGlow.setScale(0.35 + p * 0.65);
+                    chargeCoreGlow.setAlpha(Math.min(1, p * 1.15));
 
-                    // 4. Dark void singularity core with blazing molten red-gold rim
-                    const coreR = p < 0.75
-                        ? Phaser.Math.Linear(14, 48, Phaser.Math.Easing.Back.Out(p / 0.75))
-                        : Phaser.Math.Linear(48, 8, (p - 0.75) / 0.25);
-                    singularity.fillStyle(0x0b0205, 0.94);
-                    singularity.fillCircle(0, 0, coreR);
-                    singFx.lineStyle(7, 0xff2a00, 0.75);
-                    singFx.strokeCircle(0, 0, coreR + 3);
-                    singFx.lineStyle(3, 0xffd700, 0.95);
-                    singFx.strokeCircle(0, 0, coreR);
-                    singFx.lineStyle(1.5, 0xffffff, 1.0);
-                    singFx.strokeCircle(0, 0, Math.max(2, coreR - 2));
+                    // 3. Growing jewel star glint
+                    const starSpan = 36 + p * 95;
+                    chargeStarH.setPosition(tipPos.x, tipPos.y).setDisplaySize(starSpan, 6 + p * 8).setAlpha(p * 0.9);
+                    chargeStarV.setPosition(tipPos.x, tipPos.y).setDisplaySize(starSpan, 6 + p * 8).setAlpha(p * 0.8);
                 },
                 onComplete: () => {
-                    singularity.destroy();
-                    singFx.destroy();
+                    chargeRingFx.destroy();
+                    // Keep pinpoint bloom & stretch hairline optical targeting sight during the 600ms bullet suction!
+                    this.tweens.addCounter({
+                        from: 0,
+                        to: 1,
+                        duration: 590,
+                        ease: 'Cubic.out',
+                        onUpdate: (tw) => {
+                            const sp = tw.getValue() || 0;
+                            const tipPos = this.player.getTipPosition();
+                            const targetY = this.BOSS_TARGET_Y - 36;
+                            dimVignette.setAlpha(0.45 + sp * 0.25);
+
+                            lockSight.clear();
+                            // Soft golden outer sight glow + razor white targeting thread
+                            lockSight.lineStyle(5.5 * (0.4 + 0.6 * sp), 0xffb703, sp * 0.35);
+                            lockSight.beginPath();
+                            lockSight.moveTo(tipPos.x, tipPos.y);
+                            lockSight.lineTo(this.BOSS_TARGET_X, targetY);
+                            lockSight.strokePath();
+
+                            lockSight.lineStyle(1.8 + sp * 1.2, 0xfffbeb, sp * 0.96);
+                            lockSight.beginPath();
+                            lockSight.moveTo(tipPos.x, tipPos.y);
+                            lockSight.lineTo(this.BOSS_TARGET_X, targetY);
+                            lockSight.strokePath();
+
+                            chargeCoreGlow.setPosition(tipPos.x, tipPos.y).setScale(0.95 + sp * 0.35).setAlpha(1);
+                            const starSpan = 130 + sp * 65;
+                            chargeStarH.setPosition(tipPos.x, tipPos.y).setDisplaySize(starSpan, 14 + sp * 6).setAlpha(1);
+                            chargeStarV.setPosition(tipPos.x, tipPos.y).setDisplaySize(starSpan, 14 + sp * 6).setAlpha(0.92);
+                        },
+                        onComplete: () => {
+                            lockSight.destroy();
+                            chargeCoreGlow.destroy();
+                            chargeStarH.destroy();
+                            chargeStarV.destroy();
+                        }
+                    });
                     this.executeDischargeLaser();
                 }
             });
@@ -4589,14 +5050,137 @@ export default class MainScene extends Phaser.Scene {
         const laser = this.add.graphics().setDepth(85);
         const laserFx = this.add.graphics().setDepth(87).setBlendMode(Phaser.BlendModes.ADD);
         const drainDuration = 3000;
+        const isEnhanced = this.overloadLaserStyle !== 'CLASSIC_BACKUP';
+        const { width: viewW, height: viewH } = this.scale;
 
         const initialTipPos = this.player.getTipPosition();
         this.dischargeParticlesEmitter.setPosition(initialTipPos.x, initialTipPos.y);
 
-        // Modulate particle quantity by absorbed bullets
-        const pFrequency = Math.max(10, 50 - (absorbedCount / 10)); // tighter frequency for more bullets
-        this.dischargeParticlesEmitter.setFrequency(pFrequency);
-        this.dischargeParticlesEmitter.start();
+        // Classic mode keeps heavy muzzle particles; Proposal A v6 replaces noisy dots with sleek HDR streaks & optical glow!
+        if (!isEnhanced) {
+            const pFrequency = Math.max(10, 50 - (absorbedCount / 10));
+            this.dischargeParticlesEmitter.setFrequency(pFrequency);
+            this.dischargeParticlesEmitter.start();
+        }
+
+        // Inherit charge dim vignette or create fresh for Proposal A v6 (high-contrast cinema dimming)
+        let dimVignette: Phaser.GameObjects.Image | null = (this as any)._activeOverloadDimVignette || null;
+        (this as any)._activeOverloadDimVignette = null;
+        if (isEnhanced) {
+            if (!dimVignette || !dimVignette.scene) {
+                dimVignette = this.add.image(viewW * 0.5, viewH * 0.5, 'overload_dim_vignette')
+                    .setDisplaySize(viewW, viewH)
+                    .setDepth(82)
+                    .setAlpha(0.68);
+            } else {
+                dimVignette.setAlpha(0.68);
+            }
+        } else if (dimVignette) {
+            dimVignette.destroy();
+            dimVignette = null;
+        }
+
+        // Pre-allocate Proposal A v6 GPU-accelerated HDR sprites (zero per-frame allocations!)
+        const orbitalSprites: Phaser.GameObjects.Image[] = [];
+        let beamBodySprite: Phaser.GameObjects.Image | null = null;
+        let muzzleGlowSprite: Phaser.GameObjects.Image | null = null;
+        let muzzleShimmerSprite: Phaser.GameObjects.Image | null = null;
+        let impactGlowSprite: Phaser.GameObjects.Image | null = null;
+        let impactStarH: Phaser.GameObjects.Image | null = null;
+        let impactStarV: Phaser.GameObjects.Image | null = null;
+        let impactCyanRay: Phaser.GameObjects.Image | null = null;
+        const innerFilaments: Array<{ sprite: Phaser.GameObjects.Image; laneFrac: number; speed: number; phase: number; isWhite: boolean }> = [];
+        const edgeMotes: Array<{ sprite: Phaser.GameObjects.Image; along: number; side: number; speed: number; size: number; phase: number; warm: boolean }> = [];
+        const impactPlumeSprites: Array<{ sprite: Phaser.GameObjects.Image; dir: number; angOff: number; speed: number; phase: number; len: number }> = [];
+
+        if (isEnhanced) {
+            beamBodySprite = this.add.image(initialTipPos.x, initialTipPos.y, 'overload_beam_body')
+                .setOrigin(0.055, 0.5)
+                .setDepth(86)
+                .setBlendMode(Phaser.BlendModes.ADD);
+            muzzleGlowSprite = this.add.image(initialTipPos.x, initialTipPos.y, 'overload_soft_orb')
+                .setDepth(88)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xffdf99);
+            muzzleShimmerSprite = this.add.image(initialTipPos.x, initialTipPos.y, 'overload_feathered_ray')
+                .setDepth(89)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xfff4cc);
+            impactGlowSprite = this.add.image(this.BOSS_TARGET_X, this.BOSS_TARGET_Y - 36, 'overload_soft_orb')
+                .setDepth(88)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xffcc66);
+            impactStarH = this.add.image(this.BOSS_TARGET_X, this.BOSS_TARGET_Y - 36, 'overload_feathered_ray')
+                .setDepth(89)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xfffbeb);
+            impactStarV = this.add.image(this.BOSS_TARGET_X, this.BOSS_TARGET_Y - 36, 'overload_feathered_ray')
+                .setDepth(89)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xffd700);
+            impactCyanRay = this.add.image(this.BOSS_TARGET_X, this.BOSS_TARGET_Y - 36, 'overload_feathered_ray')
+                .setDepth(89)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xbae6fd);
+
+            orbitalSprites.push(
+                beamBodySprite, muzzleGlowSprite, muzzleShimmerSprite,
+                impactGlowSprite, impactStarH, impactStarV, impactCyanRay
+            );
+
+            // 9 High-velocity internal flowing light filaments (1.5x speed!)
+            for (let i = 0; i < 9; i++) {
+                const isWhite = i % 2 === 0;
+                const sp = this.add.image(initialTipPos.x, initialTipPos.y, 'overload_streak')
+                    .setDepth(88)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setTint(isWhite ? 0xffffff : 0xffe182);
+                orbitalSprites.push(sp);
+                innerFilaments.push({
+                    sprite: sp,
+                    laneFrac: (i % 2 === 0 ? 1 : -1) * (0.20 + ((i * 31) % 68) / 100),
+                    speed: (1.7 + (i % 3) * 0.45) * 1.875,
+                    phase: i * 0.23,
+                    isWhite
+                });
+            }
+
+            // 24 High-velocity beam-edge streaming light motes (1.5x speed!)
+            for (let i = 0; i < 24; i++) {
+                const warm = i % 3 !== 0;
+                const sp = this.add.image(initialTipPos.x, initialTipPos.y, 'overload_streak')
+                    .setDepth(88)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setTint(warm ? 0xffeb96 : 0xffffff);
+                orbitalSprites.push(sp);
+                edgeMotes.push({
+                    sprite: sp,
+                    along: i / 24,
+                    side: ((i * 47) % 100 - 50) / 50,
+                    speed: (0.55 + (i % 6) * 0.19) * 1.35,
+                    size: 1.0 + (i % 4) * 0.65,
+                    phase: i * 1.17,
+                    warm
+                });
+            }
+
+            // 16 Sweeping feathered impact plasma plumes curving past the vinyl boss
+            for (let i = 0; i < 16; i++) {
+                const sp = this.add.image(this.BOSS_TARGET_X, this.BOSS_TARGET_Y - 36, 'overload_streak')
+                    .setDepth(88)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setTint(i % 2 === 0 ? 0xfff5cc : 0xffb74d);
+                orbitalSprites.push(sp);
+                impactPlumeSprites.push({
+                    sprite: sp,
+                    dir: i % 2 === 0 ? 1 : -1,
+                    angOff: 0.24 + (i % 6) * 0.16,
+                    speed: 0.85 + (i % 5) * 0.28,
+                    phase: i / 16,
+                    len: 36 + (i % 4) * 20
+                });
+            }
+        }
 
         // Calculate total score pool
         // Using Graze base reward equivalent (scaled by StatsHelper internally via addScore multiplier)
@@ -4607,45 +5191,66 @@ export default class MainScene extends Phaser.Scene {
         let lastT = 0;
         let megaLaserCurrentWidth = 100;
         let isMegaLaserActive = true;
+        let frozenTimeSec: number | null = null;
+        const beamStartMs = this.time.now;
 
         // Elevate canvas for the entire duration of the laser!
         window.dispatchEvent(new CustomEvent('game:dash-start'));
 
-        // Initial Massive Hit Shockwave
-        const shockTargetY = this.BOSS_TARGET_Y === 100 ? 64 : this.BOSS_TARGET_Y;
-        const shockRing = this.add.graphics().setDepth(89);
-        this.tweens.addCounter({
-            from: 0,
-            to: 1,
-            duration: 500,
-            ease: 'Quint.out',
-            onUpdate: (tween) => {
-                const v = tween.getValue() || 0;
-                if (v >= 1) return;
-                shockRing.clear();
-                shockRing.lineStyle(20 * (1 - v), 0xffffff, 1 - v);
-                shockRing.strokeEllipse(this.BOSS_TARGET_X, shockTargetY, v * 800, v * 200);
-                shockRing.lineStyle(40 * (1 - v), 0xff0000, Math.max(0, (1 - v) * 0.5));
-                shockRing.strokeEllipse(this.BOSS_TARGET_X, shockTargetY, v * 1200, v * 300);
-            },
-            onComplete: () => {
-                shockRing.destroy();
-            }
-        });
+        // Initial Massive Hit Shockwave (softened optical burst for Enhanced mode, classic ellipse for backup)
+        const shockTargetY = this.BOSS_TARGET_Y === 100 ? 64 : this.BOSS_TARGET_Y - 36;
+        if (!isEnhanced) {
+            const shockRing = this.add.graphics().setDepth(89);
+            this.tweens.addCounter({
+                from: 0,
+                to: 1,
+                duration: 500,
+                ease: 'Quint.out',
+                onUpdate: (tween) => {
+                    const v = tween.getValue() || 0;
+                    if (v >= 1) return;
+                    shockRing.clear();
+                    shockRing.lineStyle(20 * (1 - v), 0xffffff, 1 - v);
+                    shockRing.strokeEllipse(this.BOSS_TARGET_X, shockTargetY, v * 800, v * 200);
+                    shockRing.lineStyle(40 * (1 - v), 0xff0000, Math.max(0, (1 - v) * 0.5));
+                    shockRing.strokeEllipse(this.BOSS_TARGET_X, shockTargetY, v * 1200, v * 300);
+                },
+                onComplete: () => {
+                    shockRing.destroy();
+                }
+            });
+        } else {
+            const initBurst = this.add.image(this.BOSS_TARGET_X, shockTargetY, 'overload_soft_orb')
+                .setDepth(89)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setTint(0xffe08a)
+                .setScale(0.6)
+                .setAlpha(0.95);
+            this.tweens.add({
+                targets: initBurst,
+                scale: 4.8,
+                alpha: 0,
+                duration: 420,
+                ease: 'Expo.out',
+                onComplete: () => initBurst.destroy()
+            });
+        }
 
-        // Continuous Light Particles at Hit Point
+        // Continuous Light Particles at Hit Point (classic mode only; Proposal A v6 uses feathered impact plumes!)
         (this as any).hitLightParticlesEmitter = this.add.particles(0, 0, 'flare_fringe', {
             speed: { min: 400, max: 1200 },
             scale: { start: 0.8, end: 0 },
             alpha: { start: 1, end: 0 },
-            lifespan: { min: 300, max: 700 }, // short life
+            lifespan: { min: 300, max: 700 },
             blendMode: 'ADD',
             tint: [0xffffff, 0xffff00, 0xffaa00],
             gravityY: 1000,
-            angle: { min: 0, max: 180 }, // Downward arc
+            angle: { min: 0, max: 180 },
             emitting: false
         }).setDepth(86);
-        (this as any).hitLightParticlesEmitter.start();
+        if (!isEnhanced) {
+            (this as any).hitLightParticlesEmitter.start();
+        }
 
         const drawRotatedEllipseOn = (
             g: Phaser.GameObjects.Graphics,
@@ -4741,196 +5346,211 @@ export default class MainScene extends Phaser.Scene {
             }
         };
 
-        // Plan 2 Enhanced Red-Gold Overload Buster Renderer:
-        // 4-Layer Shimmering Crimson-Gold Core + Double-Helix Plasma Ribbons +
-        // Rotating Cyber Muzzle Reticle + 5 Racing Railgun Accelerator Rings + Impact Shock Cone
+        // Proposal A v6: ORBITAL BUSTER (Film-Grade HDR Volumetric Beam + 1.5x Stream Speed + C-Style Radiant Impact)
         const renderEnhancedMegaLaser = (progress: number, tipPos: Phaser.Math.Vector2, targetY: number) => {
             laser.clear();
             laserFx.clear();
 
-            if (progress <= 0.005) return;
+            if (progress <= 0.004) {
+                orbitalSprites.forEach(s => s.setVisible(false));
+                if (dimVignette) dimVignette.setAlpha(0);
+                return;
+            }
 
-            const now = this.time.now;
-            const powerCurve = Math.sin(progress * Math.PI);
-            const shimmer = 1.0 + 0.055 * Math.sin(now * 0.05) + 0.035 * Math.cos(now * 0.11);
+            // Freeze internal animation clock cleanly during the 1.00s negative-color impact hitstop!
+            let nowSec: number;
+            if (this.isOverloadImpactFrozen) {
+                if (frozenTimeSec === null) frozenTimeSec = (this.time.now - beamStartMs) / 1000;
+                nowSec = frozenTimeSec;
+            } else {
+                frozenTimeSec = null;
+                nowSec = (this.time.now - beamStartMs) / 1000;
+            }
 
-            const coreWidth = (54 * powerCurve + 18 * progress) * shimmer;
-            const goldAuraWidth = (98 * powerCurve + 32 * progress) * shimmer;
-            const crimsonAuraWidth = (156 * powerCurve + 48 * progress) * shimmer;
-            const outerGlowWidth = (260 * powerCurve + 30 * progress) * shimmer;
-            megaLaserCurrentWidth = crimsonAuraWidth;
+            // Anime Cannon Envelope: Instant explosive snap open (0.09s) -> rock-solid rising pressure -> razor shutoff!
+            const elapsedFrac = Phaser.Math.Clamp(1 - progress, 0, 1);
+            let wMult = 1.0;
+            let alpha = 1.0;
+
+            if (this.isOverloadImpactFrozen) {
+                // Hold full peak power completely frozen during the 1.00s negative-color freeze!
+                wMult = 1.15;
+                alpha = 1.0;
+            } else if (this.isLevelClearing) {
+                // Post-shatter breakthrough pierce & smooth high-pressure converge
+                const pScale = Phaser.Math.Clamp(progress * 2, 0, 1);
+                wMult = 0.14 + 1.02 * pScale;
+                alpha = Phaser.Math.Clamp(pScale * 1.35, 0, 1);
+            } else if (elapsedFrac < 0.032) {
+                // 0..95ms: explosive snap open from hairline to over-expanded peak!
+                const pIgnite = elapsedFrac / 0.032;
+                wMult = Phaser.Math.Linear(0.18, 1.26, Phaser.Math.Easing.Expo.Out(pIgnite));
+                alpha = 1.0;
+            } else if (elapsedFrac < 0.91) {
+                // Full-power sustain surging slightly stronger with subtle optical shimmer
+                const pMid = (elapsedFrac - 0.032) / (0.91 - 0.032);
+                wMult = 1.02 + 0.12 * pMid + 0.024 * Math.sin(nowSec * 38);
+                alpha = 1.0;
+            } else {
+                // Crisp high-voltage shutoff in final 9%
+                const endCut = Math.max(0, 1 - (elapsedFrac - 0.91) / 0.09);
+                wMult = 0.14 + 0.96 * endCut;
+                alpha = Phaser.Math.Clamp(endCut * 1.4, 0, 1);
+            }
+
+            if (dimVignette) {
+                dimVignette.setAlpha(this.isLevelClearing && !this.isOverloadImpactFrozen ? alpha * 0.42 : 0.68 * alpha);
+            }
 
             const tx = this.BOSS_TARGET_X;
             const ty = targetY;
             const dx = tx - tipPos.x;
             const dy = ty - tipPos.y;
-            const beamLen = Math.max(1, Math.hypot(dx, dy));
+            const beamLen = Math.max(12, Math.hypot(dx, dy));
             const ux = dx / beamLen;
             const uy = dy / beamLen;
             const nx = -uy;
             const ny = ux;
             const laserAngle = Math.atan2(dy, dx);
 
-            // 1. Deep Crimson Outer Halo
-            laser.lineStyle(outerGlowWidth, 0x7f0a0a, 0.28 * progress);
-            laser.beginPath();
-            laser.moveTo(tipPos.x, tipPos.y);
-            laser.lineTo(tx, ty);
-            laser.strokePath();
-            laser.fillStyle(0x7f0a0a, 0.28 * progress);
-            laser.fillCircle(tipPos.x, tipPos.y, outerGlowWidth * 0.48);
+            megaLaserCurrentWidth = 140 * wMult;
 
-            // 2. Blazing Crimson-Orange Plasma Mantle
-            laser.lineStyle(crimsonAuraWidth, 0xef2300, 0.65 * progress);
-            laser.beginPath();
-            laser.moveTo(tipPos.x, tipPos.y);
-            laser.lineTo(tx, ty);
-            laser.strokePath();
-            laser.fillStyle(0xef2300, 0.65 * progress);
-            laser.fillCircle(tipPos.x, tipPos.y, crimsonAuraWidth * 0.48);
-
-            // 3. Molten Gold Inner Envelope
-            laser.lineStyle(goldAuraWidth, 0xffb703, 0.85 * Math.min(1, progress * 1.15));
-            laser.beginPath();
-            laser.moveTo(tipPos.x, tipPos.y);
-            laser.lineTo(tx, ty);
-            laser.strokePath();
-            laser.fillStyle(0xffb703, 0.85 * Math.min(1, progress * 1.15));
-            laser.fillCircle(tipPos.x, tipPos.y, goldAuraWidth * 0.48);
-
-            // 4. Incandescent White-Gold Core + Pure White Spine
-            laser.lineStyle(coreWidth, 0xfffbeb, 0.96);
-            laser.beginPath();
-            laser.moveTo(tipPos.x, tipPos.y);
-            laser.lineTo(tx, ty);
-            laser.strokePath();
-            laser.lineStyle(Math.max(4, coreWidth * 0.52), 0xffffff, 1.0);
-            laser.beginPath();
-            laser.moveTo(tipPos.x, tipPos.y);
-            laser.lineTo(tx, ty);
-            laser.strokePath();
-            laser.fillStyle(0xffffff, 1.0);
-            laser.fillCircle(tipPos.x, tipPos.y, coreWidth * 0.56);
-
-            // --- ADDITIVE HDR OVERLAYS (laserFx) ---
-
-            // 5. Counter-Rotating Double-Helix Molten Gold & Crimson Plasma Ribbons
-            const helixSteps = 28;
-            const helixAmp = (crimsonAuraWidth * 0.46) * Math.min(1, progress * 1.25);
-            const helixFreq = Math.max(2.6, beamLen / 150) * Math.PI * 2;
-            const helixPhase = now * 0.018;
-
-            for (let strand = 0; strand < 2; strand++) {
-                const phaseOffset = strand * Math.PI;
-                const outerColor = strand === 0 ? 0xffd700 : 0xff3b00;
-                const innerColor = strand === 0 ? 0xffffff : 0xffe066;
-
-                // Soft glowing ribbon pass
-                laserFx.lineStyle(Math.max(4, coreWidth * 0.24), outerColor, 0.72 * progress);
-                laserFx.beginPath();
-                for (let s = 0; s <= helixSteps; s++) {
-                    const frac = s / helixSteps;
-                    const env = Math.sin(Math.min(1, frac * 6) * Math.PI * 0.5); // smooth launch taper at muzzle
-                    const wave = Math.sin(frac * helixFreq - helixPhase + phaseOffset) * helixAmp * env;
-                    const px = tipPos.x + dx * frac + nx * wave;
-                    const py = tipPos.y + dy * frac + ny * wave;
-                    if (s === 0) laserFx.moveTo(px, py);
-                    else laserFx.lineTo(px, py);
-                }
-                laserFx.strokePath();
-
-                // Razor bright core filament
-                laserFx.lineStyle(Math.max(1.5, coreWidth * 0.09), innerColor, 0.95 * progress);
-                laserFx.beginPath();
-                for (let s = 0; s <= helixSteps; s++) {
-                    const frac = s / helixSteps;
-                    const env = Math.sin(Math.min(1, frac * 6) * Math.PI * 0.5);
-                    const wave = Math.sin(frac * helixFreq - helixPhase + phaseOffset) * helixAmp * env;
-                    const px = tipPos.x + dx * frac + nx * wave;
-                    const py = tipPos.y + dy * frac + ny * wave;
-                    if (s === 0) laserFx.moveTo(px, py);
-                    else laserFx.lineTo(px, py);
-                }
-                laserFx.strokePath();
+            // 1. Sculpted Volumetric HDR Beam Sprite (zero flat blocks, zero scissor-cut ends!)
+            if (beamBodySprite) {
+                const beamHeight = 204 * wMult * (1 + 0.015 * Math.sin(nowSec * 52));
+                beamBodySprite
+                    .setVisible(true)
+                    .setPosition(tipPos.x, tipPos.y)
+                    .setRotation(laserAngle)
+                    .setDisplaySize(beamLen * 1.11, Math.max(8, beamHeight))
+                    .setAlpha(alpha);
             }
 
-            // 6. Muzzle Geometric Cyber Reticle (Dual Counter-Rotating Perspective Rings + Ticks)
-            const reticleBase = Math.max(24, crimsonAuraWidth * 0.85);
-            const muzzleX = tipPos.x + ux * 18;
-            const muzzleY = tipPos.y + uy * 18;
-            const cosA = Math.cos(laserAngle);
-            const sinA = Math.sin(laserAngle);
-
-            const drawReticlePolygon = (cx: number, cy: number, rx: number, ry: number, sides: number, spin: number, color: number, width: number, alpha: number) => {
-                laserFx.lineStyle(width, color, alpha);
-                laserFx.beginPath();
-                for (let i = 0; i <= sides; i++) {
-                    const theta = spin + (i / sides) * Math.PI * 2;
-                    const lx = Math.cos(theta) * rx;
-                    const ly = Math.sin(theta) * ry;
-                    const px = cx + lx * cosA - ly * sinA;
-                    const py = cy + lx * sinA + ly * cosA;
-                    if (i === 0) laserFx.moveTo(px, py);
-                    else laserFx.lineTo(px, py);
-                }
-                laserFx.strokePath();
-            };
-
-            drawReticlePolygon(muzzleX, muzzleY, reticleBase * 0.24, reticleBase * 1.05, 6, now * 0.005, 0xffd700, 3.5, 0.9 * progress);
-            drawReticlePolygon(muzzleX + ux * 26, muzzleY + uy * 26, reticleBase * 0.18, reticleBase * 0.78, 8, -now * 0.007, 0xff5500, 3, 0.8 * progress);
-            drawRotatedEllipseOn(laserFx, muzzleX, muzzleY, reticleBase * 0.28, reticleBase * 1.22, laserAngle, 32);
-
-            // 7. 5 Forward-Racing Railgun Accelerator Rings (Muzzle -> Boss)
-            const accelCount = 5;
-            for (let i = 0; i < accelCount; i++) {
-                const cycleT = ((now * 0.0016 + i / accelCount) % 1);
-                const travelFrac = 0.04 + Phaser.Math.Easing.Cubic.Out(cycleT) * 0.90;
-                const rxCenter = tipPos.x + dx * travelFrac;
-                const ryCenter = tipPos.y + dy * travelFrac;
-
-                const ringRadY = (goldAuraWidth * 0.82 + cycleT * 46) * (0.85 + 0.15 * shimmer);
-                const ringRadX = Math.max(5, ringRadY * 0.24);
-                const ringAlpha = Math.sin(cycleT * Math.PI) * progress;
-
-                if (ringRadY > 4 && ringAlpha > 0.02) {
-                    laserFx.lineStyle(7 * (1 - cycleT * 0.5), 0xff4500, ringAlpha * 0.55);
-                    drawRotatedEllipseOn(laserFx, rxCenter, ryCenter, ringRadX * 1.05, ringRadY * 1.08, laserAngle, 28);
-                    laserFx.lineStyle(3 * (1 - cycleT * 0.35), 0xfff5cc, ringAlpha * 0.95);
-                    drawRotatedEllipseOn(laserFx, rxCenter, ryCenter, ringRadX, ringRadY, laserAngle, 28);
-                }
+            // 2. 9 High-Speed Internal Flowing Light Filaments (1.5x velocity!)
+            for (const f of innerFilaments) {
+                const cyc = (nowSec * f.speed + f.phase) % 1;
+                const frac = 0.04 + cyc * 0.90;
+                const wobble = Math.sin(nowSec * 18 + f.phase * 9) * 6;
+                const laneOffset = f.laneFrac * (42 * wMult) + wobble;
+                const fx = tipPos.x + dx * frac + nx * laneOffset;
+                const fy = tipPos.y + dy * frac + ny * laneOffset;
+                const fa = Math.sin(cyc * Math.PI) * alpha * 0.88;
+                f.sprite
+                    .setVisible(fa > 0.02)
+                    .setPosition(fx, fy)
+                    .setRotation(laserAngle)
+                    .setDisplaySize(Math.min(beamLen * 0.34, 155), (f.isWhite ? 5 : 8) * wMult)
+                    .setAlpha(fa);
             }
 
-            // 8. Boss Impact Shock Cone & Blazing Hot-Spot (when slamming into intact Boss vinyl)
-            if (!this.isLevelClearing) {
-                const impactR = Math.max(26, crimsonAuraWidth * 0.92);
-                // Cupped shock cone flaring outward around impact point
-                for (let c = 0; c < 3; c++) {
-                    const conePulse = ((now * 0.0024 + c / 3) % 1);
-                    const coneDist = conePulse * 72;
-                    const cx = tx - ux * coneDist;
-                    const cy = ty - uy * coneDist;
-                    const coneRy = impactR * (0.7 + conePulse * 1.25);
-                    const coneRx = Math.max(6, coneRy * 0.28);
-                    const coneAlpha = (1 - conePulse) * progress;
-                    laserFx.lineStyle(6 * (1 - conePulse), c === 0 ? 0xffd700 : 0xff3b00, coneAlpha * 0.72);
-                    drawRotatedEllipseOn(laserFx, cx, cy, coneRx, coneRy, laserAngle, 30);
+            // 3. 24 High-Speed Beam-Edge Streaming Light Motes (1.5x velocity!)
+            for (const m of edgeMotes) {
+                const prog = (m.along + nowSec * m.speed) % 1;
+                const fade = Math.sin(prog * Math.PI);
+                const fa = fade * alpha * 0.92;
+                if (fa <= 0.02) {
+                    m.sprite.setVisible(false);
+                    continue;
+                }
+                const spread = 66 * wMult * (0.65 + 0.50 * prog);
+                const lateral = m.side * spread + Math.sin(nowSec * 6 + m.phase) * 6;
+                const mx = tipPos.x + dx * prog + nx * lateral;
+                const my = tipPos.y + dy * prog + ny * lateral;
+                m.sprite
+                    .setVisible(true)
+                    .setPosition(mx, my)
+                    .setRotation(laserAngle)
+                    .setDisplaySize(44 * m.size, 3.6 * m.size)
+                    .setAlpha(fa);
+            }
+
+            // 4. Clean Muzzle Optical Lens Collar (soft radial bloom + 3 delicate hairline optical rings + anamorphic flare)
+            const muzzleX = tipPos.x + ux * 8;
+            const muzzleY = tipPos.y + uy * 8;
+            if (muzzleGlowSprite) {
+                muzzleGlowSprite
+                    .setVisible(true)
+                    .setPosition(muzzleX, muzzleY)
+                    .setDisplaySize(175 * wMult, 175 * wMult)
+                    .setAlpha(alpha * 0.92);
+            }
+            if (muzzleShimmerSprite) {
+                muzzleShimmerSprite
+                    .setVisible(true)
+                    .setPosition(muzzleX, muzzleY)
+                    .setRotation(laserAngle + Math.PI * 0.5)
+                    .setDisplaySize(290 * wMult, 16 * wMult)
+                    .setAlpha(alpha * 0.72);
+            }
+
+            // Delicate gossamer optical collar ellipses (warm ivory, soft vermilion, subtle pale-cyan lens fringe!)
+            laserFx.lineStyle(2.0, 0xfff5cd, 0.88 * alpha);
+            drawRotatedEllipseOn(laserFx, tipPos.x + ux * 14, tipPos.y + uy * 14, 12 * wMult, 58 * wMult, laserAngle, 36);
+            laserFx.lineStyle(4.0, 0xff781e, 0.42 * alpha);
+            drawRotatedEllipseOn(laserFx, tipPos.x + ux * 14, tipPos.y + uy * 14, 16 * wMult, 68 * wMult, laserAngle, 36);
+            laserFx.lineStyle(1.4, 0xbae6fd, 0.52 * alpha);
+            drawRotatedEllipseOn(laserFx, tipPos.x + ux * 34, tipPos.y + uy * 34, 9 * wMult, 44 * wMult, laserAngle, 36);
+
+            // 5. Seamless C-Style Radiant Collision Bloom + Feathered Plasma Plumes + Optical Jewel Star at Boss Vinyl!
+            const showImpact = !this.isLevelClearing || this.isOverloadImpactFrozen;
+            if (showImpact) {
+                const ix = tx - ux * 6;
+                const iy = ty - uy * 6;
+                if (impactGlowSprite) {
+                    impactGlowSprite
+                        .setVisible(true)
+                        .setPosition(ix, iy)
+                        .setDisplaySize(215 * wMult, 215 * wMult)
+                        .setAlpha(alpha * 0.95);
+                }
+                if (impactStarH) {
+                    impactStarH
+                        .setVisible(true)
+                        .setPosition(ix, iy)
+                        .setRotation(laserAngle + Math.PI * 0.5)
+                        .setDisplaySize(230 * wMult, 22 * wMult)
+                        .setAlpha(alpha);
+                }
+                if (impactStarV) {
+                    impactStarV
+                        .setVisible(true)
+                        .setPosition(ix, iy)
+                        .setRotation(laserAngle)
+                        .setDisplaySize(175 * wMult, 18 * wMult)
+                        .setAlpha(alpha * 0.92);
+                }
+                if (impactCyanRay) {
+                    impactCyanRay
+                        .setVisible(true)
+                        .setPosition(ix, iy)
+                        .setRotation(laserAngle + Math.PI * 0.5)
+                        .setDisplaySize(210 * wMult, 10 * wMult)
+                        .setAlpha(alpha * 0.48);
                 }
 
-                // Incandescent white-gold starburst core on the vinyl
-                laserFx.fillStyle(0xffaa00, 0.55 * progress);
-                laserFx.fillCircle(tx, ty, coreWidth * 1.35);
-                laserFx.fillStyle(0xffffff, 0.95 * progress);
-                laserFx.fillCircle(tx, ty, coreWidth * 0.7);
-
-                // Crisp 4-point mini flare at impact center
-                const flareLen = coreWidth * 2.4 * shimmer;
-                laserFx.lineStyle(3.5, 0xfffbeb, 0.9 * progress);
-                laserFx.beginPath();
-                laserFx.moveTo(tx - nx * flareLen, ty - ny * flareLen);
-                laserFx.lineTo(tx + nx * flareLen, ty + ny * flareLen);
-                laserFx.moveTo(tx - ux * flareLen * 0.65, ty - uy * flareLen * 0.65);
-                laserFx.lineTo(tx + ux * flareLen * 0.65, ty + uy * flareLen * 0.65);
-                laserFx.strokePath();
+                // 16 Sweeping feathered plasma spray plumes fanning cleanly past the vinyl
+                for (const p of impactPlumeSprites) {
+                    const cyc = (nowSec * p.speed + p.phase) % 1;
+                    const pAlpha = (1 - cyc) * alpha * 0.85;
+                    if (pAlpha <= 0.02) {
+                        p.sprite.setVisible(false);
+                        continue;
+                    }
+                    const spreadAng = laserAngle + p.dir * (p.angOff + cyc * 0.34);
+                    const dist = (22 + cyc * 68) * wMult;
+                    p.sprite
+                        .setVisible(true)
+                        .setPosition(ix + Math.cos(spreadAng) * dist, iy + Math.sin(spreadAng) * dist)
+                        .setRotation(spreadAng)
+                        .setDisplaySize(p.len * (1.1 - cyc * 0.35) * wMult, (5.5 * (1 - cyc) + 1.2) * wMult)
+                        .setAlpha(pAlpha);
+                }
+            } else {
+                impactGlowSprite?.setVisible(false);
+                impactStarH?.setVisible(false);
+                impactStarV?.setVisible(false);
+                impactCyanRay?.setVisible(false);
+                impactPlumeSprites.forEach(p => p.sprite.setVisible(false));
             }
         };
 
@@ -4958,14 +5578,16 @@ export default class MainScene extends Phaser.Scene {
                 // Direct score add to bypass triggerBossHitVisuals overload
                 this.heatManager.addScore(scoreTick, 'OVERLOAD_BUSTER');
 
-                // Continuous heavy sparks on impact
-                if (Math.random() < 0.8) { // 80% chance to spray sparks continuously
-                    this.hitSparks.setPosition(this.BOSS_TARGET_X, targetY);
-                    this.hitSparks.explode(Phaser.Math.Between(10, 25)); // Lots of sparks
+                // Continuous heavy sparks on impact (Classic Backup uses raw dot bursts; Proposal A v6 uses clean C-style feathered plumes!)
+                if (Math.random() < 0.8) {
+                    if (!isEnhanced) {
+                        this.hitSparks.setPosition(this.BOSS_TARGET_X, targetY);
+                        this.hitSparks.explode(Phaser.Math.Between(10, 25));
 
-                    if ((this as any).hitLightParticlesEmitter) {
-                        (this as any).hitLightParticlesEmitter.setPosition(this.BOSS_TARGET_X, targetY);
-                        (this as any).hitLightParticlesEmitter.explode(Phaser.Math.Between(5, 12));
+                        if ((this as any).hitLightParticlesEmitter) {
+                            (this as any).hitLightParticlesEmitter.setPosition(this.BOSS_TARGET_X, targetY);
+                            (this as any).hitLightParticlesEmitter.explode(Phaser.Math.Between(5, 12));
+                        }
                     }
 
                     // Only trigger textual score UI occasionally (25%) to prevent React/DOM lag
@@ -4976,8 +5598,8 @@ export default class MainScene extends Phaser.Scene {
             }
         };
 
-        // Independent Lightning Spawner (No wavy envelope!)
-        const lightningTimer = this.time.addEvent({
+        // Independent Lightning Spawner (Classic Backup mode ONLY — Proposal A v6 stays razor-clean!)
+        const lightningTimer = isEnhanced ? null : this.time.addEvent({
             delay: 70, // Lightning flash interval
             loop: true,
             callback: () => {
@@ -4996,7 +5618,6 @@ export default class MainScene extends Phaser.Scene {
                 const nxL = -dyL / lengthL;
                 const nyL = dxL / lengthL;
 
-                // Draw 2 electric arcs (top edge & bottom edge) with golden plasma glow + blinding white core
                 for (let side = 0; side < 2; side++) {
                     const sideMultiplier = side === 0 ? 1 : -1;
                     const arcs = Phaser.Math.Between(1, 3);
@@ -5025,14 +5646,6 @@ export default class MainScene extends Phaser.Scene {
                             });
                         }
 
-                        if (this.overloadLaserStyle !== 'CLASSIC_BACKUP') {
-                            lightningGraphics.setBlendMode(Phaser.BlendModes.ADD);
-                            lightningGraphics.lineStyle(Phaser.Math.Between(5, 8), 0xffb703, 0.72);
-                            lightningGraphics.beginPath();
-                            pts.forEach((pt, idx) => (idx === 0 ? lightningGraphics.moveTo(pt.x, pt.y) : lightningGraphics.lineTo(pt.x, pt.y)));
-                            lightningGraphics.strokePath();
-                        }
-
                         lightningGraphics.lineStyle(Phaser.Math.Between(2, 4), 0xffffff, 1.0);
                         lightningGraphics.beginPath();
                         pts.forEach((pt, idx) => (idx === 0 ? lightningGraphics.moveTo(pt.x, pt.y) : lightningGraphics.lineTo(pt.x, pt.y)));
@@ -5040,7 +5653,6 @@ export default class MainScene extends Phaser.Scene {
                     }
                 }
 
-                // Flash decays over 100ms and sits completely stationary
                 this.tweens.add({
                     targets: lightningGraphics,
                     alpha: 0,
@@ -5050,8 +5662,8 @@ export default class MainScene extends Phaser.Scene {
             }
         });
 
-        // Massive Camera Shake
-        this.cameras.main.shake(drainDuration, 0.02);
+        // Subtle high-power camera rumble (clean & controlled)
+        this.cameras.main.shake(drainDuration, isEnhanced ? 0.011 : 0.02);
 
         this.tweens.addCounter({
             from: 1,
@@ -5065,21 +5677,19 @@ export default class MainScene extends Phaser.Scene {
 
                 // PIERCE EFFECT: Override progress if level is cleared during laser
                 if (this.isLevelClearing) {
-                    // Progress is manually controlled during pierce via megaLaserPierceProgress (default 0.5 for true maximum visual thickness)
                     progress = (this as any).megaLaserPierceProgress !== undefined ? (this as any).megaLaserPierceProgress : 0.5;
                 }
 
-                renderLaserFn(progress, dt);
+                renderLaserFn(progress, this.isLevelClearing ? 0 : dt);
             },
             onComplete: () => {
                 if (this.isLevelClearing) {
-                    // Start a persistent loop to render the shrinking laser until the scene restarts
+                    // Start a persistent loop to render the frozen / piercing / converging laser until scene ends
                     this.time.addEvent({
                         delay: 16, // ~60 FPS
                         loop: true,
                         callback: () => {
                             const p = (this as any).megaLaserPierceProgress !== undefined ? (this as any).megaLaserPierceProgress : 0.5;
-                            // DT is 0 here to prevent further scoring/heat drain during the fade out phase
                             renderLaserFn(p, 0);
                         }
                     });
@@ -5088,9 +5698,11 @@ export default class MainScene extends Phaser.Scene {
 
                 isMegaLaserActive = false;
                 musicManager.stopOverloadLaserBeamSound(0.18);
-                lightningTimer.remove();
+                if (lightningTimer) lightningTimer.remove();
                 laser.destroy();
                 laserFx.destroy();
+                orbitalSprites.forEach(s => s.destroy());
+                if (dimVignette) dimVignette.destroy();
                 this.dischargeParticlesEmitter.stop();
                 this.player.setForceTarget(null);
                 if ((this as any).hitLightParticlesEmitter) {
@@ -5112,6 +5724,166 @@ export default class MainScene extends Phaser.Scene {
                 }
             }
         });
+    }
+
+    /**
+     * Pre-renders GPU-accelerated HDR gradient CanvasTextures for Proposal A v6 Orbital Buster
+     * and the zero-color-block Light-Orb Supernova Vinyl Explosion.
+     */
+    private ensureOverloadVfxTextures() {
+        // 1. Sculpted Volumetric HDR Beam Texture (512 x 256) — zero flat color blocks & zero scissor-cut ends!
+        if (!this.textures.exists('overload_beam_body')) {
+            const cTex = this.textures.createCanvas('overload_beam_body', 512, 256);
+            const ctx = cTex?.getContext();
+            if (cTex && ctx) {
+                const W = 512, H = 256, cy = H * 0.5;
+                ctx.clearRect(0, 0, W, H);
+
+                const drawSculptedBand = (rMuzzle: number, rMid: number, rEnd: number, stops: Array<[number, string]>) => {
+                    const maxR = Math.max(rMuzzle, rMid, rEnd) + 2;
+                    ctx.beginPath();
+                    // Parabolic teardrop throat at left muzzle
+                    ctx.moveTo(2, cy);
+                    ctx.quadraticCurveTo(10, cy - rMuzzle * 0.94, 48, cy - rMuzzle);
+                    ctx.bezierCurveTo(150, cy - rMid, 330, cy - rMid, 468, cy - rEnd);
+                    // Rounded collision cap at right target
+                    ctx.quadraticCurveTo(510, cy, 468, cy + rEnd);
+                    ctx.bezierCurveTo(330, cy + rMid, 150, cy + rMid, 48, cy + rMuzzle);
+                    ctx.quadraticCurveTo(10, cy + rMuzzle * 0.94, 2, cy);
+                    ctx.closePath();
+
+                    const g = ctx.createLinearGradient(0, cy - maxR, 0, cy + maxR);
+                    for (const [pos, col] of stops) g.addColorStop(pos, col);
+                    ctx.fillStyle = g;
+                    ctx.fill();
+                };
+
+                ctx.globalCompositeOperation = 'lighter';
+
+                // Outer crimson-vermilion atmospheric scatter
+                drawSculptedBand(72, 114, 124, [
+                    [0, 'rgba(190, 15, 10, 0)'],
+                    [0.18, 'rgba(220, 30, 10, 0.22)'],
+                    [0.36, 'rgba(255, 85, 15, 0.50)'],
+                    [0.50, 'rgba(255, 155, 45, 0.68)'],
+                    [0.64, 'rgba(255, 85, 15, 0.50)'],
+                    [0.82, 'rgba(220, 30, 10, 0.22)'],
+                    [1, 'rgba(190, 15, 10, 0)']
+                ]);
+
+                // Molten gold optical sheath
+                drawSculptedBand(40, 56, 62, [
+                    [0, 'rgba(255, 175, 25, 0)'],
+                    [0.16, 'rgba(255, 195, 50, 0.64)'],
+                    [0.34, 'rgba(255, 236, 155, 0.96)'],
+                    [0.50, 'rgba(255, 255, 255, 1)'],
+                    [0.66, 'rgba(255, 236, 155, 0.96)'],
+                    [0.84, 'rgba(255, 195, 50, 0.64)'],
+                    [1, 'rgba(255, 175, 25, 0)']
+                ]);
+
+                // Incandescent pure-white core filament
+                drawSculptedBand(22, 28, 30, [
+                    [0, 'rgba(255, 255, 255, 0)'],
+                    [0.24, 'rgba(255, 252, 238, 0.88)'],
+                    [0.50, 'rgba(255, 255, 255, 1)'],
+                    [0.76, 'rgba(255, 252, 238, 0.88)'],
+                    [1, 'rgba(255, 255, 255, 0)']
+                ]);
+
+                cTex.refresh();
+            }
+        }
+
+        // 2. Pure Gaussian Soft Glow Orb (128 x 128) — zero harsh circle rim!
+        if (!this.textures.exists('overload_soft_orb')) {
+            const cTex = this.textures.createCanvas('overload_soft_orb', 128, 128);
+            const ctx = cTex?.getContext();
+            if (cTex && ctx) {
+                const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+                g.addColorStop(0, 'rgba(255,255,255,1)');
+                g.addColorStop(0.22, 'rgba(255,255,255,0.72)');
+                g.addColorStop(0.50, 'rgba(255,255,255,0.28)');
+                g.addColorStop(0.78, 'rgba(255,255,255,0.06)');
+                g.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, 128, 128);
+                cTex.refresh();
+            }
+        }
+
+        // 3. 2D Gaussian-Feathered Optical Flare Ray (512 x 64) — zero color-block edge when fading!
+        if (!this.textures.exists('overload_feathered_ray')) {
+            const cTex = this.textures.createCanvas('overload_feathered_ray', 512, 64);
+            const ctx = cTex?.getContext();
+            if (cTex && ctx) {
+                const W = 512, H = 64, cy = H * 0.5;
+                const gLen = ctx.createLinearGradient(0, 0, W, 0);
+                gLen.addColorStop(0, 'rgba(255,255,255,0)');
+                gLen.addColorStop(0.22, 'rgba(255,255,255,0.25)');
+                gLen.addColorStop(0.42, 'rgba(255,255,255,0.75)');
+                gLen.addColorStop(0.50, 'rgba(255,255,255,1)');
+                gLen.addColorStop(0.58, 'rgba(255,255,255,0.75)');
+                gLen.addColorStop(0.78, 'rgba(255,255,255,0.25)');
+                gLen.addColorStop(1, 'rgba(255,255,255,0)');
+
+                const layers = [
+                    { hw: 31, a: 0.24 },
+                    { hw: 16, a: 0.48 },
+                    { hw: 6,  a: 0.96 },
+                ];
+                for (const ly of layers) {
+                    ctx.save();
+                    ctx.globalAlpha = ly.a;
+                    ctx.fillStyle = gLen;
+                    ctx.beginPath();
+                    ctx.moveTo(W, cy);
+                    ctx.quadraticCurveTo(W * 0.64, cy + ly.hw * 0.38, W * 0.5, cy + ly.hw);
+                    ctx.quadraticCurveTo(W * 0.36, cy + ly.hw * 0.38, 0, cy);
+                    ctx.quadraticCurveTo(W * 0.36, cy - ly.hw * 0.38, W * 0.5, cy - ly.hw);
+                    ctx.quadraticCurveTo(W * 0.64, cy - ly.hw * 0.38, W, cy);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+                cTex.refresh();
+            }
+        }
+
+        // 4. Motion-Blurred Tapered Light Streak (128 x 16) — powers 1.5x streaming motes & ember trails!
+        if (!this.textures.exists('overload_streak')) {
+            const cTex = this.textures.createCanvas('overload_streak', 128, 16);
+            const ctx = cTex?.getContext();
+            if (cTex && ctx) {
+                const g = ctx.createLinearGradient(0, 8, 128, 8);
+                g.addColorStop(0, 'rgba(255,255,255,0)');
+                g.addColorStop(0.60, 'rgba(255,255,255,0.68)');
+                g.addColorStop(0.88, 'rgba(255,255,255,1)');
+                g.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.moveTo(0, 8);
+                ctx.quadraticCurveTo(96, 1, 128, 8);
+                ctx.quadraticCurveTo(96, 15, 0, 8);
+                ctx.closePath();
+                ctx.fill();
+                cTex.refresh();
+            }
+        }
+
+        // 5. Cinema Battlefield Dimming Vignette (256 x 256)
+        if (!this.textures.exists('overload_dim_vignette')) {
+            const cTex = this.textures.createCanvas('overload_dim_vignette', 256, 256);
+            const ctx = cTex?.getContext();
+            if (cTex && ctx) {
+                const g = ctx.createRadialGradient(128, 128, 24, 128, 128, 175);
+                g.addColorStop(0, 'rgba(4, 2, 10, 0.52)');
+                g.addColorStop(1, 'rgba(2, 1, 6, 0.94)');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, 256, 256);
+                cTex.refresh();
+            }
+        }
     }
 
     private renderPlasmaVisuals(x: number, y: number, alpha: number) {
@@ -5440,9 +6212,8 @@ export default class MainScene extends Phaser.Scene {
             this.edgeNextLaserAtMs = this.edgeCampTimeMs + interval;
         }
 
-        // Update & Render Active Sniper Lasers
+        // Update & Render Active Hazard Lasers (Edge Anti-Camp & Sustained Anti-Flash)
         const WARNING_MS = 1000; // Locked 1.0s before firing
-        const FIRING_MS = 160;   // Ultra-short high-speed lethal beam
         const FADING_MS = 140;   // Quick clean dissipation
 
         const hitboxRadius = StatsHelper.getPlayerHitboxSize() / 2;
@@ -5496,25 +6267,28 @@ export default class MainScene extends Phaser.Scene {
                     musicManager.playSniperFire();
                 }
             } else if (laser.phase === 'FIRING') {
-                // High-speed razor-sharp crimson-white laser beam
-                g.lineStyle(22, 0xff1e56, 0.28);
+                // High-speed razor-sharp crimson-white laser beam (subtle live energy shimmer during sustained hold)
+                const isSustained = laser.firingDurationMs >= 1000;
+                const shimmer = isSustained ? Math.sin(this.time.now * 0.045) * 2.0 : 0;
+                g.lineStyle(22 + shimmer, 0xff1e56, 0.28);
                 g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
-                g.lineStyle(10, 0xff3864, 0.85);
+                g.lineStyle(10 + shimmer * 0.4, 0xff3864, 0.85);
                 g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
                 g.lineStyle(4, 0xffffff, 1.0);
                 g.lineBetween(laser.startX, laser.startY, laser.endX, laser.endY);
 
-                // Exact Line-vs-Circle Hit / Graze Check
+                // UNBLOCKABLE Exact Line-vs-Circle Hit Check:
+                // Pierces Flash / Phase-Shift invulnerability & cannot be cleared by Plasma!
                 const line = new Phaser.Geom.Line(laser.startX, laser.startY, laser.endX, laser.endY);
                 const hitCircle = new Phaser.Geom.Circle(this.player.x, this.player.y, hitboxRadius + 4);
 
-                if (!this.isFlashActive && !this.isInvulnerable && !this.isDischargeActive &&
+                if (!this.isDischargeActive && !this.isLevelClearing && !this.isSafetyActive &&
                     Phaser.Geom.Intersects.LineToCircle(line, hitCircle)) {
-                    this.handleHit(this.player);
+                    this.handleHit(this.player, undefined, { bypassFlashInvuln: true });
                     return;
                 }
 
-                // Reward skillful dodging with a clean Sniper Laser Graze!
+                // Reward skillful non-Flash dodging with a clean Sniper Laser Graze!
                 if (!laser.grazed && StatsHelper.isGrazeUnlocked() && !this.isFlashActive) {
                     const grazeCircle = new Phaser.Geom.Circle(this.player.x, this.player.y, grazeRadius);
                     if (Phaser.Geom.Intersects.LineToCircle(line, grazeCircle)) {
@@ -5527,7 +6301,7 @@ export default class MainScene extends Phaser.Scene {
                     }
                 }
 
-                if (laser.elapsedMs >= FIRING_MS) {
+                if (laser.elapsedMs >= laser.firingDurationMs) {
                     laser.phase = 'FADING';
                     laser.elapsedMs = 0;
                 }
@@ -5544,6 +6318,130 @@ export default class MainScene extends Phaser.Scene {
                 }
             }
         }
+    }
+
+    /**
+     * Checks if a Flash warp segment (x1,y1 -> x2,y2) crosses or lands inside any active FIRING hazard laser.
+     * Both Edge Anti-Camp Lasers and Sustained Anti-Flash Lasers pierce Flash invulnerability!
+     */
+    private findActiveHazardLaserIntercept(
+        x1: number,
+        y1: number,
+        x2: number,
+        y2: number,
+        hitRadius: number
+    ): { x: number; y: number } | null {
+        if (this.activeAntiCampLasers.length === 0) return null;
+        const warpLine = new Phaser.Geom.Line(x1, y1, x2, y2);
+        const startCircle = new Phaser.Geom.Circle(x1, y1, hitRadius);
+        const endCircle = new Phaser.Geom.Circle(x2, y2, hitRadius);
+        const outPt = new Phaser.Geom.Point();
+
+        for (let i = 0; i < this.activeAntiCampLasers.length; i++) {
+            const laser = this.activeAntiCampLasers[i];
+            if (laser.phase !== 'FIRING') continue;
+
+            const laserLine = new Phaser.Geom.Line(laser.startX, laser.startY, laser.endX, laser.endY);
+            if (Phaser.Geom.Intersects.LineToLine(warpLine, laserLine, outPt)) {
+                return { x: outPt.x, y: outPt.y };
+            }
+            if (Phaser.Geom.Intersects.LineToCircle(laserLine, endCircle)) {
+                return { x: x2, y: y2 };
+            }
+            if (Phaser.Geom.Intersects.LineToCircle(laserLine, startCircle)) {
+                return { x: x1, y: y1 };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Anti-Flash-Spam Monitor:
+     * Detects rapid consecutive Flashes (>= 3 within 4.5s) and deploys a sustained (1.1s–1.5s)
+     * unblockable crimson laser that bisects or sweeps the player's Flash lane, forcing real movement!
+     */
+    private recordFlashForAntiSpam(startX: number, startY: number, targetX: number, targetY: number) {
+        if (this.isSafetyActive || this.isLevelClearing || this.isDischargeActive) return;
+
+        // Only active from Stage 15 onward (Stages 15..20) as a late-game anti-spam countermeasure
+        const stageNum = getStageNumberFromTrackId(musicManager.getCurrentTrackId() || '');
+        if (stageNum === null || stageNum < 15) return;
+
+        const WINDOW_MS = 4500;
+        const TRIGGER_COUNT = 3;
+        const nowMs = this.gameplayElapsedMs;
+
+        // Prune old flashes outside the rolling window
+        this.flashSpamTimestamps = this.flashSpamTimestamps.filter(t => nowMs - t <= WINDOW_MS);
+        if (this.flashSpamTimestamps.length === 0) {
+            this.flashAntiSpamEscalation = 0;
+        }
+        this.flashSpamTimestamps.push(nowMs);
+
+        if (this.flashSpamTimestamps.length >= TRIGGER_COUNT && nowMs >= this.nextFlashLaserAllowedAtMs) {
+            this.spawnAntiFlashSustainedLaser(startX, startY, targetX, targetY);
+            const cooldownMs = Math.max(1500, 2200 - this.flashAntiSpamEscalation * 200);
+            this.flashAntiSpamEscalation++;
+            this.nextFlashLaserAllowedAtMs = nowMs + cooldownMs;
+        }
+    }
+
+    /**
+     * Spawns a sustained (1.0s–1.5s) crimson hazard laser matching the Anti-Camp Laser visual:
+     * - Even shots: Perpendicular barrier slicing right across the Flash midpoint (blocks back-and-forth Flash looping!)
+     * - Odd shots: Sweeps directly along the Flash axis through the landing point (forces moving off that lane!)
+     */
+    private spawnAntiFlashSustainedLaser(startX: number, startY: number, targetX: number, targetY: number) {
+        const { width, height } = this.scale;
+        const diag = Math.hypot(width, height) + 80;
+
+        let fx = targetX - startX;
+        let fy = targetY - startY;
+        const mag = Math.hypot(fx, fy);
+        if (mag < 1) {
+            fx = 1;
+            fy = 0;
+        } else {
+            fx /= mag;
+            fy /= mag;
+        }
+
+        const isBarrierShot = this.flashAntiSpamEscalation % 2 === 0;
+        let ux: number;
+        let uy: number;
+        let lockX: number;
+        let lockY: number;
+
+        if (isBarrierShot) {
+            // Perpendicular barrier across the midpoint between start & target -> blocks immediate Flash return!
+            ux = -fy;
+            uy = fx;
+            lockX = (startX + targetX) * 0.5;
+            lockY = (startY + targetY) * 0.5;
+        } else {
+            // Along the Flash lane through the landing point -> forces moving vertically/perpendicularly!
+            ux = fx;
+            uy = fy;
+            lockX = targetX;
+            lockY = targetY;
+        }
+
+        const sustainedMs = Phaser.Math.Between(1100, 1500); // Persists 1.1s–1.5s on the field!
+        this.activeAntiCampLasers.push({
+            startX: lockX - ux * diag,
+            startY: lockY - uy * diag,
+            endX: lockX + ux * diag,
+            endY: lockY + uy * diag,
+            targetX: lockX,
+            targetY: lockY,
+            phase: 'WARNING',
+            elapsedMs: 0,
+            firingDurationMs: sustainedMs,
+            source: 'ANTI_FLASH',
+            grazed: false,
+        });
+
+        musicManager.playSniperLock();
     }
 
     private spawnAntiCampSniperLaser(
@@ -5600,6 +6498,8 @@ export default class MainScene extends Phaser.Scene {
             targetY,
             phase: 'WARNING',
             elapsedMs: 0,
+            firingDurationMs: 160,
+            source: 'EDGE_CAMP',
             grazed: false,
         });
 

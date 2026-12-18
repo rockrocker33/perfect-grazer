@@ -741,15 +741,16 @@ class MusicManager {
     }
 
     /**
-     * Counter Meteor Launch SFX — Sleek Crystalline Star-Dart Arpeggio:
-     * Replaces noisy jet/turbine drones with light, crisp, pentatonic homing-star chirps
-     * with strict anti-spam throttling and voice caps so dense Flash salvos never muddy the BGM.
+     * Counter Meteor Launch SFX — Low-Fatigue Silky Glass Pluck (Proposal A v2):
+     * Tuned for late-game nonstop Flash Combo chaining: strict 105ms cooldown, max 3 voices,
+     * automatic density volume ducking, and warm 1650Hz low-passed pentatonic sine plucks
+     * that stay pleasant underneath the BGM without ear fatigue.
      */
     public playMeteorLaunchSound(count: number = 1) {
         if (Tone.context.state !== 'running') return;
         const wallNow = Date.now();
-        // Prevent per-bullet spam when Flash slices through multiple bullets on the same frame
-        if (wallNow - this._lastMeteorLaunchMs < 65) return;
+        // Strict cooldown (~9.5 ticks/sec max) so continuous late-game Flash chains never spam audio
+        if (wallNow - this._lastMeteorLaunchMs < 105) return;
         this._lastMeteorLaunchMs = wallNow;
 
         const ctx = Tone.context.rawContext as AudioContext;
@@ -757,40 +758,38 @@ class MusicManager {
 
         try {
             const out = this.getNativeSfxGain(ctx);
-            const noiseBuffer = this.getMeteorNoiseBuffer(ctx);
-            // Compress large salvos (up to 10+ meteors) into 1-3 quick shimmering arpeggio chirps
-            const shots = count <= 1 ? 1 : count <= 4 ? 2 : 3;
-            const interval = 0.046;
-            const voiceDuration = 0.145;
+            const shots = count <= 2 ? 1 : 2;
+            const interval = 0.048;
+            const voiceDuration = 0.068;
             const baseNow = ctx.currentTime;
 
-            // Reset upward starlight scale after a brief pause so each salvo glides cleanly upward
-            if (baseNow > this._nextMeteorLaunchTime + 0.34) {
+            if (baseNow > this._nextMeteorLaunchTime + 0.36) {
                 this._meteorChainIndex = 0;
             }
-            if (this._nextMeteorLaunchTime > baseNow + 0.14) {
+            if (this._nextMeteorLaunchTime > baseNow + 0.11) {
                 this._nextMeteorLaunchTime = baseNow + 0.004;
             }
 
-            // Hard-cap active launch voices to 4 for a silky, clutter-free mix
+            // Hard-cap active launch voices to 3 + density ducking for zero late-game fatigue
             this._activeNativeCombatVoices = this._activeNativeCombatVoices.filter(v => v.endTime > baseNow);
             const activeLaunches = this._activeNativeCombatVoices.filter(v => v.kind === 'launch');
-            while (activeLaunches.length >= 4) {
+            while (activeLaunches.length >= 3) {
                 const oldest = activeLaunches.shift();
                 if (!oldest) break;
                 try {
                     oldest.gain.gain.cancelScheduledValues(baseNow);
                     oldest.gain.gain.setValueAtTime(Math.max(0.0001, oldest.gain.gain.value), baseNow);
-                    oldest.gain.gain.linearRampToValueAtTime(0.0001, baseNow + 0.02);
+                    oldest.gain.gain.linearRampToValueAtTime(0.0001, baseNow + 0.015);
                     for (const node of oldest.nodes) {
-                        try { node.stop(baseNow + 0.025); } catch { /* already stopped */ }
+                        try { node.stop(baseNow + 0.02); } catch { /* already stopped */ }
                     }
                 } catch { /* ignore */ }
                 this._activeNativeCombatVoices = this._activeNativeCombatVoices.filter(v => v !== oldest);
             }
 
-            // Bright cyberpunk pentatonic scale (D5, E5, G5, A5, B5, D6, E6)
-            const starScale = [587.33, 659.25, 783.99, 880.00, 987.77, 1174.66, 1318.51];
+            const duck = Math.max(0.45, 1 - activeLaunches.length * 0.18);
+            // Warm mid-high pentatonic scale (C5, D5, E5, G5, A5, C6) — zero shrill frequencies
+            const starScale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
             for (let i = 0; i < shots; i++) {
                 const startTime = Math.max(baseNow + 0.003, this._nextMeteorLaunchTime);
@@ -801,71 +800,33 @@ class MusicManager {
 
                 const voiceGain = ctx.createGain();
                 voiceGain.gain.setValueAtTime(0.0001, startTime);
-                voiceGain.gain.linearRampToValueAtTime(0.24, startTime + 0.008);
+                voiceGain.gain.linearRampToValueAtTime(0.135 * duck, startTime + 0.005);
                 voiceGain.gain.exponentialRampToValueAtTime(0.0001, startTime + voiceDuration);
                 voiceGain.connect(out);
 
-                // Layer 1: Pure laser-dart homing chirp (clean sine glide, zero mud)
+                const lp = ctx.createBiquadFilter();
+                lp.type = 'lowpass';
+                lp.frequency.setValueAtTime(1650, startTime);
+                lp.connect(voiceGain);
+
                 const dartOsc = ctx.createOscillator();
                 dartOsc.type = 'sine';
-                dartOsc.frequency.setValueAtTime(noteFreq * 0.78, startTime);
-                dartOsc.frequency.exponentialRampToValueAtTime(noteFreq * 1.18, startTime + 0.042);
-                dartOsc.frequency.exponentialRampToValueAtTime(noteFreq * 1.02, startTime + voiceDuration);
-                const dartGain = ctx.createGain();
-                dartGain.gain.setValueAtTime(0.76, startTime);
-                dartOsc.connect(dartGain);
-                dartGain.connect(voiceGain);
+                dartOsc.frequency.setValueAtTime(noteFreq, startTime);
+                dartOsc.frequency.exponentialRampToValueAtTime(noteFreq * 1.12, startTime + 0.045);
+                dartOsc.connect(lp);
 
-                // Layer 2: Soft upper-octave starlight shimmer
-                const shimmerOsc = ctx.createOscillator();
-                shimmerOsc.type = 'triangle';
-                shimmerOsc.frequency.setValueAtTime(noteFreq * 2.0, startTime);
-                shimmerOsc.frequency.exponentialRampToValueAtTime(noteFreq * 2.12, startTime + 0.095);
-                const shimmerFilter = ctx.createBiquadFilter();
-                shimmerFilter.type = 'lowpass';
-                shimmerFilter.frequency.setValueAtTime(3600, startTime);
-                const shimmerGain = ctx.createGain();
-                shimmerGain.gain.setValueAtTime(0.16, startTime);
-                shimmerGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.105);
-                shimmerOsc.connect(shimmerFilter);
-                shimmerFilter.connect(shimmerGain);
-                shimmerGain.connect(voiceGain);
-
-                // Layer 3: Whisper-light high-air streak (subtle speed feel, never harsh noise)
-                const airSrc = ctx.createBufferSource();
-                airSrc.buffer = noiseBuffer;
-                const airFilter = ctx.createBiquadFilter();
-                airFilter.type = 'bandpass';
-                airFilter.Q.setValueAtTime(2.4, startTime);
-                airFilter.frequency.setValueAtTime(2200, startTime);
-                airFilter.frequency.exponentialRampToValueAtTime(4200, startTime + 0.065);
-                const airGain = ctx.createGain();
-                airGain.gain.setValueAtTime(0.0001, startTime);
-                airGain.gain.linearRampToValueAtTime(0.075, startTime + 0.008);
-                airGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.072);
-                airSrc.connect(airFilter);
-                airFilter.connect(airGain);
-                airGain.connect(voiceGain);
-
-                const stopTime = startTime + voiceDuration + 0.02;
+                const stopTime = startTime + voiceDuration + 0.015;
                 dartOsc.start(startTime);
                 dartOsc.stop(stopTime);
-                shimmerOsc.start(startTime);
-                shimmerOsc.stop(startTime + 0.12);
-                airSrc.start(startTime, Math.random() * 0.35, 0.085);
 
                 dartOsc.onended = () => {
                     try {
                         voiceGain.disconnect();
-                        dartGain.disconnect();
-                        shimmerFilter.disconnect();
-                        shimmerGain.disconnect();
-                        airFilter.disconnect();
-                        airGain.disconnect();
+                        lp.disconnect();
                     } catch { /* already disconnected */ }
                 };
 
-                const voiceStopNodes: AudioScheduledSourceNode[] = [dartOsc, shimmerOsc, airSrc];
+                const voiceStopNodes: AudioScheduledSourceNode[] = [dartOsc];
                 this._lastMeteorVoice = {
                     voiceGain,
                     startTime,
@@ -880,14 +841,14 @@ class MusicManager {
     }
 
     /**
-     * Counter Meteor Impact SFX — Sparkling Cyber-Glass Star Chime + Soft Kinetic Tick:
-     * Replaces harsh +8dB 5.2kHz sparks and inharmonic metallic clangs with a crisp,
-     * melodic cascading chime that stays pleasant even during 10-meteor barrages.
+     * Counter Meteor Impact SFX — Soft Tactile Crystal-Wood Tap (Proposal A v2):
+     * Strict 95ms cooldown, max 3 voices, auto-ducked warm tactile tap + whisper-soft pentatonic glint
+     * so rapid late-game barrages feel rhythmic and satisfying without overpowering the BGM.
      */
     public playMeteorImpactSound() {
         if (Tone.context.state !== 'running') return;
         const wallNow = Date.now();
-        if (wallNow - this._lastMeteorImpactSfx < 65) return;
+        if (wallNow - this._lastMeteorImpactSfx < 95) return;
         const elapsedSinceLast = wallNow - this._lastMeteorImpactSfx;
         this._lastMeteorImpactSfx = wallNow;
 
@@ -902,87 +863,78 @@ class MusicManager {
             const now = ctx.currentTime + 0.002;
             const out = this.getNativeSfxGain(ctx);
 
-            // Hard-cap active impact voices to 4 so barrages cascade smoothly without stacking
+            // Hard-cap active impact voices to 3 + auto-duck gain during continuous barrages
             this._activeNativeCombatVoices = this._activeNativeCombatVoices.filter(v => v.endTime > now);
             const activeImpacts = this._activeNativeCombatVoices.filter(v => v.kind === 'impact');
-            while (activeImpacts.length >= 4) {
+            while (activeImpacts.length >= 3) {
                 const oldest = activeImpacts.shift();
                 if (!oldest) break;
                 try {
                     oldest.gain.gain.cancelScheduledValues(now);
                     oldest.gain.gain.setValueAtTime(Math.max(0.0001, oldest.gain.gain.value), now);
-                    oldest.gain.gain.linearRampToValueAtTime(0.0001, now + 0.02);
+                    oldest.gain.gain.linearRampToValueAtTime(0.0001, now + 0.015);
                     for (const node of oldest.nodes) {
-                        try { node.stop(now + 0.025); } catch { /* already stopped */ }
+                        try { node.stop(now + 0.02); } catch { /* already stopped */ }
                     }
                 } catch { /* ignore */ }
                 this._activeNativeCombatVoices = this._activeNativeCombatVoices.filter(v => v !== oldest);
             }
 
-            // Consonant bright pentatonic chime progression (A5, B5, D6, E6, F#6, A6)
-            const chimeScale = [880.0, 987.77, 1174.66, 1318.51, 1479.98, 1760.0];
+            const duck = Math.max(0.42, 1 - activeImpacts.length * 0.18);
+            const chimeScale = [659.25, 783.99, 880.0, 987.77, 1174.66];
             const baseFreq = chimeScale[this._meteorImpactNoteIdx % chimeScale.length];
             this._meteorImpactNoteIdx = (this._meteorImpactNoteIdx + 1) % chimeScale.length;
 
             const impactGain = ctx.createGain();
-            impactGain.gain.setValueAtTime(0.28, now);
+            impactGain.gain.setValueAtTime(0.145 * duck, now);
             impactGain.connect(out);
 
-            // Layer 1: Pure Crystalline Star Chime (clean fundamental + soft octave sparkle)
+            // Layer 1: Soft Warm Tactile Woodblock/Crystal Tap (420Hz -> 190Hz, 45ms decay)
+            const tapOsc = ctx.createOscillator();
+            const tapLp = ctx.createBiquadFilter();
+            const tapGain = ctx.createGain();
+            tapOsc.type = 'triangle';
+            tapOsc.frequency.setValueAtTime(420, now);
+            tapOsc.frequency.exponentialRampToValueAtTime(190, now + 0.034);
+            tapLp.type = 'lowpass';
+            tapLp.frequency.setValueAtTime(1400, now);
+            tapGain.gain.setValueAtTime(0.0001, now);
+            tapGain.gain.linearRampToValueAtTime(0.76, now + 0.003);
+            tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+            tapOsc.connect(tapLp);
+            tapLp.connect(tapGain);
+            tapGain.connect(impactGain);
+
+            // Layer 2: Whisper-Soft Pentatonic Glass Sheen (gentle feedback, zero high-frequency piercing)
             const chimeOsc = ctx.createOscillator();
             const chimeGain = ctx.createGain();
             chimeOsc.type = 'sine';
-            chimeOsc.frequency.setValueAtTime(baseFreq * 1.03, now);
-            chimeOsc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.018);
+            chimeOsc.frequency.setValueAtTime(baseFreq, now);
             chimeGain.gain.setValueAtTime(0.0001, now);
-            chimeGain.gain.linearRampToValueAtTime(0.68, now + 0.003);
-            chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.145);
+            chimeGain.gain.linearRampToValueAtTime(0.22, now + 0.004);
+            chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
             chimeOsc.connect(chimeGain);
             chimeGain.connect(impactGain);
 
-            const overOsc = ctx.createOscillator();
-            const overGain = ctx.createGain();
-            overOsc.type = 'sine';
-            overOsc.frequency.setValueAtTime(baseFreq * 2.0, now);
-            overGain.gain.setValueAtTime(0.0001, now);
-            overGain.gain.linearRampToValueAtTime(0.20, now + 0.002);
-            overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
-            overOsc.connect(overGain);
-            overGain.connect(impactGain);
-
-            // Layer 2: Soft Tactile Micro-Tap (brief 24ms warm pop for hit confirmation, zero harshness)
-            const tapOsc = ctx.createOscillator();
-            const tapGain = ctx.createGain();
-            tapOsc.type = 'sine';
-            tapOsc.frequency.setValueAtTime(300, now);
-            tapOsc.frequency.exponentialRampToValueAtTime(125, now + 0.024);
-            tapGain.gain.setValueAtTime(0.0001, now);
-            tapGain.gain.linearRampToValueAtTime(0.26, now + 0.002);
-            tapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
-            tapOsc.connect(tapGain);
-            tapGain.connect(impactGain);
-
-            const stopTime = now + 0.165;
+            const stopTime = now + 0.09;
+            tapOsc.start(now);
+            tapOsc.stop(now + 0.055);
             chimeOsc.start(now);
             chimeOsc.stop(stopTime);
-            overOsc.start(now);
-            overOsc.stop(now + 0.095);
-            tapOsc.start(now);
-            tapOsc.stop(now + 0.04);
 
             this._activeNativeCombatVoices.push({
                 kind: 'impact',
                 gain: impactGain,
-                nodes: [chimeOsc, overOsc, tapOsc],
+                nodes: [tapOsc, chimeOsc],
                 endTime: stopTime
             });
 
             chimeOsc.onended = () => {
                 try {
                     impactGain.disconnect();
-                    chimeGain.disconnect();
-                    overGain.disconnect();
+                    tapLp.disconnect();
                     tapGain.disconnect();
+                    chimeGain.disconnect();
                 } catch { /* already disconnected */ }
             };
         } catch {
@@ -1501,39 +1453,63 @@ class MusicManager {
             chargeOsc2.start(now); chargeOsc2.stop(now + 1.15);
             lfo.start(now); lfo.stop(now + 1.15);
 
-            // 4. Staggered Bullet-Absorption Energy Ticks (0.56s -> 1.08s)
-            const tickOffsets = [0.56, 0.67, 0.77, 0.86, 0.94, 1.01, 1.07];
+            // 4. Optical Targeting Laser-Sight Snap at 0.54s + Staggered Bullet-Absorption Energy Ticks (0.56s -> 1.08s)
+            const sightT = now + 0.54;
+            const sightOsc = ctx.createOscillator();
+            const sightOsc2 = ctx.createOscillator();
+            const sightGain = ctx.createGain();
+            sightOsc.type = 'sine';
+            sightOsc2.type = 'triangle';
+            sightOsc.frequency.setValueAtTime(1975.53, sightT);
+            sightOsc.frequency.exponentialRampToValueAtTime(3951.07, sightT + 0.085);
+            sightOsc2.frequency.setValueAtTime(2959.96, sightT);
+            sightOsc2.frequency.exponentialRampToValueAtTime(4434.92, sightT + 0.085);
+            sightGain.gain.setValueAtTime(0.0001, sightT);
+            sightGain.gain.linearRampToValueAtTime(0.16, sightT + 0.004);
+            sightGain.gain.exponentialRampToValueAtTime(0.0001, sightT + 0.14);
+            sightOsc.connect(sightGain);
+            sightOsc2.connect(sightGain);
+            sightGain.connect(master);
+            sightOsc.start(sightT); sightOsc.stop(sightT + 0.16);
+            sightOsc2.start(sightT); sightOsc2.stop(sightT + 0.16);
+
+            const tickOffsets = [0.58, 0.68, 0.77, 0.86, 0.94, 1.01, 1.07];
             tickOffsets.forEach((off, i) => {
                 const t0 = now + off;
                 const pOsc = ctx.createOscillator();
                 const pGain = ctx.createGain();
                 pOsc.type = 'sine';
-                const f = 740 + i * 240;
+                const f = 780 + i * 250;
                 pOsc.frequency.setValueAtTime(f, t0);
-                pOsc.frequency.exponentialRampToValueAtTime(f * 1.45, t0 + 0.055);
+                pOsc.frequency.exponentialRampToValueAtTime(f * 1.48, t0 + 0.052);
                 pGain.gain.setValueAtTime(0.0001, t0);
-                pGain.gain.linearRampToValueAtTime(0.11 + i * 0.012, t0 + 0.004);
-                pGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
+                pGain.gain.linearRampToValueAtTime(0.105 + i * 0.012, t0 + 0.004);
+                pGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.062);
                 pOsc.connect(pGain);
                 pGain.connect(master);
                 pOsc.start(t0);
-                pOsc.stop(t0 + 0.075);
+                pOsc.stop(t0 + 0.072);
             });
 
-            // 5. Crisp Pre-Fire Lock-On Ping at 1.12s (right before vacuum snap -> Mega Laser!)
+            // 5. Crisp Precision Orbital Lock-On Dual Ping at 1.12s (right before vacuum snap -> Orbital Buster!)
             const pingT = now + 1.12;
             const ping = ctx.createOscillator();
+            const pingHi = ctx.createOscillator();
             const pingGain = ctx.createGain();
             ping.type = 'sine';
-            ping.frequency.setValueAtTime(2637, pingT);
-            ping.frequency.exponentialRampToValueAtTime(3520, pingT + 0.05);
+            pingHi.type = 'sine';
+            ping.frequency.setValueAtTime(2637.02, pingT);
+            ping.frequency.exponentialRampToValueAtTime(3520, pingT + 0.048);
+            pingHi.frequency.setValueAtTime(3951.07, pingT);
+            pingHi.frequency.exponentialRampToValueAtTime(5274.04, pingT + 0.048);
             pingGain.gain.setValueAtTime(0.0001, pingT);
             pingGain.gain.linearRampToValueAtTime(0.24, pingT + 0.003);
-            pingGain.gain.exponentialRampToValueAtTime(0.0001, pingT + 0.09);
+            pingGain.gain.exponentialRampToValueAtTime(0.0001, pingT + 0.095);
             ping.connect(pingGain);
+            pingHi.connect(pingGain);
             pingGain.connect(master);
-            ping.start(pingT);
-            ping.stop(pingT + 0.11);
+            ping.start(pingT); ping.stop(pingT + 0.11);
+            pingHi.start(pingT); pingHi.stop(pingT + 0.11);
 
             ping.onended = () => {
                 try { master.disconnect(); } catch { /* ignore */ }
@@ -1724,46 +1700,46 @@ class MusicManager {
             hissSrc.stop(cutEnd + 0.04);
             stopNodes.push(hissSrc);
 
-            // 5. Escalating High-Thrust Railgun Accelerator Pulses (punchy sub-kick + rising plasma whip)
-            for (let i = 0; i < 6; i++) {
-                const tRing = now + 0.22 + i * 0.43;
-                if (tRing >= holdEnd - 0.14) break;
-                const intensity = 1 + i * 0.09;
+            // 5. 1.5x Faster High-Velocity Streaming Light & Railgun Pulses (synced to Proposal A v6 1.5x stream speed!)
+            for (let i = 0; i < 9; i++) {
+                const tRing = now + 0.18 + i * 0.285;
+                if (tRing >= holdEnd - 0.12) break;
+                const intensity = 1 + i * 0.065;
 
-                // Forward plasma surge whip
+                // Sleek forward plasma stream whip
                 const rOsc = ctx.createOscillator();
                 const rFilter = ctx.createBiquadFilter();
                 const rGain = ctx.createGain();
                 rOsc.type = 'sawtooth';
-                rOsc.frequency.setValueAtTime(180 * intensity, tRing);
-                rOsc.frequency.exponentialRampToValueAtTime(760 * intensity, tRing + 0.16);
+                rOsc.frequency.setValueAtTime(210 * intensity, tRing);
+                rOsc.frequency.exponentialRampToValueAtTime(920 * intensity, tRing + 0.125);
                 rFilter.type = 'bandpass';
-                rFilter.frequency.setValueAtTime(900 * intensity, tRing);
-                rFilter.frequency.exponentialRampToValueAtTime(2800, tRing + 0.16);
-                rFilter.Q.setValueAtTime(1.8, tRing);
+                rFilter.frequency.setValueAtTime(1150 * intensity, tRing);
+                rFilter.frequency.exponentialRampToValueAtTime(3400, tRing + 0.125);
+                rFilter.Q.setValueAtTime(2.0, tRing);
                 rGain.gain.setValueAtTime(0.0001, tRing);
-                rGain.gain.linearRampToValueAtTime(0.18 + i * 0.015, tRing + 0.025);
-                rGain.gain.exponentialRampToValueAtTime(0.0001, tRing + 0.21);
+                rGain.gain.linearRampToValueAtTime(0.15 + i * 0.011, tRing + 0.018);
+                rGain.gain.exponentialRampToValueAtTime(0.0001, tRing + 0.165);
                 rOsc.connect(rFilter);
                 rFilter.connect(rGain);
                 rGain.connect(master);
                 rOsc.start(tRing);
-                rOsc.stop(tRing + 0.23);
+                rOsc.stop(tRing + 0.185);
                 stopNodes.push(rOsc);
 
-                // Rhythmic recoil sub-thump on each railgun wave
+                // Tight kinetic recoil sub-thump on every stream surge
                 const pSub = ctx.createOscillator();
                 const pSubGain = ctx.createGain();
                 pSub.type = 'sine';
-                pSub.frequency.setValueAtTime(135, tRing);
-                pSub.frequency.exponentialRampToValueAtTime(54, tRing + 0.09);
+                pSub.frequency.setValueAtTime(142, tRing);
+                pSub.frequency.exponentialRampToValueAtTime(54, tRing + 0.075);
                 pSubGain.gain.setValueAtTime(0.0001, tRing);
-                pSubGain.gain.linearRampToValueAtTime(0.28, tRing + 0.006);
-                pSubGain.gain.exponentialRampToValueAtTime(0.0001, tRing + 0.11);
+                pSubGain.gain.linearRampToValueAtTime(0.24, tRing + 0.005);
+                pSubGain.gain.exponentialRampToValueAtTime(0.0001, tRing + 0.095);
                 pSub.connect(pSubGain);
                 pSubGain.connect(master);
                 pSub.start(tRing);
-                pSub.stop(tRing + 0.13);
+                pSub.stop(tRing + 0.11);
                 stopNodes.push(pSub);
             }
 
@@ -1824,11 +1800,12 @@ class MusicManager {
     }
 
     /**
-     * Overload Buster Finishing Kill Exclusive SFX (Synced to 420ms Extended Impact Frame!):
-     * - 0..420ms: Time-stop bass vacuum + rising razor metallic shimmer + 2 hard frame-flip snaps (130ms & 245ms)
-     * - 420ms: Colossal Cross-Starburst Supernova Breakthrough Boom + radiant crystalline star chord!
+     * Proposal A v6 Overload Buster Finishing Kill Exclusive SFX (Synced to 1.00s Frozen Negative-Color Hitstop!):
+     * - 0.00s..0.55s: Anime time-stop bass-vacuum collapse + taut negative-color sub-pressure hold + slowly rising crystalline tension
+     * - 0.55s / 0.74s / 0.91s: 3 crisp escalating frame-cut snaps (Black Ink -> White-Gold Inverse -> Negative Rebound)
+     * - 1.00s: Colossal Cross-Starburst Supernova Breakthrough Detonation + radiant celestial chord!
      */
-    public playOverloadImpactFrameSound() {
+    public playOverloadImpactFrameSound(freezeSec: number = 1.0) {
         const ctx = Tone.context.rawContext as AudioContext;
         if (!ctx) return;
         try {
@@ -1836,40 +1813,62 @@ class MusicManager {
             const out = this.getNativeSfxGain(ctx);
             const now = ctx.currentTime + 0.002;
             const noiseBuf = this.getMeteorNoiseBuffer(ctx);
-            const impactDur = 0.42; // Synced to 420ms spawnOverloadImpactFrame!
+            const impactDur = Math.max(0.42, freezeSec); // Synced to 1000ms spawnOverloadImpactFrame!
 
             const master = ctx.createGain();
-            master.gain.setValueAtTime(0.95, now);
+            master.gain.setValueAtTime(0.96, now);
             master.connect(out);
 
-            // 1. 0..420ms Time-Stop Bass Vacuum Collapse (deep inverted pressure hold)
+            // 1. 0..1.00s Time-Stop Bass Vacuum Collapse + Taut Negative-Color Sub-Pressure Hold
             const vac = ctx.createOscillator();
             const vacGain = ctx.createGain();
             vac.type = 'sine';
-            vac.frequency.setValueAtTime(108, now);
-            vac.frequency.exponentialRampToValueAtTime(30, now + 0.14);
-            vac.frequency.linearRampToValueAtTime(48, now + impactDur - 0.02);
+            vac.frequency.setValueAtTime(118, now);
+            vac.frequency.exponentialRampToValueAtTime(28, now + 0.18);
+            vac.frequency.linearRampToValueAtTime(34, now + impactDur * 0.55);
+            vac.frequency.linearRampToValueAtTime(54, now + impactDur - 0.025);
             vacGain.gain.setValueAtTime(0.0001, now);
-            vacGain.gain.linearRampToValueAtTime(0.58, now + 0.012);
-            vacGain.gain.setValueAtTime(0.42, now + impactDur - 0.04);
+            vacGain.gain.linearRampToValueAtTime(0.62, now + 0.012);
+            vacGain.gain.linearRampToValueAtTime(0.36, now + impactDur * 0.50);
+            vacGain.gain.linearRampToValueAtTime(0.52, now + impactDur - 0.03);
             vacGain.gain.exponentialRampToValueAtTime(0.0001, now + impactDur);
             vac.connect(vacGain);
             vacGain.connect(master);
             vac.start(now); vac.stop(now + impactDur + 0.02);
 
-            // Rising razor-thin crystalline tension shimmer across the entire 420ms freeze
+            // Instant time-stop vacuum suck-in transient (gives the exact "ZA WARUDO / anime freeze" breath stop!)
+            const stopWhip = ctx.createBufferSource();
+            stopWhip.buffer = noiseBuf;
+            const stopBp = ctx.createBiquadFilter();
+            stopBp.type = 'bandpass';
+            stopBp.frequency.setValueAtTime(2800, now);
+            stopBp.frequency.exponentialRampToValueAtTime(220, now + 0.16);
+            stopBp.Q.setValueAtTime(1.8, now);
+            const stopWhipGain = ctx.createGain();
+            stopWhipGain.gain.setValueAtTime(0.0001, now);
+            stopWhipGain.gain.linearRampToValueAtTime(0.38, now + 0.006);
+            stopWhipGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+            stopWhip.connect(stopBp);
+            stopBp.connect(stopWhipGain);
+            stopWhipGain.connect(master);
+            stopWhip.start(now, 0, 0.21);
+
+            // Slowly Rising Razor-Thin Crystalline Tension Shimmer across the full 1.00s freeze
             const glint = ctx.createOscillator();
             const glint2 = ctx.createOscillator();
             const glintGain = ctx.createGain();
             glint.type = 'sine';
             glint2.type = 'triangle';
-            glint.frequency.setValueAtTime(1760, now);
-            glint.frequency.exponentialRampToValueAtTime(4400, now + impactDur);
-            glint2.frequency.setValueAtTime(2637, now);
-            glint2.frequency.exponentialRampToValueAtTime(5274, now + impactDur);
+            glint.frequency.setValueAtTime(1318.51, now);
+            glint.frequency.exponentialRampToValueAtTime(2217.46, now + impactDur * 0.55);
+            glint.frequency.exponentialRampToValueAtTime(4698.64, now + impactDur);
+            glint2.frequency.setValueAtTime(1975.53, now);
+            glint2.frequency.exponentialRampToValueAtTime(3135.96, now + impactDur * 0.55);
+            glint2.frequency.exponentialRampToValueAtTime(5587.65, now + impactDur);
             glintGain.gain.setValueAtTime(0.0001, now);
-            glintGain.gain.linearRampToValueAtTime(0.18, now + 0.02);
-            glintGain.gain.linearRampToValueAtTime(0.28, now + impactDur - 0.015);
+            glintGain.gain.linearRampToValueAtTime(0.11, now + 0.08);
+            glintGain.gain.linearRampToValueAtTime(0.18, now + impactDur * 0.55);
+            glintGain.gain.linearRampToValueAtTime(0.30, now + impactDur - 0.015);
             glintGain.gain.exponentialRampToValueAtTime(0.0001, now + impactDur + 0.04);
             glint.connect(glintGain);
             glint2.connect(glintGain);
@@ -1877,24 +1876,42 @@ class MusicManager {
             glint.start(now); glint.stop(now + impactDur + 0.05);
             glint2.start(now); glint2.stop(now + impactDur + 0.05);
 
-            // Twin Hard Frame-Flip Impact Snaps (130ms Black-Ink flip, 245ms White-Inverse flip!)
-            const flipTimes = [0.13, 0.245];
-            flipTimes.forEach((off, idx) => {
-                const tf = now + off;
+            // 3 Escalating Frame-Cut Impact Snaps synced to exact visual cuts (550ms Black Ink, 740ms White Inverse, 910ms Negative Rebound!)
+            const flipSpecs = [
+                { frac: 0.55, f0: 148, f1: 38, g: 0.44, chime: 0 },
+                { frac: 0.74, f0: 215, f1: 46, g: 0.52, chime: 2637 },
+                { frac: 0.91, f0: 320, f1: 58, g: 0.56, chime: 3520 }
+            ];
+            flipSpecs.forEach((spec) => {
+                const tf = now + impactDur * spec.frac;
                 const fOsc = ctx.createOscillator();
                 const fGain = ctx.createGain();
                 fOsc.type = 'triangle';
-                fOsc.frequency.setValueAtTime(idx === 0 ? 150 : 210, tf);
-                fOsc.frequency.exponentialRampToValueAtTime(42, tf + 0.07);
+                fOsc.frequency.setValueAtTime(spec.f0, tf);
+                fOsc.frequency.exponentialRampToValueAtTime(spec.f1, tf + 0.075);
                 fGain.gain.setValueAtTime(0.0001, tf);
-                fGain.gain.linearRampToValueAtTime(0.42 + idx * 0.1, tf + 0.004);
-                fGain.gain.exponentialRampToValueAtTime(0.0001, tf + 0.085);
+                fGain.gain.linearRampToValueAtTime(spec.g, tf + 0.004);
+                fGain.gain.exponentialRampToValueAtTime(0.0001, tf + 0.09);
                 fOsc.connect(fGain);
                 fGain.connect(master);
-                fOsc.start(tf); fOsc.stop(tf + 0.095);
+                fOsc.start(tf); fOsc.stop(tf + 0.10);
+
+                if (spec.chime > 0) {
+                    const chOsc = ctx.createOscillator();
+                    const chGain = ctx.createGain();
+                    chOsc.type = 'sine';
+                    chOsc.frequency.setValueAtTime(spec.chime, tf);
+                    chOsc.frequency.exponentialRampToValueAtTime(spec.chime * 1.18, tf + 0.06);
+                    chGain.gain.setValueAtTime(0.0001, tf);
+                    chGain.gain.linearRampToValueAtTime(0.14, tf + 0.003);
+                    chGain.gain.exponentialRampToValueAtTime(0.0001, tf + 0.075);
+                    chOsc.connect(chGain);
+                    chGain.connect(master);
+                    chOsc.start(tf); chOsc.stop(tf + 0.085);
+                }
             });
 
-            // 2. 420ms COLOSSAL Cross-Starburst Supernova Breakthrough Detonation!
+            // 2. 1.00s COLOSSAL Cross-Starburst Supernova Breakthrough Detonation!
             const tBoom = now + impactDur;
             const drive = ctx.createWaveShaper();
             drive.curve = this.getOverloadDriveCurve();
@@ -1905,34 +1922,34 @@ class MusicManager {
             starBoom.type = 'sawtooth';
             const starLp = ctx.createBiquadFilter();
             starLp.type = 'lowpass';
-            starLp.frequency.setValueAtTime(2400, tBoom);
-            starLp.frequency.exponentialRampToValueAtTime(140, tBoom + 0.78);
-            starBoom.frequency.setValueAtTime(165, tBoom);
-            starBoom.frequency.exponentialRampToValueAtTime(28, tBoom + 0.72);
+            starLp.frequency.setValueAtTime(2800, tBoom);
+            starLp.frequency.exponentialRampToValueAtTime(125, tBoom + 0.92);
+            starBoom.frequency.setValueAtTime(175, tBoom);
+            starBoom.frequency.exponentialRampToValueAtTime(24, tBoom + 0.85);
             starBoomGain.gain.setValueAtTime(0.0001, tBoom);
-            starBoomGain.gain.linearRampToValueAtTime(0.66, tBoom + 0.005);
-            starBoomGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.85);
+            starBoomGain.gain.linearRampToValueAtTime(0.72, tBoom + 0.005);
+            starBoomGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.98);
             starBoom.connect(drive);
             drive.connect(starLp);
             starLp.connect(starBoomGain);
             starBoomGain.connect(master);
-            starBoom.start(tBoom); starBoom.stop(tBoom + 0.90);
+            starBoom.start(tBoom); starBoom.stop(tBoom + 1.04);
 
-            // Radiant Cross-Starburst Golden Chord Shimmer (A5 + E6 + A6 + C#7)
-            const starNotes = [880, 1318.51, 1760, 2217.46];
+            // Radiant Cross-Starburst Celestial Golden Chord Shimmer (A5 + E6 + A6 + C#7 + E7)
+            const starNotes = [880, 1318.51, 1760, 2217.46, 2637.02];
             starNotes.forEach((freq, i) => {
                 const sOsc = ctx.createOscillator();
                 const sGain = ctx.createGain();
                 sOsc.type = 'sine';
                 sOsc.frequency.setValueAtTime(freq, tBoom);
-                sOsc.frequency.exponentialRampToValueAtTime(freq * 1.015, tBoom + 0.65);
+                sOsc.frequency.exponentialRampToValueAtTime(freq * 1.014, tBoom + 0.85);
                 sGain.gain.setValueAtTime(0.0001, tBoom);
-                sGain.gain.linearRampToValueAtTime(0.16 - i * 0.025, tBoom + 0.01);
-                sGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.78);
+                sGain.gain.linearRampToValueAtTime(0.155 - i * 0.022, tBoom + 0.012);
+                sGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.96);
                 sOsc.connect(sGain);
                 sGain.connect(master);
                 sOsc.start(tBoom);
-                sOsc.stop(tBoom + 0.82);
+                sOsc.stop(tBoom + 1.02);
             });
 
             // Razor starburst sky-pierce air rip
@@ -1940,17 +1957,17 @@ class MusicManager {
             ripSrc.buffer = noiseBuf;
             const ripBp = ctx.createBiquadFilter();
             ripBp.type = 'bandpass';
-            ripBp.frequency.setValueAtTime(5200, tBoom);
-            ripBp.frequency.exponentialRampToValueAtTime(320, tBoom + 0.72);
-            ripBp.Q.setValueAtTime(0.85, tBoom);
+            ripBp.frequency.setValueAtTime(5600, tBoom);
+            ripBp.frequency.exponentialRampToValueAtTime(280, tBoom + 0.86);
+            ripBp.Q.setValueAtTime(0.8, tBoom);
             const ripGain = ctx.createGain();
             ripGain.gain.setValueAtTime(0.0001, tBoom);
-            ripGain.gain.linearRampToValueAtTime(0.58, tBoom + 0.005);
-            ripGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.76);
+            ripGain.gain.linearRampToValueAtTime(0.62, tBoom + 0.005);
+            ripGain.gain.exponentialRampToValueAtTime(0.0001, tBoom + 0.90);
             ripSrc.connect(ripBp);
             ripBp.connect(ripGain);
             ripGain.connect(master);
-            ripSrc.start(tBoom, 0, 0.79);
+            ripSrc.start(tBoom, 0, 0.94);
 
             starBoom.onended = () => {
                 try {
@@ -2176,13 +2193,14 @@ class MusicManager {
             waveGain.connect(master);
             waveSrc.start(now + 0.06, 0, 0.86);
 
-            // 4. Flying Musical Note Cascade (♪/♫/♬) + Theme-Matched Victory Chord Shimmer
+            // 4. OVERLOAD: Celestial Floating Light-Orb Supernova Cascade; STANDARD/IAI: Musical Note Cascade + Victory Chord
             const chordNotes = theme === 'OVERLOAD'
                 ? [261.63, 523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98] // Grand Cmaj9 + G6 heroic blaze
                 : theme === 'IAI'
                     ? [659.25, 987.77, 1318.51, 1567.98, 1975.53, 2637.02]   // Crystalline high Em9 wind-chime
                     : [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];    // Radiant Cyber Cmaj9 sparkle
 
+            let lastNode: OscillatorNode | null = null;
             chordNotes.forEach((freq, idx) => {
                 const tStart = now + 0.16 + idx * 0.055;
                 const cOsc = ctx.createOscillator();
@@ -2191,17 +2209,40 @@ class MusicManager {
                 cOsc.frequency.setValueAtTime(freq, tStart);
                 cGain.gain.setValueAtTime(0.0001, tStart);
                 cGain.gain.linearRampToValueAtTime(theme === 'OVERLOAD' ? 0.115 : 0.105, tStart + 0.025);
-                cGain.gain.exponentialRampToValueAtTime(0.0001, tStart + 1.55);
+                cGain.gain.exponentialRampToValueAtTime(0.0001, tStart + 1.65);
                 cOsc.connect(cGain);
                 cGain.connect(master);
                 cOsc.start(tStart);
-                cOsc.stop(tStart + 1.62);
-                if (idx === chordNotes.length - 1) {
-                    cOsc.onended = () => {
-                        try { master.disconnect(); } catch { /* ignore */ }
-                    };
-                }
+                cOsc.stop(tStart + 1.72);
+                lastNode = cOsc;
             });
+
+            // OVERLOAD Exclusive Shimmering Light-Orb Bokeh Sparkle Cascade (matches 34 twinkling floating orbs!)
+            if (theme === 'OVERLOAD') {
+                const orbSparkleFreqs = [1567.98, 1975.53, 2093.0, 2349.32, 2637.02, 3135.96, 3520.0, 3951.07, 4186.01, 3135.96, 2637.02, 4698.64];
+                orbSparkleFreqs.forEach((freq, i) => {
+                    const tOrb = now + 0.18 + Math.pow(i / orbSparkleFreqs.length, 1.15) * 1.12;
+                    const oOsc = ctx.createOscillator();
+                    const oGain = ctx.createGain();
+                    oOsc.type = 'sine';
+                    oOsc.frequency.setValueAtTime(freq, tOrb);
+                    oOsc.frequency.exponentialRampToValueAtTime(freq * 1.008, tOrb + 0.42);
+                    oGain.gain.setValueAtTime(0.0001, tOrb);
+                    oGain.gain.linearRampToValueAtTime(0.062 * (1 - i * 0.035), tOrb + 0.014);
+                    oGain.gain.exponentialRampToValueAtTime(0.0001, tOrb + 0.48);
+                    oOsc.connect(oGain);
+                    oGain.connect(master);
+                    oOsc.start(tOrb);
+                    oOsc.stop(tOrb + 0.52);
+                    lastNode = oOsc;
+                });
+            }
+
+            if (lastNode) {
+                (lastNode as OscillatorNode).onended = () => {
+                    try { master.disconnect(); } catch { /* ignore */ }
+                };
+            }
         } catch (e) {
             console.error("Audio Error (Massive Shatter):", e);
         }
