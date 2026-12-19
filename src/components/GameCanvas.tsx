@@ -46,6 +46,22 @@ export const GameCanvas: React.FC<{
         statLine: string;
         deltaBadge?: string;
     }>>([]);
+    const [upgradeBannerFading, setUpgradeBannerFading] = React.useState(false);
+    const upgradeFadeTimerRef = React.useRef<number | null>(null);
+    const upgradeHideTimerRef = React.useRef<number | null>(null);
+    const clearActiveUpgradeBanner = React.useCallback(() => {
+        if (upgradeFadeTimerRef.current !== null) {
+            window.clearTimeout(upgradeFadeTimerRef.current);
+            upgradeFadeTimerRef.current = null;
+        }
+        if (upgradeHideTimerRef.current !== null) {
+            window.clearTimeout(upgradeHideTimerRef.current);
+            upgradeHideTimerRef.current = null;
+        }
+        setUpgradeBannerFading(false);
+        setActiveUpgradeBanner([]);
+    }, []);
+    React.useEffect(() => () => clearActiveUpgradeBanner(), [clearActiveUpgradeBanner]);
     const [firstClearBanner, setFirstClearBanner] = React.useState<{
         clearedTitle: string;
         nextTitle: string;
@@ -62,6 +78,7 @@ export const GameCanvas: React.FC<{
     }, []);
 
     const firstLoad = useRef(true);
+    const pendingEarlyStartRef = useRef(false);
     const [isDashing, setIsDashing] = React.useState(false);
     const [showEndlessClearBanner, setShowEndlessClearBanner] = React.useState(false);
 
@@ -81,6 +98,9 @@ export const GameCanvas: React.FC<{
         window.addEventListener('game:trigger-restart', handleResetBanner as EventListener);
         window.addEventListener('game:start', handleDashEnd as EventListener);
         window.addEventListener('game:start', handleResetBanner as EventListener);
+        window.addEventListener('game:over', clearActiveUpgradeBanner as EventListener);
+        window.addEventListener('game:trigger-restart', clearActiveUpgradeBanner as EventListener);
+        window.addEventListener('game:waiting-start', clearActiveUpgradeBanner as EventListener);
 
         return () => {
             window.removeEventListener('game:dash-start', handleDashStart as EventListener);
@@ -90,15 +110,17 @@ export const GameCanvas: React.FC<{
             window.removeEventListener('game:trigger-restart', handleResetBanner as EventListener);
             window.removeEventListener('game:start', handleDashEnd as EventListener);
             window.removeEventListener('game:start', handleResetBanner as EventListener);
+            window.removeEventListener('game:over', clearActiveUpgradeBanner as EventListener);
+            window.removeEventListener('game:trigger-restart', clearActiveUpgradeBanner as EventListener);
+            window.removeEventListener('game:waiting-start', clearActiveUpgradeBanner as EventListener);
         };
-    }, []);
+    }, [clearActiveUpgradeBanner]);
 
     useEffect(() => {
         console.log(`[GameCanvas] waitingForStart changed: ${waitingForStart}, musicLoading: ${musicLoading}`);
         if (waitingForStart && !musicLoading) {
-            // First time entry gets the full 2.0s cinematic delay for Boss Widget animation
-            // Retries get a fast 0.2s delay to prevent awkward black screen
-            const delay = firstLoad.current ? 2000 : 200;
+            // Snappy opening cadence (950ms on first entry so Boss Vinyl finishes landing, 160ms on retries)
+            const delay = firstLoad.current ? 950 : 160;
 
             const t = setTimeout(() => {
                 setShowStartOverlay(true);
@@ -106,6 +128,7 @@ export const GameCanvas: React.FC<{
             }, delay);
             return () => clearTimeout(t);
         } else {
+            pendingEarlyStartRef.current = false;
             setShowStartOverlay(false);
         }
     }, [waitingForStart, musicLoading]);
@@ -129,7 +152,7 @@ export const GameCanvas: React.FC<{
     } | null>(null);
     const [restoredSettlement, setRestoredSettlement] = React.useState(false);
 
-    // Surface recently purchased upgrades briefly at the start of the next run so players feel the link!
+    // Surface recently purchased upgrades strictly ONCE for 2.5s (0.4s fade-out) at run start — never stuck across runs!
     React.useEffect(() => {
         if (!isVisible || waitingForStart || settlementData) return;
         const mode = useGameStore.getState().gameMode;
@@ -137,11 +160,20 @@ export const GameCanvas: React.FC<{
         const pending = useGameSaveStore.getState().recentUpgrades || [];
         if (pending.length === 0) return;
 
+        clearActiveUpgradeBanner();
         setActiveUpgradeBanner(pending);
         useGameSaveStore.getState().clearRecentUpgrades();
-        const timer = window.setTimeout(() => setActiveUpgradeBanner([]), 3200);
-        return () => window.clearTimeout(timer);
-    }, [isVisible, waitingForStart, settlementData]);
+
+        upgradeFadeTimerRef.current = window.setTimeout(() => {
+            setUpgradeBannerFading(true);
+        }, 2100);
+        upgradeHideTimerRef.current = window.setTimeout(() => {
+            setActiveUpgradeBanner([]);
+            setUpgradeBannerFading(false);
+            upgradeFadeTimerRef.current = null;
+            upgradeHideTimerRef.current = null;
+        }, 2500);
+    }, [isVisible, waitingForStart, settlementData, clearActiveUpgradeBanner]);
 
 
     const { t } = useLanguageStore();
@@ -162,10 +194,16 @@ export const GameCanvas: React.FC<{
         // Block if Settlement or while track MP3 is still downloading/decoding
         if (settlementData || musicLoading || musicManager.isLoadingAudio()) return;
 
-        // Block if Overlay not ready (Force Boss Animation)
-        if (!showStartOverlay) return;
+        // If player presses a key during the brief opening animation, buffer it so input is never ignored!
+        if (!showStartOverlay) {
+            if (waitingForStart && !grazeTutorialActive && !introTutorialActive) {
+                pendingEarlyStartRef.current = true;
+            }
+            return;
+        }
 
         if (waitingForStart && !grazeTutorialActive && !introTutorialActive) {
+            pendingEarlyStartRef.current = false;
             // RESET STORE AGAIN ON START (Double safety for Buffer Screen exit)
             resetGameStore();
 
@@ -178,6 +216,14 @@ export const GameCanvas: React.FC<{
             }
         }
     };
+
+    // Consume buffered early start press the instant the opening animation settles
+    useEffect(() => {
+        if (showStartOverlay && pendingEarlyStartRef.current && waitingForStart && !settlementData && !musicLoading && !grazeTutorialActive && !introTutorialActive) {
+            pendingEarlyStartRef.current = false;
+            handleStartGame();
+        }
+    }, [showStartOverlay, waitingForStart, settlementData, musicLoading, grazeTutorialActive, introTutorialActive]);
 
     useEffect(() => {
         // RESET STORE ON MOUNT (Ensure clean slate before game logic starts)
@@ -623,6 +669,7 @@ export const GameCanvas: React.FC<{
     const currentTrackId = useGameStore(state => state.trackId) || 'default';
     const trackVisuals = useGameStore(state => state.trackVisuals);
     const gameMode = useGameStore(state => state.gameMode);
+    const starmapNodes = useGameSaveStore(state => state.starmap.nodes);
     const challengeElapsedMs = useGameStore(state => state.challengeElapsedMs);
     const challengeDurationMs = useGameStore(state => state.challengeDurationMs);
     // Select primitive to avoid infinite loop, falling back to Built-In 20-Stage preset (or Tokkun 99 tuned preset)
@@ -677,6 +724,27 @@ export const GameCanvas: React.FC<{
         return base;
     };
 
+    // Dynamically show ONLY unlocked skill hotkeys in the bottom status bar so new players aren't overwhelmed
+    const combatStatusHint = React.useMemo(() => {
+        if (gameMode === 'TOKKUN99') {
+            return isKbm
+                ? "[WASD / ARROWS] MOVE   |   [WHEEL / [ / ] ] GEAR 1-5   |   PURE GRAZE & HEAT (MAX 300%)   |   [ESC] PAUSE"
+                : "[WASD / ARROWS] MOVE   |   [ [ / ] ] GEAR 1-5   |   PURE GRAZE & HEAT (MAX 300%)   |   [ESC] PAUSE";
+        }
+        const unlockedIds = new Set(starmapNodes.filter(n => n.unlocked).map(n => n.id));
+        const skills: string[] = [];
+        if (unlockedIds.has('burst_unlock')) skills.push(isKbm ? '[LMB] PLASMA' : '[J] PLASMA');
+        if (unlockedIds.has('flash_unlock')) skills.push(isKbm ? '[SPACE] FLASH' : '[K] FLASH');
+        if (unlockedIds.has('freeze_unlock')) skills.push(isKbm ? '[RMB] FREEZE' : '[L] FREEZE');
+        if (unlockedIds.has('overload_buster')) skills.push(isKbm ? '[L+R] BUSTER' : '[I] BUSTER');
+        if (unlockedIds.has('unlock_gear')) skills.push(isKbm ? '[WHEEL] GEAR' : '[ [ / ] ] GEAR');
+
+        const parts = ['[WASD / ARROWS] MOVE'];
+        if (skills.length > 0) parts.push(skills.join('   '));
+        parts.push('[ESC] PAUSE');
+        return parts.join('   |   ');
+    }, [gameMode, isKbm, starmapNodes]);
+
     return (
         <>
             <CyberDeckShell
@@ -688,13 +756,7 @@ export const GameCanvas: React.FC<{
                             ? (stageNumber ? `TOKKUN 999 // STAGE ${stageNumber} // ${cleanTrackTitle}` : 'TOKKUN 999')
                             : (stageNumber ? `STAGE ${stageNumber} // ${cleanTrackTitle}` : 'LIVE COMBAT')
                 }
-                statusHint={gameMode === 'TOKKUN99'
-                    ? (isKbm
-                        ? "[WASD / ARROWS] MOVE   |   [WHEEL / [ / ] ] GEAR 1-5   |   PURE GRAZE & HEAT (MAX 300%)   |   [ESC] PAUSE"
-                        : "[WASD / ARROWS] MOVE   |   [ [ / ] ] GEAR 1-5   |   PURE GRAZE & HEAT (MAX 300%)   |   [ESC] PAUSE")
-                    : (isKbm
-                        ? "[WASD / ARROWS] MOVE   |   [LMB] PLASMA   [SPACE] FLASH   [RMB] FREEZE   [L+R] BUSTER   [WHEEL] GEAR   |   [ESC] PAUSE"
-                        : "[WASD / ARROWS] MOVE   |   [J] PLASMA   [K] FLASH   [L] FREEZE   [I] BUSTER   [ [ / ] ] GEAR   |   [ESC] PAUSE")}
+                statusHint={combatStatusHint}
                 sidePanel={<GameSidePanel key={restartKey} gameRef={gameRef} />}
             >
                 <div className="relative w-full h-full">
@@ -730,11 +792,15 @@ export const GameCanvas: React.FC<{
                         </div>
                     )}
 
-                    {/* In-Combat Brief NEW UPGRADE Banner (non-blocking top-center, 3.2s) */}
+                    {/* In-Combat Brief Upgrade Notification (bottom-center so Boss Vinyl is NEVER obscured; 2.5s with 0.4s fade) */}
                     {!waitingForStart && !settlementData && activeUpgradeBanner.length > 0 && (
-                        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-[45] rounded-lg border border-amber-400/55 bg-slate-950/85 px-4 py-2 shadow-[0_0_24px_rgba(251,191,36,0.28)] backdrop-blur-sm animate-in fade-in slide-in-from-top-2 duration-200">
-                            <div className="text-[10px] font-mono font-black tracking-[0.24em] text-amber-300 text-center uppercase mb-0.5">
-                                ⚡ NEW UPGRADE
+                        <div
+                            className={`pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-[45] rounded-lg border border-amber-400/55 bg-slate-950/88 px-4 py-2 shadow-[0_0_24px_rgba(251,191,36,0.28)] backdrop-blur-sm transition-opacity duration-[400ms] ${
+                                upgradeBannerFading ? 'opacity-0' : 'opacity-100'
+                            }`}
+                        >
+                            <div className="text-[10px] font-mono font-black tracking-[0.2em] text-amber-300 text-center uppercase mb-0.5">
+                                {settings.language === 'zh' ? '⚡ 新強化已生效' : settings.language === 'zh-CN' ? '⚡ 新强化已生效' : settings.language === 'ja' ? '⚡ 新規強化が有効' : '⚡ NEW UPGRADE'}
                             </div>
                             <div className="flex flex-col gap-0.5">
                                 {activeUpgradeBanner.map((u) => (
@@ -764,13 +830,19 @@ export const GameCanvas: React.FC<{
                                 </div>
                                 <div className="h-px w-full bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent mb-4" />
                                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 text-xs font-mono font-black tracking-[0.2em] uppercase mb-2">
-                                    🔓 NEW TRACK UNLOCKED
+                                    {settings.language === 'zh' ? '🔓 解鎖新曲目' : settings.language === 'zh-CN' ? '🔓 解锁新曲目' : settings.language === 'ja' ? '🔓 新曲解放' : '🔓 NEW TRACK UNLOCKED'}
                                 </div>
                                 <div className="text-2xl font-black font-mono text-cyan-200 tracking-wide mb-3">
                                     {firstClearBanner.nextTitle}
                                 </div>
                                 <div className="text-xs font-mono font-bold text-emerald-300">
-                                    🏆 FIRST CLEAR BONUS: +{firstClearBanner.bonusBlue} BLUE DATA
+                                    {settings.language === 'zh'
+                                        ? `🏆 首次通關獎勵：+${firstClearBanner.bonusBlue} 藍色數據`
+                                        : settings.language === 'zh-CN'
+                                            ? `🏆 首次通关奖励：+${firstClearBanner.bonusBlue} 蓝色数据`
+                                            : settings.language === 'ja'
+                                                ? `🏆 初回クリア報酬：+${firstClearBanner.bonusBlue} 青データ`
+                                                : `🏆 FIRST CLEAR BONUS: +${firstClearBanner.bonusBlue} BLUE DATA`}
                                 </div>
                             </div>
                         </div>
@@ -827,8 +899,8 @@ export const GameCanvas: React.FC<{
                                 {/* NEW UPGRADE CALLOUT (Links StarMap investment directly to this run!) */}
                                 {gameMode !== 'TOKKUN99' && recentUpgrades.length > 0 && (
                                     <div className="mb-4 w-full max-w-md rounded-lg border border-amber-400/50 bg-amber-950/35 px-4 py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.2)]">
-                                        <div className="text-[10px] font-mono font-black tracking-[0.22em] text-amber-300 uppercase mb-1">
-                                            ⚡ NEW UPGRADE ONLINE
+                                        <div className="text-[10px] font-mono font-black tracking-[0.2em] text-amber-300 uppercase mb-1">
+                                            {settings.language === 'zh' ? '⚡ 本局新強化已上線' : settings.language === 'zh-CN' ? '⚡ 本局新强化已上线' : settings.language === 'ja' ? '⚡ 新規強化オンライン' : '⚡ NEW UPGRADE ONLINE'}
                                         </div>
                                         <div className="space-y-1">
                                             {recentUpgrades.map((u) => (
@@ -848,14 +920,18 @@ export const GameCanvas: React.FC<{
                                 <div className="mb-6 flex items-center justify-center gap-3">
                                     {gameMode === 'CHALLENGE' ? (
                                         <>
-                                            <span className="text-rose-300 font-mono tracking-widest text-sm uppercase opacity-90">SURVIVE FULL TRACK:</span>
+                                            <span className="text-rose-300 font-mono tracking-widest text-sm uppercase opacity-90">
+                                                {settings.language === 'zh' ? '存活目標時間：' : settings.language === 'zh-CN' ? '存活目标时间：' : settings.language === 'ja' ? '目標生存時間：' : 'SURVIVE FULL TRACK:'}
+                                            </span>
                                             <span className="text-amber-300 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(244,63,94,0.75)] animate-pulse">
                                                 {formatDurationLabel(challengeTrackDurationSec)}
                                             </span>
                                         </>
                                     ) : (
                                         <>
-                                            <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">TARGET SCORE:</span>
+                                            <span className="text-cyan-300 font-mono tracking-widest text-sm uppercase opacity-80">
+                                                {settings.language === 'zh' ? '擊破目標分數：' : settings.language === 'zh-CN' ? '击破目标分数：' : settings.language === 'ja' ? '目標スコア：' : 'TARGET SCORE:'}
+                                            </span>
                                             <span className="text-yellow-400 font-bold font-mono text-2xl tracking-widest drop-shadow-[0_0_12px_rgba(250,204,21,0.6)] animate-pulse">
                                                 {clearScore.toLocaleString()}
                                             </span>
@@ -865,8 +941,14 @@ export const GameCanvas: React.FC<{
 
                                 <div className="flex items-center gap-4 mt-2">
                                     <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />
-                                    <p className="font-mono text-cyan-400 tracking-[0.3em] text-sm animate-bounce">
-                                        [ PRESS ANY KEY TO INITIALIZE ]
+                                    <p className="font-mono text-cyan-400 tracking-[0.22em] text-sm animate-bounce">
+                                        {settings.language === 'zh'
+                                            ? '[ 按任意鍵開始戰鬥 ]'
+                                            : settings.language === 'zh-CN'
+                                                ? '[ 按任意键开始战斗 ]'
+                                                : settings.language === 'ja'
+                                                    ? '[ 任意のキーで開始 ]'
+                                                    : '[ PRESS ANY KEY TO INITIALIZE ]'}
                                     </p>
                                     <div className="h-[2px] w-12 bg-magenta-500 shadow-[0_0_10px_#ff00ff]" />
                                 </div>

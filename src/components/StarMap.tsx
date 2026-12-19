@@ -772,14 +772,15 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
             const isZh = currentLanguage === 'zh';
             const isZhCn = currentLanguage === 'zh-CN';
             const isJa = currentLanguage === 'ja';
+            const unlockedBadgeText = isZh ? '已解鎖' : isZhCn ? '已解锁' : isJa ? '解放' : 'UNLOCKED';
             const fmtPct = (b: number, a: number) => {
-                if (b <= 0) return 'NEW';
+                if (b <= 0) return unlockedBadgeText;
                 const pct = Math.round(((a - b) / b) * 100);
                 return pct >= 0 ? `+${pct}%` : `${pct}%`;
             };
 
             let statLine = localizedEntry?.desc || node.description;
-            let deltaBadge: string | undefined = newLevel === 1 && (node.maxLevel || 1) === 1 ? 'UNLOCKED' : `Lv.${newLevel}`;
+            let deltaBadge: string | undefined = newLevel === 1 && (node.maxLevel || 1) === 1 ? unlockedBadgeText : `Lv.${newLevel}`;
             let extraNote: string | undefined;
 
             if (afterStats.survivalRate !== beforeStats.survivalRate) {
@@ -809,7 +810,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
             } else if (afterStats.maxHeat !== beforeStats.maxHeat) {
                 const label = isZh ? '熱能上限' : isZhCn ? '热能上限' : isJa ? '最大ヒート' : 'Max Heat';
                 statLine = `${label} ${beforeStats.maxHeat}% → ${afterStats.maxHeat}%`;
-                deltaBadge = beforeStats.maxHeat === 0 ? 'UNLOCKED' : `+${afterStats.maxHeat - beforeStats.maxHeat}%`;
+                deltaBadge = beforeStats.maxHeat === 0 ? unlockedBadgeText : `+${afterStats.maxHeat - beforeStats.maxHeat}%`;
             } else if (afterStats.heatMultGain !== beforeStats.heatMultGain) {
                 const label = isZh ? '每格熱能倍率' : isZhCn ? '每格热能倍率' : isJa ? 'ヒート倍率/段' : 'Heat Mult/Bar';
                 statLine = `${label} +${beforeStats.heatMultGain.toFixed(2)}× → +${afterStats.heatMultGain.toFixed(2)}×`;
@@ -854,7 +855,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
 
             setBreakthroughToast({
                 title: nodeTitle,
-                levelText: (node.maxLevel || 1) > 1 ? `Lv.${currentLevel} → Lv.${newLevel}` : 'UNLOCKED',
+                levelText: (node.maxLevel || 1) > 1 ? `Lv.${currentLevel} → Lv.${newLevel}` : unlockedBadgeText,
                 statLine,
                 deltaBadge,
                 extraNote,
@@ -1385,7 +1386,13 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                         NEURAL NETWORK
                     </h2>
                     <div className="text-[10px] font-mono text-slate-400 tracking-widest">
-                        YELLOW = UPGRADEABLE  •  CYAN = MAXED
+                        {currentLanguage === 'zh'
+                            ? '黃色＝可升級  •  青色＝已滿級'
+                            : currentLanguage === 'zh-CN'
+                                ? '黄色＝可升级  •  青色＝已满级'
+                                : currentLanguage === 'ja'
+                                    ? '黄＝強化可能  •  水色＝最大'
+                                    : 'YELLOW = UPGRADEABLE  •  CYAN = MAXED'}
                     </div>
                 </div>
                 {/* Camera Container */}
@@ -1534,7 +1541,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                                 ? "bg-cyan-900/75 border-cyan-400"
                                                 : canAffordNode
                                                     ? "bg-yellow-500/25 border-yellow-400 shadow-[0_0_18px_rgba(250,204,21,0.55)] animate-pulse-slow"
-                                                    : "bg-yellow-950/55 border-yellow-600/80 opacity-85 hover:opacity-100 hover:border-yellow-400",
+                                                    : "bg-yellow-950/45 border-yellow-700/60 opacity-70 hover:opacity-100 hover:border-yellow-400",
                                             // Highlight border if selected in play mode
                                             isFocused ? "ring-2 ring-yellow-300 shadow-[0_0_20px_rgba(250,204,21,0.65)]" : ""
                                         )}
@@ -1552,7 +1559,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                                                 ? "border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.6),inset_0_0_10px_rgba(34,211,238,0.4)]"
                                                                 : canAffordNode
                                                                     ? "border-yellow-400 shadow-[0_0_18px_rgba(250,204,21,0.7),inset_0_0_10px_rgba(250,204,21,0.45)]"
-                                                                    : "border-yellow-600/70 shadow-[0_0_10px_rgba(202,138,4,0.35)]"
+                                                                    : "border-yellow-700/50"
                                                         )} />
                                                     )}
                                                     {icon}
@@ -1576,6 +1583,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                             node.id === 'Grazer' ||
                                             node.id === 'heat_unlock' ||
                                             node.id === 'score_rate_1' ||
+                                            node.id === 'graze_score_1' ||
                                             node.id === 'burst_unlock'
                                         );
                                         const isMajorNode =
@@ -1763,22 +1771,49 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                 })()}
 
                 {/* CONFIRMATION MODAL */}
-            {confirmNode && (
+            {confirmNode && (() => {
+                const isZh = currentLanguage === 'zh';
+                const isZhCn = currentLanguage === 'zh-CN';
+                const isJa = currentLanguage === 'ja';
+                const nodeTitle = t.starmapNodes[confirmNode.id]?.title || confirmNode.label;
+                const currencyLabel = confirmNode.currencyType === 'blue'
+                    ? (isZh ? '藍色數據' : isZhCn ? '蓝色数据' : isJa ? '青データ' : 'BLUE DATA')
+                    : confirmNode.currencyType === 'yellow'
+                        ? (isZh ? '黃色數據' : isZhCn ? '黄色数据' : isJa ? '黄データ' : 'YELLOW DATA')
+                        : confirmNode.currencyType === 'red'
+                            ? (isZh ? '紅色數據' : isZhCn ? '红色数据' : isJa ? '赤データ' : 'RED DATA')
+                            : (isZh ? '數據' : isZhCn ? '数据' : isJa ? 'データ' : 'DATA');
+
+                return (
                 <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in">
                     <div className="bg-gray-900 border-2 border-yellow-500 rounded-lg p-6 max-w-sm w-full shadow-[0_0_30px_rgba(234,179,8,0.3)]">
                         <div className="flex items-center gap-3 text-yellow-400 mb-4 border-b border-yellow-900/50 pb-2">
                             <AlertTriangle size={24} />
-                            <h3 className="text-xl font-bold">CONFIRM UPGRADE</h3>
+                            <h3 className="text-xl font-bold">
+                                {isZh ? '確認升級' : isZhCn ? '确认升级' : isJa ? '強化の確認' : 'CONFIRM UPGRADE'}
+                            </h3>
                         </div>
 
                         <div className="mb-6 space-y-2">
-                            <div className="text-gray-300">Upgrade <span className="text-cyan-400 font-bold">{t.starmapNodes[confirmNode.id]?.title || confirmNode.label}</span>?</div>
-                            <div className="text-sm text-gray-400 italic">{t.starmapNodes[confirmNode.id]?.desc || confirmNode.description}</div>
+                            <div className="text-gray-200">
+                                {isZh ? (
+                                    <>確定要升級 <span className="text-cyan-400 font-bold">{nodeTitle}</span> 嗎？</>
+                                ) : isZhCn ? (
+                                    <>确定要升级 <span className="text-cyan-400 font-bold">{nodeTitle}</span> 吗？</>
+                                ) : isJa ? (
+                                    <><span className="text-cyan-400 font-bold">{nodeTitle}</span> を強化しますか？</>
+                                ) : (
+                                    <>Upgrade <span className="text-cyan-400 font-bold">{nodeTitle}</span>?</>
+                                )}
+                            </div>
+                            <div className="text-sm text-gray-400">{t.starmapNodes[confirmNode.id]?.desc || confirmNode.description}</div>
 
                             <div className="mt-4 bg-black/50 p-3 rounded flex justify-between items-center border border-gray-700">
-                                <span className="text-gray-400 text-sm">COST:</span>
+                                <span className="text-gray-400 text-sm">
+                                    {isZh ? `消耗 ${currencyLabel}：` : isZhCn ? `消耗 ${currencyLabel}：` : isJa ? `消費 ${currencyLabel}：` : `COST (${currencyLabel}):`}
+                                </span>
                                 <div className="flex items-center gap-2">
-                                    <span className={clsx("font-bold text-lg",
+                                    <span className={clsx("font-bold text-lg font-mono",
                                         confirmNode.currencyType === 'blue' ? "text-blue-400" :
                                             confirmNode.currencyType === 'yellow' ? "text-yellow-400" :
                                                 confirmNode.currencyType === 'red' ? "text-red-400" : "text-gray-400")}>
@@ -1802,7 +1837,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                         : "border-gray-600 text-gray-400 hover:bg-gray-800"
                                 )}
                             >
-                                CANCEL
+                                {isZh ? '取消' : isZhCn ? '取消' : isJa ? 'キャンセル' : 'CANCEL'}
                             </button>
                             <button
                                 onClick={handleUpgradeConfirm}
@@ -1813,12 +1848,13 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                         : "bg-yellow-600 text-white hover:bg-yellow-500"
                                 )}
                             >
-                                CONFIRM
+                                {isZh ? '確認升級' : isZhCn ? '确认升级' : isJa ? '強化する' : 'CONFIRM'}
                             </button>
                         </div>
                     </div>
                 </div>
-            )}
+                );
+            })()}
 
             {/* NODE EDITOR MODAL */}
             {editingNode && (

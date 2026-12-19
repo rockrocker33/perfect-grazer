@@ -231,10 +231,10 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             const now = Date.now();
             const elapsed = now - startTime;
 
-            // CONFIG TIMINGS
-            const TIME_DUR = 2000;
-            const SCORE_DUR = 1500;
-            const RES_DUR = 1000;
+            // CONFIG TIMINGS (Full 4.5s ceremonial pacing on first clear; snappy 2.2s on normal runs)
+            const TIME_DUR = firstClearBonusApplied ? 2000 : 700;
+            const SCORE_DUR = firstClearBonusApplied ? 1500 : 900;
+            const RES_DUR = firstClearBonusApplied ? 1000 : 600;
 
             const TIME_END = TIME_DUR;
             const SCORE_END = TIME_END + SCORE_DUR;
@@ -306,7 +306,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
         frameId = requestAnimationFrame(loop);
         return () => cancelAnimationFrame(frameId);
-    }, [isSkipped]);
+    }, [isSkipped, firstClearBonusApplied]);
 
 
     // Navigation Refs
@@ -332,7 +332,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         return list;
     }, [onNextLevel, showUpgradeButton, onSelectTrack]);
 
-    const [navIndex, setNavIndex] = useState(onNextLevel ? 0 : showUpgradeButton ? 1 : 2);
+    const [navIndex, setNavIndex] = useState(onNextLevel ? 0 : 2);
+    const userMovedNavRef = useRef(false);
 
     // Handle Skip
     const handleSkip = () => {
@@ -353,6 +354,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         };
 
         const stepNav = (delta: -1 | 1) => {
+            userMovedNavRef.current = true;
             setNavIndex(prev => {
                 const pos = validNavIndices.indexOf(prev);
                 if (pos === -1) return validNavIndices[0];
@@ -362,9 +364,10 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         };
 
         const handleKeyDown = (e: KeyboardEvent) => {
-            // SKIP Logic: If not done, any key triggering skip
+            // SKIP Logic: If not done, any key triggers skip without leaking to other listeners
             if (phase !== 'DONE') {
-                e.preventDefault(); // Prevent accidental interactions
+                e.preventDefault();
+                e.stopPropagation();
                 handleSkip();
                 return;
             }
@@ -380,6 +383,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     stepNav(1);
                     musicManager.playUISwipe();
                 } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') {
+                    e.preventDefault();
                     triggerFocusedButton();
                 }
             }
@@ -494,6 +498,15 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         if (phase !== 'DONE') return 0;
         return countAffordableStarNodes(savedStarMapNodes, savedResources, totalScore);
     }, [phase, savedStarMapNodes, savedResources, totalScore]);
+
+    // Smart default focus: prefer Next Track on clear, Upgrade ONLY when an upgrade is affordable, otherwise Retry
+    useEffect(() => {
+        if (phase !== 'DONE' || userMovedNavRef.current) return;
+        const smartDefault = onNextLevel
+            ? 0
+            : (showUpgradeButton && affordableUpgradeCount > 0 ? 1 : 2);
+        setNavIndex(smartDefault);
+    }, [phase, onNextLevel, showUpgradeButton, affordableUpgradeCount]);
 
     const nextGoal = React.useMemo(() => {
         if (phase !== 'DONE' || isTokkun99) return null;
@@ -804,7 +817,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     <div className="relative">
                                         <Pentagon size={20} className="fill-red-500/20 text-red-500" />
                                     </div>
-                                    <span className="font-mono text-white/50 text-xs">RED ({redRate}:1)</span>
+                                    <span className="font-mono text-white/65 text-xs">{getCurrencyName('red')} ({redRate}:1)</span>
                                 </div>
                                 {redAllowed ? (
                                     <span className="text-xl font-black font-mono">{displayResourcesRed}</span>
@@ -823,7 +836,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     <div className="relative">
                                         <Square size={20} className="fill-yellow-500/20 text-yellow-500 rotate-45" />
                                     </div>
-                                    <span className="font-mono text-white/50 text-xs">YEL ({yellowRate}:1)</span>
+                                    <span className="font-mono text-white/65 text-xs">{getCurrencyName('yellow')} ({yellowRate}:1)</span>
                                 </div>
                                 {yellowAllowed ? (
                                     <span className="text-xl font-black font-mono">{displayResourcesYellow}</span>

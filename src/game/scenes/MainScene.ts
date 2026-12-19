@@ -56,6 +56,10 @@ export default class MainScene extends Phaser.Scene {
     // VFX
     private grazeParticles!: Phaser.GameObjects.Particles.ParticleEmitter;
     private grazeCore!: Phaser.GameObjects.Particles.ParticleEmitter;
+    private grazeSparkAngleMin = 0;
+    private grazeSparkAngleMax = 360;
+    private lastGrazePopupTime = 0;
+    private activeGrazePopups = 0;
     private plasmaGraphics!: Phaser.GameObjects.Graphics;
     private flashGraphics!: Phaser.GameObjects.Graphics;
     private thunderGraphics!: Phaser.GameObjects.Graphics;
@@ -205,6 +209,7 @@ export default class MainScene extends Phaser.Scene {
     private firstRunIntroActive = false;
     private firstRunIntroStep = 0;
     private firstGrazeSlowMoTimer: number | null = null;
+    private deathSettlementTimer: number | null = null;
     private firstGrazeAtGameplayMs: number | null = null;
 
     // Unified Monotonic Active-Gameplay Clock (ms)
@@ -243,9 +248,8 @@ export default class MainScene extends Phaser.Scene {
     }
 
     public pauseGame() {
-        // Ignore if game over or already explicitly paused by US
-        // Remove strict check on this.scene.isPaused() because Phaser might auto-pause on blur before we get here.
-        if (!this.player || !this.player.active || this.isPausedOverride) return;
+        // Ignore if waiting for start, clearing, dead, or already explicitly paused by US
+        if (this.isWaitingForStart || this.isLevelClearing || !this.player || !this.player.active || this.isPausedOverride) return;
 
         console.log("Game Paused (Auto/Manual)");
 
@@ -298,6 +302,10 @@ export default class MainScene extends Phaser.Scene {
             if (this.firstGrazeSlowMoTimer !== null) {
                 window.clearTimeout(this.firstGrazeSlowMoTimer);
                 this.firstGrazeSlowMoTimer = null;
+            }
+            if (this.deathSettlementTimer !== null) {
+                window.clearTimeout(this.deathSettlementTimer);
+                this.deathSettlementTimer = null;
             }
 
             const { width, height } = this.scale;
@@ -609,12 +617,27 @@ export default class MainScene extends Phaser.Scene {
                 this.pauseGame();
             });
             const tabKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
-            // Prevent default browser tab behavior (focus switching)
-            this.input.keyboard!.removeCapture(Phaser.Input.Keyboard.KeyCodes.TAB); // Actually we WANT to capture it? Default Phaser captures it.
-            // Wait, Phaser captures it by default.
+            this.input.keyboard!.removeCapture(Phaser.Input.Keyboard.KeyCodes.TAB);
             tabKey.on('down', () => {
                 this.pauseGame();
             });
+            const escKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+            escKey.on('down', () => {
+                this.pauseGame();
+            });
+            // Physical window Escape fallback (works even if canvas loses focus or IME is active)
+            const onWindowEscapePause = (e: KeyboardEvent) => {
+                if (e.repeat) return;
+                if (e.code === 'Escape' || e.key === 'Escape') {
+                    if (!this.isPausedOverride && !this.isWaitingForStart && !this.isLevelClearing && this.player?.active) {
+                        e.preventDefault();
+                        this.pauseGame();
+                    }
+                }
+            };
+            window.addEventListener('keydown', onWindowEscapePause);
+            this.events.once('shutdown', () => window.removeEventListener('keydown', onWindowEscapePause));
+            this.events.once('destroy', () => window.removeEventListener('keydown', onWindowEscapePause));
 
             // Resume Logic Helper
             const performResume = () => {
@@ -795,6 +818,10 @@ export default class MainScene extends Phaser.Scene {
                     window.clearTimeout(this.firstGrazeSlowMoTimer);
                     this.firstGrazeSlowMoTimer = null;
                 }
+                if (this.deathSettlementTimer !== null) {
+                    window.clearTimeout(this.deathSettlementTimer);
+                    this.deathSettlementTimer = null;
+                }
                 if (this.time) this.time.timeScale = 1.0;
                 this.activeAntiCampLasers = [];
                 this.edgeCampTimeMs = 0;
@@ -881,31 +908,35 @@ export default class MainScene extends Phaser.Scene {
             this.heatManager = new HeatManager();
             this.difficultyManager = new DifficultyManager();
 
-            // VFX: Beautiful Graze Sparks (Composite)
+            // VFX: Tactile Directional Graze Sparks (Crisp, restrained under dense curtains)
+            this.lastGrazePopupTime = 0;
+            this.activeGrazePopups = 0;
 
-            // 1. The Hot Core (Instant Flash)
+            // 1. The Hot Contact Pinprick Flash
             this.grazeCore = this.add.particles(0, 0, 'flare_core', {
                 speed: 0,
-                scale: { start: 1.5, end: 0 }, // Big flash shrinking fast
-                alpha: { start: 1, end: 0 },
-                lifespan: 100, // Very short
+                scale: { start: 0.92, end: 0 }, // Crisp contact glint without blinding bloom
+                alpha: { start: 0.95, end: 0 },
+                lifespan: 75,
                 blendMode: 'ADD',
-                tint: 0xffffff, // White hot
+                tint: 0xffffff,
                 emitting: false
             });
 
-            // 2. The Flying Sparks (Shower)
+            // 2. Directional Grazing Sparks (sprays tightly along the bullet's skim trajectory)
             this.grazeParticles = this.add.particles(0, 0, 'flare_fringe', {
-                speed: { min: 350, max: 750 }, // Faster initial burst
-                angle: { min: 0, max: 360 },
-                scale: { start: 1.0, end: 0 },
-                alpha: { start: 1, end: 0 },
-                lifespan: { min: 400, max: 700 }, // Longer life
-                gravityY: 500, // Heavy metal falls fast
+                speed: { min: 230, max: 470 },
+                angle: {
+                    onEmit: () => Phaser.Math.FloatBetween(this.grazeSparkAngleMin, this.grazeSparkAngleMax),
+                },
+                scale: { start: 0.78, end: 0 },
+                alpha: { start: 0.92, end: 0 },
+                lifespan: { min: 155, max: 275 },
+                gravityY: 160,
                 blendMode: 'ADD',
-                // High contrast metallic palette: White -> Gold -> Deep Orange
-                tint: [0xffffff, 0xffff00, 0xff8800],
-                maxAliveParticles: 160,
+                // Crisp metallic palette: White -> Warm Gold -> Electric Cyan highlight
+                tint: [0xffffff, 0xfff08a, 0xffb733, 0x7dd3fc],
+                maxAliveParticles: 110,
                 emitting: false
             });
 
@@ -1606,7 +1637,7 @@ export default class MainScene extends Phaser.Scene {
             // Perform lightweight logic always
             let heatGain = StatsHelper.getGrazeHeatReward();
             let scoreReward = StatsHelper.getGrazeScoreReward();
-            let vfxIntensity = 12; // Base particle count
+            let vfxIntensity = 5; // Restrained directional spark burst (keeps dense patterns crystal clear)
 
             // FREEZE BONUS: x2 Base Graze Score when Time is Slowed
             if (this.isFreezeActive) {
@@ -1617,7 +1648,7 @@ export default class MainScene extends Phaser.Scene {
             if (bullet.isBonus) {
                 scoreReward *= 3;
                 heatGain *= 3;
-                vfxIntensity = Math.max(vfxIntensity, 32);
+                vfxIntensity = Math.max(vfxIntensity, 12);
                 musicManager.playBonusGrazeChime();
                 this.spawnBonusNoteGrazePopup(bullet.x, bullet.y);
             }
@@ -1628,16 +1659,22 @@ export default class MainScene extends Phaser.Scene {
                 const scoreMult = StatsHelper.getIceAndFireScoreMultiplier();
                 scoreReward *= scoreMult;
 
-                // Enhanced VFX for Ice & Fire
-                vfxIntensity = 36; // Triple sparks!
+                // Enhanced VFX for Ice & Fire (disciplined count)
+                vfxIntensity = Math.max(vfxIntensity, 10);
             }
 
+            // Exact contact angle & perimeter position on the player's graze ring
+            const contactAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, bullet.x, bullet.y);
+            const grazeR = StatsHelper.getGrazeRadius();
+            const contactX = this.player.x + Math.cos(contactAngle) * grazeR;
+            const contactY = this.player.y + Math.sin(contactAngle) * grazeR;
+
             this.heatManager.addHeat(heatGain);
-            this.player.pulseGrazeRing();
+            this.player.pulseGrazeRing(contactAngle, Boolean(bullet.isBonus));
 
             // FIRST-EVER GRAZE HIGHLIGHT (Once per save: 0.15s slow-mo + golden ring + big popup + Mascot hype speech!)
             if (!useGameSaveStore.getState().tutorials?.grazeSeen) {
-                this.triggerFirstGrazeHighlight(bullet.x, bullet.y, scoreReward);
+                this.triggerFirstGrazeHighlight(contactX, contactY, scoreReward);
             }
 
             // Graze Achievements
@@ -1648,19 +1685,36 @@ export default class MainScene extends Phaser.Scene {
                 useGameSaveStore.getState().unlockAchievement('ACH_GRAZE_200');
             }
 
-            // Rate Limit Visuals (Every 20ms)
-            // Use this.time.now for pausable timing
+            // Rate Limit Visuals (Every 24ms) — directional sparks sprayed along the bullet's skim direction
             const now = this.time.now;
-            if (now - this.lastGrazeVfxTime > 20) {
-                // Core Flash
-                this.grazeCore.setPosition(bullet.x, bullet.y);
+            if (now - this.lastGrazeVfxTime > 24) {
+                const bBody = bullet.body as Phaser.Physics.Arcade.Body | undefined;
+                const vx = bBody?.velocity?.x ?? 0;
+                const vy = bBody?.velocity?.y ?? 0;
+                const dirDeg = (vx * vx + vy * vy > 100)
+                    ? Phaser.Math.RadToDeg(Math.atan2(vy, vx))
+                    : Phaser.Math.RadToDeg(contactAngle + Math.PI / 2);
+
+                this.grazeSparkAngleMin = dirDeg - 22;
+                this.grazeSparkAngleMax = dirDeg + 22;
+
+                // Crisp contact flash on the graze perimeter
+                this.grazeCore.setPosition(contactX, contactY);
                 this.grazeCore.explode(1);
 
-                // Shower
-                this.grazeParticles.setPosition(bullet.x, bullet.y);
+                // Tight directional spark jet following the skimming bullet
+                this.grazeParticles.setPosition(contactX, contactY);
                 this.grazeParticles.explode(vfxIntensity);
 
                 this.lastGrazeVfxTime = now;
+            }
+
+            // Crisp micro score popup right outside the grazed arc (short 22px upward float, rapid 330ms fade)
+            if (!bullet.isBonus && now - this.lastGrazePopupTime > 85 && this.activeGrazePopups < 6) {
+                this.lastGrazePopupTime = now;
+                const popX = contactX + Math.cos(contactAngle) * 10;
+                const popY = contactY + Math.sin(contactAngle) * 10 - 6;
+                this.spawnMicroGrazeScorePopup(popX, popY, scoreReward, this.isFreezeActive);
             }
 
             // Rate Limit Audio & Mascot Snap Trigger (Every 50ms) - Prevents audio/DOM lock
@@ -1670,11 +1724,11 @@ export default class MainScene extends Phaser.Scene {
                 this.lastGrazeSfxTime = now;
             }
 
-            // --- GRAZE COUNTER-ATTACK (Spark Line to Boss) ---
-            // Every grazed bullet ALWAYS awards its full score; only the visual attack line is throttled (30ms)
+            // --- GRAZE COUNTER-ATTACK (Spark Line to Boss from exact graze contact point) ---
+            // Every grazed bullet ALWAYS awards its full score; only the visual attack line is throttled (32ms)
             if (!this.lastGrazeAttackTime) this.lastGrazeAttackTime = 0; // Ensure initialized
-            if (now - this.lastGrazeAttackTime > 30) {
-                this.spawnGrazeAttackLine(bullet.x, bullet.y, scoreReward);
+            if (now - this.lastGrazeAttackTime > 32) {
+                this.spawnGrazeAttackLine(contactX, contactY, scoreReward);
                 this.lastGrazeAttackTime = now;
             } else {
                 const scoreType: ScoreType = this.isFreezeActive ? 'FREEZE_GRAZE' : 'GRAZE';
@@ -1827,16 +1881,32 @@ export default class MainScene extends Phaser.Scene {
                 }
             });
         } else {
-            // Original Straight Graze Line
+            // Crisp Tapered Counter-Beam: bright razor-hot head + fast-decaying energy tail from graze contact point
+            line.setBlendMode(Phaser.BlendModes.ADD);
             line.rotation = angleToBoss;
-            line.lineStyle(3, 0xffaa00, 1); // Orange/Yellow, slightly thicker
-            line.beginPath();
-            line.moveTo(-35, 0); // Tail (slightly longer)
-            line.lineTo(0, 0);   // Head
-            line.strokePath();
+            this.activeTransientVfx.add(line);
 
-            line.fillStyle(0xffffff, 1);
-            line.fillCircle(0, 0, 3); // Slightly larger head
+            // Fast-decaying tapered tail (far faint amber -> mid bright gold -> near white-hot core)
+            line.lineStyle(1.4, 0xf59e0b, 0.22);
+            line.lineBetween(-46, 0, -26, 0);
+
+            line.lineStyle(2.2, 0xfde047, 0.62);
+            line.lineBetween(-26, 0, -10, 0);
+
+            line.lineStyle(3.0, 0xffffff, 0.96);
+            line.lineBetween(-10, 0, 0, 0);
+
+            // Bright leading spearhead with tight cyan-gold halo
+            line.fillStyle(0x38bdf8, 0.34);
+            line.fillCircle(0, 0, 5.4);
+            line.fillStyle(0xffffff, 1.0);
+            line.beginPath();
+            line.moveTo(5.5, 0);
+            line.lineTo(-1, -2.5);
+            line.lineTo(-4.5, 0);
+            line.lineTo(-1, 2.5);
+            line.closePath();
+            line.fillPath();
 
             const dist = Phaser.Math.Distance.Between(startX, startY, this.BOSS_TARGET_X, this.BOSS_TARGET_Y);
             const duration = (dist / 4800) * 1000; // VERY FAST: 4800 px/sec
@@ -1848,11 +1918,43 @@ export default class MainScene extends Phaser.Scene {
                 duration: duration,
                 ease: 'Linear',
                 onComplete: () => {
+                    this.activeTransientVfx.delete(line);
                     line.destroy();
-                    this.triggerBossHitVisuals(scoreAward, false, 'GRAZE');
+                    if (this.player && this.player.active) {
+                        this.triggerBossHitVisuals(scoreAward, false, 'GRAZE');
+                    }
                 }
             });
         }
+    }
+
+    private spawnMicroGrazeScorePopup(x: number, y: number, scoreAmount: number, isFreeze: boolean) {
+        this.activeGrazePopups++;
+        const clampedX = Phaser.Math.Clamp(x, 36, this.scale.width - 36);
+        const clampedY = Phaser.Math.Clamp(y, 40, this.scale.height - 28);
+        const formatted = `+${Math.round(scoreAmount).toLocaleString()}`;
+        const label = this.add.text(clampedX, clampedY, formatted, {
+            fontFamily: 'monospace',
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: isFreeze ? '#a5f3fc' : '#fef08a',
+            stroke: '#090d16',
+            strokeThickness: 3,
+        }).setOrigin(0.5).setDepth(94).setAlpha(0.95);
+        this.activeTransientVfx.add(label);
+
+        this.tweens.add({
+            targets: label,
+            y: clampedY - 22,
+            alpha: 0,
+            duration: 330,
+            ease: 'Cubic.out',
+            onComplete: () => {
+                this.activeGrazePopups = Math.max(0, this.activeGrazePopups - 1);
+                this.activeTransientVfx.delete(label);
+                label.destroy();
+            }
+        });
     }
 
     private spawnBonusNoteGrazePopup(x: number, y: number) {
@@ -1976,16 +2078,23 @@ export default class MainScene extends Phaser.Scene {
         if (this.overloadChargeEmitter && this.overloadChargeEmitter.emitting) {
             this.overloadChargeEmitter.stop();
         }
+        this.grazeSparkAngleMin = 0;
+        this.grazeSparkAngleMax = 360;
+        this.activeGrazePopups = 0;
         this.grazeParticles.setPosition(player.x, player.y);
-        this.grazeParticles.explode(50); // Big explosion
+        this.grazeParticles.explode(42); // Omnidirectional death burst
 
-        // Stop ALL Audio (BGM + Tone synths + queued native Web Audio meteor/impact SFX)
-        musicManager.stop();
+        // Smoothly dip BGM on death (0.36s fade + vinyl slowdown) instead of a jarring hard cut
+        musicManager.fadeOutOnDeath(0.36);
 
         // Cancel all scheduled bullet patterns, sniper volleys, thunderstorms, and in-flight tweens
         if (this.firstGrazeSlowMoTimer !== null) {
             window.clearTimeout(this.firstGrazeSlowMoTimer);
             this.firstGrazeSlowMoTimer = null;
+        }
+        if (this.deathSettlementTimer !== null) {
+            window.clearTimeout(this.deathSettlementTimer);
+            this.deathSettlementTimer = null;
         }
         if (this.time) this.time.timeScale = 1.0;
         Bullet.SpeedMultiplier = StatsHelper.getBaseBulletSpeedMultiplier();
@@ -2059,38 +2168,21 @@ export default class MainScene extends Phaser.Scene {
             console.log(`[MainScene] Score Saved (${mode}) for ${trackId}: ${score} (New? ${isNewRecord}) | Time: ${survivalTime} (New? ${isNewTimeRecord})`);
         }
 
-        window.dispatchEvent(new CustomEvent('game:over', {
-            detail: {
-                survivalTime,
-                score,
-                isNewRecord,
-                isNewTimeRecord,
-                scoreDetails: splitScores,
-                isCleared
-            }
-        }));
-
-        // Defined handlers for cleanup (restartHandler in create() already handles 'game:trigger-restart' cleanly)
-        const onKeyRestart = () => {
-            cleanupListeners();
-            window.dispatchEvent(new CustomEvent('game:trigger-restart'));
+        // Brief 260ms breath so the player feels the impact & BGM fade-out dip before Settlement appears
+        const gameOverPayload = {
+            survivalTime,
+            score,
+            isNewRecord,
+            isNewTimeRecord,
+            scoreDetails: splitScores,
+            isCleared
         };
+        this.deathSettlementTimer = window.setTimeout(() => {
+            this.deathSettlementTimer = null;
+            window.dispatchEvent(new CustomEvent('game:over', { detail: gameOverPayload }));
+        }, 260);
 
-        const onKeyExit = () => {
-            cleanupListeners();
-            this.scene.restart(); // RESET FOR NEXT SESSION
-            musicManager.stop();
-            window.dispatchEvent(new CustomEvent('game:return-menu'));
-        };
-
-        const cleanupListeners = () => {
-            this.input.keyboard!.off('keydown-R', onKeyRestart);
-            this.input.keyboard!.off('keydown-E', onKeyExit);
-        };
-
-        // Attach keyboard shortcuts only (window events are already managed by create()'s restartHandler/onExit)
-        this.input.keyboard!.once('keydown-R', onKeyRestart);
-        this.input.keyboard!.once('keydown-E', onKeyExit);
+        // Settlement screen handles all post-run keyboard/gamepad inputs (skip, retry, upgrade, menu).
     }
 
     private handleEndlessClear = () => {

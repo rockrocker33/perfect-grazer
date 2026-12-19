@@ -19,6 +19,7 @@ export default class Player extends Phaser.GameObjects.Container {
     private onWindowKeyUp: (e: KeyboardEvent) => void;
     private onWindowBlur: () => void;
     private shipGraphics!: Phaser.GameObjects.Graphics;
+    private grazeShipGlowGraphics!: Phaser.GameObjects.Graphics;
     private comboGlowGraphics!: Phaser.GameObjects.Graphics;
     private isComboGlowActive: boolean = false;
     private coreHitbox!: Phaser.GameObjects.Arc;
@@ -26,6 +27,9 @@ export default class Player extends Phaser.GameObjects.Container {
     private hitboxOverlay!: Phaser.GameObjects.Graphics;
     private hitboxSpinAngle: number = 0;
     private grazeRingPulse: number = 0;
+    private shipGrazePulse: number = 0;
+    private wasShipGrazePulseDrawn: boolean = false;
+    private grazeContactArcs: Array<{ angle: number; life: number; maxLife: number; isBonus: boolean }> = [];
     private cachedHitboxRadius: number = 4;
     private cachedGrazeRadius: number = 40;
     private heatGauge!: Phaser.GameObjects.Graphics;
@@ -82,6 +86,11 @@ export default class Player extends Phaser.GameObjects.Container {
         this.add(this.shipGraphics);
         this.drawShip(false);
 
+        // Subtle Additive Hull Brightness Pulse on Graze Instant
+        this.grazeShipGlowGraphics = scene.add.graphics();
+        this.grazeShipGlowGraphics.setBlendMode(Phaser.BlendModes.ADD);
+        this.add(this.grazeShipGlowGraphics);
+
         // Golden Outer Frame Glow for Flash Combo Timing
         this.comboGlowGraphics = scene.add.graphics();
         this.comboGlowGraphics.setBlendMode(Phaser.BlendModes.ADD);
@@ -136,8 +145,22 @@ export default class Player extends Phaser.GameObjects.Container {
         });
     }
 
-    public pulseGrazeRing() {
-        this.grazeRingPulse = 1.0;
+    public pulseGrazeRing(contactAngle?: number, isBonus: boolean = false) {
+        // Restrained global ring pulse so the localized contact arc stands out clearly
+        this.grazeRingPulse = Math.max(this.grazeRingPulse, isBonus ? 0.9 : 0.65);
+        this.shipGrazePulse = 1.0;
+
+        if (contactAngle !== undefined && Number.isFinite(contactAngle)) {
+            this.grazeContactArcs.push({
+                angle: contactAngle,
+                life: isBonus ? 0.30 : 0.23,
+                maxLife: isBonus ? 0.30 : 0.23,
+                isBonus,
+            });
+            if (this.grazeContactArcs.length > 5) {
+                this.grazeContactArcs.shift();
+            }
+        }
     }
 
     public hideHitboxOverlay() {
@@ -321,7 +344,46 @@ export default class Player extends Phaser.GameObjects.Container {
         const dtSec = Math.min(delta / 1000, 0.1);
         this.hitboxSpinAngle += dtSec * 0.55;
         if (this.grazeRingPulse > 0) {
-            this.grazeRingPulse = Math.max(0, this.grazeRingPulse - dtSec * 5.5);
+            this.grazeRingPulse = Math.max(0, this.grazeRingPulse - dtSec * 6.2);
+        }
+
+        // Subtle hull brightness pulse on graze instant (~135ms)
+        if (this.shipGrazePulse > 0) {
+            this.shipGrazePulse = Math.max(0, this.shipGrazePulse - dtSec * 7.4);
+            const sp = this.shipGrazePulse;
+            const sg = this.grazeShipGlowGraphics;
+            sg.clear();
+            if (sp > 0.01) {
+                this.wasShipGrazePulseDrawn = true;
+                sg.fillStyle(0xe0f2fe, sp * 0.18);
+                sg.lineStyle(3.2, 0x67e8f9, sp * 0.52);
+                sg.beginPath();
+                sg.moveTo(0, -20);
+                sg.lineTo(15, 15);
+                sg.lineTo(0, 10);
+                sg.lineTo(-15, 15);
+                sg.closePath();
+                sg.fillPath();
+                sg.strokePath();
+
+                sg.lineStyle(1.5, 0xffffff, sp * 0.82);
+                sg.strokePath();
+            } else if (this.wasShipGrazePulseDrawn) {
+                this.wasShipGrazePulseDrawn = false;
+            }
+        } else if (this.wasShipGrazePulseDrawn) {
+            this.grazeShipGlowGraphics.clear();
+            this.wasShipGrazePulseDrawn = false;
+        }
+
+        // Decay localized contact arcs
+        if (this.grazeContactArcs.length > 0) {
+            for (let i = this.grazeContactArcs.length - 1; i >= 0; i--) {
+                this.grazeContactArcs[i].life -= dtSec;
+                if (this.grazeContactArcs[i].life <= 0) {
+                    this.grazeContactArcs.splice(i, 1);
+                }
+            }
         }
 
         const cx = this.x;
@@ -335,14 +397,14 @@ export default class Player extends Phaser.GameObjects.Container {
             const segments = 12;
             const segArc = (Math.PI * 2) / segments;
             const dashArc = segArc * 0.62;
-            const ringColor = pulse > 0.3 ? 0xa5f3fc : 0x22d3ee;
+            const ringColor = pulse > 0.35 ? 0x67e8f9 : 0x22d3ee;
 
-            // Soft holographic outer aura
-            g.lineStyle(5, 0x06b6d4, 0.08 + pulse * 0.16);
+            // Soft holographic outer aura (kept restrained so localized contact arc pops)
+            g.lineStyle(4.5, 0x06b6d4, 0.07 + pulse * 0.11);
             g.strokeCircle(cx, cy, grazeR);
 
             // Rotating cyber-dashed ring at exact grazeRadius
-            g.lineStyle(1.5 + pulse * 0.8, ringColor, 0.34 + pulse * 0.52);
+            g.lineStyle(1.4 + pulse * 0.55, ringColor, 0.32 + pulse * 0.34);
             for (let i = 0; i < segments; i++) {
                 const a0 = this.hitboxSpinAngle + i * segArc;
                 g.beginPath();
@@ -351,7 +413,7 @@ export default class Player extends Phaser.GameObjects.Container {
             }
 
             // 4 subtle inward cardinal sensor ticks
-            g.lineStyle(1.2, ringColor, 0.45 + pulse * 0.45);
+            g.lineStyle(1.2, ringColor, 0.42 + pulse * 0.32);
             for (let i = 0; i < 4; i++) {
                 const a = -this.hitboxSpinAngle * 1.4 + i * (Math.PI / 2);
                 const cos = Math.cos(a);
@@ -362,6 +424,33 @@ export default class Player extends Phaser.GameObjects.Container {
                     cx + cos * (grazeR + 1.5),
                     cy + sin * (grazeR + 1.5)
                 );
+            }
+
+            // Localized High-Contrast Contact Arc Highlight right where each bullet grazed the ring!
+            for (let i = 0; i < this.grazeContactArcs.length; i++) {
+                const arc = this.grazeContactArcs[i];
+                const t = Phaser.Math.Clamp(arc.life / arc.maxLife, 0, 1);
+                const span = 0.32 + (1 - t) * 0.24; // ~18° expanding gently to ~32°
+                const outerCol = arc.isBonus ? 0xfacc15 : 0x38bdf8;
+                const innerCol = arc.isBonus ? 0xfffbeb : 0xffffff;
+
+                // Soft directional bloom along contact arc
+                g.lineStyle(6.5, outerCol, t * 0.34);
+                g.beginPath();
+                g.arc(cx, cy, grazeR, arc.angle - span * 1.15, arc.angle + span * 1.15, false);
+                g.strokePath();
+
+                // Crisp bright core arc at contact point
+                g.lineStyle(2.6 * t + 0.8, innerCol, t * 0.96);
+                g.beginPath();
+                g.arc(cx, cy, grazeR, arc.angle - span * 0.72, arc.angle + span * 0.72, false);
+                g.strokePath();
+
+                // Micro contact glint right on the graze perimeter
+                const px = cx + Math.cos(arc.angle) * grazeR;
+                const py = cy + Math.sin(arc.angle) * grazeR;
+                g.fillStyle(innerCol, t * 0.95);
+                g.fillCircle(px, py, 1.4 + t * 2.0);
             }
         }
 

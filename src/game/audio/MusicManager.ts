@@ -234,6 +234,9 @@ class MusicManager {
     private instruments: Instruments | null = null;
     private player: Tone.Player | null = null;
     private activeSource: AudioBufferSourceNode | null = null; // Native Source
+    private _dyingSource: AudioBufferSourceNode | null = null;
+    private _deathFadeTimeout: number | null = null;
+    private _grazeBurstTimestamps: number[] = [];
     private analyser: Tone.Analyser | null = null;
     private nativeAnalyser: AnalyserNode | null = null; // Native Analyser
     private loop: any = null;
@@ -473,6 +476,15 @@ class MusicManager {
             this.loop = null;
         }
 
+        if (this._deathFadeTimeout !== null) {
+            window.clearTimeout(this._deathFadeTimeout);
+            this._deathFadeTimeout = null;
+        }
+        if (this._dyingSource) {
+            const dying = this._dyingSource;
+            this._dyingSource = null;
+            try { dying.stop(); dying.disconnect(); } catch (e) { }
+        }
         if (this.player) this.player.stop();
         if (this.activeSource) {
             const oldSrc = this.activeSource;
@@ -487,6 +499,102 @@ class MusicManager {
 
         // Cancel all active/scheduled native combat SFX (e.g. staggered meteor launch queue & metallic impacts)
         this.stopCombatSfx();
+    }
+
+    /**
+     * Smoothly dips BGM volume & slight vinyl pitch-down on player death before entering Settlement,
+     * avoiding an abrupt hard-cut while immediately silencing combat SFX.
+     */
+    public fadeOutOnDeath(fadeSec: number = 0.36) {
+        const wasLoading = this._isLoadingFile;
+        this._loadGenerationId++;
+        this._isPlaying = false;
+        this._isLoadingFile = false;
+        this._pendingResumeAfterLoad = false;
+        this._trackEndedNaturally = false;
+        if (wasLoading) {
+            window.dispatchEvent(new CustomEvent('game:music-loaded'));
+        }
+
+        // Immediately silence looping/staggered combat SFX
+        this.stopCombatSfx();
+
+        try {
+            Tone.Transport.stop();
+            Tone.Transport.cancel();
+        } catch { /* ignore */ }
+        if (this.player) {
+            try { this.player.stop(); } catch { /* ignore */ }
+        }
+
+        // Clean any previous dying source first
+        if (this._deathFadeTimeout !== null) {
+            window.clearTimeout(this._deathFadeTimeout);
+            this._deathFadeTimeout = null;
+        }
+        if (this._dyingSource) {
+            const prevDying = this._dyingSource;
+            this._dyingSource = null;
+            try { prevDying.stop(); prevDying.disconnect(); } catch { /* ignore */ }
+        }
+
+        const ctx = Tone.context.rawContext as AudioContext | undefined;
+        const now = ctx ? ctx.currentTime : 0;
+
+        if (this.activeSource && ctx) {
+            const oldSrc = this.activeSource;
+            this.activeSource = null;
+            oldSrc.onended = null;
+            this._dyingSource = oldSrc;
+
+            try {
+                // Gentle vinyl slowdown dip (1.0 -> 0.76) + smooth exponential fade-out
+                oldSrc.playbackRate.cancelScheduledValues(now);
+                oldSrc.playbackRate.setValueAtTime(oldSrc.playbackRate.value || 1.0, now);
+                oldSrc.playbackRate.exponentialRampToValueAtTime(0.76, now + fadeSec);
+            } catch { /* ignore */ }
+
+            if (this.nativeBgmGain) {
+                try {
+                    const currentGain = Math.max(0.001, this.nativeBgmGain.gain.value || this._masterVolLinear * this._bgmVolLinear);
+                    this.nativeBgmGain.gain.cancelScheduledValues(now);
+                    this.nativeBgmGain.gain.setValueAtTime(currentGain, now);
+                    this.nativeBgmGain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+                } catch { /* ignore */ }
+            }
+
+            this._deathFadeTimeout = window.setTimeout(() => {
+                this._deathFadeTimeout = null;
+                if (this._dyingSource === oldSrc) {
+                    this._dyingSource = null;
+                }
+                try { oldSrc.stop(); oldSrc.disconnect(); } catch { /* ignore */ }
+            }, Math.round(fadeSec * 1000) + 45);
+        } else if (this.activeSource) {
+            const oldSrc = this.activeSource;
+            this.activeSource = null;
+            oldSrc.onended = null;
+            try { oldSrc.stop(); oldSrc.disconnect(); } catch { /* ignore */ }
+        }
+
+        // Tactile low-impact power-down thump so death closure feels crisp
+        if (ctx && Tone.context.state === 'running') {
+            try {
+                const out = this.getNativeSfxGain(ctx);
+                const thump = ctx.createOscillator();
+                const tGain = ctx.createGain();
+                thump.type = 'sine';
+                thump.frequency.setValueAtTime(140, now);
+                thump.frequency.exponentialRampToValueAtTime(36, now + 0.24);
+                tGain.gain.setValueAtTime(0.0001, now);
+                tGain.gain.linearRampToValueAtTime(0.46, now + 0.006);
+                tGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+                thump.connect(tGain);
+                tGain.connect(out);
+                thump.start(now);
+                thump.stop(now + 0.30);
+            } catch { /* ignore */ }
+        }
     }
 
     public stopCombatSfx() {
@@ -630,6 +738,14 @@ class MusicManager {
             }
             this._lastGrazeSoundAt = nowMs;
 
+            // Dynamic density ducking: smoothly attenuate volume during dense bullet-stream rapid grazing
+            this._grazeBurstTimestamps.push(nowMs);
+            while (this._grazeBurstTimestamps.length > 0 && nowMs - this._grazeBurstTimestamps[0] > 220) {
+                this._grazeBurstTimestamps.shift();
+            }
+            const rapidCount = this._grazeBurstTimestamps.length;
+            const densityDuck = Math.max(0.44, 1 - Math.max(0, rapidCount - 1) * 0.13);
+
             const out = this.getNativeSfxGain(ctx);
             const now = ctx.currentTime;
 
@@ -640,49 +756,49 @@ class MusicManager {
             ];
             const baseFreq = pentatonicHz[this._grazeComboStep] * (0.992 + Math.random() * 0.016);
 
-            // 1. Crisp 38ms electrostatic spark burst (wide bandpass micro noise for clear punch over BGM)
+            // 1. Crisp shortened 31ms electrostatic spark burst (zero mud during high-speed chains)
             const noiseBuf = this.getMeteorNoiseBuffer(ctx);
             const noise = ctx.createBufferSource();
             noise.buffer = noiseBuf;
             const hp = ctx.createBiquadFilter();
             hp.type = 'bandpass';
-            hp.frequency.setValueAtTime(4400 + this._grazeComboStep * 200, now);
-            hp.Q.setValueAtTime(1.1, now);
+            hp.frequency.setValueAtTime(4500 + this._grazeComboStep * 200, now);
+            hp.Q.setValueAtTime(1.15, now);
             const nGain = ctx.createGain();
             nGain.gain.setValueAtTime(0.0001, now);
-            nGain.gain.linearRampToValueAtTime(0.95, now + 0.002);
-            nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.042);
+            nGain.gain.linearRampToValueAtTime(0.86 * densityDuck, now + 0.002);
+            nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
             noise.connect(hp);
             hp.connect(nGain);
             nGain.connect(out);
-            noise.start(now, Math.random() * 0.4, 0.05);
+            noise.start(now, Math.random() * 0.4, 0.04);
 
-            // 2. Clean rising crystalline spark ping (58ms, cuts cleanly through electronic BGM)
+            // 2. Clean rising crystalline spark ping (shortened to 48ms for razor-crisp tactile snap)
             const osc = ctx.createOscillator();
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(baseFreq, now);
-            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.12, now + 0.045);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.12, now + 0.036);
             const oGain = ctx.createGain();
             oGain.gain.setValueAtTime(0.0001, now);
-            oGain.gain.linearRampToValueAtTime(0.85, now + 0.002);
-            oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.062);
+            oGain.gain.linearRampToValueAtTime(0.78 * densityDuck, now + 0.002);
+            oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
             osc.connect(oGain);
             oGain.connect(out);
             osc.start(now);
-            osc.stop(now + 0.068);
+            osc.stop(now + 0.054);
 
-            // 2b. Crisp 18ms fifth-harmonic attack tick for unmistakable tactile graze snap
+            // 2b. Crisp 16ms fifth-harmonic attack tick for unmistakable tactile graze snap
             const snap = ctx.createOscillator();
             snap.type = 'sine';
             snap.frequency.setValueAtTime(Math.min(8500, baseFreq * 1.5), now);
             const sGain = ctx.createGain();
             sGain.gain.setValueAtTime(0.0001, now);
-            sGain.gain.linearRampToValueAtTime(0.45, now + 0.0015);
-            sGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+            sGain.gain.linearRampToValueAtTime(0.42 * densityDuck, now + 0.0015);
+            sGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.017);
             snap.connect(sGain);
             sGain.connect(out);
             snap.start(now);
-            snap.stop(now + 0.026);
+            snap.stop(now + 0.022);
 
             // 3. High-heat upper harmonic sparkle when intensity >= 500
             if (this.currentIntensity >= 500) {
@@ -691,12 +807,12 @@ class MusicManager {
                 harm.frequency.setValueAtTime(Math.min(9200, baseFreq * 2), now);
                 const hGain = ctx.createGain();
                 hGain.gain.setValueAtTime(0.0001, now);
-                hGain.gain.linearRampToValueAtTime(0.38, now + 0.002);
-                hGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+                hGain.gain.linearRampToValueAtTime(0.32 * densityDuck, now + 0.002);
+                hGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
                 harm.connect(hGain);
                 hGain.connect(out);
                 harm.start(now);
-                harm.stop(now + 0.075);
+                harm.stop(now + 0.058);
             }
         } catch {
             // Ignore audio scheduling errors
@@ -2145,33 +2261,51 @@ class MusicManager {
             master.gain.setValueAtTime(theme === 'OVERLOAD' ? 0.96 : 0.88, now);
             master.connect(out);
 
-            // 1. Theme-Tuned Sub-Bass Impact Drop
+            // 1. Theme-Tuned Sub-Bass Impact Drop + Warm Low-End Chest Thump
             const sub = ctx.createOscillator();
             const subGain = ctx.createGain();
             sub.type = 'sine';
-            sub.frequency.setValueAtTime(theme === 'OVERLOAD' ? 132 : theme === 'IAI' ? 142 : 118, now);
-            sub.frequency.exponentialRampToValueAtTime(theme === 'OVERLOAD' ? 26 : 32, now + (theme === 'OVERLOAD' ? 0.72 : 0.55));
+            sub.frequency.setValueAtTime(theme === 'OVERLOAD' ? 128 : theme === 'IAI' ? 138 : 116, now);
+            sub.frequency.exponentialRampToValueAtTime(theme === 'OVERLOAD' ? 25 : 30, now + (theme === 'OVERLOAD' ? 0.78 : 0.60));
             subGain.gain.setValueAtTime(0.0001, now);
-            subGain.gain.linearRampToValueAtTime(theme === 'OVERLOAD' ? 0.78 : 0.68, now + 0.008);
-            subGain.gain.exponentialRampToValueAtTime(0.0001, now + (theme === 'OVERLOAD' ? 1.75 : 1.48));
+            subGain.gain.linearRampToValueAtTime(theme === 'OVERLOAD' ? 0.92 : 0.84, now + 0.008);
+            subGain.gain.exponentialRampToValueAtTime(0.0001, now + (theme === 'OVERLOAD' ? 1.85 : 1.56));
             sub.connect(subGain);
             subGain.connect(master);
             sub.start(now);
-            sub.stop(now + 1.82);
+            sub.stop(now + 1.90);
+
+            // Low-passed chest-thump body reinforcing vinyl shatter weight
+            const boom = ctx.createOscillator();
+            const boomFilter = ctx.createBiquadFilter();
+            const boomGain = ctx.createGain();
+            boom.type = 'triangle';
+            boom.frequency.setValueAtTime(76, now);
+            boom.frequency.exponentialRampToValueAtTime(28, now + 0.34);
+            boomFilter.type = 'lowpass';
+            boomFilter.frequency.setValueAtTime(165, now);
+            boomGain.gain.setValueAtTime(0.0001, now);
+            boomGain.gain.linearRampToValueAtTime(theme === 'OVERLOAD' ? 0.62 : 0.54, now + 0.006);
+            boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
+            boom.connect(boomFilter);
+            boomFilter.connect(boomGain);
+            boomGain.connect(master);
+            boom.start(now);
+            boom.stop(now + 0.50);
 
             // Mid-bass punch transient + crisp vinyl needle snap
             const punch = ctx.createOscillator();
             const punchGain = ctx.createGain();
             punch.type = 'triangle';
             punch.frequency.setValueAtTime(theme === 'IAI' ? 320 : 250, now);
-            punch.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+            punch.frequency.exponentialRampToValueAtTime(48, now + 0.18);
             punchGain.gain.setValueAtTime(0.0001, now);
-            punchGain.gain.linearRampToValueAtTime(0.45, now + 0.004);
-            punchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+            punchGain.gain.linearRampToValueAtTime(0.50, now + 0.004);
+            punchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
             punch.connect(punchGain);
             punchGain.connect(master);
             punch.start(now);
-            punch.stop(now + 0.26);
+            punch.stop(now + 0.28);
 
             // 2. Vinyl Shatter Crackle + 10 Mixed Big/Splinter Slow-Mo Shard Bursts
             const crackNoise = ctx.createBufferSource();
@@ -2308,6 +2442,30 @@ class MusicManager {
             try { this.instruments.revSynth.triggerAttackRelease("C5", "4n"); } catch { /* ignore rapid Tone schedule */ }
             this.playElectricSpark();
         }
+        // Warm shimmering crystalline harmonic tail so StarMap upgrades feel resonant and rewarding
+        const ctx = Tone.context.rawContext as AudioContext | undefined;
+        if (!ctx || Tone.context.state !== 'running') return;
+        try {
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.005;
+            const chord = [523.25, 783.99, 1046.50, 1318.51]; // C5 - G5 - C6 - E6 radiant shimmer
+            chord.forEach((freq, idx) => {
+                const t0 = now + idx * 0.032;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                osc.frequency.setValueAtTime(freq, t0);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.004, t0 + 0.85);
+                const peak = idx === 0 ? 0.14 : idx === 3 ? 0.11 : 0.125;
+                g.gain.setValueAtTime(0.0001, t0);
+                g.gain.linearRampToValueAtTime(peak, t0 + 0.018);
+                g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.92);
+                osc.connect(g);
+                g.connect(out);
+                osc.start(t0);
+                osc.stop(t0 + 0.96);
+            });
+        } catch { /* ignore */ }
     }
 
 

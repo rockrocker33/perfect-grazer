@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, LogOut } from 'lucide-react';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 
@@ -10,6 +10,7 @@ export const PauseMenu: React.FC = () => {
     const { t } = useLanguageStore();
     const [visible, setVisible] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState(0);
+    const openedAtRef = useRef<number>(0);
 
     // Confirmation State
     const [confirmState, setConfirmState] = useState<{
@@ -30,6 +31,7 @@ export const PauseMenu: React.FC = () => {
 
     useEffect(() => {
         const handlePause = () => {
+            openedAtRef.current = performance.now();
             setVisible(true);
             setSelectedIndex(0); // Reset selection
             setConfirmState(prev => ({ ...prev, isOpen: false })); // Reset confirm dialog
@@ -96,7 +98,12 @@ export const PauseMenu: React.FC = () => {
             if (confirmState.isOpen) return; // Allow Modal to handle input
             e.stopPropagation(); // Prevent game from handling these
 
-            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+            if (e.code === 'Escape' || e.key === 'Escape') {
+                if (performance.now() - openedAtRef.current < 140) return;
+                e.preventDefault();
+                musicManager.playUIClick();
+                onResume();
+            } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
                 setSelectedIndex(prev => (prev - 1 + 3) % 3);
                 musicManager.playUIHover();
             } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {

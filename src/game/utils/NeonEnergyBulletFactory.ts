@@ -38,6 +38,20 @@ function rgbaFromNumber(color: number, alpha: number): string {
     return `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
 }
 
+function blendColor(colorA: number, colorB: number, t: number): number {
+    const k = Math.max(0, Math.min(1, t));
+    const rA = (colorA >> 16) & 255;
+    const gA = (colorA >> 8) & 255;
+    const bA = colorA & 255;
+    const rB = (colorB >> 16) & 255;
+    const gB = (colorB >> 8) & 255;
+    const bB = colorB & 255;
+    const r = Math.round(rA + (rB - rA) * k);
+    const g = Math.round(gA + (gB - gA) * k);
+    const b = Math.round(bA + (bB - bA) * k);
+    return (r << 16) | (g << 8) | b;
+}
+
 /**
  * Generates crisp 2x-retina 3-layer energy bullet textures:
  * 1. Core (pure high-brightness #FFFFFF solid matching exact collision hitbox)
@@ -177,14 +191,17 @@ export class NeonEnergyBulletFactory {
         const cx = size / 2;
         const cy = size / 2;
         const colHex = hexFromNumber(color);
+        const deepRimColor = blendColor(color, 0x090612, 0.42);
+        const brightBodyColor = blendColor(color, 0xffffff, 0.22);
+        const coreTintColor = blendColor(color, 0xffffff, 0.84);
 
-        // Shared helper for Layer 3: Outer Radial Energy Halo (never part of hitbox)
+        // Shared helper for Layer 3: Restrained Low-Opacity Outer Soft Glow (keeps dense curtains sharp!)
         const drawHalo = (radius: number, centerX = cx, centerY = cy) => {
             if (glow <= 0.01) return;
             ctx.save();
-            const grad = ctx.createRadialGradient(centerX, centerY, radius * 0.18, centerX, centerY, radius);
-            grad.addColorStop(0, rgbaFromNumber(color, 0.52 * glow));
-            grad.addColorStop(0.48, rgbaFromNumber(color, 0.24 * glow));
+            const grad = ctx.createRadialGradient(centerX, centerY, radius * 0.24, centerX, centerY, radius);
+            grad.addColorStop(0, rgbaFromNumber(color, 0.29 * glow));
+            grad.addColorStop(0.52, rgbaFromNumber(color, 0.11 * glow));
             grad.addColorStop(1, rgbaFromNumber(color, 0));
             ctx.fillStyle = grad;
             ctx.beginPath();
@@ -195,159 +212,227 @@ export class NeonEnergyBulletFactory {
 
         switch (kind) {
             case 'normal': {
-                // Yellow glowing circular energy particle
-                // Layer 3: Halo
-                drawHalo(30);
+                // Dimensional 3-layer energy orb (Yellow default):
+                // Layer 3: Restrained low-opacity soft outer glow
+                drawHalo(27);
 
-                // Layer 2: Colored outer energy ring
+                // Layer 2: Saturated 3D shaded orb body (rich primary hue -> deeper rim -> crisp edge)
                 ctx.save();
                 ctx.shadowColor = colHex;
-                ctx.shadowBlur = 10 * glow;
-                ctx.fillStyle = rgbaFromNumber(color, 0.34);
+                ctx.shadowBlur = 5.5 * glow;
+                const bodyGrad = ctx.createRadialGradient(cx - 2.6, cy - 2.6, 2.5, cx, cy, 16);
+                bodyGrad.addColorStop(0, hexFromNumber(brightBodyColor));
+                bodyGrad.addColorStop(0.58, colHex);
+                bodyGrad.addColorStop(0.9, hexFromNumber(deepRimColor));
+                bodyGrad.addColorStop(1, rgbaFromNumber(color, 0.92));
+                ctx.fillStyle = bodyGrad;
                 ctx.beginPath();
-                ctx.arc(cx, cy, 15.5, 0, Math.PI * 2);
+                ctx.arc(cx, cy, 15.6, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.strokeStyle = colHex;
-                ctx.lineWidth = 3.2;
+                // Crisp rim highlight for sharp silhouette separation against overlapping bullets
+                ctx.strokeStyle = rgbaFromNumber(brightBodyColor, 0.9);
+                ctx.lineWidth = 1.6;
                 ctx.beginPath();
-                ctx.arc(cx, cy, 14.5, 0, Math.PI * 2);
+                ctx.arc(cx, cy, 15.0, 0, Math.PI * 2);
                 ctx.stroke();
                 ctx.restore();
 
-                // Layer 1: High-brightness pure white solid core (exact 1:1 hitbox r=6 world -> 12px @2x)
-                ctx.fillStyle = '#ffffff';
+                // Layer 1: High-brightness white-yellow solid core (1:1 hitbox alignment) + subtle 3D specular glint
+                const coreGrad = ctx.createRadialGradient(cx - 1.5, cy - 1.5, 1, cx, cy, 10.6);
+                coreGrad.addColorStop(0, '#ffffff');
+                coreGrad.addColorStop(0.68, hexFromNumber(coreTintColor));
+                coreGrad.addColorStop(1, rgbaFromNumber(brightBodyColor, 0.92));
+                ctx.fillStyle = coreGrad;
                 ctx.beginPath();
-                ctx.arc(cx, cy, 10.5, 0, Math.PI * 2);
+                ctx.arc(cx, cy, 10.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tiny crisp upper-left specular dot reinforcing orb dimensionality
+                ctx.fillStyle = 'rgba(255,255,255,0.92)';
+                ctx.beginPath();
+                ctx.arc(cx - 3.6, cy - 3.6, 2.2, 0, Math.PI * 2);
                 ctx.fill();
                 break;
             }
 
             case 'fast': {
-                // Cyan-blue sleek diamond pointing +X with short glowing energy trail (-X)
-                drawHalo(30, cx + 2, cy);
+                // Sleek cyan-blue spearhead diamond pointing +X with stabilizer notches & tight energy wake
+                drawHalo(27, cx + 2, cy);
 
-                // Short directional tapered trail behind diamond (-X)
+                // Tapered directional wake behind spearhead (-X)
                 ctx.save();
                 const trailGrad = ctx.createLinearGradient(cx - 34, cy, cx - 2, cy);
                 trailGrad.addColorStop(0, rgbaFromNumber(color, 0));
-                trailGrad.addColorStop(0.55, rgbaFromNumber(color, 0.42 + 0.25 * glow));
-                trailGrad.addColorStop(1, rgbaFromNumber(color, 0.92));
+                trailGrad.addColorStop(0.55, rgbaFromNumber(color, 0.36 + 0.16 * glow));
+                trailGrad.addColorStop(1, rgbaFromNumber(brightBodyColor, 0.85));
                 ctx.fillStyle = trailGrad;
                 ctx.beginPath();
-                ctx.moveTo(cx - 2, cy - 8.5);
-                ctx.lineTo(cx - 35, cy);
-                ctx.lineTo(cx - 2, cy + 8.5);
+                ctx.moveTo(cx - 3, cy - 7.5);
+                ctx.lineTo(cx - 34, cy);
+                ctx.lineTo(cx - 3, cy + 7.5);
                 ctx.closePath();
                 ctx.fill();
                 ctx.restore();
 
-                // Layer 2: Crisp cyan diamond outer frame
+                // Layer 2: Dimensional faceted spearhead body (distinct elongated silhouette)
                 ctx.save();
                 ctx.shadowColor = colHex;
-                ctx.shadowBlur = 10 * glow;
-                ctx.fillStyle = rgbaFromNumber(color, 0.35);
-                ctx.strokeStyle = colHex;
-                ctx.lineWidth = 3.2;
+                ctx.shadowBlur = 6 * glow;
+                const fastGrad = ctx.createLinearGradient(cx - 16, cy - 12, cx + 24, cy + 12);
+                fastGrad.addColorStop(0, hexFromNumber(deepRimColor));
+                fastGrad.addColorStop(0.5, colHex);
+                fastGrad.addColorStop(1, hexFromNumber(brightBodyColor));
+                ctx.fillStyle = fastGrad;
+                ctx.strokeStyle = hexFromNumber(brightBodyColor);
+                ctx.lineWidth = 2.4;
+                ctx.lineJoin = 'miter';
                 ctx.beginPath();
-                ctx.moveTo(cx + 22, cy);
-                ctx.lineTo(cx + 1, cy - 12);
-                ctx.lineTo(cx - 15, cy);
-                ctx.lineTo(cx + 1, cy + 12);
+                ctx.moveTo(cx + 24, cy);
+                ctx.lineTo(cx + 2, cy - 11.5);
+                ctx.lineTo(cx - 6, cy - 6.5);
+                ctx.lineTo(cx - 16, cy);
+                ctx.lineTo(cx - 6, cy + 6.5);
+                ctx.lineTo(cx + 2, cy + 11.5);
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
+
+                // Lower-half subtle shading facet for beveled 3D crystal spear look
+                ctx.fillStyle = rgbaFromNumber(deepRimColor, 0.42);
+                ctx.beginPath();
+                ctx.moveTo(cx + 24, cy);
+                ctx.lineTo(cx + 2, cy + 11.5);
+                ctx.lineTo(cx - 16, cy);
+                ctx.closePath();
+                ctx.fill();
                 ctx.restore();
 
-                // Layer 1: Pure white solid diamond core
+                // Layer 1: Razor-bright white-tinted spearhead core
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
-                ctx.moveTo(cx + 14.5, cy);
-                ctx.lineTo(cx + 1, cy - 7.2);
+                ctx.moveTo(cx + 16, cy);
+                ctx.lineTo(cx + 1.5, cy - 6.4);
                 ctx.lineTo(cx - 9, cy);
-                ctx.lineTo(cx + 1, cy + 7.2);
+                ctx.lineTo(cx + 1.5, cy + 6.4);
                 ctx.closePath();
                 ctx.fill();
                 break;
             }
 
             case 'homing': {
-                // Orange directional notched arrowhead triangle pointing +X
-                drawHalo(30);
+                // Swept orange delta chevron / twin-tail tracking arrow pointing +X
+                drawHalo(27);
 
-                // Layer 2: Sharp orange directional hull + twin wing glow
+                // Layer 2: Distinct swept chevron body with dark inner bevel & crisp edge
                 ctx.save();
                 ctx.shadowColor = colHex;
-                ctx.shadowBlur = 11 * glow;
-                ctx.fillStyle = rgbaFromNumber(color, 0.38);
-                ctx.strokeStyle = colHex;
-                ctx.lineWidth = 3.4;
+                ctx.shadowBlur = 6.5 * glow;
+                const homGrad = ctx.createLinearGradient(cx - 16, cy, cx + 23, cy);
+                homGrad.addColorStop(0, hexFromNumber(deepRimColor));
+                homGrad.addColorStop(0.45, colHex);
+                homGrad.addColorStop(1, hexFromNumber(brightBodyColor));
+                ctx.fillStyle = homGrad;
+                ctx.strokeStyle = hexFromNumber(brightBodyColor);
+                ctx.lineWidth = 2.6;
                 ctx.lineJoin = 'round';
                 ctx.beginPath();
-                ctx.moveTo(cx + 22, cy);
-                ctx.lineTo(cx - 15, cy - 16);
-                ctx.lineTo(cx - 8, cy);
-                ctx.lineTo(cx - 15, cy + 16);
+                ctx.moveTo(cx + 23, cy);
+                ctx.lineTo(cx - 14, cy - 16.5);
+                ctx.lineTo(cx - 7, cy - 3.5);
+                ctx.lineTo(cx - 13, cy);
+                ctx.lineTo(cx - 7, cy + 3.5);
+                ctx.lineTo(cx - 14, cy + 16.5);
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
+
+                // Lower wing darker facet for sharp directional volume
+                ctx.fillStyle = rgbaFromNumber(deepRimColor, 0.44);
+                ctx.beginPath();
+                ctx.moveTo(cx + 23, cy);
+                ctx.lineTo(cx - 13, cy);
+                ctx.lineTo(cx - 7, cy + 3.5);
+                ctx.lineTo(cx - 14, cy + 16.5);
+                ctx.closePath();
+                ctx.fill();
                 ctx.restore();
 
-                // Layer 1: Pure white solid triangular core
+                // Layer 1: High-brightness white-gold tracking arrowhead core
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
-                ctx.moveTo(cx + 14, cy);
-                ctx.lineTo(cx - 8, cy - 9);
-                ctx.lineTo(cx - 4, cy);
-                ctx.lineTo(cx - 8, cy + 9);
+                ctx.moveTo(cx + 14.5, cy);
+                ctx.lineTo(cx - 7.5, cy - 8.8);
+                ctx.lineTo(cx - 3.5, cy);
+                ctx.lineTo(cx - 7.5, cy + 8.8);
                 ctx.closePath();
                 ctx.fill();
                 break;
             }
 
             case 'large': {
-                // Purple concentric sonic wave rings
-                drawHalo(44);
+                // Purple notched sonic resonator orb with 4 outer frequency arcs & 3D body
+                drawHalo(39);
 
                 ctx.save();
                 ctx.shadowColor = colHex;
-                ctx.shadowBlur = 12 * glow;
+                ctx.shadowBlur = 7 * glow;
 
-                // Outer sonic wave ring (segmented pulsing waveform arcs)
-                ctx.strokeStyle = rgbaFromNumber(color, 0.85);
-                ctx.lineWidth = 3.2;
+                // Outer segmented sonic wave ring with 4 cardinal micro-fins
+                ctx.strokeStyle = rgbaFromNumber(brightBodyColor, 0.88);
+                ctx.lineWidth = 3.0;
                 for (let i = 0; i < 4; i++) {
-                    const a0 = i * (Math.PI / 2) + 0.18;
-                    const a1 = (i + 1) * (Math.PI / 2) - 0.18;
+                    const a0 = i * (Math.PI / 2) + 0.20;
+                    const a1 = (i + 1) * (Math.PI / 2) - 0.20;
                     ctx.beginPath();
                     ctx.arc(cx, cy, 31, a0, a1);
                     ctx.stroke();
+
+                    // Small radial frequency fin at midpoint of each arc
+                    const midA = (a0 + a1) * 0.5;
+                    ctx.beginPath();
+                    ctx.moveTo(cx + Math.cos(midA) * 26.5, cy + Math.sin(midA) * 26.5);
+                    ctx.lineTo(cx + Math.cos(midA) * 34.5, cy + Math.sin(midA) * 34.5);
+                    ctx.stroke();
                 }
 
-                // Mid solid sonic ring
-                ctx.fillStyle = rgbaFromNumber(color, 0.25);
+                // Layer 2: Dimensional 3D shaded purple orb body
+                const largeGrad = ctx.createRadialGradient(cx - 4, cy - 4, 4, cx, cy, 23);
+                largeGrad.addColorStop(0, hexFromNumber(brightBodyColor));
+                largeGrad.addColorStop(0.62, colHex);
+                largeGrad.addColorStop(1, hexFromNumber(deepRimColor));
+                ctx.fillStyle = largeGrad;
                 ctx.beginPath();
-                ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+                ctx.arc(cx, cy, 22.5, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.strokeStyle = colHex;
-                ctx.lineWidth = 3.5;
+                ctx.strokeStyle = hexFromNumber(brightBodyColor);
+                ctx.lineWidth = 2.4;
                 ctx.beginPath();
                 ctx.arc(cx, cy, 22, 0, Math.PI * 2);
                 ctx.stroke();
                 ctx.restore();
 
-                // Layer 1: High-brightness solid white core
-                ctx.fillStyle = '#ffffff';
+                // Layer 1: High-brightness lilac-white core + specular glint
+                const largeCore = ctx.createRadialGradient(cx - 2, cy - 2, 1.5, cx, cy, 13.5);
+                largeCore.addColorStop(0, '#ffffff');
+                largeCore.addColorStop(0.72, hexFromNumber(coreTintColor));
+                largeCore.addColorStop(1, rgbaFromNumber(brightBodyColor, 0.92));
+                ctx.fillStyle = largeCore;
                 ctx.beginPath();
-                ctx.arc(cx, cy, 13.5, 0, Math.PI * 2);
+                ctx.arc(cx, cy, 13.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255,255,255,0.92)';
+                ctx.beginPath();
+                ctx.arc(cx - 4.5, cy - 4.5, 2.8, 0, Math.PI * 2);
                 ctx.fill();
                 break;
             }
 
             case 'split': {
-                // Pink hexagonal digital crystal with internal circuit facets
-                drawHalo(32);
+                // Pink 6-faceted hexagonal digital crystal with alternating 3D bevel faces
+                drawHalo(28);
 
                 const hexPts = (r: number) => {
                     const pts: [number, number][] = [];
@@ -359,23 +444,37 @@ export class NeonEnergyBulletFactory {
                 };
 
                 const outer = hexPts(19.5);
-                const inner = hexPts(11.2);
+                const inner = hexPts(11.0);
 
                 ctx.save();
                 ctx.shadowColor = colHex;
-                ctx.shadowBlur = 12 * glow;
-                ctx.fillStyle = rgbaFromNumber(color, 0.34);
-                ctx.strokeStyle = colHex;
-                ctx.lineWidth = 3.2;
+                ctx.shadowBlur = 6.5 * glow;
+
+                // Draw alternating light/dark beveled crystal facets for unmistakable cut-gem depth
+                for (let i = 0; i < 6; i++) {
+                    const next = (i + 1) % 6;
+                    ctx.fillStyle = i % 2 === 0
+                        ? hexFromNumber(colHex === '#ff4da6' ? 0xff62b3 : brightBodyColor)
+                        : hexFromNumber(deepRimColor);
+                    ctx.beginPath();
+                    ctx.moveTo(inner[i][0], inner[i][1]);
+                    ctx.lineTo(outer[i][0], outer[i][1]);
+                    ctx.lineTo(outer[next][0], outer[next][1]);
+                    ctx.lineTo(inner[next][0], inner[next][1]);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Crisp hexagonal outer frame & facet ridges
+                ctx.strokeStyle = hexFromNumber(brightBodyColor);
+                ctx.lineWidth = 2.4;
                 ctx.beginPath();
                 outer.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
                 ctx.closePath();
-                ctx.fill();
                 ctx.stroke();
 
-                // Digital crystal facet spokes connecting corners to core
-                ctx.strokeStyle = rgbaFromNumber(color, 0.8);
-                ctx.lineWidth = 1.6;
+                ctx.strokeStyle = rgbaFromNumber(brightBodyColor, 0.82);
+                ctx.lineWidth = 1.4;
                 for (let i = 0; i < 6; i++) {
                     ctx.beginPath();
                     ctx.moveTo(outer[i][0], outer[i][1]);
@@ -394,31 +493,33 @@ export class NeonEnergyBulletFactory {
             }
 
             case 'bonus': {
-                // Golden Star Music Note (special high-reward graze target!)
-                drawHalo(34);
+                // Golden Star Music Note (3x Graze Score & Heat — unmistakably luminous emblem)
+                drawHalo(32);
 
-                // Layer 2: Radiant golden 4-point star emblem + outer sparkle ring
+                // Layer 2: Dimensional golden 4-point star emblem + subtle dashed rhythm ring
                 ctx.save();
                 ctx.shadowColor = colHex;
-                ctx.shadowBlur = 14 * glow;
+                ctx.shadowBlur = 9 * glow;
 
-                // Subtle dashed golden aura ring
-                ctx.strokeStyle = rgbaFromNumber(color, 0.72);
+                ctx.strokeStyle = rgbaFromNumber(brightBodyColor, 0.78);
                 ctx.lineWidth = 2.0;
-                ctx.setLineDash([6, 5]);
+                ctx.setLineDash([6, 4.5]);
                 ctx.beginPath();
-                ctx.arc(cx, cy, 21, 0, Math.PI * 2);
+                ctx.arc(cx, cy, 21.5, 0, Math.PI * 2);
                 ctx.stroke();
                 ctx.setLineDash([]);
 
-                // 4-point golden star frame
-                ctx.fillStyle = rgbaFromNumber(color, 0.48);
-                ctx.strokeStyle = colHex;
-                ctx.lineWidth = 3.0;
+                const starGrad = ctx.createRadialGradient(cx - 2, cy - 2, 2, cx, cy, 20.5);
+                starGrad.addColorStop(0, '#fff7cc');
+                starGrad.addColorStop(0.45, colHex);
+                starGrad.addColorStop(1, '#b45309');
+                ctx.fillStyle = starGrad;
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2.4;
                 ctx.beginPath();
                 for (let i = 0; i < 8; i++) {
                     const a = i * (Math.PI / 4) - Math.PI / 2;
-                    const r = i % 2 === 0 ? 20 : 8.5;
+                    const r = i % 2 === 0 ? 20.5 : 9.2;
                     const px = cx + Math.cos(a) * r;
                     const py = cy + Math.sin(a) * r;
                     if (i === 0) ctx.moveTo(px, py);
@@ -429,18 +530,22 @@ export class NeonEnergyBulletFactory {
                 ctx.stroke();
                 ctx.restore();
 
-                // Layer 1: Crisp bright white music note core (♪ silhouette + bright center)
+                // Subtle dark contrast backing behind ♪ so the white note silhouette pops immediately
                 ctx.save();
+                ctx.fillStyle = 'rgba(42,20,4,0.55)';
+                ctx.beginPath();
+                ctx.arc(cx + 0.5, cy + 0.5, 11.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Layer 1: Crisp bright white music note core (♪)
                 ctx.fillStyle = '#ffffff';
                 ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 3.4;
+                ctx.lineWidth = 3.5;
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
-                // Note head
                 ctx.beginPath();
                 ctx.ellipse(cx - 3.2, cy + 5.5, 5.8, 4.4, -0.32, 0, Math.PI * 2);
                 ctx.fill();
-                // Stem + flag
                 ctx.beginPath();
                 ctx.moveTo(cx + 1.8, cy + 4.5);
                 ctx.lineTo(cx + 1.8, cy - 9.5);
@@ -451,17 +556,17 @@ export class NeonEnergyBulletFactory {
             }
 
             case 'danger': {
-                // Red sharp diamond with crimson hazard corner brackets [ ◇ ]
-                drawHalo(33);
+                // High-contrast crimson hazard diamond with sharp corner reticle brackets [ ◇ ]
+                drawHalo(29);
 
                 ctx.save();
                 ctx.shadowColor = colHex;
-                ctx.shadowBlur = 12 * glow;
+                ctx.shadowBlur = 7 * glow;
 
-                // Outer hazard warning brackets (4 corner L-ticks)
-                const b = 20;
-                const leg = 7.5;
-                ctx.strokeStyle = colHex;
+                // Outer hazard warning brackets (4 crisp corner L-ticks for silhouette recognition)
+                const b = 20.5;
+                const leg = 7.8;
+                ctx.strokeStyle = hexFromNumber(brightBodyColor);
                 ctx.lineWidth = 2.8;
                 const corners: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
                 for (const [sx, sy] of corners) {
@@ -474,27 +579,31 @@ export class NeonEnergyBulletFactory {
                     ctx.stroke();
                 }
 
-                // Inner sharp crimson diamond body
-                ctx.fillStyle = rgbaFromNumber(color, 0.42);
-                ctx.strokeStyle = colHex;
-                ctx.lineWidth = 3.2;
+                // Layer 2: Dimensional beveled crimson diamond body
+                const dangerGrad = ctx.createRadialGradient(cx - 2, cy - 2, 2, cx, cy, 17);
+                dangerGrad.addColorStop(0, hexFromNumber(brightBodyColor));
+                dangerGrad.addColorStop(0.55, colHex);
+                dangerGrad.addColorStop(1, hexFromNumber(deepRimColor));
+                ctx.fillStyle = dangerGrad;
+                ctx.strokeStyle = hexFromNumber(brightBodyColor);
+                ctx.lineWidth = 2.4;
                 ctx.beginPath();
-                ctx.moveTo(cx, cy - 16);
-                ctx.lineTo(cx + 16, cy);
-                ctx.lineTo(cx, cy + 16);
-                ctx.lineTo(cx - 16, cy);
+                ctx.moveTo(cx, cy - 16.5);
+                ctx.lineTo(cx + 16.5, cy);
+                ctx.lineTo(cx, cy + 16.5);
+                ctx.lineTo(cx - 16.5, cy);
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
                 ctx.restore();
 
-                // Layer 1: Blazing pure white core
+                // Layer 1: Blazing pure white core diamond
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
-                ctx.moveTo(cx, cy - 9.5);
-                ctx.lineTo(cx + 9.5, cy);
-                ctx.lineTo(cx, cy + 9.5);
-                ctx.lineTo(cx - 9.5, cy);
+                ctx.moveTo(cx, cy - 9.4);
+                ctx.lineTo(cx + 9.4, cy);
+                ctx.lineTo(cx, cy + 9.4);
+                ctx.lineTo(cx - 9.4, cy);
                 ctx.closePath();
                 ctx.fill();
                 break;
