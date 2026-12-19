@@ -15,6 +15,7 @@ import GemOrb from '../entities/GemOrb'; // Import GemOrb
 import { useLevelConfigStore } from '../managers/LevelConfigStore';
 import { getStageDurationSec, getStageNumberFromTrackId, getTokkun99LevelConfig } from '../data/BuiltInLevels';
 import { gamepadManager, GAMEPAD_BUTTON } from '../managers/GamepadManager';
+import { onboardingTelemetry } from '../managers/OnboardingTelemetry';
 
 export default class MainScene extends Phaser.Scene {
     private player!: Player;
@@ -200,6 +201,11 @@ export default class MainScene extends Phaser.Scene {
     /** Switch to 'CLASSIC_BACKUP' to restore the original 3-layer Overload Laser visual */
     private overloadLaserStyle: 'ENHANCED_RED_GOLD' | 'CLASSIC_BACKUP' = 'ENHANCED_RED_GOLD';
 
+    // First-Run Onboarding (0–10s guided slow bullets + one-time First Graze slow-mo highlight!)
+    private firstRunIntroActive = false;
+    private firstRunIntroStep = 0;
+    private firstGrazeSlowMoTimer: number | null = null;
+
     // Unified Monotonic Active-Gameplay Clock (ms)
     // Incremented strictly in active gameplay frames so pauses, tutorials,
     // Freeze timeScale, and scene restarts can never skew timers or trigger false bursts.
@@ -285,6 +291,12 @@ export default class MainScene extends Phaser.Scene {
             this.isSafetyActive = false;
             this.isDischargeActive = false;
             this.isOverloadImpactFrozen = false;
+            this.firstRunIntroActive = false;
+            this.firstRunIntroStep = 0;
+            if (this.firstGrazeSlowMoTimer !== null) {
+                window.clearTimeout(this.firstGrazeSlowMoTimer);
+                this.firstGrazeSlowMoTimer = null;
+            }
 
             const { width, height } = this.scale;
             Bullet.updateBounds(width, height); // Cache screen bounds for bullet OOB checks
@@ -777,6 +789,11 @@ export default class MainScene extends Phaser.Scene {
 
             const cleanupWindowListeners = () => {
                 this.clearPendingMouseSkill();
+                if (this.firstGrazeSlowMoTimer !== null) {
+                    window.clearTimeout(this.firstGrazeSlowMoTimer);
+                    this.firstGrazeSlowMoTimer = null;
+                }
+                if (this.time) this.time.timeScale = 1.0;
                 this.activeAntiCampLasers = [];
                 this.edgeCampTimeMs = 0;
                 this.edgePenaltyActive = false;
@@ -1012,6 +1029,7 @@ export default class MainScene extends Phaser.Scene {
                 // SAFETY CHECK: No bullets in first 1 second of active gameplay, while waiting to start, or while paused/clearing
                 if (this.isWaitingForStart || this.isLevelClearing || this.isPausedOverride || this.time.paused) return;
                 if (this.isSafetyActive || this._gameStartTime < 0) return;
+                if (this.firstRunIntroActive && this.gameplayElapsedMs < 10000) return;
 
                 // DIFFICULTY SCALING LOGIC (Unified Gameplay Clock)
                 // ------------------------
@@ -1189,6 +1207,13 @@ export default class MainScene extends Phaser.Scene {
             this.isSafetyActive = true;
             this.triggeredChoreographyIndices.clear();
             this.difficultyManager?.reset();
+
+            // Activate gentle 0–10s guided first-run sequence ONLY on a fresh player's very first Stage 1 run
+            const initStageNum = getStageNumberFromTrackId(musicManager.getCurrentTrackId() || '');
+            const initMode = useGameStore.getState().gameMode;
+            const grazeAlreadySeen = Boolean(useGameSaveStore.getState().tutorials?.grazeSeen);
+            this.firstRunIntroActive = initStageNum === 1 && initMode === 'NORMAL' && !grazeAlreadySeen;
+            this.firstRunIntroStep = 0;
 
             console.log(`[MainScene] Game Loop Started cleanly at gameplayElapsedMs=0 (PhaserTime=${time.toFixed(0)})`);
         }
@@ -1502,6 +1527,9 @@ export default class MainScene extends Phaser.Scene {
         musicManager.updateAnalysis();
 
         // Process Independent Sniper Logic, Geometric Choreography & Anti-Camp Protocol
+        if (this.firstRunIntroActive) {
+            this.updateFirstRunIntroSequence();
+        }
         this.processSniperLogic(this.gameplayElapsedMs);
         this.processChoreographyEvents();
         this.updateAntiCampSystem(delta);
@@ -1602,6 +1630,11 @@ export default class MainScene extends Phaser.Scene {
 
             this.heatManager.addHeat(heatGain);
             this.player.pulseGrazeRing();
+
+            // FIRST-EVER GRAZE HIGHLIGHT (Once per save: 0.15s slow-mo + golden ring + big popup + Mascot hype speech!)
+            if (!useGameSaveStore.getState().tutorials?.grazeSeen) {
+                this.triggerFirstGrazeHighlight(bullet.x, bullet.y, scoreReward);
+            }
 
             // Graze Achievements
             this.runGrazeCount++;
@@ -1939,6 +1972,12 @@ export default class MainScene extends Phaser.Scene {
         musicManager.stop();
 
         // Cancel all scheduled bullet patterns, sniper volleys, thunderstorms, and in-flight tweens
+        if (this.firstGrazeSlowMoTimer !== null) {
+            window.clearTimeout(this.firstGrazeSlowMoTimer);
+            this.firstGrazeSlowMoTimer = null;
+        }
+        if (this.time) this.time.timeScale = 1.0;
+        Bullet.SpeedMultiplier = StatsHelper.getBaseBulletSpeedMultiplier();
         this.time.removeAllEvents();
         this.tweens.killAll();
 
@@ -2144,13 +2183,31 @@ export default class MainScene extends Phaser.Scene {
 
         const trackId = musicManager.getCurrentTrackId();
         const mode = useGameStore.getState().gameMode;
+        const stageNum = getStageNumberFromTrackId(trackId || '');
+        const isFirstStage1Clear = mode === 'NORMAL' && stageNum === 1 && !useGameSaveStore.getState().firstStage1ClearBonusClaimed;
         if (mode === 'NORMAL') {
             useGameSaveStore.getState().unlockAchievement('ACH_FIRST_CLEAR');
+            if (stageNum === 1) {
+                onboardingTelemetry.recordMilestone('firstStage1ClearSec');
+            }
             if (trackId.startsWith('10')) {
                 useGameSaveStore.getState().unlockAchievement('ACH_STAGE_10_CLEAR');
             }
         }
-        window.dispatchEvent(new CustomEvent('mascot:celebrate', { detail: { durationMs: 3000 } }));
+        window.dispatchEvent(new CustomEvent('mascot:celebrate', { detail: { durationMs: isFirstStage1Clear ? 4800 : 3000 } }));
+        if (isFirstStage1Clear) {
+            const lang = useGameSaveStore.getState().settings?.language || 'zh';
+            const clearCheer = lang === 'zh'
+                ? '初次擊破唱片！太神啦！'
+                : lang === 'zh-CN'
+                    ? '初次击破唱片！太神啦！'
+                    : lang === 'ja'
+                        ? '初レコード撃破！最高だよ！'
+                        : 'FIRST RECORD SHATTERED! AMAZING!';
+            window.dispatchEvent(new CustomEvent('mascot:speech', {
+                detail: { text: clearCheer, action: 'HYPE', durationMs: 4200 }
+            }));
+        }
         const savedScores = this.getModeSavedBucket(mode);
         const currentHighScore = savedScores[trackId]?.highScore || 0;
         const currentMaxTime = savedScores[trackId]?.maxSurvivalTime || 0;
@@ -2162,7 +2219,7 @@ export default class MainScene extends Phaser.Scene {
         }
 
         // STAGE 2: Hyper-Dash / Overload Buster Breakthrough / 30% Iai Slash
-        const finishClearTransition = (centerX: number, centerY: number) => {
+        const dispatchClearSettlement = (centerX: number, centerY: number) => {
             this.playSoftClearTransition(centerX, centerY, () => {
                 window.dispatchEvent(new CustomEvent('game:over', {
                     detail: {
@@ -2175,6 +2232,96 @@ export default class MainScene extends Phaser.Scene {
                     }
                 }));
                 this.scene.pause();
+            });
+        };
+
+        const finishClearTransition = (centerX: number, centerY: number) => {
+            if (!isFirstStage1Clear) {
+                dispatchClearSettlement(centerX, centerY);
+                return;
+            }
+
+            // FIRST-EVER STAGE 1 CLEAR CLIMAX:
+            // Data stream particles surge from shattered vinyl into Player + Stage 2 Vinyl rises from fragments + Unlock Banner!
+            const px = this.player ? this.player.x : this.scale.width * 0.5;
+            const py = this.player ? this.player.y : this.scale.height * 0.7;
+
+            // 1. 28 Golden-Cyan Data Particles flying from shattered vinyl into the player!
+            for (let i = 0; i < 28; i++) {
+                const ang = (i / 28) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.2, 0.2);
+                const burstR = Phaser.Math.FloatBetween(65, 175);
+                const midX = centerX + Math.cos(ang) * burstR;
+                const midY = centerY + Math.sin(ang) * burstR;
+                const orb = this.add.circle(centerX, centerY, Phaser.Math.FloatBetween(3, 6), i % 3 === 0 ? 0x38bdf8 : 0xfde047, 0.95)
+                    .setDepth(108)
+                    .setBlendMode(Phaser.BlendModes.ADD);
+                this.tweens.add({
+                    targets: orb,
+                    x: midX,
+                    y: midY,
+                    duration: Phaser.Math.Between(260, 420),
+                    ease: 'Cubic.out',
+                    onComplete: () => {
+                        this.tweens.add({
+                            targets: orb,
+                            x: px,
+                            y: py,
+                            scale: 0.25,
+                            alpha: 0.1,
+                            duration: Phaser.Math.Between(420, 680),
+                            ease: 'Quart.in',
+                            onComplete: () => orb.destroy()
+                        });
+                    }
+                });
+            }
+
+            // 2. Second Miniature Vinyl (02. Across The City) emerging & spinning up from shattered shards!
+            const vinyl2 = this.add.container(centerX, centerY).setDepth(109).setScale(0.05).setAlpha(0);
+            const disc = this.add.graphics();
+            disc.fillStyle(0x0f172a, 0.98);
+            disc.fillCircle(0, 0, 44);
+            disc.lineStyle(2.5, 0x38bdf8, 0.95);
+            disc.strokeCircle(0, 0, 44);
+            disc.lineStyle(1, 0x94a3b8, 0.35);
+            disc.strokeCircle(0, 0, 32);
+            disc.strokeCircle(0, 0, 24);
+            disc.fillStyle(0x22d3ee, 0.95);
+            disc.fillCircle(0, 0, 16);
+            disc.fillStyle(0x020617, 1);
+            disc.fillCircle(0, 0, 4);
+            vinyl2.add(disc);
+
+            this.tweens.add({
+                targets: vinyl2,
+                scale: 1.08,
+                alpha: 1,
+                y: centerY + 34,
+                duration: 750,
+                delay: 320,
+                ease: 'Back.out'
+            });
+            this.tweens.add({
+                targets: vinyl2,
+                rotation: Math.PI * 3.5,
+                duration: 2100,
+                delay: 320,
+                ease: 'Sine.inOut'
+            });
+
+            // 3. Trigger Ceremonial TRACK CLEARED / NEW TRACK UNLOCKED UI Overlay in GameCanvas!
+            window.dispatchEvent(new CustomEvent('game:first-clear-banner', {
+                detail: {
+                    clearedTitle: '01. Neon Space',
+                    nextTitle: '02. Across The City',
+                    bonusBlue: 50
+                }
+            }));
+
+            this.time.delayedCall(2250, () => {
+                window.dispatchEvent(new CustomEvent('game:first-clear-banner', { detail: null }));
+                vinyl2.destroy();
+                dispatchClearSettlement(centerX, centerY);
             });
         };
 
@@ -6504,6 +6651,168 @@ export default class MainScene extends Phaser.Scene {
         });
 
         musicManager.playSniperLock();
+    }
+
+    /**
+     * First-Run 0–10s Guided Bullet Sequence (Stage 1 Normal, strictly before first Graze is achieved):
+     * 0–3s: Invite movement; 3–6s: calm low-speed bullets; 6–10s: grazing-friendly slow bullets skimming near player;
+     * 10s+: seamless handoff to normal Stage 1 gameplay.
+     */
+    private updateFirstRunIntroSequence() {
+        const ms = this.gameplayElapsedMs;
+        if (ms >= 10000) {
+            this.firstRunIntroActive = false;
+            return;
+        }
+        if (!this.player || !this.player.active || !this.bulletManager) return;
+
+        const lang = useGameSaveStore.getState().settings?.language || 'zh';
+        const ox = this.BOSS_TARGET_X;
+        const oy = this.BOSS_TARGET_Y;
+
+        if (this.firstRunIntroStep === 0 && ms >= 400) {
+            this.firstRunIntroStep = 1;
+            const moveMsg = lang === 'zh'
+                ? '用 WASD 或方向鍵自由移動戰機！'
+                : lang === 'zh-CN'
+                    ? '用 WASD 或方向键自由移动战机！'
+                    : lang === 'ja'
+                        ? 'WASDや矢印キーで機体を動かそう！'
+                        : 'Move freely with WASD or Arrow Keys!';
+            window.dispatchEvent(new CustomEvent('mascot:speech', {
+                detail: { text: moveMsg, action: 'DANCE', durationMs: 2600 }
+            }));
+        } else if (this.firstRunIntroStep === 1 && ms >= 3000) {
+            this.firstRunIntroStep = 2;
+            const baseAng = Phaser.Math.Angle.Between(ox, oy, this.player.x, this.player.y);
+            for (const off of [-0.34, 0, 0.34]) {
+                this.bulletManager.fireBullet(ox, oy, baseAng + off, 140, 'bullet', 0xfef08a, 'NORMAL', null, { energyKind: 'NORMAL' });
+            }
+        } else if (this.firstRunIntroStep === 2 && ms >= 5200) {
+            this.firstRunIntroStep = 3;
+            const baseAng = Phaser.Math.Angle.Between(ox, oy, this.player.x, this.player.y);
+            for (const off of [-0.26, 0.26]) {
+                this.bulletManager.fireBullet(ox, oy, baseAng + off, 148, 'bullet', 0xfef08a, 'NORMAL', null, { energyKind: 'NORMAL' });
+            }
+            if (!useGameSaveStore.getState().tutorials?.grazeSeen) {
+                const hintMsg = lang === 'zh'
+                    ? '試著讓光彈掠過外圍光環「擦彈」得分！'
+                    : lang === 'zh-CN'
+                        ? '试着让光弹掠过外围光环“擦弹”得分！'
+                        : lang === 'ja'
+                            ? 'リングに弾をかすらせて「グレイズ」しよう！'
+                            : 'Let a bullet skim your outer ring to GRAZE!';
+                window.dispatchEvent(new CustomEvent('mascot:speech', {
+                    detail: { text: hintMsg, action: 'SNAP', durationMs: 2600 }
+                }));
+            }
+        } else if (this.firstRunIntroStep === 3 && ms >= 6800) {
+            this.firstRunIntroStep = 4;
+            // Deliberately aim 30px to the left & right of player center so bullets invite an effortless first Graze!
+            for (const dxOff of [-30, 30]) {
+                const ang = Phaser.Math.Angle.Between(ox, oy, this.player.x + dxOff, this.player.y);
+                this.bulletManager.fireBullet(ox, oy, ang, 145, 'bullet', 0xfde047, 'NORMAL', null, { energyKind: 'NORMAL' });
+            }
+        } else if (this.firstRunIntroStep === 4 && ms >= 8600) {
+            this.firstRunIntroStep = 5;
+            if (!useGameSaveStore.getState().tutorials?.grazeSeen) {
+                for (const dxOff of [-26, 26]) {
+                    const ang = Phaser.Math.Angle.Between(ox, oy, this.player.x + dxOff, this.player.y);
+                    this.bulletManager.fireBullet(ox, oy, ang, 152, 'bullet', 0xfde047, 'NORMAL', null, { energyKind: 'NORMAL' });
+                }
+            }
+        }
+    }
+
+    /**
+     * One-time First-Ever Graze Celebration Highlight:
+     * 0.15s slow-motion impact + expanding golden shockwave + prominent golden score popup
+     * + celebratory chime + excited Mascot speech bubble!
+     */
+    private triggerFirstGrazeHighlight(bulletX: number, bulletY: number, scoreReward: number) {
+        useGameSaveStore.getState().markTutorialSeen('grazeSeen');
+        onboardingTelemetry.recordMilestone('firstGrazeSec');
+        musicManager.playFirstGrazeHighlightSound();
+
+        const lang = useGameSaveStore.getState().settings?.language || 'zh';
+        const speech = lang === 'zh'
+            ? '對！就是這麼近！再靠近一點！'
+            : lang === 'zh-CN'
+                ? '对！就是这么近！再靠近一点！'
+                : lang === 'ja'
+                    ? 'そう！そのギリギリ！もっと近づいて！'
+                    : 'YES! That close! Get even closer!';
+        window.dispatchEvent(new CustomEvent('mascot:speech', {
+            detail: { text: speech, action: 'HYPE', durationMs: 3600 }
+        }));
+
+        // 0.15s Dramatic Slow-Motion (wall-clock timer safely restored even on death/restart)
+        const baseMult = StatsHelper.getBaseBulletSpeedMultiplier();
+        if (!this.isFreezeActive && !this.isDischargeActive && !this.isLevelClearing) {
+            this.time.timeScale = 0.28;
+            Bullet.SpeedMultiplier = baseMult * 0.22;
+            if (this.firstGrazeSlowMoTimer !== null) window.clearTimeout(this.firstGrazeSlowMoTimer);
+            this.firstGrazeSlowMoTimer = window.setTimeout(() => {
+                this.firstGrazeSlowMoTimer = null;
+                if (!this.sys || !this.scene || !this.scene.isActive()) return;
+                this.time.timeScale = 1.0;
+                this.updateFreezeSlow();
+            }, 150);
+        }
+
+        // Expanding Golden Graze Shockwave Ring centered on Player
+        const px = this.player.x;
+        const py = this.player.y;
+        const ringGfx = this.add.graphics().setDepth(97).setBlendMode(Phaser.BlendModes.ADD);
+        this.activeTransientVfx.add(ringGfx);
+        const ringState = { r: StatsHelper.getGrazeRadius(), alpha: 1 };
+        this.tweens.add({
+            targets: ringState,
+            r: 155,
+            alpha: 0,
+            duration: 420,
+            ease: 'Expo.out',
+            onUpdate: () => {
+                ringGfx.clear();
+                ringGfx.lineStyle(5 * ringState.alpha + 1, 0xfde047, ringState.alpha * 0.9);
+                ringGfx.strokeCircle(px, py, ringState.r);
+                ringGfx.lineStyle(2, 0xffffff, ringState.alpha * 0.95);
+                ringGfx.strokeCircle(px, py, ringState.r * 0.94);
+            },
+            onComplete: () => {
+                this.activeTransientVfx.delete(ringGfx);
+                ringGfx.destroy();
+            }
+        });
+
+        // Prominent Golden Score Popup (+XXX GRAZE!)
+        const popup = this.add.text(
+            (px + bulletX) * 0.5,
+            Math.min(py, bulletY) - 34,
+            `+${Math.round(scoreReward)} GRAZE!`,
+            {
+                fontFamily: "'Bahnschrift', 'Segoe UI', monospace",
+                fontSize: '26px',
+                fontStyle: 'bold',
+                color: '#fef08a',
+                stroke: '#92400e',
+                strokeThickness: 5,
+                shadow: { offsetX: 0, offsetY: 0, color: '#fbbf24', blur: 16, fill: true, stroke: true }
+            }
+        ).setOrigin(0.5).setDepth(98).setScale(0.65);
+        this.activeTransientVfx.add(popup);
+        this.tweens.add({
+            targets: popup,
+            y: popup.y - 44,
+            scale: 1.18,
+            alpha: { from: 1, to: 0 },
+            duration: 950,
+            ease: 'Cubic.out',
+            onComplete: () => {
+                this.activeTransientVfx.delete(popup);
+                popup.destroy();
+            }
+        });
     }
 
     private clearPendingMouseSkill() {

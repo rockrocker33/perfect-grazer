@@ -206,7 +206,7 @@ export const en: Translations = {
             movementTitle: "MOVEMENT",
             movementDesc: "Use W A S D, Arrow Keys, or Gamepad to pilot your ship.\nOnly the small glowing Red-Rimmed White Core at center is lethal (press H to toggle display).",
             scoringTitle: "SCORING & DAMAGE",
-            scoringDesc: "You can't Graze yet—simply surviving earns Score and attacks the Boss! Focus on dodging bullets to stay alive!\nUse Settlement Data in the StarMap to unlock Graze, HEAT, and powerful skills!",
+            scoringDesc: "Let enemy bullets skim your outer ring to trigger GRAZE—instantly counter-attacking the Boss for high Score!\nSurviving also earns Score, and Settlement converts your score into Blue Data to unlock HEAT and powerful skills!",
             engage: "ENGAGE SYSTEMS"
         },
         systems: {
@@ -243,7 +243,7 @@ export const en: Translations = {
             thunderstormTitle: "SYSTEM UNLOCKED: THUNDERSTORM",
             thunderstormDesc: "Each second of survival can now trigger a barrage of Red Lightning Bolts!\nEvery bolt scales with your Time Thunder multiplier—upgrade Storm Intensity\nto unleash relentless multi-bolt strikes!",
             starMapIntroTitle: "RESEARCH SYSTEMS ONLINE",
-            starMapIntroDesc: "Welcome to the Research Grid.\n\nUnlock the [DATA EXTRACTOR] node to begin collecting research data from combat.\n\n(Select the flashing Center Node to unlock it!)",
+            starMapIntroDesc: "Welcome to the Research Grid!\n\n[DATA EXTRACTOR] and [GRAZER] are already online.\nSpend your Blue Data on the glowing node to power up your ship right away!",
             dataExtractorInitTitle: "DATA COLLECTION MODULE INIT",
             dataExtractorInitDesc: "Data Extraction Algorithm Online.\n\n[BLUE DATA] is now generated from combat data.\n\nPerform skilled maneuvers to generate Research Data.\n\n(Data is processed and awarded at the START of the Settlement phase based on your Performance.)"
         }

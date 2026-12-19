@@ -2,6 +2,9 @@ import React from 'react';
 import { useGameStore } from '../game/managers/HeatManager';
 import { starMapNodes, starMapEdges, type StarNode } from '../game/data/StarMapData';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
+import { StatsHelper } from '../game/data/StatsHelper';
+import { onboardingTelemetry } from '../game/managers/OnboardingTelemetry';
+import { resolveSkillPreviewKind } from './SkillPreviewCanvas';
 import { BLUE_TO_YELLOW_RATIO, YELLOW_TO_RED_RATIO, calculateCompression } from '../game/utils/calculateResources';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { musicManager } from '../game/audio/MusicManager';
@@ -134,6 +137,34 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
     const [dragNodeId, setDragNodeId] = React.useState<string | null>(null);
     const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
     const [hoveredNodeId, setHoveredNodeId] = React.useState<string | null>(null);
+    // Broadcast live 60fps skill preview to right-side MascotStage when hovering or selecting key skill nodes
+    React.useEffect(() => {
+        const targetId = hoveredNodeId || selectedNodeId;
+        const kind = resolveSkillPreviewKind(targetId);
+        if (!targetId || !kind) {
+            window.dispatchEvent(new CustomEvent('starmap:skill-preview', { detail: null }));
+            return;
+        }
+        const targetNode = localNodes.find(n => n.id === targetId);
+        if (!targetNode) {
+            window.dispatchEvent(new CustomEvent('starmap:skill-preview', { detail: null }));
+            return;
+        }
+        const entry = (t.starmapNodes as Record<string, { title?: string; desc?: string } | undefined>)?.[targetNode.id];
+        window.dispatchEvent(new CustomEvent('starmap:skill-preview', {
+            detail: {
+                kind,
+                title: entry?.title || targetNode.label,
+                subtitle: (entry?.desc || targetNode.description).split('\n')[0],
+                unlocked: Boolean(targetNode.unlocked),
+            }
+        }));
+    }, [hoveredNodeId, selectedNodeId, localNodes, t]);
+    React.useEffect(() => {
+        return () => {
+            window.dispatchEvent(new CustomEvent('starmap:skill-preview', { detail: null }));
+        };
+    }, []);
     const [confirmNode, setConfirmNode] = React.useState<StarNode | null>(null);
     const [editingNode, setEditingNode] = React.useState<StarNode | null>(null);
     const [editingLevel, setEditingLevel] = React.useState<number>(0);
@@ -146,6 +177,22 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
         next?: TutorialModalData;
     };
     const [tutorialInfo, setTutorialInfo] = React.useState<TutorialModalData | null>(null);
+    // Research Breakthrough before->after comparison toast (non-blocking top-center banner)
+    const [breakthroughToast, setBreakthroughToast] = React.useState<{
+        title: string;
+        levelText: string;
+        statLine: string;
+        deltaBadge?: string;
+        extraNote?: string;
+    } | null>(null);
+    const breakthroughTimerRef = React.useRef<number | null>(null);
+    React.useEffect(() => {
+        return () => {
+            if (breakthroughTimerRef.current !== null) {
+                window.clearTimeout(breakthroughTimerRef.current);
+            }
+        };
+    }, []);
     // Secret File (Stage 20) Cinematic Transformation State:
     // Node cracks -> shatters into shards + miniature spinning vinyl -> grows to full MusicSelect disc -> transitions to MusicSelect on Stage 20
     const [secretReveal, setSecretReveal] = React.useState<{
@@ -226,34 +273,20 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
         }
     }, [isEditing]); // Depend on isEditing to reload if needed? Or just once.
 
-    // DATA EXTRACTOR TUTORIAL
+    // FIRST VISIT STARMAP TUTORIAL (data_extractor & Grazer start unlocked -> guide player to their first paid upgrade!)
     React.useEffect(() => {
         const { tutorials, markTutorialSeen } = useGameSaveStore.getState();
 
-        // 1. DATA EXTRACTOR UNLOCK TUTORIAL (Already Implemented logic, just adjusted dependency)
-        const dataNode = localNodes.find(n => n.id === 'data_extractor');
-        if (dataNode && dataNode.unlocked) {
-            if (!tutorials.dataIntroSeen) {
-                setTutorialInfo({
-                    title: t.tutorial.systems.dataExtractorInitTitle,
-                    desc: t.tutorial.systems.dataExtractorInitDesc
-                });
-                markTutorialSeen('dataIntroSeen');
-                return;
-            }
-        }
-
-        // 2. FIRST VISIT TUTORIAL (Unlock First Node)
-        // Only if we haven't seen it, AND we haven't unlocked Data Extractor yet (otherwise it's redundant/late)
-        if (!tutorials.starMapGuideSeen && dataNode && !dataNode.unlocked) {
+        const firstUpgradeNode = localNodes.find(n => n.id === 'score_rate_1');
+        if (!tutorials.starMapGuideSeen && firstUpgradeNode && !firstUpgradeNode.unlocked) {
             setTutorialInfo({
                 title: t.tutorial.systems.starMapIntroTitle,
                 desc: t.tutorial.systems.starMapIntroDesc
             });
             markTutorialSeen('starMapGuideSeen');
-            focusOnNode('data_extractor');
+            markTutorialSeen('dataIntroSeen');
+            focusOnNode('score_rate_1');
         }
-
     }, [localNodes]);
 
     // Keyboard Navigation Logic
@@ -682,6 +715,44 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                     : score >= cost;
 
         if (canAfford) {
+            const captureStats = () => ({
+                survivalRate: StatsHelper.getSurvivalScoreRate(),
+                grazeScore: StatsHelper.getGrazeScoreReward(),
+                grazeRadius: StatsHelper.getGrazeRadius(),
+                grazeHeat: StatsHelper.getGrazeHeatReward(),
+                maxHeat: StatsHelper.getMaxHeat(),
+                heatMultGain: StatsHelper.getHeatLevelMultiplierGain(),
+                heatDecay: StatsHelper.getHeatDecayRate(),
+                heatMaintain: StatsHelper.getHeatMaintainDuration(),
+                hitboxSize: StatsHelper.getPlayerHitboxSize(),
+                blueRate: StatsHelper.getDataConversionRate(),
+                yellowRate: StatsHelper.getYellowConversionRate(),
+                redRate: StatsHelper.getRedConversionRate(),
+                plasmaRadius: StatsHelper.getPlasmaRadius(),
+                plasmaCost: StatsHelper.getPlasmaHeatCost(),
+                plasmaDuration: StatsHelper.getPlasmaDuration(),
+                plasmaOrbScore: StatsHelper.getPlasmaOrbScore(),
+                plasmaDup1: StatsHelper.getPlasmaDuplicateChance(),
+                plasmaDup2: StatsHelper.getPlasmaDuplicate2Chance(),
+                plasmaGem: StatsHelper.getPlasmaGemChance(),
+                flashCost: StatsHelper.getFlashCost(),
+                flashDuration: StatsHelper.getFlashDuration(),
+                flashWindow: StatsHelper.getBeatFlashWindow(),
+                flashScoreBonus: StatsHelper.getBeatFlashScoreBonusPerStack(),
+                flashMeteorMult: StatsHelper.getFlashMeteorMultiplier(),
+                freezeSlow: StatsHelper.getFreezeSlowFactor(),
+                freezeDuration: StatsHelper.getFreezeDuration(),
+                freezeCost: StatsHelper.getFreezeHeatCost(),
+                freezeCooldown: StatsHelper.getFreezeCooldown(),
+                thunderChance: StatsHelper.getTimeThunderChance(),
+                thunderMult: StatsHelper.getTimeThunderMultiplier(),
+                stormChance: StatsHelper.getThunderstormChance(),
+                stormCount: StatsHelper.getThunderstormCount(),
+                overloadBonus: StatsHelper.getOverloadScoreBonus(),
+                energyRecovery: StatsHelper.getEnergyRecoveryRate(),
+            });
+            const beforeStats = captureStats();
+
             if (currency === 'blue') addResources('blue', -cost);
             else if (currency === 'yellow') addResources('yellow', -cost);
             else if (currency === 'red') addResources('red', -cost);
@@ -693,6 +764,117 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
             );
             setLocalNodes(newNodes);
             updateStarmapNodes(newNodes, node.id);
+
+            // Compute exact Before -> After Research Breakthrough comparison
+            const afterStats = captureStats();
+            const localizedEntry = (t.starmapNodes as Record<string, { title?: string; desc?: string } | undefined>)?.[node.id];
+            const nodeTitle = localizedEntry?.title || node.label;
+            const isZh = currentLanguage === 'zh';
+            const isZhCn = currentLanguage === 'zh-CN';
+            const isJa = currentLanguage === 'ja';
+            const fmtPct = (b: number, a: number) => {
+                if (b <= 0) return 'NEW';
+                const pct = Math.round(((a - b) / b) * 100);
+                return pct >= 0 ? `+${pct}%` : `${pct}%`;
+            };
+
+            let statLine = localizedEntry?.desc || node.description;
+            let deltaBadge: string | undefined = newLevel === 1 && (node.maxLevel || 1) === 1 ? 'UNLOCKED' : `Lv.${newLevel}`;
+            let extraNote: string | undefined;
+
+            if (afterStats.survivalRate !== beforeStats.survivalRate) {
+                const label = isZh ? '每秒生存得分' : isZhCn ? '每秒生存得分' : isJa ? '毎秒生存スコア' : 'Survival Score/s';
+                statLine = `${label} ${beforeStats.survivalRate.toLocaleString()} → ${afterStats.survivalRate.toLocaleString()}`;
+                deltaBadge = fmtPct(beforeStats.survivalRate, afterStats.survivalRate);
+                const extra20s = (afterStats.survivalRate - beforeStats.survivalRate) * 20;
+                extraNote = isZh
+                    ? `預估存活 20 秒可額外獲得 +${extra20s.toLocaleString()} 分`
+                    : isZhCn
+                        ? `预估存活 20 秒可额外获得 +${extra20s.toLocaleString()} 分`
+                        : isJa
+                            ? `20秒生存で +${extra20s.toLocaleString()} スコア増`
+                            : `Est. +${extra20s.toLocaleString()} bonus score per 20s`;
+            } else if (afterStats.grazeScore !== beforeStats.grazeScore) {
+                const label = isZh ? '基礎擦彈得分' : isZhCn ? '基础擦弹得分' : isJa ? '基本かすりスコア' : 'Base Graze Score';
+                statLine = `${label} ${beforeStats.grazeScore.toLocaleString()} → ${afterStats.grazeScore.toLocaleString()}`;
+                deltaBadge = fmtPct(beforeStats.grazeScore, afterStats.grazeScore);
+            } else if (afterStats.grazeRadius !== beforeStats.grazeRadius) {
+                const label = isZh ? '擦彈範圍半徑' : isZhCn ? '擦弹范围半径' : isJa ? 'かすり範囲' : 'Graze Radius';
+                statLine = `${label} ${beforeStats.grazeRadius}px → ${afterStats.grazeRadius}px`;
+                deltaBadge = fmtPct(beforeStats.grazeRadius, afterStats.grazeRadius);
+            } else if (afterStats.grazeHeat !== beforeStats.grazeHeat) {
+                const label = isZh ? '單次擦彈熱能' : isZhCn ? '单次擦弹热能' : isJa ? 'かすり熱量' : 'Graze Heat';
+                statLine = `${label} +${beforeStats.grazeHeat.toFixed(1)} → +${afterStats.grazeHeat.toFixed(1)}`;
+                deltaBadge = fmtPct(beforeStats.grazeHeat, afterStats.grazeHeat);
+            } else if (afterStats.maxHeat !== beforeStats.maxHeat) {
+                const label = isZh ? '熱能上限' : isZhCn ? '热能上限' : isJa ? '最大ヒート' : 'Max Heat';
+                statLine = `${label} ${beforeStats.maxHeat}% → ${afterStats.maxHeat}%`;
+                deltaBadge = beforeStats.maxHeat === 0 ? 'UNLOCKED' : `+${afterStats.maxHeat - beforeStats.maxHeat}%`;
+            } else if (afterStats.heatMultGain !== beforeStats.heatMultGain) {
+                const label = isZh ? '每格熱能倍率' : isZhCn ? '每格热能倍率' : isJa ? 'ヒート倍率/段' : 'Heat Mult/Bar';
+                statLine = `${label} +${beforeStats.heatMultGain.toFixed(2)}× → +${afterStats.heatMultGain.toFixed(2)}×`;
+                deltaBadge = fmtPct(beforeStats.heatMultGain, afterStats.heatMultGain);
+            } else if (afterStats.blueRate !== beforeStats.blueRate) {
+                const label = isZh ? '藍色轉換比率' : isZhCn ? '蓝色转换比率' : isJa ? '青変換レート' : 'Blue Rate';
+                statLine = `${label} ${beforeStats.blueRate}:1 → ${afterStats.blueRate}:1`;
+                deltaBadge = fmtPct(beforeStats.blueRate, afterStats.blueRate);
+            } else if (afterStats.yellowRate !== beforeStats.yellowRate) {
+                const label = isZh ? '黃色轉換比率' : isZhCn ? '黄色转换比率' : isJa ? '黄変換レート' : 'Yellow Rate';
+                statLine = `${label} ${beforeStats.yellowRate.toLocaleString()}:1 → ${afterStats.yellowRate.toLocaleString()}:1`;
+                deltaBadge = fmtPct(beforeStats.yellowRate, afterStats.yellowRate);
+            } else if (afterStats.redRate !== beforeStats.redRate) {
+                const label = isZh ? '紅色轉換比率' : isZhCn ? '红色转换比率' : isJa ? '赤変換レート' : 'Red Rate';
+                statLine = `${label} ${beforeStats.redRate.toLocaleString()}:1 → ${afterStats.redRate.toLocaleString()}:1`;
+                deltaBadge = fmtPct(beforeStats.redRate, afterStats.redRate);
+            } else if (afterStats.plasmaRadius !== beforeStats.plasmaRadius) {
+                const label = isZh ? '電漿消除半徑' : isZhCn ? '电浆消除半径' : isJa ? 'プラズマ範囲' : 'Plasma Radius';
+                statLine = `${label} ${beforeStats.plasmaRadius}px → ${afterStats.plasmaRadius}px`;
+                deltaBadge = fmtPct(beforeStats.plasmaRadius, afterStats.plasmaRadius);
+            } else if (afterStats.flashCost !== beforeStats.flashCost) {
+                const label = isZh ? '閃現耗熱' : isZhCn ? '闪现耗热' : isJa ? 'フラッシュ消費' : 'Flash Heat Cost';
+                statLine = `${label} ${beforeStats.flashCost}% → ${afterStats.flashCost}%`;
+                deltaBadge = fmtPct(beforeStats.flashCost, afterStats.flashCost);
+            } else if (afterStats.flashMeteorMult !== beforeStats.flashMeteorMult) {
+                const label = isZh ? '反擊流星倍率' : isZhCn ? '反击流星倍率' : isJa ? '反撃流星倍率' : 'Meteor Mult';
+                statLine = `${label} ${beforeStats.flashMeteorMult.toFixed(1)}× → ${afterStats.flashMeteorMult.toFixed(1)}×`;
+                deltaBadge = fmtPct(beforeStats.flashMeteorMult, afterStats.flashMeteorMult);
+            } else if (afterStats.thunderChance !== beforeStats.thunderChance) {
+                const label = isZh ? '時間雷鳴機率' : isZhCn ? '时间雷鸣几率' : isJa ? 'タイムサンダー率' : 'Thunder Chance';
+                statLine = `${label} ${Math.round(beforeStats.thunderChance * 100)}% → ${Math.round(afterStats.thunderChance * 100)}%`;
+                deltaBadge = `+${Math.round((afterStats.thunderChance - beforeStats.thunderChance) * 100)}%`;
+            } else if (afterStats.thunderMult !== beforeStats.thunderMult) {
+                const label = isZh ? '時間雷鳴倍率' : isZhCn ? '时间雷鸣倍率' : isJa ? 'タイムサンダー倍率' : 'Thunder Mult';
+                statLine = `${label} ${beforeStats.thunderMult.toFixed(1)}× → ${afterStats.thunderMult.toFixed(1)}×`;
+                deltaBadge = fmtPct(beforeStats.thunderMult, afterStats.thunderMult);
+            } else if (afterStats.hitboxSize !== beforeStats.hitboxSize) {
+                const label = isZh ? '核心判定大小' : isZhCn ? '核心判定大小' : isJa ? 'コア判定サイズ' : 'Core Hitbox';
+                statLine = `${label} ${beforeStats.hitboxSize.toFixed(1)}px → ${afterStats.hitboxSize.toFixed(1)}px`;
+                deltaBadge = fmtPct(beforeStats.hitboxSize, afterStats.hitboxSize);
+            }
+
+            setBreakthroughToast({
+                title: nodeTitle,
+                levelText: (node.maxLevel || 1) > 1 ? `Lv.${currentLevel} → Lv.${newLevel}` : 'UNLOCKED',
+                statLine,
+                deltaBadge,
+                extraNote,
+            });
+            if (breakthroughTimerRef.current !== null) window.clearTimeout(breakthroughTimerRef.current);
+            breakthroughTimerRef.current = window.setTimeout(() => setBreakthroughToast(null), 3800);
+
+            useGameSaveStore.getState().pushRecentUpgrade({
+                nodeId: node.id,
+                title: nodeTitle,
+                statLine,
+                deltaBadge,
+            });
+
+            // Onboarding Telemetry Milestones
+            onboardingTelemetry.recordMilestone('firstUpgradeSec');
+            if (node.id === 'heat_unlock') onboardingTelemetry.recordMilestone('firstHeatUnlockSec');
+            if (node.id === 'flash_unlock' || node.id === 'burst_unlock' || node.id === 'freeze_unlock') {
+                onboardingTelemetry.recordMilestone('firstActiveSkillSec');
+            }
 
             // ACHIEVEMENT TRIGGERS (StarMap milestones)
             const unlockAch = useGameSaveStore.getState().unlockAchievement;
@@ -1166,6 +1348,37 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                 onMouseLeave={handleContainerMouseUp}
                 onClick={handleBackgroundClick}
             >
+                {/* Research Breakthrough Before->After Comparison Toast */}
+                {breakthroughToast && (
+                    <div
+                        onClick={(e) => { e.stopPropagation(); setBreakthroughToast(null); }}
+                        className="absolute top-4 left-1/2 -translate-x-1/2 z-[160] max-w-md w-[90%] rounded-xl border border-amber-400/65 bg-slate-950/92 px-5 py-3 shadow-[0_0_32px_rgba(251,191,36,0.32)] backdrop-blur-md cursor-pointer animate-in fade-in slide-in-from-top-3 duration-200"
+                    >
+                        <div className="flex items-center justify-between gap-3 mb-1">
+                            <span className="text-xs font-mono font-black tracking-widest text-amber-300 flex items-center gap-1.5">
+                                <Zap size={14} className="fill-amber-300" />
+                                {currentLanguage === 'zh' ? '研究突破！' : currentLanguage === 'zh-CN' ? '研究突破！' : currentLanguage === 'ja' ? '研究ブレイクスルー！' : 'RESEARCH BREAKTHROUGH!'}
+                            </span>
+                            <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                                {breakthroughToast.levelText}
+                            </span>
+                        </div>
+                        <div className="text-sm font-bold text-white mb-1">{breakthroughToast.title}</div>
+                        <div className="flex items-center justify-between gap-3 text-xs font-mono">
+                            <span className="text-cyan-200">{breakthroughToast.statLine}</span>
+                            {breakthroughToast.deltaBadge && (
+                                <span className="shrink-0 px-2 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 font-black">
+                                    {breakthroughToast.deltaBadge}
+                                </span>
+                            )}
+                        </div>
+                        {breakthroughToast.extraNote && (
+                            <div className="mt-1 text-[11px] font-mono text-amber-200/85">
+                                ✦ {breakthroughToast.extraNote}
+                            </div>
+                        )}
+                    </div>
+                )}
                 {/* Top-Left Subtle Watermark Title */}
                 <div className="pointer-events-none absolute top-4 left-5 z-20">
                     <h2 className="text-2xl font-black tracking-widest text-cyan-400/90 font-mono drop-shadow-[0_0_10px_rgba(34,211,238,0.4)]">

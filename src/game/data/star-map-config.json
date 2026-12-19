@@ -9,8 +9,8 @@
       "description": "Unlock Blue Data Collection",
       "cost": 0,
       "currencyType": "blue",
-      "unlocked": false,
-      "level": 0,
+      "unlocked": true,
+      "level": 1,
       "maxLevel": 1,
       "scalingCost": false
     },
@@ -49,16 +49,16 @@
       "y": 348,
       "label": "Gold Optimization I",
       "description": "Yel Rate -10%",
-      "cost": 2400,
+      "cost": 1800,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 3,
       "scalingCost": false,
       "levelCosts": [
-        2400,
-        4200,
-        7500
+        1800,
+        3200,
+        5800
       ]
     },
     {
@@ -68,16 +68,16 @@
       "y": 421,
       "label": "Gold Optimization II",
       "description": "Yel Rate -10%",
-      "cost": 8000,
+      "cost": 6500,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 3,
       "scalingCost": false,
       "levelCosts": [
-        8000,
-        14000,
-        25000
+        6500,
+        11500,
+        20000
       ]
     },
     {
@@ -177,7 +177,7 @@
       "y": 225,
       "label": "Absolute Zero II",
       "description": "Freeze Slow +10%",
-      "cost": 9000,
+      "cost": 7500,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -219,7 +219,7 @@
       "y": 274,
       "label": "Deep Freeze II",
       "description": "Time +1s / CD +1s",
-      "cost": 7000,
+      "cost": 5200,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -247,7 +247,7 @@
       "y": 323,
       "label": "Rapid Cool I",
       "description": "Cooldown -1s (Min 3s)",
-      "cost": 8500,
+      "cost": 6800,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -261,7 +261,7 @@
       "y": 274,
       "label": "Rapid Cool II",
       "description": "Cooldown -1s (Min 3s)",
-      "cost": 5000,
+      "cost": 3800,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -303,7 +303,7 @@
       "y": 323,
       "label": "Efficiency II",
       "description": "Freeze Cost -10",
-      "cost": 11000,
+      "cost": 9000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -331,7 +331,7 @@
       "y": 347,
       "label": "Phase Shift I",
       "description": "Invuln Time +100ms",
-      "cost": 15000,
+      "cost": 16000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -406,7 +406,7 @@
       "y": 347,
       "label": "Warp Drive II",
       "description": "Flash Cost -5",
-      "cost": 13000,
+      "cost": 14000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -434,18 +434,18 @@
       "y": 176,
       "label": "Duplicate Transform",
       "description": "Double Orb Chance +20%",
-      "cost": 1600,
+      "cost": 2200,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        1600,
-        2400,
-        3800,
-        6000,
-        9000
+        2200,
+        3400,
+        5200,
+        8000,
+        12000
       ]
     },
     {
@@ -455,18 +455,18 @@
       "y": 457,
       "label": "Duplicate Transform II",
       "description": "Triple Orb Chance +20%",
-      "cost": 4400,
+      "cost": 18000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        4400,
-        6500,
-        10000,
-        15000,
-        22000
+        18000,
+        23000,
+        30000,
+        39000,
+        50000
       ]
     },
     {
@@ -476,16 +476,16 @@
       "y": 176,
       "label": "Plasma Score I",
       "description": "Orb Score +2,000",
-      "cost": 3600,
+      "cost": 3200,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 3,
       "scalingCost": false,
       "levelCosts": [
-        3600,
-        6000,
-        10000
+        3200,
+        5500,
+        9500
       ]
     },
     {
@@ -495,16 +495,16 @@
       "y": 457,
       "label": "Plasma Score II",
       "description": "Orb Score +8,000",
-      "cost": 9000,
+      "cost": 24000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 3,
       "scalingCost": false,
       "levelCosts": [
-        9000,
-        15000,
-        25000
+        24000,
+        34000,
+        48000
       ]
     },
     {
@@ -568,7 +568,7 @@
       "y": 164,
       "label": "Wide Beam II",
       "description": "Plasma Radius +50",
-      "cost": 2000,
+      "cost": 500,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -582,7 +582,7 @@
       "y": 457,
       "label": "Wide Beam III",
       "description": "Plasma Radius +50",
-      "cost": 16000,
+      "cost": 17000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -596,7 +596,7 @@
       "y": 164,
       "label": "Lingering Field I",
       "description": "Plasma Time +250ms",
-      "cost": 3600,
+      "cost": 1100,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -652,7 +652,7 @@
       "y": 164,
       "label": "Efficient Core II",
       "description": "Plasma Cost -10",
-      "cost": 2800,
+      "cost": 750,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -680,7 +680,7 @@
       "y": 164,
       "label": "ENERGY CONVERSION",
       "description": "Plasma converts bullets into Gold Orbs",
-      "cost": 1500,
+      "cost": 320,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -696,8 +696,8 @@
       "description": "Unlock Graze System",
       "cost": 0,
       "currencyType": "blue",
-      "unlocked": false,
-      "level": 0,
+      "unlocked": true,
+      "level": 1,
       "maxLevel": 1,
       "scalingCost": false
     },
@@ -736,7 +736,7 @@
       "y": 0,
       "label": "HEAT",
       "description": "Unlock Heat System",
-      "cost": 100,
+      "cost": 50,
       "currencyType": "blue",
       "unlocked": false,
       "level": 0,
@@ -806,7 +806,7 @@
       "y": -147,
       "label": "FLASH",
       "description": "Unlock FLASH System",
-      "cost": 150,
+      "cost": 120,
       "currencyType": "blue",
       "unlocked": false,
       "level": 0,
@@ -820,18 +820,18 @@
       "y": 347,
       "label": "Combo Window",
       "description": "Window +0.1s",
-      "cost": 3000,
+      "cost": 9500,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        3000,
-        4600,
-        7000,
-        10000,
-        15000
+        9500,
+        12500,
+        16500,
+        21500,
+        28000
       ]
     },
     {
@@ -862,18 +862,18 @@
       "y": 494,
       "label": "Efficiency I",
       "description": "Combo Cost -0.5%",
-      "cost": 3000,
+      "cost": 9500,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        3000,
-        4600,
-        7000,
-        10000,
-        15000
+        9500,
+        12500,
+        16500,
+        21500,
+        28000
       ]
     },
     {
@@ -1015,18 +1015,18 @@
       "y": -294,
       "label": "Data Miner",
       "description": "Base Graze Score +100",
-      "cost": 80,
+      "cost": 50,
       "currencyType": "blue",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        80,
-        120,
-        180,
-        275,
-        400
+        50,
+        90,
+        150,
+        240,
+        380
       ]
     },
     {
@@ -1036,18 +1036,18 @@
       "y": 0,
       "label": "Survivor",
       "description": "Survival Score +50/s",
-      "cost": 40,
+      "cost": 10,
       "currencyType": "blue",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        40,
-        75,
-        120,
-        190,
-        300
+        10,
+        25,
+        55,
+        110,
+        200
       ]
     },
     {
@@ -1089,16 +1089,16 @@
       "y": 164,
       "label": "Heat Sink II",
       "description": "Max Heat +100%",
-      "cost": 500,
+      "cost": 120,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 3,
       "scalingCost": false,
       "levelCosts": [
-        500,
-        1000,
-        1700
+        120,
+        260,
+        520
       ]
     },
     {
@@ -1108,16 +1108,16 @@
       "y": 543,
       "label": "Heat Sink III",
       "description": "Max Heat +100%",
-      "cost": 12000,
+      "cost": 13500,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 3,
       "scalingCost": false,
       "levelCosts": [
-        12000,
-        21000,
-        37000
+        13500,
+        22000,
+        36000
       ]
     },
     {
@@ -1155,17 +1155,17 @@
       "y": 0,
       "label": "Score Booster",
       "description": "Heat Mult Gain +10%/100%",
-      "cost": 150,
+      "cost": 100,
       "currencyType": "blue",
       "unlocked": false,
       "level": 0,
       "maxLevel": 4,
       "scalingCost": false,
       "levelCosts": [
-        150,
-        225,
-        350,
-        550
+        100,
+        175,
+        300,
+        500
       ]
     },
     {
@@ -1175,7 +1175,7 @@
       "y": 348,
       "label": "ICE & FIRE",
       "description": "Graze Heat Bonus while Frozen (+50%)",
-      "cost": 7000,
+      "cost": 3200,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1273,7 +1273,7 @@
       "y": 421,
       "label": "FLASH COMBO",
       "description": "Unlock Flash Combo",
-      "cost": 17000,
+      "cost": 12000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1308,18 +1308,18 @@
       "y": 262,
       "label": "Data Miner III",
       "description": "Base Graze Score +1,200",
-      "cost": 700,
+      "cost": 600,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        700,
-        1100,
-        1800,
-        2800,
-        4600
+        600,
+        1000,
+        1600,
+        2600,
+        4200
       ]
     },
     {
@@ -1385,7 +1385,7 @@
       "y": 262,
       "label": "Syphon III",
       "description": "Graze Heat +5",
-      "cost": 1500,
+      "cost": 420,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1427,7 +1427,7 @@
       "y": 262,
       "label": "Heat Guard II",
       "description": "Heat Decay -1/s",
-      "cost": 700,
+      "cost": 160,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1441,7 +1441,7 @@
       "y": 421,
       "label": "Heat Guard III",
       "description": "Heat Decay -1/s",
-      "cost": 7000,
+      "cost": 4200,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1483,7 +1483,7 @@
       "y": 262,
       "label": "Stabilizer II",
       "description": "Heat Hold +0.5s",
-      "cost": 1000,
+      "cost": 260,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1497,7 +1497,7 @@
       "y": 262,
       "label": "Stabilizer III",
       "description": "Heat Hold +0.5s",
-      "cost": 2400,
+      "cost": 950,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1539,7 +1539,7 @@
       "y": 176,
       "label": "Sensors II",
       "description": "Graze Range +5",
-      "cost": 3600,
+      "cost": 2000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1581,7 +1581,7 @@
       "y": 164,
       "label": "Compact Frame III",
       "description": "Size -10% / Hitbox -1",
-      "cost": 5500,
+      "cost": 1600,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
@@ -1637,18 +1637,18 @@
       "y": 421,
       "label": "Survivor IV",
       "description": "Survival Score +2,000/s",
-      "cost": 3200,
+      "cost": 4500,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        3200,
-        5000,
-        7500,
-        12000,
-        18000
+        4500,
+        6800,
+        10000,
+        15000,
+        22000
       ]
     },
     {
@@ -1788,10 +1788,10 @@
       "scalingCost": false,
       "levelCosts": [
         1200,
-        1900,
-        3000,
-        5000,
-        8000
+        2000,
+        3200,
+        5200,
+        8200
       ]
     },
     {
@@ -2027,18 +2027,18 @@
       "y": 445,
       "label": "Flash Score I",
       "description": "Combo Score +2%",
-      "cost": 3600,
+      "cost": 12000,
       "currencyType": "yellow",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        3600,
-        5500,
-        8000,
         12000,
-        18000
+        16000,
+        21000,
+        28000,
+        36000
       ]
     },
     {

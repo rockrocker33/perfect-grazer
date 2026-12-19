@@ -61,6 +61,19 @@ export interface GameSaveState {
     achievements: string[];
     unlockedTracks: string[]; // List of Track IDs
     lastSelectedGear?: number;
+    firstRunPityUsed?: boolean; // Ensures first normal settlement grants >= 10 Blue Data
+    firstStage1ClearBonusClaimed?: boolean; // Grants +50 Blue Data + climax animation on first Stage 1 clear
+    lastRunByTrack?: Record<string, {
+        totalScore: number;
+        survivalTime: number;
+        grazeScore: number;
+    }>;
+    recentUpgrades?: Array<{
+        nodeId: string;
+        title: string;
+        statLine: string;
+        deltaBadge?: string;
+    }>;
 
 
     // Transient / Session Data (Persisted for simplicity)
@@ -98,6 +111,10 @@ export interface GameSaveState {
     unlockAchievement: (id: string) => void;
     unlockTrack: (id: string) => void;
     setLastSelectedGear: (gear: number) => void;
+    recordTrackRunSnapshot: (trackId: string, snapshot: { totalScore: number; survivalTime: number; grazeScore: number }) => void;
+    pushRecentUpgrade: (item: { nodeId: string; title: string; statLine: string; deltaBadge?: string }) => void;
+    clearRecentUpgrades: () => void;
+    markFirstStage1ClearClaimed: () => void;
     resetProgress: () => void;
 }
 
@@ -119,12 +136,16 @@ export const useGameSaveStore = create<GameSaveState>()(
             scores: {},
             challengeScores: {},
             tokkun99Scores: {},
-            starmap: { nodes: [], currentPosition: null, lastUnlockedNodeId: null },
+            starmap: { nodes: starMapNodes.map(n => ({ ...n })), currentPosition: null, lastUnlockedNodeId: null },
             resources: { blue: 0, yellow: 0, red: 0 },
             tutorials: { grazeSeen: false, introSeen: false, dataIntroSeen: false, settlementGuideSeen: false, starMapGuideSeen: false },
             achievements: [],
             unlockedTracks: [],
             lastSelectedGear: 2,
+            firstRunPityUsed: false,
+            firstStage1ClearBonusClaimed: false,
+            lastRunByTrack: {},
+            recentUpgrades: [],
             lastSettlementResult: null,
 
             // ... (settings actions)
@@ -150,6 +171,7 @@ export const useGameSaveStore = create<GameSaveState>()(
                             yellow: Math.max(0, (state.resources.yellow || 0) + Math.max(0, yellow)),
                             red: Math.max(0, (state.resources.red || 0) + Math.max(0, red)),
                         },
+                        firstRunPityUsed: state.firstRunPityUsed || blue > 0,
                         lastSettlementResult: {
                             ...state.lastSettlementResult,
                             resourcesClaimed: true,
@@ -225,10 +247,11 @@ export const useGameSaveStore = create<GameSaveState>()(
                 const mergedNodes = starMapNodes.map(def => {
                     const existing = currentById.get(def.id);
                     if (existing) {
+                        const starterUnlocked = Boolean(def.unlocked);
                         return {
                             ...def,
-                            unlocked: existing.unlocked,
-                            level: Math.min(existing.level || 0, def.maxLevel || 1),
+                            unlocked: existing.unlocked || starterUnlocked,
+                            level: Math.max(starterUnlocked ? (def.level || 1) : 0, Math.min(existing.level || 0, def.maxLevel || 1)),
                         };
                     }
                     console.log(`[GameSaveStore] Migrating new node: ${def.id}`);
@@ -306,6 +329,24 @@ export const useGameSaveStore = create<GameSaveState>()(
             }),
 
 
+            recordTrackRunSnapshot: (trackId, snapshot) => set((state) => ({
+                lastRunByTrack: {
+                    ...(state.lastRunByTrack || {}),
+                    [trackId]: snapshot,
+                },
+            })),
+
+            pushRecentUpgrade: (item) => set((state) => {
+                const prev = (state.recentUpgrades || []).filter(u => u.nodeId !== item.nodeId);
+                return {
+                    recentUpgrades: [...prev, item].slice(-3),
+                };
+            }),
+
+            clearRecentUpgrades: () => set({ recentUpgrades: [] }),
+
+            markFirstStage1ClearClaimed: () => set({ firstStage1ClearBonusClaimed: true }),
+
             resetProgress: () => set({
                 scores: {},
                 challengeScores: {},
@@ -313,8 +354,8 @@ export const useGameSaveStore = create<GameSaveState>()(
                 starmap: {
                     nodes: starMapNodes.map(n => ({
                         ...n,
-                        unlocked: false,
-                        level: 0
+                        unlocked: Boolean(n.unlocked),
+                        level: n.unlocked ? (n.level || 1) : 0
                     })),
                     currentPosition: null,
                     lastUnlockedNodeId: null
@@ -324,7 +365,11 @@ export const useGameSaveStore = create<GameSaveState>()(
 
                 achievements: [],
                 unlockedTracks: [],
-                lastSelectedGear: 2
+                lastSelectedGear: 2,
+                firstRunPityUsed: false,
+                firstStage1ClearBonusClaimed: false,
+                lastRunByTrack: {},
+                recentUpgrades: [],
             })
         }),
         {

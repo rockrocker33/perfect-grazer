@@ -9,7 +9,9 @@ import { useGameStore } from '../game/managers/HeatManager';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
 
 import { StatsHelper } from '../game/data/StatsHelper';
-import { countAffordableStarNodes } from '../game/data/StarMapData';
+import { countAffordableStarNodes, findNextStarMapGoal } from '../game/data/StarMapData';
+import { getStageNumberFromTrackId } from '../game/data/BuiltInLevels';
+import { onboardingTelemetry } from '../game/managers/OnboardingTelemetry';
 import { calculateResources } from '../game/utils/calculateResources';
 
 // --- CONFIG ---
@@ -121,8 +123,29 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         return `STAGE ${minStage}+ ONLY`;
     };
 
-    const { redGained, yellowGained, blueGained } = React.useMemo(() => {
-        return calculateResources({
+    // Snapshot previous run for this track BEFORE recording the current run
+    const prevRunSnapshot = React.useMemo(() => {
+        return useGameSaveStore.getState().lastRunByTrack?.[currentTrackId] || null;
+    }, [currentTrackId]);
+
+    // Hidden New-Player First-Run Guarantee: first normal combat settlement always grants >= 10 Blue Data
+    const firstRunPityEligible = React.useMemo(() => {
+        const save = useGameSaveStore.getState();
+        const mode = useGameStore.getState().gameMode;
+        return !isManualExit && isDataUnlocked && !save.firstRunPityUsed && !resourcesAlreadyClaimed && mode !== 'TOKKUN99';
+    }, [isManualExit, isDataUnlocked, resourcesAlreadyClaimed]);
+
+    // First Stage 1 Clear Bonus (+50 Blue Data once per save to celebrate first vinyl shatter!)
+    const firstClearBonusEligible = React.useMemo(() => {
+        const save = useGameSaveStore.getState();
+        const mode = useGameStore.getState().gameMode;
+        return isCleared && !isManualExit && !resourcesAlreadyClaimed && mode === 'NORMAL'
+            && getStageNumberFromTrackId(currentTrackId) === 1
+            && !save.firstStage1ClearBonusClaimed;
+    }, [isCleared, isManualExit, resourcesAlreadyClaimed, currentTrackId]);
+
+    const { redGained, yellowGained, blueGained, starterBoostApplied, firstClearBonusApplied } = React.useMemo(() => {
+        const res = calculateResources({
             totalScore,
             isDataUnlocked,
             isSynchro,
@@ -133,7 +156,19 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             redRate,
             allowed,
         });
-    }, [isDataUnlocked, isSynchro, isYellowUnlocked, isRedUnlocked, conversionRate, yellowRate, redRate, totalScore, allowed]);
+        let blue = res.blueGained;
+        let starterBoost = false;
+        let clearBonus = false;
+        if (firstRunPityEligible && blue < 10) {
+            blue = 10;
+            starterBoost = true;
+        }
+        if (firstClearBonusEligible) {
+            blue += 50;
+            clearBonus = true;
+        }
+        return { ...res, blueGained: blue, starterBoostApplied: starterBoost, firstClearBonusApplied: clearBonus };
+    }, [isDataUnlocked, isSynchro, isYellowUnlocked, isRedUnlocked, conversionRate, yellowRate, redRate, totalScore, allowed, firstRunPityEligible, firstClearBonusEligible]);
 
     // Derived Display Values
     const displayTime = isSkipped ? survivalTimeMs : Math.floor(survivalTimeMs * timeProgress);
@@ -395,28 +430,65 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         }
     }, [navIndex, phase, showGuide, onSelectTrack, showUpgradeButton]);
 
-    // One-time atomic Resource Claim (persisted via GameSaveStore.lastSettlementResult.resourcesClaimed
-    // so returning from StarMap via ESC can NEVER re-grant resources from the same run!)
+    // One-time atomic Resource Claim + Previous-Run Snapshot Recording
     const resourcesAddedRef = useRef(resourcesAlreadyClaimed);
     useEffect(() => {
         if (phase === 'DONE' && !resourcesAddedRef.current) {
+            const store = useGameSaveStore.getState();
             if (!isTokkun99 && !resourcesAlreadyClaimed) {
-                const claimed = useGameSaveStore.getState().claimSettlementResources(blueGained, yellowGained, redGained);
+                const claimed = store.claimSettlementResources(blueGained, yellowGained, redGained);
                 if (claimed) {
                     console.log(`[Settlement] Claimed B:${blueGained} Y:${yellowGained} R:${redGained}`);
+                    if (firstClearBonusApplied) {
+                        store.markFirstStage1ClearClaimed();
+                    }
+                    if (blueGained > 0 || yellowGained > 0 || redGained > 0) {
+                        onboardingTelemetry.recordMilestone('firstResourceSec');
+                    }
                 }
+            }
+            if (!isManualExit && !resourcesAlreadyClaimed) {
+                onboardingTelemetry.recordRunCompleted(survivalTimeMs);
+                store.recordTrackRunSnapshot(currentTrackId, {
+                    totalScore,
+                    survivalTime: survivalTimeMs,
+                    grazeScore: grazeScore + freezeGrazeScore + flashGrazeScore,
+                });
             }
             resourcesAddedRef.current = true;
         }
-    }, [phase, blueGained, yellowGained, redGained, isTokkun99, resourcesAlreadyClaimed]);
+    }, [phase, blueGained, yellowGained, redGained, isTokkun99, resourcesAlreadyClaimed, firstClearBonusApplied, isManualExit, currentTrackId, totalScore, survivalTimeMs, grazeScore, freezeGrazeScore, flashGrazeScore]);
 
-    // Check if any visible StarMap node is currently affordable (updates reactively once resources are credited)
+    // Check affordable StarMap upgrades & next motivating unlock goal (updates reactively once resources are credited)
     const savedResources = useGameSaveStore(state => state.resources);
     const savedStarMapNodes = useGameSaveStore(state => state.starmap?.nodes);
     const affordableUpgradeCount = React.useMemo(() => {
         if (phase !== 'DONE') return 0;
         return countAffordableStarNodes(savedStarMapNodes, savedResources, totalScore);
     }, [phase, savedStarMapNodes, savedResources, totalScore]);
+
+    const nextGoal = React.useMemo(() => {
+        if (phase !== 'DONE' || isTokkun99) return null;
+        return findNextStarMapGoal(savedStarMapNodes, savedResources);
+    }, [phase, isTokkun99, savedStarMapNodes, savedResources]);
+
+    const totalGrazeThisRun = grazeScore + freezeGrazeScore + flashGrazeScore;
+    const scorePctDelta = React.useMemo(() => {
+        if (!prevRunSnapshot || prevRunSnapshot.totalScore <= 0) return null;
+        return Math.round(((totalScore - prevRunSnapshot.totalScore) / prevRunSnapshot.totalScore) * 100);
+    }, [prevRunSnapshot, totalScore]);
+
+    const getCurrencyName = (cur: 'blue' | 'yellow' | 'red') => {
+        if (currentLanguage === 'zh') return cur === 'blue' ? '藍色數據' : cur === 'yellow' ? '黃色數據' : '紅色數據';
+        if (currentLanguage === 'zh-CN') return cur === 'blue' ? '蓝色数据' : cur === 'yellow' ? '黄色数据' : '红色数据';
+        if (currentLanguage === 'ja') return cur === 'blue' ? '青データ' : cur === 'yellow' ? '黄データ' : '赤データ';
+        return cur === 'blue' ? 'Blue Data' : cur === 'yellow' ? 'Yellow Data' : 'Red Data';
+    };
+
+    const getNodeDisplayName = (nodeId: string, fallback: string) => {
+        const entry = (t.starmapNodes as Record<string, { title?: string } | undefined>)?.[nodeId];
+        return entry?.title || fallback;
+    };
 
     return (
         <div
@@ -451,8 +523,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     <div className="flex flex-col relative">
                         <span className="text-cyan-500 font-bold font-mono text-xl">{t.settlement.totalScore}</span>
                         {isNewRecord && (phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
-                            <span className="absolute -top-4 -right-12 bg-yellow-500 text-black font-black text-xs px-2 py-0.5 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform rotate-12 z-20">
-                                {t.settlement.newRecord}
+                            <span className="absolute -top-4 -right-14 bg-yellow-400 text-black font-black text-xs px-2.5 py-0.5 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform rotate-6 z-20 whitespace-nowrap">
+                                🏆 {t.settlement.newRecord}{scorePctDelta !== null && scorePctDelta > 0 ? ` +${scorePctDelta}%` : ''}
                             </span>
                         )}
                         <span className={clsx(
@@ -463,20 +535,20 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                             {displayTotalScore.toLocaleString()}
                         </span>
                     </div>
-                    {/* CLEAR BADGE */}
+                    {/* CLEAR / SIGNAL LOST BADGE */}
                     {isCleared && !isManualExit ? (
                         <div className="mb-2 px-6 py-2 border border-cyan-400 bg-cyan-900/30 rounded-lg text-4xl font-black font-mono text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.8)] tracking-widest animate-pulse shadow-[inset_0_0_15px_rgba(34,211,238,0.4),0_0_10px_rgba(34,211,238,0.2)]">
                             CLEAR
                         </div>
                     ) : (
-                        <div className="mb-2 px-4 py-2 border border-red-900 bg-red-900/50 rounded-lg text-4xl font-black font-mono text-red-500 tracking-widest shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-                            {isManualExit ? "ABORTED" : "FAILED"}
+                        <div className="mb-2.5 px-3 py-1 border border-amber-500/35 bg-amber-950/30 rounded-md text-base font-bold font-mono text-amber-300/85 tracking-[0.22em]">
+                            {isManualExit ? "ABORTED" : "SIGNAL LOST"}
                         </div>
                     )}
                 </div>
 
                 {/* SURVIVAL TIME & NEW RECORD */}
-                <div className="flex items-center gap-4 mb-8">
+                <div className="flex items-center gap-4 mb-4">
                     {isNewTimeRecord && (phase === 'TIME' || phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
                         <span className="bg-yellow-500 text-black font-black text-xs px-2 py-0.5 rounded shadow shadow-yellow-500/50 animate-bounce">
                             {t.settlement.newRecord}
@@ -487,6 +559,53 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         {formatTime(displayTime)}
                     </span>
                 </div>
+
+                {/* PREVIOUS RUN COMPARISON STRIP (本次 vs 上次) */}
+                {prevRunSnapshot && (phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
+                    <div className="mb-5 mr-8 rounded-lg border border-cyan-500/20 bg-slate-900/60 px-4 py-2.5 text-xs font-mono">
+                        <div className="grid grid-cols-3 gap-3">
+                            <div>
+                                <div className="text-[10px] text-slate-400 uppercase tracking-wider mb-0.5">
+                                    {t.settlement.survivalTime}
+                                </div>
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-slate-100 font-bold">{(survivalTimeMs / 1000).toFixed(2)}s</span>
+                                    <span className="text-[11px] text-slate-500">
+                                        {currentLanguage === 'zh' ? '上次' : currentLanguage === 'zh-CN' ? '上次' : currentLanguage === 'ja' ? '前回' : 'Prev'} {(prevRunSnapshot.survivalTime / 1000).toFixed(2)}s
+                                    </span>
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-[10px] text-slate-400 uppercase tracking-wider mb-0.5">
+                                    {t.settlement.grazeScore}
+                                </div>
+                                <div className="flex items-baseline gap-2">
+                                    <span className={clsx("font-bold", totalGrazeThisRun >= prevRunSnapshot.grazeScore ? "text-pink-300" : "text-slate-200")}>
+                                        {totalGrazeThisRun.toLocaleString()}
+                                    </span>
+                                    <span className="text-[11px] text-slate-500">
+                                        {prevRunSnapshot.grazeScore.toLocaleString()}
+                                    </span>
+                                </div>
+                            </div>
+                            <div>
+                                <div className="text-[10px] text-slate-400 uppercase tracking-wider mb-0.5">
+                                    {t.settlement.totalScore}
+                                </div>
+                                <div className="flex items-baseline gap-2">
+                                    <span className={clsx("font-bold", totalScore >= prevRunSnapshot.totalScore ? "text-emerald-300" : "text-slate-200")}>
+                                        {totalScore.toLocaleString()}
+                                    </span>
+                                    {scorePctDelta !== null && (
+                                        <span className={clsx("text-[11px] font-bold", scorePctDelta >= 0 ? "text-emerald-400" : "text-slate-500")}>
+                                            {scorePctDelta >= 0 ? `+${scorePctDelta}%` : `${scorePctDelta}%`}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* SCORE BREAKDOWN */}
                 <div className="flex flex-col gap-4 pr-8 overflow-y-auto min-h-[40vh] max-h-[50vh] scrollbar-thin scrollbar-thumb-cyan-900 scrollbar-track-transparent pb-12">
@@ -694,11 +813,92 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                 <div className="relative">
                                     <Triangle size={24} className="fill-cyan-400/20 text-cyan-400" />
                                 </div>
-                                <span className="font-mono text-white/70 text-sm">{t.settlement.blueData} ({conversionRate}:1)</span>
+                                <div className="flex flex-col">
+                                    <span className="font-mono text-white/70 text-sm">{t.settlement.blueData} ({conversionRate}:1)</span>
+                                    {starterBoostApplied && (
+                                        <span className="text-[10px] font-mono text-amber-300/90">
+                                            {currentLanguage === 'zh' ? '★ 首次戰鬥保底補給' : currentLanguage === 'zh-CN' ? '★ 首次战斗保底补给' : currentLanguage === 'ja' ? '★ 初回出撃ボーナス適用' : '★ First-Run Starter Boost'}
+                                        </span>
+                                    )}
+                                    {firstClearBonusApplied && (
+                                        <span className="text-[10px] font-mono text-emerald-300 font-bold">
+                                            {currentLanguage === 'zh' ? '🏆 首次擊破唱片獎勵 +50' : currentLanguage === 'zh-CN' ? '🏆 首次击破唱片奖励 +50' : currentLanguage === 'ja' ? '🏆 初回クリア報酬 +50' : '🏆 First Clear Bonus +50'}
+                                        </span>
+                                    )}
+                                </div>
                             </div>
-                            <span className="text-3xl font-black font-mono drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">{displayResourcesBlue}</span>
+                            <span className="text-3xl font-black font-mono drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">+{displayResourcesBlue}</span>
                         </div>
                     </div>
+
+                    {/* INCREMENTAL GOAL & NEXT UNLOCK MOTIVATOR */}
+                    {phase === 'DONE' && (affordableUpgradeCount > 0 || nextGoal) && (
+                        <div className="mt-3 pt-3 border-t border-blue-500/20 space-y-2">
+                            {affordableUpgradeCount > 0 && (
+                                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs font-mono text-amber-200">
+                                    <span className="flex items-center gap-1.5 font-bold">
+                                        <span className="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                                        {currentLanguage === 'zh'
+                                            ? `目前有 ${affordableUpgradeCount} 項科技可以升級`
+                                            : currentLanguage === 'zh-CN'
+                                                ? `目前有 ${affordableUpgradeCount} 项科技可以升级`
+                                                : currentLanguage === 'ja'
+                                                    ? `現在 ${affordableUpgradeCount} 件の強化が可能です`
+                                                    : `${affordableUpgradeCount} upgrade${affordableUpgradeCount > 1 ? 's' : ''} ready in StarMap`}
+                                    </span>
+                                </div>
+                            )}
+
+                            {nextGoal && (
+                                <div className="space-y-1 text-xs font-mono">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-slate-300 truncate">
+                                            {currentLanguage === 'zh' ? '下一個目標：' : currentLanguage === 'zh-CN' ? '下一个目标：' : currentLanguage === 'ja' ? '次の目標：' : 'Next Goal: '}
+                                            <strong className="text-white">{getNodeDisplayName(nextGoal.node.id, nextGoal.node.label)}</strong>
+                                        </span>
+                                        <span className={clsx(
+                                            "shrink-0 font-bold tabular-nums",
+                                            nextGoal.remaining === 0 ? "text-emerald-300" : nextGoal.currencyType === 'yellow' ? "text-yellow-300" : nextGoal.currencyType === 'red' ? "text-rose-300" : "text-cyan-300"
+                                        )}>
+                                            {nextGoal.current.toLocaleString()} / {nextGoal.cost.toLocaleString()} ({nextGoal.pct}%)
+                                        </span>
+                                    </div>
+                                    <div className="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
+                                        <div
+                                            className={clsx(
+                                                "h-full rounded-full transition-all duration-700",
+                                                nextGoal.remaining === 0
+                                                    ? "bg-gradient-to-r from-emerald-400 to-cyan-300"
+                                                    : nextGoal.currencyType === 'yellow'
+                                                        ? "bg-gradient-to-r from-amber-500 to-yellow-300"
+                                                        : nextGoal.currencyType === 'red'
+                                                            ? "bg-gradient-to-r from-rose-600 to-red-400"
+                                                            : "bg-gradient-to-r from-cyan-500 to-sky-300"
+                                            )}
+                                            style={{ width: `${Math.max(4, nextGoal.pct)}%` }}
+                                        />
+                                    </div>
+                                    <div className={clsx("text-[11px]", nextGoal.remaining === 0 ? "text-emerald-300 font-bold" : "text-slate-400")}>
+                                        {nextGoal.remaining === 0
+                                            ? (currentLanguage === 'zh'
+                                                ? '✨ 已達成解鎖條件！前往升級系統解鎖！'
+                                                : currentLanguage === 'zh-CN'
+                                                    ? '✨ 已达成解锁条件！前往升级系统解锁！'
+                                                    : currentLanguage === 'ja'
+                                                        ? '✨ 解除条件を達成！強化画面で解放できます！'
+                                                        : '✨ Ready to unlock in Upgrade System!')
+                                            : (currentLanguage === 'zh'
+                                                ? `再獲得 ${nextGoal.remaining.toLocaleString()} 點${getCurrencyName(nextGoal.currencyType)}即可解鎖！`
+                                                : currentLanguage === 'zh-CN'
+                                                    ? `再获得 ${nextGoal.remaining.toLocaleString()} 点${getCurrencyName(nextGoal.currencyType)}即可解锁！`
+                                                    : currentLanguage === 'ja'
+                                                        ? `あと ${nextGoal.remaining.toLocaleString()} ${getCurrencyName(nextGoal.currencyType)}で解放！`
+                                                        : `Only ${nextGoal.remaining.toLocaleString()} more ${getCurrencyName(nextGoal.currencyType)} to unlock!`)}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
                 )}
 
@@ -783,6 +983,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         onClick={(e) => {
                             e.stopPropagation();
                             musicManager.playMenuConfirm();
+                            onboardingTelemetry.recordRetryClicked();
                             onRetry();
                         }}
                         className={clsx(

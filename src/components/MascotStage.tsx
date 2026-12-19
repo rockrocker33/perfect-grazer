@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { useGameStore } from '../game/managers/HeatManager';
 import { musicManager } from '../game/audio/MusicManager';
 import { gamepadManager } from '../game/managers/GamepadManager';
+import { SkillPreviewCanvas, type SkillPreviewKind } from './SkillPreviewCanvas';
 
 export type MascotMode = 'MUSIC_SELECT' | 'STARMAP' | 'GAME';
 type MascotAction = 'DANCE' | 'SNAP' | 'HYPE' | 'PLASMA' | 'FLASH' | 'FREEZE' | 'BUSTER' | 'EXHAUSTED' | 'EUREKA' | 'SLEEPY' | 'WAKE' | 'DEAD';
@@ -63,6 +64,13 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
     });
 
     const [nowMs, setNowMs] = useState(() => performance.now());
+    const [speechBubble, setSpeechBubble] = useState<{ text: string; until: number } | null>(null);
+    const [skillPreview, setSkillPreview] = useState<{
+        kind: SkillPreviewKind;
+        title: string;
+        subtitle: string;
+        unlocked: boolean;
+    } | null>(null);
     const [grazeSnapSide, setGrazeSnapSide] = useState<0 | 1>(0);
     const lastGrazeToggleRef = useRef(0);
     const lastBeatRef = useRef(-1);
@@ -100,6 +108,9 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 busterUntil: 0,
                 isDead: false,
             }));
+        }
+        if (mode !== 'STARMAP') {
+            setSkillPreview(null);
         }
         if (mode !== 'MUSIC_SELECT') {
             if (sleepStateRef.current.phase !== 'AWAKE') {
@@ -216,7 +227,35 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 musicManager.playEurekaDing();
             }, 140);
         };
+        const onSpeech = (e: Event) => {
+            const detail = (e as CustomEvent).detail;
+            const text = typeof detail?.text === 'string' ? detail.text : '';
+            if (!text) return;
+            const dur = Math.max(1200, Number(detail?.durationMs) || 3200);
+            const t = performance.now();
+            setNowMs(t);
+            setSpeechBubble({ text, until: t + dur });
+            if (detail?.action === 'HYPE') {
+                setActiveTimed(prev => ({ ...prev, celebrateUntil: Math.max(prev.celebrateUntil, t + Math.min(dur, 2800)) }));
+            } else if (detail?.action === 'SNAP') {
+                setActiveTimed(prev => ({ ...prev, grazeUntil: Math.max(prev.grazeUntil, t + 900) }));
+            }
+        };
+        const onSkillPreview = (e: Event) => {
+            const detail = (e as CustomEvent).detail;
+            if (!detail || !detail.kind) {
+                setSkillPreview(null);
+            } else {
+                setSkillPreview({
+                    kind: detail.kind as SkillPreviewKind,
+                    title: String(detail.title || ''),
+                    subtitle: String(detail.subtitle || ''),
+                    unlocked: Boolean(detail.unlocked),
+                });
+            }
+        };
         const onDeath = () => {
+            setSpeechBubble(null);
             setActiveTimed({
                 grazeUntil: 0,
                 plasmaUntil: 0,
@@ -230,6 +269,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             });
         };
         const onReset = () => {
+            setSpeechBubble(null);
             setActiveTimed({
                 grazeUntil: 0,
                 plasmaUntil: 0,
@@ -251,6 +291,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         window.addEventListener('mascot:buster', onBuster);
         window.addEventListener('mascot:celebrate', onCelebrate);
         window.addEventListener('mascot:eureka', onEureka);
+        window.addEventListener('mascot:speech', onSpeech);
+        window.addEventListener('starmap:skill-preview', onSkillPreview);
         window.addEventListener('mascot:death', onDeath);
         window.addEventListener('game:start', onReset);
         window.addEventListener('game:trigger-restart', onReset);
@@ -268,6 +310,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             window.removeEventListener('mascot:buster', onBuster);
             window.removeEventListener('mascot:celebrate', onCelebrate);
             window.removeEventListener('mascot:eureka', onEureka);
+            window.removeEventListener('mascot:speech', onSpeech);
+            window.removeEventListener('starmap:skill-preview', onSkillPreview);
             window.removeEventListener('mascot:death', onDeath);
             window.removeEventListener('game:start', onReset);
             window.removeEventListener('game:trigger-restart', onReset);
@@ -591,6 +635,40 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                     ? { transform: 'scale(1.28) translateY(4px)', transformOrigin: 'center bottom' }
                     : undefined;
 
+    // StarMap Live Future-Skill Preview Mode (replaces spotlight mascot while hovering key skill nodes!)
+    if (mode === 'STARMAP' && skillPreview && action !== 'EUREKA') {
+        return (
+            <div className="relative w-full h-full min-h-[210px] rounded-xl border border-cyan-400/55 bg-slate-950/95 overflow-hidden flex flex-col justify-between p-2.5 select-none shadow-[0_0_24px_rgba(34,211,238,0.22)]">
+                <div className="relative z-10 flex items-center justify-between gap-2 text-[10px] font-mono font-bold tracking-wider mb-1.5">
+                    <span className="text-cyan-300 truncate">
+                        ⚡ {skillPreview.unlocked ? 'SKILL DEMO' : 'FUTURE PREVIEW'}
+                    </span>
+                    <span className={clsx(
+                        'px-1.5 py-0.5 rounded text-[9px] font-black shrink-0',
+                        skillPreview.unlocked
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                            : 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                    )}>
+                        {skillPreview.unlocked ? 'ONLINE' : 'LOCKED'}
+                    </span>
+                </div>
+                <div className="relative flex-1 min-h-[120px] rounded-lg overflow-hidden border border-cyan-500/30 bg-[#03060f]">
+                    <SkillPreviewCanvas kind={skillPreview.kind} />
+                </div>
+                <div className="relative z-10 mt-1.5 text-center">
+                    <div className="text-xs font-mono font-black text-white truncate">{skillPreview.title}</div>
+                    {skillPreview.subtitle && (
+                        <div className="text-[10px] font-mono text-slate-300/85 line-clamp-2 leading-tight mt-0.5">
+                            {skillPreview.subtitle}
+                        </div>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    const activeSpeech = speechBubble && nowMs < speechBubble.until ? speechBubble.text : null;
+
     return (
         <div
             className={clsx(
@@ -599,6 +677,15 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 theme.bg
             )}
         >
+            {/* Excited Mascot Speech Bubble (First Graze / Intro Hints / First Clear!) */}
+            {activeSpeech && (
+                <div className="absolute top-7 inset-x-2.5 z-30 pointer-events-none animate-in fade-in zoom-in-95 duration-150">
+                    <div className="relative rounded-lg border border-amber-300/80 bg-slate-950/92 px-2.5 py-1.5 text-center text-[11px] font-bold text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.45)] leading-snug">
+                        {activeSpeech}
+                        <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-slate-950 border-r border-b border-amber-300/80" />
+                    </div>
+                </div>
+            )}
             {/* Header Status Strip */}
             <div className="relative z-10 flex items-center justify-between text-[10px] font-mono font-bold tracking-wider">
                 <span className={clsx('truncate', theme.badge)}>{theme.statusText}</span>

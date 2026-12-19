@@ -206,7 +206,7 @@ export const zh: Translations = {
             movementTitle: "移動操作",
             movementDesc: "使用 W A S D、方向鍵或手把操作戰機。\n閃避彈幕：只有機體中央「紅框白芯」的發光核心被擊中才會死亡（按 H 可開關顯示）。",
             scoringTitle: "傷害與得分機制",
-            scoringDesc: "現在你還不會擦彈，但是存活就能獲得分數，試著躲避子彈存活吧！\n結算獲得資源後，再到星圖解鎖「擦彈系統」、「熱能」與各種強力技能！",
+            scoringDesc: "讓敵彈掠過機體周圍光環即可觸發「擦彈 (GRAZE)」，立即反擊 Boss 賺取高分！\n存活也會持續得分，結算將自動產出藍色數據，前往星圖強化能力並解鎖熱能與強力技能！",
             engage: "系統啟動"
         },
         systems: {
@@ -243,7 +243,7 @@ export const zh: Translations = {
             thunderstormTitle: "系統解鎖：雷鳴風暴",
             thunderstormDesc: "每秒生存射擊將額外獨立判定，隨機召喚多道紅雷連續轟擊 Boss！\n每道紅雷皆享有「時間雷鳴」的倍率加成，升級風暴強度可大幅增加落雷次數！",
             starMapIntroTitle: "科研系統上線",
-            starMapIntroDesc: "歡迎來到科研網絡。\n\n解鎖 [數據收集器] 節點以開始從戰鬥中收集研究數據。\n\n(選擇中央閃爍的節點進行解鎖！)",
+            starMapIntroDesc: "歡迎來到科研網絡！\n\n「數據收集器」與「擦彈系統」已為您啟動。\n使用剛獲得的藍色數據升級第一個發光節點，立即強化你的戰機吧！",
             dataExtractorInitTitle: "數據收集模組初始化",
             dataExtractorInitDesc: "數據提取演算法已上線。\n\n現在可從戰鬥數據中生成 [藍色數據]。\n\n執行高技巧操作以生成研究數據。\n\n(數據將在結算階段開始時根據您的戰鬥表現進行處理與發放。)"
         }

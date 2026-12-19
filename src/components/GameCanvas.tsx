@@ -39,6 +39,41 @@ export const GameCanvas: React.FC<{
 
     // Start Overlay Delay (Allow Boss Animation to finish)
     const [showStartOverlay, setShowStartOverlay] = React.useState(false);
+    const recentUpgrades = useGameSaveStore(state => state.recentUpgrades || []);
+    const [activeUpgradeBanner, setActiveUpgradeBanner] = React.useState<Array<{
+        nodeId: string;
+        title: string;
+        statLine: string;
+        deltaBadge?: string;
+    }>>([]);
+    const [firstClearBanner, setFirstClearBanner] = React.useState<{
+        clearedTitle: string;
+        nextTitle: string;
+        bonusBlue: number;
+    } | null>(null);
+
+    React.useEffect(() => {
+        const onFirstClear = (e: Event) => {
+            const detail = (e as CustomEvent).detail;
+            setFirstClearBanner(detail || null);
+        };
+        window.addEventListener('game:first-clear-banner', onFirstClear);
+        return () => window.removeEventListener('game:first-clear-banner', onFirstClear);
+    }, []);
+
+    // Surface recently purchased upgrades briefly at the start of the next run so players feel the link!
+    React.useEffect(() => {
+        if (!isVisible || waitingForStart || settlementData) return;
+        const mode = useGameStore.getState().gameMode;
+        if (mode === 'TOKKUN99') return;
+        const pending = useGameSaveStore.getState().recentUpgrades || [];
+        if (pending.length === 0) return;
+
+        setActiveUpgradeBanner(pending);
+        useGameSaveStore.getState().clearRecentUpgrades();
+        const timer = window.setTimeout(() => setActiveUpgradeBanner([]), 3200);
+        return () => window.clearTimeout(timer);
+    }, [isVisible, waitingForStart, settlementData]);
 
     const firstLoad = useRef(true);
     const [isDashing, setIsDashing] = React.useState(false);
@@ -698,6 +733,52 @@ export const GameCanvas: React.FC<{
                         </div>
                     )}
 
+                    {/* In-Combat Brief NEW UPGRADE Banner (non-blocking top-center, 3.2s) */}
+                    {!waitingForStart && !settlementData && activeUpgradeBanner.length > 0 && (
+                        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-[45] rounded-lg border border-amber-400/55 bg-slate-950/85 px-4 py-2 shadow-[0_0_24px_rgba(251,191,36,0.28)] backdrop-blur-sm animate-in fade-in slide-in-from-top-2 duration-200">
+                            <div className="text-[10px] font-mono font-black tracking-[0.24em] text-amber-300 text-center uppercase mb-0.5">
+                                ⚡ NEW UPGRADE
+                            </div>
+                            <div className="flex flex-col gap-0.5">
+                                {activeUpgradeBanner.map((u) => (
+                                    <div key={u.nodeId} className="flex items-center justify-center gap-2 text-xs font-mono whitespace-nowrap">
+                                        <span className="text-white font-bold">{u.title}</span>
+                                        <span className="text-cyan-200">{u.statLine}</span>
+                                        {u.deltaBadge && (
+                                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-bold text-[10px]">
+                                                {u.deltaBadge}
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* First Stage 1 Clear Ceremonial Overlay (TRACK CLEARED -> NEW TRACK UNLOCKED!) */}
+                    {firstClearBanner && (
+                        <div className="pointer-events-none absolute inset-0 z-[55] flex flex-col items-center justify-center bg-black/35 backdrop-blur-[2px] animate-in fade-in duration-300">
+                            <div className="rounded-2xl border-2 border-cyan-400/70 bg-slate-950/90 px-10 py-6 text-center shadow-[0_0_55px_rgba(34,211,238,0.45)] max-w-lg w-[90%]">
+                                <div className="text-xs font-mono font-black tracking-[0.35em] text-cyan-300 uppercase mb-1">
+                                    TRACK CLEARED
+                                </div>
+                                <div className="text-3xl font-black font-mono text-white tracking-wider mb-4 drop-shadow-[0_0_12px_rgba(255,255,255,0.5)]">
+                                    {firstClearBanner.clearedTitle}
+                                </div>
+                                <div className="h-px w-full bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent mb-4" />
+                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 text-xs font-mono font-black tracking-[0.2em] uppercase mb-2">
+                                    🔓 NEW TRACK UNLOCKED
+                                </div>
+                                <div className="text-2xl font-black font-mono text-cyan-200 tracking-wide mb-3">
+                                    {firstClearBanner.nextTitle}
+                                </div>
+                                <div className="text-xs font-mono font-bold text-emerald-300">
+                                    🏆 FIRST CLEAR BONUS: +{firstClearBanner.bonusBlue} BLUE DATA
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Start Overlay */}
                     {waitingForStart && showStartOverlay && !grazeTutorialActive && !introTutorialActive && (
                         <div
@@ -745,6 +826,27 @@ export const GameCanvas: React.FC<{
                                         </span>
                                     )}
                                 </div>
+
+                                {/* NEW UPGRADE CALLOUT (Links StarMap investment directly to this run!) */}
+                                {gameMode !== 'TOKKUN99' && recentUpgrades.length > 0 && (
+                                    <div className="mb-4 w-full max-w-md rounded-lg border border-amber-400/50 bg-amber-950/35 px-4 py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.2)]">
+                                        <div className="text-[10px] font-mono font-black tracking-[0.22em] text-amber-300 uppercase mb-1">
+                                            ⚡ NEW UPGRADE ONLINE
+                                        </div>
+                                        <div className="space-y-1">
+                                            {recentUpgrades.map((u) => (
+                                                <div key={u.nodeId} className="flex items-center justify-between gap-2 text-xs font-mono">
+                                                    <span className="text-white truncate">{u.title} · <span className="text-cyan-200">{u.statLine}</span></span>
+                                                    {u.deltaBadge && (
+                                                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-bold text-[10px]">
+                                                            {u.deltaBadge}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
 
                                 <div className="mb-6 flex items-center justify-center gap-3">
                                     {gameMode === 'CHALLENGE' ? (

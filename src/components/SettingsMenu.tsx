@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Music, Trash2, Gamepad2, Trophy } from 'lucide-react';
+import { X, Music, Trash2, Gamepad2, Trophy, ClipboardCopy, Check, RotateCcw } from 'lucide-react';
 import { musicManager } from '../game/audio/MusicManager';
 import { useMenuNavigation } from '../hooks/useMenuNavigation';
 import { useLanguageStore, languages } from '../game/managers/LanguageManager';
@@ -15,6 +15,7 @@ import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { ConfirmationModal } from './common/ConfirmationModal';
 import BulletManager, { type BulletVisualStyle } from '../game/managers/BulletManager';
 import { SteamBridge } from '../game/managers/SteamBridge';
+import { onboardingTelemetry } from '../game/managers/OnboardingTelemetry';
 
 export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     const { currentLanguage, setLanguage, t } = useLanguageStore();
@@ -31,6 +32,8 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
     const [bulletGlow, setBulletGlow] = useState<number>(settings.bulletGlowIntensity ?? 70);
     const [controlScheme, setControlScheme] = useState<'kbm' | 'keyboard'>(settings.controlScheme || 'kbm');
     const [showHitbox, setShowHitbox] = useState<boolean>(settings.showHitbox !== false);
+    const [telemetrySnap, setTelemetrySnap] = useState(() => onboardingTelemetry.getSnapshot());
+    const [telemetryCopied, setTelemetryCopied] = useState(false);
 
     // Fullscreen Logic
     const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
@@ -533,6 +536,60 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                         ))}
                     </div>
 
+                    {/* Local Playtest Onboarding Telemetry Summary (First 10 Minutes) */}
+                    <div className="space-y-3 pt-4 border-t border-gray-800">
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-mono font-bold text-emerald-300 tracking-wider">
+                                {currentLanguage === 'zh'
+                                    ? '前 10 分鐘試玩遙測摘要（僅存於本機）'
+                                    : currentLanguage === 'zh-CN'
+                                        ? '前 10 分钟试玩遥测摘要（仅存于本机）'
+                                        : currentLanguage === 'ja'
+                                            ? '最初の10分テスト指標（ローカル保存のみ）'
+                                            : 'FIRST-10-MIN PLAYTEST TELEMETRY (LOCAL ONLY)'}
+                            </span>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        const report = onboardingTelemetry.formatReport();
+                                        navigator.clipboard?.writeText(report).catch(() => {});
+                                        setTelemetryCopied(true);
+                                        window.setTimeout(() => setTelemetryCopied(false), 2000);
+                                    }}
+                                    className="px-2.5 py-1 rounded text-xs font-mono font-bold border border-emerald-500/50 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-800/50 flex items-center gap-1 transition-all"
+                                >
+                                    {telemetryCopied ? <Check size={13} /> : <ClipboardCopy size={13} />}
+                                    {telemetryCopied
+                                        ? (currentLanguage === 'en' ? 'COPIED' : '已複製')
+                                        : (currentLanguage === 'en' ? 'COPY REPORT' : '複製報告')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        musicManager.playUIClick();
+                                        setTelemetrySnap(onboardingTelemetry.reset());
+                                    }}
+                                    title="Reset telemetry"
+                                    className="px-2 py-1 rounded text-xs font-mono border border-gray-700 bg-gray-800/80 text-gray-400 hover:text-white transition-all flex items-center gap-1"
+                                >
+                                    <RotateCcw size={12} />
+                                </button>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-[11px] font-mono bg-black/45 p-3 rounded border border-gray-800 text-slate-300">
+                            <div>首次擦彈：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstGrazeSec !== null ? `${telemetrySnap.milestones.firstGrazeSec}s` : '—'}</span> <span className="text-gray-500">(≤15s)</span></div>
+                            <div>首次資源：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstResourceSec !== null ? `${telemetrySnap.milestones.firstResourceSec}s` : '—'}</span> <span className="text-gray-500">(≤60s)</span></div>
+                            <div>首次升級：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstUpgradeSec !== null ? `${telemetrySnap.milestones.firstUpgradeSec}s` : '—'}</span> <span className="text-gray-500">(≤90s)</span></div>
+                            <div>解鎖熱能：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstHeatUnlockSec !== null ? `${telemetrySnap.milestones.firstHeatUnlockSec}s` : '—'}</span> <span className="text-gray-500">(≤180s)</span></div>
+                            <div>首通第1關：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstStage1ClearSec !== null ? `${telemetrySnap.milestones.firstStage1ClearSec}s` : '—'}</span> <span className="text-gray-500">(≤300s)</span></div>
+                            <div>主動技能：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstActiveSkillSec !== null ? `${telemetrySnap.milestones.firstActiveSkillSec}s` : '—'}</span> <span className="text-gray-500">(≤420s)</span></div>
+                            <div>總場次 / 重試：<span className="text-amber-300 font-bold">{telemetrySnap.totalRuns} 場</span> / <span className="text-emerald-300">{telemetrySnap.retriedAfterRun1 ? '已重試' : '—'}</span></div>
+                            <div>累計戰鬥時間：<span className="text-white font-bold">{telemetrySnap.totalPlaytimeSec.toFixed(1)}s</span></div>
+                        </div>
+                    </div>
+
                     {/* Danger Zone (Index 14) */}
                     <div className="pt-4 border-t border-red-900/50">
                         <button
@@ -585,6 +642,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                 isDanger={true}
                 onCancel={() => setShowResetModal(false)}
                 onConfirm={() => {
+                    onboardingTelemetry.reset();
                     resetProgress();
                     window.location.reload();
                 }}

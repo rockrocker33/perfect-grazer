@@ -134,4 +134,133 @@ export function countAffordableStarNodes(
     return count;
 }
 
+const KEY_MILESTONE_IDS = new Set<string>([
+    'score_rate_1',
+    'heat_unlock',
+    'flash_unlock',
+    'unlock_gear',
+    'burst_unlock',
+    'flash_meteor',
+    'time_thunder',
+    'freeze_unlock',
+    'data_extractor_yellow',
+    'plasma_unlock_transfer',
+    'unlock_ice_fire',
+    'unlock_beat_flash',
+    'data_extractor_red',
+    'synchro_converter',
+    'thunderstorm_unlock',
+    'overload_unlock',
+    'overload_buster',
+    'unlock_stage_20',
+]);
+
+export interface NextStarMapGoal {
+    node: StarNode;
+    cost: number;
+    current: number;
+    remaining: number;
+    pct: number;
+    currencyType: 'blue' | 'yellow' | 'red';
+}
+
+/**
+ * Finds the most motivating next StarMap unlock target for the Settlement progress bar:
+ * prefers the nearest reachable un-unlocked major milestone (e.g. Survivor -> HEAT -> FLASH -> PLASMA),
+ * falling back to the cheapest visible locked/upgradeable node.
+ */
+export function findNextStarMapGoal(
+    savedNodes: StarNode[] | undefined,
+    resources: { blue?: number; yellow?: number; red?: number } | undefined
+): NextStarMapGoal | null {
+    const nodes = savedNodes && savedNodes.length > 0 ? savedNodes : starMapNodes;
+    const nodeById = new Map<string, StarNode>();
+    for (const n of nodes) nodeById.set(n.id, n);
+
+    const parentMap = new Map<string, string[]>();
+    for (const edge of starMapEdges) {
+        const list = parentMap.get(edge.to);
+        if (list) list.push(edge.from);
+        else parentMap.set(edge.to, [edge.from]);
+    }
+
+    const isReachable = (node: StarNode): boolean => {
+        if (node.unlocked || node.type === 'start') return true;
+        const parents = parentMap.get(node.id);
+        if (!parents || parents.length === 0) return true;
+        return parents.every(pid => Boolean(nodeById.get(pid)?.unlocked));
+    };
+
+    const getAvail = (cur: string | undefined): { amt: number; type: 'blue' | 'yellow' | 'red' } => {
+        if (cur === 'yellow') return { amt: resources?.yellow || 0, type: 'yellow' };
+        if (cur === 'red') return { amt: resources?.red || 0, type: 'red' };
+        return { amt: resources?.blue || 0, type: 'blue' };
+    };
+
+    const candidates: Array<{ node: StarNode; cost: number; current: number; currencyType: 'blue' | 'yellow' | 'red'; isMilestone: boolean; directReachable: boolean }> = [];
+
+    for (const node of nodes) {
+        if (node.maxLevel >= 999) continue;
+        if (node.unlocked && (node.level || 0) >= (node.maxLevel || 1)) continue;
+        const cur = getAvail(node.currencyType);
+        const cost = getStarNodeCost(node);
+        if (cost <= 0) continue;
+
+        const directReachable = isReachable(node);
+        const isMilestone = KEY_MILESTONE_IDS.has(node.id) && !node.unlocked;
+
+        // Include directly reachable nodes, plus milestones whose parent is directly reachable (1 step ahead)
+        let oneStepMilestone = false;
+        if (isMilestone && !directReachable) {
+            const parents = parentMap.get(node.id) || [];
+            oneStepMilestone = parents.length > 0 && parents.every(pid => {
+                const p = nodeById.get(pid);
+                return p ? isReachable(p) : false;
+            });
+        }
+
+        if (directReachable || oneStepMilestone) {
+            candidates.push({
+                node,
+                cost,
+                current: cur.amt,
+                currencyType: cur.type,
+                isMilestone,
+                directReachable,
+            });
+        }
+    }
+
+    if (candidates.length === 0) return null;
+
+    // 1. Prefer directly reachable un-unlocked milestone (especially one we are working toward or just reached!)
+    const directMilestones = candidates.filter(c => c.isMilestone && c.directReachable);
+    const pool = directMilestones.length > 0
+        ? directMilestones
+        : candidates.filter(c => c.isMilestone).length > 0
+            ? candidates.filter(c => c.isMilestone)
+            : candidates;
+
+    // Pick lowest-cost target in current currency progression (blue -> yellow -> red)
+    const tierOrder = { blue: 0, yellow: 1, red: 2 };
+    pool.sort((a, b) => {
+        if (tierOrder[a.currencyType] !== tierOrder[b.currencyType]) {
+            return tierOrder[a.currencyType] - tierOrder[b.currencyType];
+        }
+        return a.cost - b.cost;
+    });
+
+    const pick = pool[0];
+    const remaining = Math.max(0, pick.cost - pick.current);
+    const pct = Math.min(100, Math.round((pick.current / Math.max(1, pick.cost)) * 100));
+    return {
+        node: pick.node,
+        cost: pick.cost,
+        current: pick.current,
+        remaining,
+        pct,
+        currencyType: pick.currencyType,
+    };
+}
+
 // Data Definition End

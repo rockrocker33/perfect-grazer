@@ -14,7 +14,7 @@ import {
     ALL_GEOMETRIC_PATTERNS,
     estimateChoreographyBullets,
 } from '../game/patterns/GeometricChoreographyTypes';
-import { starMapNodes, starMapEdges } from '../game/data/StarMapData';
+import { starMapNodes, starMapEdges, findNextStarMapGoal } from '../game/data/StarMapData';
 import { ACHIEVEMENTS } from '../game/managers/AchievementManager';
 import { zh } from '../game/data/locales/zh';
 import { en } from '../game/data/locales/en';
@@ -130,9 +130,10 @@ describe('20-Stage Built-In Level Progression & Manifest Integrity', () => {
 });
 
 describe('128-Node StarMap Economy & Graph Integrity', () => {
-    it('contains 128 unique nodes with zero coordinate overlaps and clean default unlocked=false', () => {
+    it('contains 128 unique nodes with zero coordinate overlaps and starter unlocks only on data_extractor & Grazer', () => {
         expect(starMapNodes.length).toBe(128);
 
+        const starterUnlockedIds = new Set(['data_extractor', 'Grazer']);
         const ids = new Set<string>();
         const coords = new Set<string>();
         for (const n of starMapNodes) {
@@ -143,14 +144,61 @@ describe('128-Node StarMap Economy & Graph Integrity', () => {
             expect(coords.has(key), `Overlapping coord (${key}) for ${n.id}`).toBe(false);
             coords.add(key);
 
-            expect(n.unlocked).toBe(false);
-            expect(n.level).toBe(0);
+            if (starterUnlockedIds.has(n.id)) {
+                expect(n.unlocked, `Starter node ${n.id} should begin unlocked`).toBe(true);
+                expect(n.level, `Starter node ${n.id} should begin at level 1`).toBe(1);
+            } else {
+                expect(n.unlocked, `Non-starter node ${n.id} should begin locked`).toBe(false);
+                expect(n.level, `Non-starter node ${n.id} should begin at level 0`).toBe(0);
+            }
             expect(['blue', 'yellow', 'red']).toContain(n.currencyType);
 
             if (n.maxLevel > 1 && n.maxLevel < 999) {
                 expect(n.levelCosts?.length, `Missing levelCosts for ${n.id}`).toBe(n.maxLevel);
             }
         }
+    });
+
+    it('keeps yellow resource pricing smooth with zero severe late-branch inversions and guides next goal cleanly', () => {
+        const parents = new Map<string, string[]>();
+        for (const e of starMapEdges) {
+            const list = parents.get(e.to);
+            if (list) list.push(e.from);
+            else parents.set(e.to, [e.from]);
+        }
+        const depth = new Map<string, number>();
+        const getDepth = (id: string): number => {
+            if (depth.has(id)) return depth.get(id)!;
+            const ps = parents.get(id) || [];
+            const d = ps.length ? 1 + Math.max(...ps.map(getDepth)) : 0;
+            depth.set(id, d);
+            return d;
+        };
+        starMapNodes.forEach(n => getDepth(n.id));
+
+        const yellowFinite = starMapNodes
+            .filter(n => n.currencyType === 'yellow' && n.maxLevel < 999 && n.id !== 'data_extractor_red')
+            .sort((a, b) => getDepth(a.id) - getDepth(b.id) || a.cost - b.cost);
+
+        expect(yellowFinite[0].cost).toBeLessThanOrEqual(200);
+        let maxSeen = 0;
+        for (const n of yellowFinite) {
+            expect(n.cost, `Yellow node ${n.id} cost (${n.cost}) inverted sharply below prior max (${maxSeen})`).toBeGreaterThanOrEqual(maxSeen * 0.65);
+            maxSeen = Math.max(maxSeen, n.cost);
+        }
+
+        // Fresh save targets score_rate_1 (cost 10); after unlocking score_rate_1, targets heat_unlock (cost 50)
+        const goal1 = findNextStarMapGoal(starMapNodes, { blue: 10, yellow: 0, red: 0 });
+        expect(goal1?.node.id).toBe('score_rate_1');
+        expect(goal1?.cost).toBe(10);
+        expect(goal1?.remaining).toBe(0);
+
+        const afterFirst = starMapNodes.map(n => n.id === 'score_rate_1' ? { ...n, unlocked: true, level: 1 } : n);
+        const goal2 = findNextStarMapGoal(afterFirst, { blue: 29, yellow: 0, red: 0 });
+        expect(goal2?.node.id).toBe('heat_unlock');
+        expect(goal2?.cost).toBe(50);
+        expect(goal2?.remaining).toBe(21);
+        expect(goal2?.pct).toBe(58);
     });
 
     it('every single node is reachable from data_extractor with zero deadlocks', () => {

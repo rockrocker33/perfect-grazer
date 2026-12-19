@@ -1110,6 +1110,38 @@ class MusicManager {
         }
     }
 
+    /** Celebratory first-ever Graze highlight SFX: crystalline golden fanfare arpeggio + sub shimmer */
+    public playFirstGrazeHighlightSound() {
+        if (Tone.context.state !== 'running') return;
+        const ctx = Tone.context.rawContext as AudioContext;
+        if (!ctx) return;
+        try {
+            const out = this.getNativeSfxGain(ctx);
+            const now = ctx.currentTime + 0.002;
+            const notes = [
+                { freq: 880.0, offset: 0, amp: 0.20, dur: 0.22 },
+                { freq: 1174.66, offset: 0.035, amp: 0.22, dur: 0.24 },
+                { freq: 1318.51, offset: 0.070, amp: 0.24, dur: 0.28 },
+                { freq: 1760.0, offset: 0.105, amp: 0.28, dur: 0.42 },
+            ];
+            notes.forEach((n) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(n.freq, now + n.offset);
+                gain.gain.setValueAtTime(0.0001, now + n.offset);
+                gain.gain.linearRampToValueAtTime(n.amp, now + n.offset + 0.006);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
+                osc.connect(gain);
+                gain.connect(out);
+                osc.start(now + n.offset);
+                osc.stop(now + n.offset + n.dur + 0.02);
+            });
+        } catch {
+            // Ignore audio scheduling glitches
+        }
+    }
+
     /**
      * Native Web Audio Time-Freeze Start SFX (Voice-Stealing & Spam-Proof):
      * Replaces singleton Tone.NoiseSynth + Tone.Filter automation that choked the audio thread on rapid stacking.

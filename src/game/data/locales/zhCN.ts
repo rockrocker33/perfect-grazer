@@ -206,7 +206,7 @@ export const zhCN: Translations = {
             movementTitle: "移动操作",
             movementDesc: "使用 W A S D、方向键或手柄操作战机。\n闪避弹幕：只有机体中央“红框白芯”的发光核心被击中才会死亡（按 H 可开关显示）。",
             scoringTitle: "伤害与得分机制",
-            scoringDesc: "现在你还不会擦弹，但是存活就能获得分数，试着躲避子弹存活吧！\n结算获得资源后，再到星图解锁“擦弹系统”、“热能”与各种强力技能！",
+            scoringDesc: "让敌弹掠过机体周围光环即可触发“擦弹 (GRAZE)”，立即反击 Boss 赚取高分！\n存活也会持续得分，结算将自动产出蓝色数据，前往星图强化能力并解锁热能与强力技能！",
             engage: "系统启动"
         },
         systems: {
@@ -243,7 +243,7 @@ export const zhCN: Translations = {
             thunderstormTitle: "系统解锁：雷鸣风暴",
             thunderstormDesc: "每秒生存射击将额外独立判定，随机召唤多道红雷连续轰击 Boss！\n每道红雷均享有“时间雷鸣”的倍率加成，升级风暴强度可大幅增加落雷次数！",
             starMapIntroTitle: "科研系统上线",
-            starMapIntroDesc: "欢迎来到科研网络。\n\n解锁 [数据收集器] 节点以开始从战斗中收集研究数据。\n\n(选择中央闪烁的节点进行解锁！)",
+            starMapIntroDesc: "欢迎来到科研网络！\n\n“数据收集器”与“擦弹系统”已为您启动。\n使用刚获得的蓝色数据升级第一个发光节点，立即强化你的战机吧！",
             dataExtractorInitTitle: "数据收集模块初始化",
             dataExtractorInitDesc: "数据提取算法已上线。\n\n现在可从战斗数据中生成 [蓝色数据]。\n\n执行高技巧操作以生成研究数据。\n\n(数据将在结算阶段开始时根据您的战斗表现进行处理与发放。)"
         }
