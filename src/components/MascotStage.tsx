@@ -689,7 +689,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                         : action === 'FREEZE'
                     ? 'mascot-freeze-shiver'
                     : action === 'BUSTER'
-                        ? 'mascot-hype-pulse'
+                        ? ''
                         : action === 'HYPE'
                             ? 'mascot-hype-pulse'
                             : 'mascot-beat-pulse';
@@ -704,7 +704,12 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                     : `${beatDurationSec.toFixed(3)}s`;
 
     const wrapperTransformStyle: React.CSSProperties | undefined =
-        action === 'FLASH'
+        action === 'BUSTER'
+            ? {
+                animation: 'mascotBusterBerserk 76ms linear infinite',
+                transformOrigin: 'center bottom',
+            }
+            : action === 'FLASH'
             ? { transform: `translateX(${beatTick % 2 === 0 ? -4 : 4}px) skewX(${beatTick % 2 === 0 ? -4 : 4}deg)` }
             : action === 'PANIC'
                 ? (panicFrameIdx === 1
@@ -758,6 +763,39 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 theme.bg
             )}
         >
+            {/* Berserk Overload Buster Shake & Seamless Upward Laser Rush Keyframes */}
+            {action === 'BUSTER' && (
+                <>
+                    <style>{`
+                        @keyframes mascotBusterBerserk {
+                            0%   { transform: translate(-3.5px, 1.5px) rotate(-1.3deg) scale(1.03); }
+                            16%  { transform: translate(3.5px, -2px) rotate(1.4deg) scale(1.05); }
+                            33%  { transform: translate(-2.5px, -2.5px) rotate(-1.1deg) scale(1.02); }
+                            50%  { transform: translate(4px, 2px) rotate(1.5deg) scale(1.06); }
+                            66%  { transform: translate(-4px, -1px) rotate(-1.4deg) scale(1.03); }
+                            83%  { transform: translate(2.5px, 2.5px) rotate(1.1deg) scale(1.05); }
+                            100% { transform: translate(-3.5px, 1.5px) rotate(-1.3deg) scale(1.03); }
+                        }
+                        @keyframes mascotBeamRush {
+                            0%   { background-position: 0% 0%; }
+                            100% { background-position: 0% -120px; }
+                        }
+                        @keyframes mascotBeamSurge {
+                            0%   { opacity: 0.78; transform: scaleX(0.96); }
+                            50%  { opacity: 1;    transform: scaleX(1.07); }
+                            100% { opacity: 0.78; transform: scaleX(0.96); }
+                        }
+                    `}</style>
+                    {/* Top-edge heat bloom where the Overload Buster laser blasts out of the console ceiling */}
+                    <div
+                        className="pointer-events-none absolute -top-3 left-[47%] -translate-x-1/2 w-[78%] h-12 rounded-full blur-xl mix-blend-screen z-20"
+                        style={{
+                            background: 'radial-gradient(ellipse at center, rgba(255,252,214,0.92) 0%, rgba(251,191,36,0.58) 42%, rgba(239,68,68,0.28) 72%, transparent 100%)',
+                            animation: 'mascotBeamSurge 110ms ease-in-out infinite',
+                        }}
+                    />
+                </>
+            )}
             {/* Excited Mascot Speech Bubble (First Graze / Intro Hints / First Clear!) */}
             {activeSpeech && (
                 <div className="absolute top-7 inset-x-2.5 z-30 pointer-events-none animate-in fade-in zoom-in-95 duration-150">
@@ -948,15 +986,94 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             <div className="relative z-10 flex-1 min-h-0 flex items-end justify-center pb-2 pointer-events-none">
                 <div
                     className={clsx(
-                        'h-full flex items-end justify-center',
-                        action === 'PLASMA' ? 'max-h-[360px]' : 'max-h-[290px]'
+                        'relative inline-flex items-end justify-center h-full',
+                        action === 'PLASMA' ? 'max-h-[360px]' : 'max-h-[295px]'
                     )}
                     style={wrapperTransformStyle}
                 >
+                    {/* Seamless Upward Laser Beam Overlay for BUSTER (layered ABOVE sprite starting from forehead column base at bottom:72%, zero cut seam!) */}
+                    {action === 'BUSTER' && (
+                        <div
+                            className="pointer-events-none absolute z-20"
+                            style={{
+                                left: '24.2%',
+                                width: '46.2%',
+                                bottom: '71%',
+                                height: '600px',
+                                WebkitMaskImage: 'linear-gradient(to top, transparent 0%, rgba(0,0,0,0.9) 5.5%, #000 11%, #000 100%)',
+                                maskImage: 'linear-gradient(to top, transparent 0%, rgba(0,0,0,0.9) 5.5%, #000 11%, #000 100%)',
+                            }}
+                        >
+                            {/* Outer crimson-gold aura glow */}
+                            <div
+                                className="absolute -inset-x-4 inset-y-0 blur-md mix-blend-screen"
+                                style={{
+                                    background:
+                                        'linear-gradient(90deg, transparent 0%, rgba(239,68,68,0.68) 14%, rgba(251,191,36,0.88) 36%, rgba(255,252,214,0.96) 50%, rgba(251,191,36,0.88) 64%, rgba(239,68,68,0.68) 86%, transparent 100%)',
+                                    animation: 'mascotBeamSurge 95ms ease-in-out infinite',
+                                }}
+                            />
+                            {/* Continuous tapered anime beam column emerging smoothly from the forehead starburst */}
+                            <div
+                                className="absolute inset-0"
+                                style={{
+                                    clipPath: 'polygon(0% 0%, 100% 0%, 91% 100%, 12% 100%)',
+                                    background:
+                                        'linear-gradient(90deg, rgba(255,235,225,0.45) 0%, #c4511a 6%, #eaab3b 15%, #fff8ba 29%, #fffcd6 50%, #fff7b8 71%, #eeb33f 85%, #d95826 94%, rgba(255,235,225,0.45) 100%)',
+                                }}
+                            />
+                            {/* Rapid upward streaming white-hot energy rush lines */}
+                            <div
+                                className="absolute inset-y-0 left-[16%] right-[14%] opacity-80 mix-blend-screen"
+                                style={{
+                                    clipPath: 'polygon(0% 0%, 100% 0%, 90% 100%, 10% 100%)',
+                                    backgroundImage:
+                                        'repeating-linear-gradient(0deg, rgba(255,255,255,0.9) 0px, rgba(255,255,255,0.9) 28px, transparent 28px, transparent 60px)',
+                                    backgroundSize: '100% 120px',
+                                    animation: 'mascotBeamRush 165ms linear infinite',
+                                }}
+                            />
+                            {/* Crackling fiery-white anime lightning arcs climbing the beam edges */}
+                            <svg
+                                viewBox="0 0 100 360"
+                                preserveAspectRatio="none"
+                                className="absolute -inset-x-3 inset-y-0 w-[calc(100%+24px)] h-full overflow-visible"
+                                style={{
+                                    filter: 'drop-shadow(0 0 4px rgba(239,68,68,0.95))',
+                                    animation: 'mascotBeamSurge 120ms steps(2) infinite',
+                                }}
+                            >
+                                <polyline
+                                    points="18,360 8,325 20,292 6,255 18,218 6,180 17,142 5,104 15,64 4,24 12,0"
+                                    fill="none"
+                                    stroke="#fffbeb"
+                                    strokeWidth="2.4"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                                <polyline
+                                    points="84,360 94,328 82,294 96,258 84,220 96,182 84,144 96,104 85,64 96,24 88,0"
+                                    fill="none"
+                                    stroke="#fffbeb"
+                                    strokeWidth="2.4"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </svg>
+                            {/* Luminous fusion bloom right where the beam erupts from the forehead starburst */}
+                            <div
+                                className="absolute bottom-2 left-1/2 -translate-x-1/2 w-[92%] h-14 rounded-full blur-md mix-blend-screen"
+                                style={{
+                                    background: 'radial-gradient(ellipse at center, rgba(255,255,230,0.95) 0%, rgba(253,224,71,0.65) 45%, transparent 80%)',
+                                }}
+                            />
+                        </div>
+                    )}
+
                     {isSpriteSheet ? (
                         <div
                             className={clsx(
-                                'h-full max-h-[285px] aspect-square',
+                                'relative z-10 h-full max-h-[285px] aspect-square',
                                 pulseAnimClass
                             )}
                             style={{
@@ -974,7 +1091,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                             alt={action}
                             draggable={false}
                             className={clsx(
-                                'h-full w-auto object-contain',
+                                'relative z-10 h-full w-auto block object-contain',
                                 action === 'PLASMA' ? 'max-h-[360px]' : 'max-h-[295px]',
                                 pulseAnimClass
                             )}
