@@ -5944,6 +5944,9 @@ export default class MainScene extends Phaser.Scene {
         // Subtle high-power camera rumble (clean & controlled)
         this.cameras.main.shake(drainDuration, isEnhanced ? 0.011 : 0.02);
 
+        // Immediately align all beam sprites/filaments/plumes to the Boss on Frame 0 (prevents 1-frame rotation=0 rightward flash!)
+        renderLaserFn(1, 0);
+
         this.tweens.addCounter({
             from: 1,
             to: 0,
