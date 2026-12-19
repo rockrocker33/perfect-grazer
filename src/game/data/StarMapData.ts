@@ -90,10 +90,28 @@ export function getStarNodeCost(node: StarNode): number {
     return node.cost;
 }
 
+/**
+ * Returns true if Stage 19 has been cleared in the saved Normal-mode scores map.
+ * Required prerequisite before purchasing the Stage 20 capstone (`unlock_stage_20`).
+ */
+export function isStage19Cleared(
+    scores: Record<string, { cleared?: boolean }> | undefined
+): boolean {
+    if (!scores) return false;
+    for (const [trackId, rec] of Object.entries(scores)) {
+        if (!rec?.cleared) continue;
+        const m = trackId.match(/^(\d{1,2})\b|^(\d{1,2})[_.\-\s]/);
+        const stageNum = m ? parseInt(m[1] || m[2], 10) : 0;
+        if (stageNum === 19) return true;
+    }
+    return false;
+}
+
 export function countAffordableStarNodes(
     savedNodes: StarNode[] | undefined,
     resources: { blue?: number; yellow?: number; red?: number } | undefined,
-    score: number = 0
+    score: number = 0,
+    stage19Cleared: boolean = true
 ): number {
     const nodes = savedNodes && savedNodes.length > 0 ? savedNodes : starMapNodes;
     const nodeById = new Map<string, StarNode>();
@@ -110,6 +128,7 @@ export function countAffordableStarNodes(
     for (const node of nodes) {
         const maxLv = node.maxLevel || 1;
         if ((node.level || 0) >= maxLv) continue;
+        if (node.id === 'unlock_stage_20' && !stage19Cleared) continue;
 
         // Check visibility / prerequisite satisfaction (matches StarMap.isNodeVisible)
         if (!node.unlocked && node.type !== 'start') {
@@ -171,7 +190,8 @@ export interface NextStarMapGoal {
  */
 export function findNextStarMapGoal(
     savedNodes: StarNode[] | undefined,
-    resources: { blue?: number; yellow?: number; red?: number } | undefined
+    resources: { blue?: number; yellow?: number; red?: number } | undefined,
+    stage19Cleared: boolean = true
 ): NextStarMapGoal | null {
     const nodes = savedNodes && savedNodes.length > 0 ? savedNodes : starMapNodes;
     const nodeById = new Map<string, StarNode>();
@@ -202,6 +222,7 @@ export function findNextStarMapGoal(
     for (const node of nodes) {
         if (node.maxLevel >= 999) continue;
         if (node.unlocked && (node.level || 0) >= (node.maxLevel || 1)) continue;
+        if (node.id === 'unlock_stage_20' && !stage19Cleared) continue;
         const cur = getAvail(node.currencyType);
         const cost = getStarNodeCost(node);
         if (cost <= 0) continue;

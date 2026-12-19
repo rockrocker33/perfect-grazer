@@ -1,6 +1,7 @@
 import React from 'react';
 import { useGameStore } from '../game/managers/HeatManager';
-import { starMapNodes, starMapEdges, type StarNode } from '../game/data/StarMapData';
+import { starMapNodes, starMapEdges, isStage19Cleared, type StarNode } from '../game/data/StarMapData';
+import { formatCompactNumber } from '../game/utils/formatNumber';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { StatsHelper } from '../game/data/StatsHelper';
 import { onboardingTelemetry } from '../game/managers/OnboardingTelemetry';
@@ -112,8 +113,10 @@ const getNodeIcon = (node: StarNode, isUpgradeable: boolean, canAfford: boolean)
 
 export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => void }> = ({ onClose, onRevealStage20 }) => {
     const { score, setScore } = useGameStore();
-    const { starmap, resources, updateStarmapNodes, addResources, convertResources } = useGameSaveStore(); // Destructure addResources & convertResources
+    const { starmap, resources, scores, updateStarmapNodes, addResources, convertResources } = useGameSaveStore(); // Destructure addResources & convertResources
     const { t, currentLanguage } = useLanguageStore();
+    const stage19Cleared = React.useMemo(() => isStage19Cleared(scores), [scores]);
+    const isLockedByStage19 = (node: StarNode) => node.id === 'unlock_stage_20' && !stage19Cleared;
 
     // Container measurement for screen-space un-scaled floating node popover
     const mapContainerRef = React.useRef<HTMLDivElement>(null);
@@ -676,7 +679,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                         ? (resources?.red || 0) >= cost
                         : score >= cost;
 
-            if (currentLevel < maxLevel && canAfford) {
+            if (currentLevel < maxLevel && canAfford && !isLockedByStage19(node)) {
                 // Open Confirmation Dialog
                 setModalSelection('CONFIRM'); // Reset Selection
                 setConfirmNode(node);
@@ -714,7 +717,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                     ? (resources?.red || 0) >= cost
                     : score >= cost;
 
-        if (canAfford) {
+        if (canAfford && !isLockedByStage19(node)) {
             const captureStats = () => ({
                 survivalRate: StatsHelper.getSurvivalScoreRate(),
                 grazeScore: StatsHelper.getGrazeScoreReward(),
@@ -1068,6 +1071,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
         return (n.level || 0) < maxLv;
     });
     const affordableVisible = upgradeableVisible.filter(n => {
+        if (isLockedByStage19(n)) return false;
         const cost = getNodeCost(n);
         const avail = n.currencyType === 'blue' ? (resources?.blue || 0)
             : n.currencyType === 'yellow' ? (resources?.yellow || 0)
@@ -1123,7 +1127,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                             <span className="text-[10px] text-blue-300/80 font-bold">BLUE</span>
                         </div>
                         <span className="text-sm xl:text-base font-black text-blue-300 tabular-nums mt-0.5 truncate max-w-full" title={blueAvail.toLocaleString()}>
-                            {blueAvail.toLocaleString()}
+                            {formatCompactNumber(blueAvail)}
                         </span>
                     </div>
 
@@ -1139,7 +1143,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                             <span className="text-[10px] text-yellow-300/80 font-bold">YLW</span>
                         </div>
                         <span className="text-sm xl:text-base font-black text-yellow-300 tabular-nums mt-0.5 truncate max-w-full" title={yellowAvail.toLocaleString()}>
-                            {yellowAvail.toLocaleString()}
+                            {formatCompactNumber(yellowAvail)}
                         </span>
                     </div>
 
@@ -1155,7 +1159,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                             <span className="text-[10px] text-red-300/80 font-bold">RED</span>
                         </div>
                         <span className="text-sm xl:text-base font-black text-red-300 tabular-nums mt-0.5 truncate max-w-full" title={(resources?.red || 0).toLocaleString()}>
-                            {(resources?.red || 0).toLocaleString()}
+                            {formatCompactNumber(resources?.red || 0)}
                         </span>
                     </div>
                 </div>
@@ -1470,7 +1474,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                 : node.currencyType === 'yellow' ? (resources?.yellow || 0)
                                     : node.currencyType === 'red' ? (resources?.red || 0)
                                         : score;
-                            const canAffordNode = isUpgradeable && availRes >= nodeCost;
+                            const canAffordNode = isUpgradeable && !isLockedByStage19(node) && availRes >= nodeCost;
 
                             return (
                                 <div
@@ -1700,13 +1704,16 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                     let top = screenY - estCardH / 2;
                     top = Math.max(14, Math.min(containerSize.h - estCardH - 14, top));
 
+                    const stage19Blocked = isLockedByStage19(activeNode);
                     const recLabel = currentLanguage === 'zh' ? '★ 新手推薦' : currentLanguage === 'zh-CN' ? '★ 新手推荐' : currentLanguage === 'ja' ? '★ おすすめ' : '★ RECOMMENDED';
                     const maxedLabel = currentLanguage === 'zh' ? '已滿級 MAXED' : currentLanguage === 'zh-CN' ? '已满级 MAXED' : currentLanguage === 'ja' ? 'MAX 到達' : 'MAXED';
                     const clickHint = isMaxed
                         ? ''
-                        : affordable
-                            ? (currentLanguage === 'zh' ? '點擊 / Enter / × 升級' : currentLanguage === 'zh-CN' ? '点击 / Enter / × 升级' : currentLanguage === 'ja' ? 'クリック / Enter / × で強化' : 'Click / Enter / × to Upgrade')
-                            : (currentLanguage === 'zh' ? '資源不足' : currentLanguage === 'zh-CN' ? '资源不足' : currentLanguage === 'ja' ? 'リソース不足' : 'Not Enough Data');
+                        : stage19Blocked
+                            ? (currentLanguage === 'zh' ? '🔒 需先通關第 19 關才可解鎖' : currentLanguage === 'zh-CN' ? '🔒 需先通关第 19 关才可解锁' : currentLanguage === 'ja' ? '🔒 ステージ19クリアで解放可能' : '🔒 Clear Stage 19 first to unlock')
+                            : affordable
+                                ? (currentLanguage === 'zh' ? '點擊 / Enter / × 升級' : currentLanguage === 'zh-CN' ? '点击 / Enter / × 升级' : currentLanguage === 'ja' ? 'クリック / Enter / × で強化' : 'Click / Enter / × to Upgrade')
+                                : (currentLanguage === 'zh' ? '資源不足' : currentLanguage === 'zh-CN' ? '资源不足' : currentLanguage === 'ja' ? 'リソース不足' : 'Not Enough Data');
 
                     return (
                         <div
@@ -1745,7 +1752,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                 )}>
                                     {isMaxed ? maxedLabel : (
                                         <>
-                                            <span>{nextCost.toLocaleString()}</span>
+                                            <span title={nextCost.toLocaleString()}>{formatCompactNumber(nextCost)}</span>
                                             {activeNode.currencyType === 'blue' ? <Triangle size={13} className="fill-blue-400 text-blue-400" /> :
                                                 activeNode.currencyType === 'yellow' ? <Square size={13} className="fill-yellow-400 text-yellow-400" /> :
                                                     activeNode.currencyType === 'red' ? <Pentagon size={13} className="fill-red-400 text-red-400" /> :
@@ -1761,7 +1768,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                             {clickHint && (
                                 <div className={clsx(
                                     "mt-2 text-xs font-bold tracking-wider text-center py-1 rounded",
-                                    affordable ? "bg-yellow-500/20 text-yellow-300 border border-yellow-400/40" : "bg-rose-950/50 text-rose-300 border border-rose-500/30"
+                                    !stage19Blocked && affordable ? "bg-yellow-500/20 text-yellow-300 border border-yellow-400/40" : "bg-rose-950/50 text-rose-300 border border-rose-500/30"
                                 )}>
                                     {clickHint}
                                 </div>

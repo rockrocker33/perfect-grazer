@@ -2341,13 +2341,25 @@ export default class MainScene extends Phaser.Scene {
         // STAGE 2: Hyper-Dash / Overload Buster Breakthrough / 30% Iai Slash
         const dispatchClearSettlement = (centerX: number, centerY: number) => {
             this.playSoftClearTransition(centerX, centerY, () => {
+                // Re-read authoritative final score AFTER the clear sequence completes so any
+                // in-flight Overload Buster / meteor / plasma hits during the clear animation are
+                // persisted 1:1 with the Settlement screen total!
+                const finalSplitScores = this.heatManager.getSplitScores();
+                const splitTotal = Object.values(finalSplitScores).reduce((sum, v) => sum + (v || 0), 0);
+                const finalScore = Math.max(this.heatManager.getScore(), splitTotal);
+                const finalIsNewRecord = finalScore > currentHighScore;
+
+                if (finalScore > 0 || survivalTime > 0) {
+                    useGameSaveStore.getState().saveModeScore(mode, trackId, finalScore, survivalTime, true);
+                }
+
                 window.dispatchEvent(new CustomEvent('game:over', {
                     detail: {
                         survivalTime,
-                        score,
-                        isNewRecord,
+                        score: finalScore,
+                        isNewRecord: finalIsNewRecord,
                         isNewTimeRecord,
-                        scoreDetails: this.heatManager.getSplitScores(),
+                        scoreDetails: finalSplitScores,
                         isCleared: true
                     }
                 }));

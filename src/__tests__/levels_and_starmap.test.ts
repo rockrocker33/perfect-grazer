@@ -14,7 +14,8 @@ import {
     ALL_GEOMETRIC_PATTERNS,
     estimateChoreographyBullets,
 } from '../game/patterns/GeometricChoreographyTypes';
-import { starMapNodes, starMapEdges, findNextStarMapGoal } from '../game/data/StarMapData';
+import { starMapNodes, starMapEdges, countAffordableStarNodes, findNextStarMapGoal, isStage19Cleared } from '../game/data/StarMapData';
+import { formatCompactNumber } from '../game/utils/formatNumber';
 import { ACHIEVEMENTS } from '../game/managers/AchievementManager';
 import { zh } from '../game/data/locales/zh';
 import { en } from '../game/data/locales/en';
@@ -435,5 +436,29 @@ describe('Post-Clear Challenge Mode & Tokkun 999 Integrity', () => {
 
             prevClear = cfg!.clearScore!;
         }
+    });
+
+    it('gates unlock_stage_20 behind clearing Stage 19 and compacts large resource numbers cleanly', () => {
+        expect(isStage19Cleared({})).toBe(false);
+        expect(isStage19Cleared({ '18_ Track_mp3': { cleared: true } })).toBe(false);
+        expect(isStage19Cleared({ '19_ Final_mp3': { cleared: false } })).toBe(false);
+        expect(isStage19Cleared({ '19_ Final_mp3': { cleared: true } })).toBe(true);
+
+        // Unlock all finite nodes EXCEPT unlock_stage_20 and infinite nodes
+        const preStage20Nodes = starMapNodes.map(n =>
+            n.id === 'unlock_stage_20' || n.maxLevel >= 999
+                ? { ...n, unlocked: false, level: 0 }
+                : { ...n, unlocked: true, level: n.maxLevel || 1 }
+        );
+        const richResources = { blue: 999_999_999, yellow: 999_999_999, red: 500_000 };
+        expect(countAffordableStarNodes(preStage20Nodes, richResources, 0, false)).toBe(0);
+        expect(countAffordableStarNodes(preStage20Nodes, richResources, 0, true)).toBe(1);
+
+        // Compact resource number formatting
+        expect(formatCompactNumber(999_999)).toBe('999,999');
+        expect(formatCompactNumber(1_250_000)).toBe('1.25M');
+        expect(formatCompactNumber(142_600_000)).toBe('142.6M');
+        expect(formatCompactNumber(57_011_363_500)).toBe('57.01B');
+        expect(formatCompactNumber(1_450_000_000_000)).toBe('1.45T');
     });
 });

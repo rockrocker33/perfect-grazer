@@ -9,10 +9,11 @@ import { useGameStore } from '../game/managers/HeatManager';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
 
 import { StatsHelper } from '../game/data/StatsHelper';
-import { countAffordableStarNodes, findNextStarMapGoal } from '../game/data/StarMapData';
+import { countAffordableStarNodes, findNextStarMapGoal, isStage19Cleared } from '../game/data/StarMapData';
 import { getStageNumberFromTrackId } from '../game/data/BuiltInLevels';
 import { onboardingTelemetry } from '../game/managers/OnboardingTelemetry';
 import { calculateResources } from '../game/utils/calculateResources';
+import { formatCompactNumber } from '../game/utils/formatNumber';
 
 // --- CONFIG ---
 const TICK_INTERVAL = 50; // Audio tick rate
@@ -508,10 +509,12 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     // Check affordable StarMap upgrades & next motivating unlock goal (updates reactively once resources are credited)
     const savedResources = useGameSaveStore(state => state.resources);
     const savedStarMapNodes = useGameSaveStore(state => state.starmap?.nodes);
+    const savedScoresMap = useGameSaveStore(state => state.scores);
+    const stage19Cleared = React.useMemo(() => isStage19Cleared(savedScoresMap), [savedScoresMap]);
     const affordableUpgradeCount = React.useMemo(() => {
         if (phase !== 'DONE') return 0;
-        return countAffordableStarNodes(savedStarMapNodes, savedResources, totalScore);
-    }, [phase, savedStarMapNodes, savedResources, totalScore]);
+        return countAffordableStarNodes(savedStarMapNodes, savedResources, totalScore, stage19Cleared);
+    }, [phase, savedStarMapNodes, savedResources, totalScore, stage19Cleared]);
 
     // Smart default focus: prefer Next Track on clear, Upgrade ONLY when an upgrade is affordable, otherwise Retry
     useEffect(() => {
@@ -524,8 +527,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
     const nextGoal = React.useMemo(() => {
         if (phase !== 'DONE' || isTokkun99) return null;
-        return findNextStarMapGoal(savedStarMapNodes, savedResources);
-    }, [phase, isTokkun99, savedStarMapNodes, savedResources]);
+        return findNextStarMapGoal(savedStarMapNodes, savedResources, stage19Cleared);
+    }, [phase, isTokkun99, savedStarMapNodes, savedResources, stage19Cleared]);
 
     const totalGrazeThisRun = grazeScore + freezeGrazeScore + flashGrazeScore;
     const scorePctDelta = React.useMemo(() => {
@@ -577,8 +580,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                     />
                 ))}
             </div>
-            <div className="absolute top-10 left-1/2 -translate-x-1/2 z-10 text-center pointer-events-none flex flex-col items-center">
-                <h1 className="text-8xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-gray-400 drop-shadow-[0_0_20px_rgba(255,255,255,0.4)] tracking-tighter">
+            <div className="absolute top-3 xl:top-5 left-1/2 -translate-x-1/2 z-10 text-center pointer-events-none flex flex-col items-center">
+                <h1 className="text-5xl xl:text-6xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-gray-400 drop-shadow-[0_0_20px_rgba(255,255,255,0.4)] tracking-tighter leading-none">
                     RESULT
                 </h1>
                 {isChallenge && (
@@ -596,34 +599,35 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             </div>
 
             {/* LEFT PANEL: STATS */}
-            <div className="w-1/2 h-full flex flex-col justify-center px-16 relative pt-12 overflow-hidden">
+            <div className="w-1/2 h-full flex flex-col justify-center px-10 xl:px-14 relative pt-16 xl:pt-20 overflow-hidden">
                 {/* Decoration Lines */}
                 <div className="absolute top-0 bottom-0 left-0 w-1 bg-gradient-to-b from-cyan-500/0 via-cyan-500/50 to-cyan-500/0" />
 
                 {/* TOTAL SCORE & CLEAR STATUS */}
-                <div className="flex items-end gap-6 mb-2">
+                <div className="flex flex-wrap items-end gap-x-5 gap-y-2 mb-2">
                     <div className="flex flex-col relative">
-                        <span className="text-cyan-500 font-bold font-mono text-xl">{t.settlement.totalScore}</span>
+                        <span className="text-cyan-500 font-bold font-mono text-lg xl:text-xl">{t.settlement.totalScore}</span>
                         {isNewRecord && (phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
-                            <span className="absolute -top-4 -right-14 bg-yellow-400 text-black font-black text-xs px-2.5 py-0.5 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform rotate-6 z-20 whitespace-nowrap">
+                            <span className="absolute -top-4 -right-12 bg-yellow-400 text-black font-black text-xs px-2.5 py-0.5 rounded shadow-lg shadow-yellow-500/50 animate-bounce transform rotate-6 z-20 whitespace-nowrap">
                                 🏆 {t.settlement.newRecord}{scorePctDelta !== null && scorePctDelta > 0 ? ` +${scorePctDelta}%` : ''}
                             </span>
                         )}
                         <span className={clsx(
-                            "font-mono font-black text-white tracking-tight drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]",
-                            displayTotalScore.toLocaleString().length > 10 ? "text-5xl" :
-                                displayTotalScore.toLocaleString().length > 8 ? "text-6xl" : "text-7xl"
+                            "font-mono font-black text-white tracking-tight drop-shadow-[0_0_15px_rgba(255,255,255,0.4)] leading-tight",
+                            displayTotalScore.toLocaleString().length >= 13 ? "text-3xl xl:text-4xl" :
+                                displayTotalScore.toLocaleString().length >= 10 ? "text-4xl xl:text-5xl" :
+                                    displayTotalScore.toLocaleString().length >= 8 ? "text-5xl xl:text-6xl" : "text-6xl xl:text-7xl"
                         )}>
                             {displayTotalScore.toLocaleString()}
                         </span>
                     </div>
                     {/* CLEAR / SIGNAL LOST BADGE */}
                     {isCleared && !isManualExit ? (
-                        <div className="mb-2 px-6 py-2 border border-cyan-400 bg-cyan-900/30 rounded-lg text-4xl font-black font-mono text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.8)] tracking-widest animate-pulse shadow-[inset_0_0_15px_rgba(34,211,238,0.4),0_0_10px_rgba(34,211,238,0.2)]">
+                        <div className="mb-1 px-4 xl:px-5 py-1.5 border border-cyan-400 bg-cyan-900/30 rounded-lg text-2xl xl:text-3xl font-black font-mono text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.8)] tracking-widest animate-pulse shadow-[inset_0_0_15px_rgba(34,211,238,0.4),0_0_10px_rgba(34,211,238,0.2)]">
                             CLEAR
                         </div>
                     ) : (
-                        <div className="mb-2.5 px-3 py-1 border border-amber-500/35 bg-amber-950/30 rounded-md text-base font-bold font-mono text-amber-300/85 tracking-[0.22em]">
+                        <div className="mb-1.5 px-3 py-1 border border-amber-500/35 bg-amber-950/30 rounded-md text-sm xl:text-base font-bold font-mono text-amber-300/85 tracking-[0.22em]">
                             {isManualExit ? "ABORTED" : "SIGNAL LOST"}
                         </div>
                     )}
@@ -861,7 +865,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     <span className="font-mono text-slate-200 text-[13px]">{getCurrencyName('red')} ({redRate}:1)</span>
                                 </div>
                                 {redAllowed ? (
-                                    <span className="text-xl font-black font-mono">{displayResourcesRed}</span>
+                                    <span className="text-xl font-black font-mono tabular-nums" title={displayResourcesRed.toLocaleString()}>
+                                        {formatCompactNumber(displayResourcesRed)}
+                                    </span>
                                 ) : (
                                     <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-red-500/35 text-red-300/90">
                                         {stageNotDroppedText(13)}
@@ -880,7 +886,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     <span className="font-mono text-slate-200 text-[13px]">{getCurrencyName('yellow')} ({yellowRate}:1)</span>
                                 </div>
                                 {yellowAllowed ? (
-                                    <span className="text-xl font-black font-mono">{displayResourcesYellow}</span>
+                                    <span className="text-xl font-black font-mono tabular-nums" title={displayResourcesYellow.toLocaleString()}>
+                                        {formatCompactNumber(displayResourcesYellow)}
+                                    </span>
                                 ) : (
                                     <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/70 border border-amber-500/35 text-amber-300/90">
                                         {stageNotDroppedText(6)}
@@ -909,7 +917,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     )}
                                 </div>
                             </div>
-                            <span className="text-3xl font-black font-mono drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]">+{displayResourcesBlue}</span>
+                            <span className="text-2xl xl:text-3xl font-black font-mono tabular-nums shrink-0 drop-shadow-[0_0_8px_rgba(34,211,238,0.5)]" title={displayResourcesBlue.toLocaleString()}>
+                                +{formatCompactNumber(displayResourcesBlue)}
+                            </span>
                         </div>
                     </div>
 
@@ -940,8 +950,8 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                         <span className={clsx(
                                             "shrink-0 font-bold tabular-nums",
                                             nextGoal.remaining === 0 ? "text-emerald-300" : nextGoal.currencyType === 'yellow' ? "text-yellow-300" : nextGoal.currencyType === 'red' ? "text-rose-300" : "text-cyan-300"
-                                        )}>
-                                            {nextGoal.current.toLocaleString()} / {nextGoal.cost.toLocaleString()} ({nextGoal.pct}%)
+                                        )} title={`${nextGoal.current.toLocaleString()} / ${nextGoal.cost.toLocaleString()}`}>
+                                            {formatCompactNumber(nextGoal.current)} / {formatCompactNumber(nextGoal.cost)} ({nextGoal.pct}%)
                                         </span>
                                     </div>
                                     <div className="text-sm font-bold text-white leading-snug break-words">
@@ -972,12 +982,12 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                                         ? '✨ 解除条件を達成！強化画面で解放できます！'
                                                         : '✨ Ready to unlock in Upgrade System!')
                                             : (currentLanguage === 'zh'
-                                                ? `再獲得 ${nextGoal.remaining.toLocaleString()} 點${getCurrencyName(nextGoal.currencyType)}即可解鎖！`
+                                                ? `再獲得 ${formatCompactNumber(nextGoal.remaining)} 點${getCurrencyName(nextGoal.currencyType)}即可解鎖！`
                                                 : currentLanguage === 'zh-CN'
-                                                    ? `再获得 ${nextGoal.remaining.toLocaleString()} 点${getCurrencyName(nextGoal.currencyType)}即可解锁！`
+                                                    ? `再获得 ${formatCompactNumber(nextGoal.remaining)} 点${getCurrencyName(nextGoal.currencyType)}即可解锁！`
                                                     : currentLanguage === 'ja'
-                                                        ? `あと ${nextGoal.remaining.toLocaleString()} ${getCurrencyName(nextGoal.currencyType)}で解放！`
-                                                        : `Only ${nextGoal.remaining.toLocaleString()} more ${getCurrencyName(nextGoal.currencyType)} to unlock!`)}
+                                                        ? `あと ${formatCompactNumber(nextGoal.remaining)} ${getCurrencyName(nextGoal.currencyType)}で解放！`
+                                                        : `Only ${formatCompactNumber(nextGoal.remaining)} more ${getCurrencyName(nextGoal.currencyType)} to unlock!`)}
                                     </div>
                                 </div>
                             )}

@@ -39,6 +39,17 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
     // Beat-driven frame index (0..3) and pulse toggle
     const [beatTick, setBeatTick] = useState(0);
     const [liveBpm, setLiveBpm] = useState(overrideBpm || 128);
+    const liveBpmRef = useRef(overrideBpm || 128);
+
+    // Immediately sync displayed BPM whenever the selected track's overrideBpm changes (fixes stuck 118 BPM in Music Select)
+    useEffect(() => {
+        if (overrideBpm && overrideBpm > 0) {
+            const rounded = Math.round(overrideBpm);
+            liveBpmRef.current = rounded;
+            setLiveBpm(rounded);
+            lastBeatRef.current = -1;
+        }
+    }, [overrideBpm, mode]);
 
     // Timed action triggers
     const [activeTimed, setActiveTimed] = useState<{
@@ -352,6 +363,11 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
 
         const loop = (perfNow: number) => {
             const bpm = overrideBpm || musicManager.getBPM() || 128;
+            const roundedBpm = Math.round(bpm);
+            if (roundedBpm !== liveBpmRef.current) {
+                liveBpmRef.current = roundedBpm;
+                setLiveBpm(roundedBpm);
+            }
 
             // Advance Music Select Idle -> Sleep / Wake -> Awake state transitions
             if (mode === 'MUSIC_SELECT') {
@@ -374,16 +390,19 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             // Hype dances at double-time (half-beats); normal dance/snap steps on every beat
             const rateMult = currentAct === 'HYPE' ? 2 : 1;
             const beatSec = 60 / Math.max(60, bpm);
-            const songSec = musicManager.getSongTime ? musicManager.getSongTime() : 0;
-            const playbackSec = songSec > 0 ? songSec : (musicManager.getCurrentTime ? musicManager.getCurrentTime() : 0);
-            const clockSec = playbackSec > 0 ? playbackSec : perfNow / 1000;
+            // In MUSIC_SELECT / STARMAP, always drive beat pulse from monotonic wall clock so a paused combat song timer never freezes BPM/beat updates!
+            let clockSec = perfNow / 1000;
+            if (mode === 'GAME') {
+                const songSec = musicManager.getSongTime ? musicManager.getSongTime() : 0;
+                const playbackSec = songSec > 0 ? songSec : (musicManager.getCurrentTime ? musicManager.getCurrentTime() : 0);
+                if (playbackSec > 0) clockSec = playbackSec;
+            }
             const beatIdx = Math.floor((clockSec / beatSec) * rateMult);
 
             if (beatIdx !== lastBeatRef.current && currentAct !== 'DEAD') {
                 lastBeatRef.current = beatIdx;
                 setBeatTick(beatIdx);
                 setNowMs(perfNow);
-                setLiveBpm(Math.round(bpm));
             } else if (perfNow - lastExpCheck >= 45) {
                 lastExpCheck = perfNow;
                 const s = activeTimedRef.current;
