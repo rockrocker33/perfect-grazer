@@ -91,8 +91,8 @@ export const GameCanvas: React.FC<{
         };
         const handleResetBanner = () => setShowEndlessClearBanner(false);
 
-        // Consume & display recently purchased upgrades STRICTLY when combat actually starts (`game:start`).
-        // Returning from StarMap to Settlement will NEVER consume `recentUpgrades` prematurely!
+        // Consume & display recently purchased upgrades STRICTLY when true combat begins (`game:combat-start`),
+        // NEVER during scene initialization (`game:start`) or while returning from StarMap to Settlement!
         const handleCombatStartUpgradeBanner = () => {
             if (!isVisible) return;
             const mode = useGameStore.getState().gameMode;
@@ -122,7 +122,7 @@ export const GameCanvas: React.FC<{
         window.addEventListener('game:trigger-restart', handleResetBanner as EventListener);
         window.addEventListener('game:start', handleDashEnd as EventListener);
         window.addEventListener('game:start', handleResetBanner as EventListener);
-        window.addEventListener('game:start', handleCombatStartUpgradeBanner as EventListener);
+        window.addEventListener('game:combat-start', handleCombatStartUpgradeBanner as EventListener);
         window.addEventListener('game:over', clearActiveUpgradeBanner as EventListener);
         window.addEventListener('game:trigger-restart', clearActiveUpgradeBanner as EventListener);
         window.addEventListener('game:waiting-start', clearActiveUpgradeBanner as EventListener);
@@ -135,7 +135,7 @@ export const GameCanvas: React.FC<{
             window.removeEventListener('game:trigger-restart', handleResetBanner as EventListener);
             window.removeEventListener('game:start', handleDashEnd as EventListener);
             window.removeEventListener('game:start', handleResetBanner as EventListener);
-            window.removeEventListener('game:start', handleCombatStartUpgradeBanner as EventListener);
+            window.removeEventListener('game:combat-start', handleCombatStartUpgradeBanner as EventListener);
             window.removeEventListener('game:over', clearActiveUpgradeBanner as EventListener);
             window.removeEventListener('game:trigger-restart', clearActiveUpgradeBanner as EventListener);
             window.removeEventListener('game:waiting-start', clearActiveUpgradeBanner as EventListener);
@@ -850,8 +850,8 @@ export const GameCanvas: React.FC<{
                         </div>
                     )}
 
-                    {/* Start Overlay */}
-                    {waitingForStart && showStartOverlay && !grazeTutorialActive && !introTutorialActive && (
+                    {/* Start Overlay (never rendered behind SettlementScreen so purple SYSTEM READY cannot bleed through) */}
+                    {!settlementData && waitingForStart && showStartOverlay && !grazeTutorialActive && !introTutorialActive && (
                         <div
                             onClick={handleStartGame}
                             className="absolute inset-0 z-[50] flex flex-col items-center justify-center cursor-pointer bg-black/40 backdrop-blur-[2px]"

@@ -60,6 +60,7 @@ export default class MainScene extends Phaser.Scene {
     private grazeSparkAngleMax = 360;
     private lastGrazePopupTime = 0;
     private activeGrazePopups = 0;
+    private suppressMicroGrazePopupUntilMs = 0;
     private plasmaGraphics!: Phaser.GameObjects.Graphics;
     private flashGraphics!: Phaser.GameObjects.Graphics;
     private thunderGraphics!: Phaser.GameObjects.Graphics;
@@ -911,6 +912,7 @@ export default class MainScene extends Phaser.Scene {
             // VFX: Tactile Directional Graze Sparks (Crisp, restrained under dense curtains)
             this.lastGrazePopupTime = 0;
             this.activeGrazePopups = 0;
+            this.suppressMicroGrazePopupUntilMs = 0;
 
             // 1. The Hot Contact Pinprick Flash
             this.grazeCore = this.add.particles(0, 0, 'flare_core', {
@@ -1675,6 +1677,8 @@ export default class MainScene extends Phaser.Scene {
             // FIRST-EVER GRAZE HIGHLIGHT (Once per save: 0.15s slow-mo + golden ring + big popup + Mascot hype speech!)
             const isFirstEverGraze = !useGameSaveStore.getState().tutorials?.grazeSeen;
             if (isFirstEverGraze) {
+                // Suppress duplicate micro graze popups for 420ms real-time even if multiple tutorial bullets graze on the same frame
+                this.suppressMicroGrazePopupUntilMs = performance.now() + 420;
                 this.triggerFirstGrazeHighlight(contactX, contactY, scoreReward);
             }
 
@@ -1710,8 +1714,14 @@ export default class MainScene extends Phaser.Scene {
                 this.lastGrazeVfxTime = now;
             }
 
-            // Crisp micro score popup right outside the grazed arc (suppressed on first-ever graze so the hero golden popup stands alone!)
-            if (!bullet.isBonus && !isFirstEverGraze && now - this.lastGrazePopupTime > 85 && this.activeGrazePopups < 6) {
+            // Crisp micro score popup right outside the grazed arc (suppressed for 420ms after first-ever graze so hero popup stands alone!)
+            if (
+                !bullet.isBonus &&
+                !isFirstEverGraze &&
+                performance.now() >= this.suppressMicroGrazePopupUntilMs &&
+                now - this.lastGrazePopupTime > 85 &&
+                this.activeGrazePopups < 6
+            ) {
                 this.lastGrazePopupTime = now;
                 const popX = contactX + Math.cos(contactAngle) * 10;
                 const popY = contactY + Math.sin(contactAngle) * 10 - 6;
@@ -6977,6 +6987,9 @@ export default class MainScene extends Phaser.Scene {
 
         // Resume Music (if still loading, MusicManager automatically defers and starts immediately on decode!)
         musicManager.resume();
+
+        // Dedicated event fired ONLY when real combat actually starts (never during scene initialization)
+        window.dispatchEvent(new CustomEvent('game:combat-start'));
     }
 }
 

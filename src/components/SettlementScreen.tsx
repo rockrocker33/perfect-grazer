@@ -933,10 +933,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
 
                             {nextGoal && (
                                 <div className="space-y-1.5 text-[13px] font-mono">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-slate-200 truncate">
-                                            {currentLanguage === 'zh' ? '下一個目標：' : currentLanguage === 'zh-CN' ? '下一个目标：' : currentLanguage === 'ja' ? '次の目標：' : 'Next Goal: '}
-                                            <strong className="text-white">{getNodeDisplayName(nextGoal.node.id, nextGoal.node.label)}</strong>
+                                    <div className="flex items-center justify-between gap-2 text-xs">
+                                        <span className="text-slate-300">
+                                            {currentLanguage === 'zh' ? '下一個目標' : currentLanguage === 'zh-CN' ? '下一个目标' : currentLanguage === 'ja' ? '次の目標' : 'Next Goal'}
                                         </span>
                                         <span className={clsx(
                                             "shrink-0 font-bold tabular-nums",
@@ -944,6 +943,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                         )}>
                                             {nextGoal.current.toLocaleString()} / {nextGoal.cost.toLocaleString()} ({nextGoal.pct}%)
                                         </span>
+                                    </div>
+                                    <div className="text-sm font-bold text-white leading-snug break-words">
+                                        {getNodeDisplayName(nextGoal.node.id, nextGoal.node.label)}
                                     </div>
                                     <div className="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden border border-white/15">
                                         <div
