@@ -856,22 +856,31 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                 deltaBadge = fmtPct(beforeStats.hitboxSize, afterStats.hitboxSize);
             }
 
-            setBreakthroughToast({
-                title: nodeTitle,
-                levelText: (node.maxLevel || 1) > 1 ? `Lv.${currentLevel} → Lv.${newLevel}` : unlockedBadgeText,
-                statLine,
-                deltaBadge,
-                extraNote,
-            });
-            if (breakthroughTimerRef.current !== null) window.clearTimeout(breakthroughTimerRef.current);
-            breakthroughTimerRef.current = window.setTimeout(() => setBreakthroughToast(null), 3800);
+            if (node.id === 'unlock_stage_20') {
+                // Secret File has its own dedicated decryption & vinyl-zoom reveal; skip ordinary breakthrough toast & next-run banner
+                if (breakthroughTimerRef.current !== null) {
+                    window.clearTimeout(breakthroughTimerRef.current);
+                    breakthroughTimerRef.current = null;
+                }
+                setBreakthroughToast(null);
+            } else {
+                setBreakthroughToast({
+                    title: nodeTitle,
+                    levelText: (node.maxLevel || 1) > 1 ? `Lv.${currentLevel} → Lv.${newLevel}` : unlockedBadgeText,
+                    statLine,
+                    deltaBadge,
+                    extraNote,
+                });
+                if (breakthroughTimerRef.current !== null) window.clearTimeout(breakthroughTimerRef.current);
+                breakthroughTimerRef.current = window.setTimeout(() => setBreakthroughToast(null), 3800);
 
-            useGameSaveStore.getState().pushRecentUpgrade({
-                nodeId: node.id,
-                title: nodeTitle,
-                statLine,
-                deltaBadge,
-            });
+                useGameSaveStore.getState().pushRecentUpgrade({
+                    nodeId: node.id,
+                    title: nodeTitle,
+                    statLine,
+                    deltaBadge,
+                });
+            }
 
             // Onboarding Telemetry Milestones
             onboardingTelemetry.recordMilestone('firstUpgrade');
@@ -890,8 +899,14 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
             if (unlockedFinite >= Math.floor(finiteNodes.length / 2)) unlockAch('ACH_HALF_STARMAP');
             if (unlockedFinite >= finiteNodes.length) unlockAch('ACH_ALL_STARMAP');
 
-            // Trigger Lab-Coat Eureka lightbulb animation + "Ding!" SFX on the Mascot Stage!
-            window.dispatchEvent(new CustomEvent('mascot:eureka'));
+            if (node.id === 'unlock_stage_20') {
+                // Trigger exclusive 4-frame PANIC reaction on the Mascot Stage synced with the 3.66s Secret File reveal!
+                window.dispatchEvent(new CustomEvent('starmap:skill-preview', { detail: null }));
+                window.dispatchEvent(new CustomEvent('mascot:secret-reveal', { detail: { durationMs: 3900 } }));
+            } else {
+                // Trigger Lab-Coat Eureka lightbulb animation + "Ding!" SFX on the Mascot Stage!
+                window.dispatchEvent(new CustomEvent('mascot:eureka'));
+            }
 
             // TUTORIAL TRIGGER
             if (node.id === 'Grazer') {
@@ -1031,18 +1046,23 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                 musicManager.playTimeGlitchSound();
                 setSecretReveal({ phase: 'CRACKING', originX, originY });
 
+                // Secondary tense fracture snap mid-cracking as internal light breaks through seams
+                const tCrackSnap = window.setTimeout(() => {
+                    musicManager.playElectricSpark();
+                }, 520);
+
                 const t1 = window.setTimeout(() => {
-                    musicManager.playMassiveShatterSound();
+                    musicManager.playMassiveShatterSound('OVERLOAD');
                     setSecretReveal({ phase: 'SHATTERED', originX, originY });
-                }, 680);
+                }, 1360);
 
                 const t2 = window.setTimeout(() => {
                     setSecretReveal({ phase: 'GROWING', originX, originY });
-                }, 940);
+                }, 1660);
 
                 const t3 = window.setTimeout(() => {
                     setSecretReveal({ phase: 'HANDOFF', originX, originY });
-                }, 2620);
+                }, 3320);
 
                 const t4 = window.setTimeout(() => {
                     setSecretReveal(null);
@@ -1051,9 +1071,9 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                     } else {
                         onClose();
                     }
-                }, 2960);
+                }, 3660);
 
-                secretRevealTimersRef.current = [t1, t2, t3, t4];
+                secretRevealTimersRef.current = [tCrackSnap, t1, t2, t3, t4];
             }
         }
         setConfirmNode(null);
@@ -1994,101 +2014,393 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                 </div>
             )}
 
-            {/* SECRET FILE -> STAGE 20 VINYL TRANSFORMATION CINEMATIC */}
-            {secretReveal && (
+            {/* SECRET FILE -> STAGE 20 VINYL TRANSFORMATION CINEMATIC (High-Craft Realistic Fracture & Volumetric Light-Bleed) */}
+            {secretReveal && (() => {
+                // Organic multi-tier fracture paths inside 200x200 viewBox (shell center 100,100, radius ~54)
+                const primaryCracks = [
+                    { d: 'M100,100 L95,86 L102,75 L93,61 L99,49 L91,39', delay: '0ms', dur: '340ms' },
+                    { d: 'M100,100 L114,93 L124,84 L136,80 L147,70 L156,64', delay: '60ms', dur: '360ms' },
+                    { d: 'M100,100 L112,111 L126,116 L136,129 L148,136 L157,145', delay: '170ms', dur: '380ms' },
+                    { d: 'M100,100 L97,116 L104,129 L96,143 L103,155 L98,163', delay: '230ms', dur: '380ms' },
+                    { d: 'M100,100 L85,109 L76,121 L63,128 L53,139 L44,146', delay: '300ms', dur: '370ms' },
+                    { d: 'M100,100 L84,95 L72,88 L59,92 L47,82 L38,77', delay: '360ms', dur: '370ms' },
+                    { d: 'M100,100 L89,84 L79,74 L73,61 L63,53', delay: '430ms', dur: '360ms' },
+                ];
+                const secondaryForks = [
+                    { d: 'M95,86 L83,79 L75,70', delay: '260ms' },
+                    { d: 'M102,75 L113,66 L121,54', delay: '320ms' },
+                    { d: 'M124,84 L129,69 L137,59', delay: '360ms' },
+                    { d: 'M136,80 L146,89 L157,93', delay: '410ms' },
+                    { d: 'M126,116 L138,111 L151,114', delay: '450ms' },
+                    { d: 'M136,129 L127,142 L129,153', delay: '490ms' },
+                    { d: 'M104,129 L115,137 L121,148', delay: '530ms' },
+                    { d: 'M96,143 L83,147 L75,155', delay: '570ms' },
+                    { d: 'M76,121 L65,113 L53,115', delay: '600ms' },
+                    { d: 'M72,88 L64,76 L54,69', delay: '640ms' },
+                    // Internal stress ring cracks connecting neighboring fault lines
+                    { d: 'M93,61 L113,66 L129,69', delay: '520ms' },
+                    { d: 'M126,116 L115,137 L96,143', delay: '620ms' },
+                    { d: 'M76,121 L65,113 L59,92', delay: '660ms' },
+                ];
+
+                // Volumetric god-ray light shafts aligned with the 7 major crack exit angles
+                const lightRays = [
+                    { angle: -98, len: 390, width: 32, delay: '180ms', tint: 'cyan' },
+                    { angle: -34, len: 430, width: 38, delay: '240ms', tint: 'warm' },
+                    { angle: 37,  len: 410, width: 34, delay: '310ms', tint: 'cyan' },
+                    { angle: 92,  len: 370, width: 30, delay: '380ms', tint: 'rose' },
+                    { angle: 141, len: 420, width: 36, delay: '440ms', tint: 'cyan' },
+                    { angle: -158, len: 385, width: 32, delay: '490ms', tint: 'warm' },
+                    { angle: -131, len: 340, width: 26, delay: '540ms', tint: 'rose' },
+                ];
+
+                // Custom irregular armored shard silhouettes for realistic ceramic/glass shatter
+                const shardPolygons = [
+                    'polygon(6% 12%, 94% 0%, 100% 72%, 28% 100%, 0% 56%)',
+                    'polygon(18% 0%, 100% 24%, 76% 100%, 0% 78%)',
+                    'polygon(0% 18%, 74% 0%, 100% 52%, 58% 100%, 12% 84%)',
+                    'polygon(12% 0%, 100% 8%, 84% 92%, 22% 100%, 0% 42%)',
+                ];
+
+                return (
                 <div className="absolute inset-0 z-[95] overflow-hidden pointer-events-auto select-none">
                     <style>{`
-                        @keyframes secretNodeShake {
-                            0%   { transform: translate(-50%, -50%) translate(-3px, 2px) scale(1.06); }
-                            25%  { transform: translate(-50%, -50%) translate(3px, -3px) scale(1.1); }
-                            50%  { transform: translate(-50%, -50%) translate(-3px, -2px) scale(1.05); }
-                            75%  { transform: translate(-50%, -50%) translate(3px, 3px) scale(1.12); }
-                            100% { transform: translate(-50%, -50%) translate(-2px, 1px) scale(1.07); }
+                        @keyframes secretPressureBuild {
+                            0%   { transform: translate(-50%, -50%) translate(0px, 0px) scale(0.96); }
+                            18%  { transform: translate(-50%, -50%) translate(-1.5px, 1px) scale(1.00); }
+                            36%  { transform: translate(-50%, -50%) translate(2px, -1.5px) scale(1.03); }
+                            54%  { transform: translate(-50%, -50%) translate(-2.5px, -2px) scale(1.06); }
+                            70%  { transform: translate(-50%, -50%) translate(3px, 2px) scale(1.10); }
+                            80%  { transform: translate(-50%, -50%) translate(-4px, 2.5px) scale(1.13); }
+                            88%  { transform: translate(-50%, -50%) translate(4px, -3.5px) scale(1.16); }
+                            94%  { transform: translate(-50%, -50%) translate(-3.5px, -3px) scale(1.20); }
+                            100% { transform: translate(-50%, -50%) translate(0px, 0px) scale(1.24); }
+                        }
+                        @keyframes secretCrackDraw {
+                            0%   { stroke-dashoffset: 160; opacity: 0.25; }
+                            45%  { stroke-dashoffset: 0; opacity: 1; }
+                            100% { stroke-dashoffset: 0; opacity: 1; }
+                        }
+                        @keyframes secretCrackLightSurge {
+                            0%   { opacity: 0; stroke-width: 1.5; }
+                            28%  { opacity: 0.35; stroke-width: 3.5; }
+                            65%  { opacity: 0.85; stroke-width: 7.5; }
+                            100% { opacity: 1; stroke-width: 12.5; }
+                        }
+                        @keyframes secretRayPierce {
+                            0%   { opacity: 0; transform: translateY(-50%) rotate(var(--ra)) scaleX(0.04) scaleY(0.35); }
+                            24%  { opacity: 0.45; transform: translateY(-50%) rotate(var(--ra)) scaleX(0.45) scaleY(0.7); }
+                            75%  { opacity: 0.88; transform: translateY(-50%) rotate(var(--ra)) scaleX(0.95) scaleY(1.05); }
+                            100% { opacity: 1; transform: translateY(-50%) rotate(var(--ra)) scaleX(1.25) scaleY(1.35); }
+                        }
+                        @keyframes secretCoreOverpressure {
+                            0%   { opacity: 0.12; transform: translate(-50%, -50%) scale(0.35); }
+                            50%  { opacity: 0.58; transform: translate(-50%, -50%) scale(0.92); }
+                            88%  { opacity: 0.96; transform: translate(-50%, -50%) scale(1.42); }
+                            100% { opacity: 1; transform: translate(-50%, -50%) scale(1.75); }
+                        }
+                        @keyframes secretSeamEmber {
+                            0%   { opacity: 0; transform: translate(-50%, -50%) translate(0px, 0px) scale(0.4); }
+                            20%  { opacity: 1; }
+                            100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--ex), var(--ey)) scale(0.15); }
                         }
                         @keyframes secretShardFly {
-                            0%   { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) rotate(0deg) scale(1); }
-                            100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(0.35); }
+                            0%   { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) rotate(0deg) scale(1.05); }
+                            72%  { opacity: 0.92; }
+                            100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--sx), var(--sy)) rotate(var(--sr)) scale(0.28); }
                         }
                         @keyframes secretShockRing {
-                            0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.25); }
-                            100% { opacity: 0; transform: translate(-50%, -50%) scale(4.2); }
+                            0%   { opacity: 0.98; transform: translate(-50%, -50%) scale(0.22); }
+                            100% { opacity: 0; transform: translate(-50%, -50%) scale(5.2); }
+                        }
+                        @keyframes secretAnamorphicFlare {
+                            0%   { opacity: 1; transform: translate(-50%, -50%) scaleX(0.25) scaleY(1.6); }
+                            28%  { opacity: 0.95; transform: translate(-50%, -50%) scaleX(1.15) scaleY(0.9); }
+                            100% { opacity: 0; transform: translate(-50%, -50%) scaleX(1.55) scaleY(0.12); }
+                        }
+                        @keyframes secretShatterBurstFlash {
+                            0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.35); }
+                            35%  { opacity: 0.72; transform: translate(-50%, -50%) scale(1.4); }
+                            100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4); }
+                        }
+                        @keyframes secretVinylSheen {
+                            0%   { transform: rotate(-6deg); opacity: 0.8; }
+                            50%  { transform: rotate(6deg); opacity: 0.98; }
+                            100% { transform: rotate(-6deg); opacity: 0.8; }
                         }
                     `}</style>
 
                     {/* Darkening dramatic backdrop matching MusicSelectMenu */}
                     <div
                         className={clsx(
-                            "absolute inset-0 bg-gradient-to-b from-[#070b14] via-black to-[#070a12] transition-opacity duration-700",
-                            secretReveal.phase === 'CRACKING' ? "opacity-80" : "opacity-95"
+                            "absolute inset-0 bg-gradient-to-b from-[#060912] via-[#02040a] to-[#060812] transition-opacity duration-700",
+                            secretReveal.phase === 'CRACKING' ? "opacity-88" : "opacity-96"
                         )}
                     />
 
-                    {/* PHASE 1: Cracking & Vibrating Secret File Node at its exact StarMap position */}
+                    {/* PHASE 1: Realistic Branching Fracture Web + Blinding Volumetric Light Pouring Through Cracks */}
                     {secretReveal.phase === 'CRACKING' && (
-                        <div
-                            className="absolute w-20 h-20 rounded-full bg-red-950/90 border-2 border-red-400 shadow-[0_0_38px_rgba(248,113,113,0.95),0_0_70px_rgba(34,211,238,0.55)] flex items-center justify-center"
-                            style={{
-                                left: `${secretReveal.originX}px`,
-                                top: `${secretReveal.originY}px`,
-                                animation: 'secretNodeShake 46ms linear infinite',
-                            }}
-                        >
-                            <Pentagon size={34} className="text-red-300 fill-red-500/40" />
-                            {/* Glowing radial fracture cracks across the node shell */}
-                            <svg
-                                viewBox="0 0 100 100"
-                                className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] pointer-events-none"
-                                style={{ filter: 'drop-shadow(0 0 6px rgba(255,255,255,1)) drop-shadow(0 0 12px rgba(34,211,238,0.95))' }}
-                            >
-                                <g fill="none" stroke="#f0f9ff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                                    <polyline points="50,50 45,32 54,18 46,4" />
-                                    <polyline points="50,50 68,42 82,28 96,22" />
-                                    <polyline points="50,50 69,58 84,72 95,84" />
-                                    <polyline points="50,50 53,70 46,85 52,97" />
-                                    <polyline points="50,50 32,64 16,78 5,86" />
-                                    <polyline points="50,50 28,44 12,38 3,30" />
-                                </g>
-                            </svg>
-                            <div className="absolute -bottom-8 whitespace-nowrap font-mono text-xs font-black tracking-[0.25em] text-red-300 animate-pulse">
-                                §▓Ø#Æ9×¥¡Δ
-                            </div>
-                        </div>
-                    )}
-
-                    {/* PHASE 2+: Shattered Node Shell Shards & Shockwave Burst */}
-                    {secretReveal.phase !== 'CRACKING' && (
                         <>
+                            {/* Ambient radial backlight surging behind the cracking obsidian core */}
                             <div
-                                className="absolute w-36 h-36 rounded-full border-4 border-cyan-300 shadow-[0_0_40px_rgba(34,211,238,0.9)] pointer-events-none"
+                                className="absolute w-72 h-72 rounded-full pointer-events-none mix-blend-screen blur-3xl"
                                 style={{
                                     left: `${secretReveal.originX}px`,
                                     top: `${secretReveal.originY}px`,
-                                    animation: 'secretShockRing 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                    background: 'radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(103,232,249,0.62) 28%, rgba(244,63,94,0.34) 56%, transparent 78%)',
+                                    animation: 'secretCoreOverpressure 1360ms cubic-bezier(0.32, 0, 0.75, 0.25) forwards',
                                 }}
                             />
-                            {Array.from({ length: 12 }).map((_, idx) => {
-                                const ang = (idx / 12) * Math.PI * 2 + (idx % 2 === 0 ? 0.12 : -0.1);
-                                const dist = 110 + (idx % 3) * 55;
-                                const sx = `${Math.round(Math.cos(ang) * dist)}px`;
-                                const sy = `${Math.round(Math.sin(ang) * dist)}px`;
-                                const sr = `${(idx % 2 === 0 ? 1 : -1) * (180 + idx * 24)}deg`;
+
+                            {/* Volumetric God-Ray Light Shafts piercing outward from the exact 7 major crack seams */}
+                            <div
+                                className="absolute pointer-events-none"
+                                style={{
+                                    left: `${secretReveal.originX}px`,
+                                    top: `${secretReveal.originY}px`,
+                                }}
+                            >
+                                {lightRays.map((ray, idx) => {
+                                    const grad = ray.tint === 'warm'
+                                        ? 'linear-gradient(90deg, rgba(255,255,255,0.96) 0%, rgba(254,240,138,0.68) 18%, rgba(248,113,113,0.26) 52%, transparent 100%)'
+                                        : ray.tint === 'rose'
+                                            ? 'linear-gradient(90deg, rgba(255,255,255,0.95) 0%, rgba(251,113,133,0.65) 20%, rgba(168,85,247,0.24) 55%, transparent 100%)'
+                                            : 'linear-gradient(90deg, rgba(255,255,255,0.98) 0%, rgba(103,232,249,0.72) 20%, rgba(56,189,248,0.22) 56%, transparent 100%)';
+                                    return (
+                                        <div
+                                            key={idx}
+                                            className="absolute left-0 top-0 origin-left mix-blend-screen"
+                                            style={{
+                                                width: `${ray.len}px`,
+                                                height: `${ray.width}px`,
+                                                background: grad,
+                                                clipPath: 'polygon(0% 42%, 100% 0%, 100% 100%, 0% 58%)',
+                                                filter: 'blur(2.5px)',
+                                                ['--ra' as any]: `${ray.angle}deg`,
+                                                animation: `secretRayPierce ${1180 - idx * 45}ms cubic-bezier(0.25, 0.1, 0.6, 1) ${ray.delay} forwards`,
+                                                opacity: 0,
+                                            }}
+                                        />
+                                    );
+                                })}
+                            </div>
+
+                            {/* Leaking Luminous Seam Embers drifting out of the splitting fissures */}
+                            {Array.from({ length: 14 }).map((_, idx) => {
+                                const ang = (idx / 14) * Math.PI * 2 + 0.18;
+                                const dist = 68 + (idx % 4) * 34;
                                 return (
                                     <div
                                         key={idx}
-                                        className={clsx(
-                                            "absolute pointer-events-none",
-                                            idx % 3 === 0 ? "w-5 h-3 bg-red-400 shadow-[0_0_12px_rgba(248,113,113,0.95)]"
-                                                : idx % 3 === 1 ? "w-4 h-3 bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.95)]"
-                                                    : "w-4 h-2.5 bg-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.95)]"
-                                        )}
+                                        className="absolute w-1.5 h-1.5 rounded-full pointer-events-none mix-blend-screen"
                                         style={{
                                             left: `${secretReveal.originX}px`,
                                             top: `${secretReveal.originY}px`,
-                                            clipPath: 'polygon(10% 0%, 100% 25%, 75% 100%, 0% 80%)',
+                                            background: idx % 3 === 0 ? '#ffffff' : idx % 3 === 1 ? '#67e8f9' : '#fde047',
+                                            boxShadow: idx % 3 === 1 ? '0 0 8px #22d3ee' : '0 0 8px #ffffff',
+                                            ['--ex' as any]: `${Math.round(Math.cos(ang) * dist)}px`,
+                                            ['--ey' as any]: `${Math.round(Math.sin(ang) * dist)}px`,
+                                            animation: `secretSeamEmber ${580 + (idx % 3) * 140}ms ease-out ${220 + idx * 55}ms forwards`,
+                                            opacity: 0,
+                                        }}
+                                    />
+                                );
+                            })}
+
+                            {/* Armored Obsidian Containment Core splitting under internal light pressure */}
+                            <div
+                                className="absolute w-28 h-28 rounded-full flex items-center justify-center"
+                                style={{
+                                    left: `${secretReveal.originX}px`,
+                                    top: `${secretReveal.originY}px`,
+                                    background: 'radial-gradient(circle at 38% 34%, #2c1320 0%, #140812 52%, #07050a 100%)',
+                                    border: '2px solid rgba(248,113,113,0.75)',
+                                    boxShadow: 'inset 0 2px 6px rgba(255,255,255,0.22), inset 0 -4px 10px rgba(0,0,0,0.9), 0 0 36px rgba(248,113,113,0.65), 0 0 72px rgba(34,211,238,0.45)',
+                                    animation: 'secretPressureBuild 1360ms linear forwards',
+                                }}
+                            >
+                                {/* Subtle metallic inner containment ring + corrupted core pentagon */}
+                                <div className="absolute inset-2 rounded-full border border-white/15 pointer-events-none" />
+                                <Pentagon size={34} className="text-red-300/80 fill-red-600/30 drop-shadow-[0_0_12px_rgba(248,113,113,0.8)]" />
+
+                                {/* Multi-Pass Realistic Branching Fracture SVG (Shadow Chasm -> Surging Internal Light Bleed -> Incandescent Hairline Core) */}
+                                <svg
+                                    viewBox="0 0 200 200"
+                                    className="absolute -inset-6 w-[calc(100%+48px)] h-[calc(100%+48px)] pointer-events-none overflow-visible"
+                                >
+                                    <defs>
+                                        <filter id="secretCrackBloom" x="-40%" y="-40%" width="180%" height="180%">
+                                            <feGaussianBlur stdDeviation="4.2" result="blur" />
+                                            <feMerge>
+                                                <feMergeNode in="blur" />
+                                                <feMergeNode in="SourceGraphic" />
+                                            </feMerge>
+                                        </filter>
+                                        <radialGradient id="secretSeamGlowGrad" cx="50%" cy="50%" r="55%">
+                                            <stop offset="0%" stopColor="#ffffff" />
+                                            <stop offset="42%" stopColor="#a5f3fc" />
+                                            <stop offset="76%" stopColor="#fde047" />
+                                            <stop offset="100%" stopColor="#fb7185" />
+                                        </radialGradient>
+                                    </defs>
+
+                                    {/* Pass 1: Deep recessed dark fracture chasms giving physical shell thickness */}
+                                    <g fill="none" stroke="#020308" strokeLinecap="round" strokeLinejoin="round" opacity="0.92" transform="translate(1.2, 1.5)">
+                                        {primaryCracks.map((c, i) => (
+                                            <path
+                                                key={`bg-p-${i}`}
+                                                d={c.d}
+                                                strokeWidth="4.6"
+                                                strokeDasharray="160"
+                                                style={{
+                                                    strokeDashoffset: 160,
+                                                    animation: `secretCrackDraw ${c.dur} ease-out ${c.delay} forwards`,
+                                                }}
+                                            />
+                                        ))}
+                                    </g>
+
+                                    {/* Pass 2: Volumetric glowing light bleeding out through the widening cracks */}
+                                    <g fill="none" stroke="url(#secretSeamGlowGrad)" strokeLinecap="round" strokeLinejoin="round" filter="url(#secretCrackBloom)">
+                                        {primaryCracks.map((c, i) => (
+                                            <path
+                                                key={`glow-p-${i}`}
+                                                d={c.d}
+                                                strokeDasharray="160"
+                                                style={{
+                                                    strokeDashoffset: 160,
+                                                    animation: `secretCrackDraw ${c.dur} ease-out ${c.delay} forwards, secretCrackLightSurge 1200ms cubic-bezier(0.35, 0, 0.8, 0.25) ${c.delay} forwards`,
+                                                }}
+                                            />
+                                        ))}
+                                    </g>
+
+                                    {/* Pass 3: Fine branching secondary & stress-ring hairline fissures */}
+                                    <g fill="none" stroke="#bae6fd" strokeLinecap="round" strokeLinejoin="round" filter="url(#secretCrackBloom)">
+                                        {secondaryForks.map((c, i) => (
+                                            <path
+                                                key={`sec-${i}`}
+                                                d={c.d}
+                                                strokeWidth="1.65"
+                                                strokeDasharray="160"
+                                                style={{
+                                                    strokeDashoffset: 160,
+                                                    animation: `secretCrackDraw 280ms ease-out ${c.delay} forwards`,
+                                                }}
+                                            />
+                                        ))}
+                                    </g>
+
+                                    {/* Pass 4: Blinding pure-white incandescent core seam along every primary crack */}
+                                    <g fill="none" stroke="#ffffff" strokeLinecap="round" strokeLinejoin="round">
+                                        {primaryCracks.map((c, i) => (
+                                            <path
+                                                key={`core-p-${i}`}
+                                                d={c.d}
+                                                strokeWidth="2.3"
+                                                strokeDasharray="160"
+                                                style={{
+                                                    strokeDashoffset: 160,
+                                                    animation: `secretCrackDraw ${c.dur} ease-out ${c.delay} forwards`,
+                                                }}
+                                            />
+                                        ))}
+                                    </g>
+
+                                    {/* Expanding white-hot core breach point right at center of the fractures */}
+                                    <circle
+                                        cx="100"
+                                        cy="100"
+                                        r="12"
+                                        fill="url(#secretSeamGlowGrad)"
+                                        filter="url(#secretCrackBloom)"
+                                        opacity="0.92"
+                                    />
+                                </svg>
+
+                                <div className="absolute -bottom-10 whitespace-nowrap font-mono text-xs font-black tracking-[0.28em] text-cyan-200 drop-shadow-[0_0_10px_rgba(34,211,238,0.9)] animate-pulse">
+                                    DECRYPTING // §▓Ø#Æ9×¥¡Δ
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* PHASE 2+: Armored Shell Shatter, Anamorphic Lens Flare, Double Shockwave & Emerging Luxury Vinyl */}
+                    {secretReveal.phase !== 'CRACKING' && (
+                        <>
+                            {/* Brief blinding radial shatter burst flash */}
+                            <div
+                                className="absolute w-72 h-72 rounded-full pointer-events-none mix-blend-screen"
+                                style={{
+                                    left: `${secretReveal.originX}px`,
+                                    top: `${secretReveal.originY}px`,
+                                    background: 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(165,243,252,0.75) 28%, rgba(244,63,94,0.28) 58%, transparent 78%)',
+                                    animation: 'secretShatterBurstFlash 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                }}
+                            />
+
+                            {/* Crisp horizontal anamorphic lens-flare slash at shatter instant */}
+                            <div
+                                className="absolute w-[620px] h-7 pointer-events-none mix-blend-screen blur-[2px]"
+                                style={{
+                                    left: `${secretReveal.originX}px`,
+                                    top: `${secretReveal.originY}px`,
+                                    background: 'linear-gradient(90deg, transparent 0%, rgba(56,189,248,0.45) 24%, rgba(255,255,255,0.98) 50%, rgba(248,113,113,0.45) 76%, transparent 100%)',
+                                    animation: 'secretAnamorphicFlare 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                }}
+                            />
+
+                            {/* Primary crisp cyan-white shockwave ring */}
+                            <div
+                                className="absolute w-36 h-36 rounded-full border-[3px] border-cyan-200 shadow-[0_0_45px_rgba(34,211,238,0.95),inset_0_0_24px_rgba(255,255,255,0.65)] pointer-events-none"
+                                style={{
+                                    left: `${secretReveal.originX}px`,
+                                    top: `${secretReveal.originY}px`,
+                                    animation: 'secretShockRing 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                }}
+                            />
+                            {/* Secondary delayed crimson-violet outer shockwave */}
+                            <div
+                                className="absolute w-28 h-28 rounded-full border-2 border-rose-400/80 shadow-[0_0_32px_rgba(244,63,94,0.75)] pointer-events-none"
+                                style={{
+                                    left: `${secretReveal.originX}px`,
+                                    top: `${secretReveal.originY}px`,
+                                    animation: 'secretShockRing 940ms cubic-bezier(0.16, 1, 0.3, 1) 70ms forwards',
+                                    opacity: 0,
+                                }}
+                            />
+
+                            {/* 16 Realistic Armored Obsidian Shards with Molten Glowing Fractured Edges */}
+                            {Array.from({ length: 16 }).map((_, idx) => {
+                                const ang = (idx / 16) * Math.PI * 2 + (idx % 2 === 0 ? 0.09 : -0.08);
+                                const dist = 125 + (idx % 4) * 52;
+                                const sx = `${Math.round(Math.cos(ang) * dist)}px`;
+                                const sy = `${Math.round(Math.sin(ang) * dist + 18)}px`;
+                                const sr = `${(idx % 2 === 0 ? 1 : -1) * (190 + idx * 28)}deg`;
+                                const isLarge = idx % 3 === 0;
+                                const edgeGlow = idx % 3 === 0
+                                    ? 'linear-gradient(135deg, #1b0d16 0%, #09070d 62%, #67e8f9 100%)'
+                                    : idx % 3 === 1
+                                        ? 'linear-gradient(135deg, #171226 0%, #090b12 65%, #fb7185 100%)'
+                                        : 'linear-gradient(135deg, #1e1510 0%, #0b0a0e 65%, #fde047 100%)';
+                                return (
+                                    <div
+                                        key={idx}
+                                        className="absolute pointer-events-none"
+                                        style={{
+                                            left: `${secretReveal.originX}px`,
+                                            top: `${secretReveal.originY}px`,
+                                            width: isLarge ? '26px' : '17px',
+                                            height: isLarge ? '18px' : '12px',
+                                            background: edgeGlow,
+                                            clipPath: shardPolygons[idx % shardPolygons.length],
+                                            filter: idx % 2 === 0
+                                                ? 'drop-shadow(0 0 8px rgba(103,232,249,0.95))'
+                                                : 'drop-shadow(0 0 8px rgba(248,113,113,0.9))',
                                             ['--sx' as any]: sx,
                                             ['--sy' as any]: sy,
                                             ['--sr' as any]: sr,
-                                            animation: 'secretShardFly 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                            animation: `secretShardFly ${820 + (idx % 3) * 90}ms cubic-bezier(0.14, 0.85, 0.3, 1) forwards`,
                                         }}
                                     />
                                 );
@@ -2111,33 +2423,51 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                                 {/* Cosmic Halo behind the growing Stage 20 Vinyl */}
                                 <div
                                     className={clsx(
-                                        "absolute -inset-8 rounded-full blur-2xl bg-gradient-to-tr from-red-600/45 via-purple-600/35 to-cyan-400/50 transition-opacity duration-1000",
-                                        secretReveal.phase === 'SHATTERED' ? "opacity-40" : "opacity-100"
+                                        "absolute -inset-10 rounded-full blur-2xl bg-gradient-to-tr from-red-600/50 via-purple-600/40 to-cyan-400/55 transition-opacity duration-1000",
+                                        secretReveal.phase === 'SHATTERED' ? "opacity-45" : "opacity-100"
                                     )}
                                 />
 
-                                {/* Exact 1:1 Replica of MusicSelectMenu's Stage 20 Vinyl Record */}
-                                <div className="relative w-64 h-64 xl:w-72 xl:h-72 rounded-full bg-gray-900 border-8 border-white flex items-center justify-center shadow-[0_0_65px_rgba(34,211,238,0.6),0_0_110px_rgba(239,68,68,0.45)] animate-[spin_4s_linear_infinite]">
-                                    {Array.from({ length: 36 }).map((_, gi) => {
-                                        const insetPx = 4 + gi * 2.4;
-                                        const isLight = gi % 3 === 0;
-                                        const isMid = gi % 3 === 1;
-                                        const borderColor = isLight ? 'rgba(80,80,80,0.5)' : isMid ? 'rgba(50,50,50,0.4)' : 'rgba(65,65,65,0.35)';
-                                        return (
-                                            <div
-                                                key={gi}
-                                                className="absolute rounded-full"
-                                                style={{
-                                                    inset: `${insetPx}px`,
-                                                    border: `0.5px solid ${borderColor}`,
-                                                }}
-                                            />
-                                        );
-                                    })}
-                                    <div className="absolute w-28 h-28 rounded-full flex items-center justify-center bg-gradient-to-br from-red-600 via-purple-600 to-cyan-400 shadow-inner">
-                                        <div className="w-4 h-4 rounded-full bg-black" />
+                                {/* Physical 1:1 Stage 20 Vinyl Record with Anisotropic Sheen & Beveled Rim */}
+                                <div className="relative w-64 h-64 xl:w-72 xl:h-72 rounded-full bg-zinc-950 border-[6px] border-white/95 flex items-center justify-center shadow-[0_0_65px_rgba(34,211,238,0.65),0_0_115px_rgba(239,68,68,0.48)]">
+                                    <div className="w-full h-full rounded-full relative flex items-center justify-center animate-[spin_4s_linear_infinite]">
+                                        {Array.from({ length: 38 }).map((_, gi) => {
+                                            const insetPx = 4 + gi * 2.25;
+                                            const isGap = gi === 14 || gi === 26;
+                                            const isLight = gi % 3 === 0;
+                                            const isMid = gi % 3 === 1;
+                                            const borderColor = isGap
+                                                ? 'rgba(0,0,0,0.85)'
+                                                : isLight
+                                                    ? 'rgba(165,180,205,0.22)'
+                                                    : isMid
+                                                        ? 'rgba(12,14,20,0.65)'
+                                                        : 'rgba(100,112,135,0.16)';
+                                            return (
+                                                <div
+                                                    key={gi}
+                                                    className="absolute rounded-full"
+                                                    style={{
+                                                        inset: `${insetPx}px`,
+                                                        border: `${isGap ? 1.5 : 0.6}px solid ${borderColor}`,
+                                                    }}
+                                                />
+                                            );
+                                        })}
+                                        <div className="absolute w-28 h-28 rounded-full flex items-center justify-center bg-gradient-to-br from-red-600 via-purple-600 to-cyan-400 shadow-[0_0_0_1.5px_rgba(0,0,0,0.85),inset_0_2px_4px_rgba(255,255,255,0.35),inset_0_-2px_6px_rgba(0,0,0,0.6)]">
+                                            <div className="absolute inset-3 rounded-full border border-black/30 pointer-events-none" />
+                                            <div className="w-4 h-4 rounded-full bg-zinc-950 ring-1 ring-white/50 shadow-inner" />
+                                        </div>
                                     </div>
-                                    <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
+                                    {/* Anisotropic Double-Fan Vinyl Reflection */}
+                                    <div
+                                        className="absolute inset-0 rounded-full pointer-events-none mix-blend-screen"
+                                        style={{
+                                            background:
+                                                'conic-gradient(from 18deg, transparent 0deg, rgba(165,243,252,0.12) 24deg, rgba(255,255,255,0.34) 38deg, rgba(253,230,138,0.11) 52deg, transparent 68deg, transparent 180deg, rgba(244,114,182,0.10) 204deg, rgba(255,255,255,0.28) 218deg, rgba(165,243,252,0.10) 232deg, transparent 248deg, transparent 360deg)',
+                                            animation: 'secretVinylSheen 3.2s ease-in-out infinite',
+                                        }}
+                                    />
                                 </div>
                             </div>
 
@@ -2174,7 +2504,8 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                         )}
                     />
                 </div>
-            )}
+                );
+            })()}
 
             {/* TUTORIAL MODAL */}
             {tutorialInfo && (

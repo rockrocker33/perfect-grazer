@@ -72,6 +72,7 @@ export interface StarEdge {
 }
 
 import config from './star-map-config.json';
+import type { ScoreData } from '../managers/GameSaveStore';
 
 export const starMapNodes: StarNode[] = config.nodes as unknown as StarNode[];
 export const starMapEdges: StarEdge[] = config.edges;
@@ -91,18 +92,18 @@ export function getStarNodeCost(node: StarNode): number {
 }
 
 /**
- * Returns true if Stage 19 has been cleared in the saved Normal-mode scores map.
- * Required prerequisite before purchasing the Stage 20 capstone (`unlock_stage_20`).
+ * Returns true if Stage 19 (or Stage 20 on an existing save) has been cleared in Normal campaign scores.
+ * Uses the authoritative `ScoreData.isCleared` field from GameSaveStore.
  */
 export function isStage19Cleared(
-    scores: Record<string, { cleared?: boolean }> | undefined
+    scores: Record<string, Pick<ScoreData, 'isCleared'>> | undefined
 ): boolean {
     if (!scores) return false;
     for (const [trackId, rec] of Object.entries(scores)) {
-        if (!rec?.cleared) continue;
+        if (!rec?.isCleared) continue;
         const m = trackId.match(/^(\d{1,2})\b|^(\d{1,2})[_.\-\s]/);
         const stageNum = m ? parseInt(m[1] || m[2], 10) : 0;
-        if (stageNum === 19) return true;
+        if (stageNum === 19 || stageNum === 20) return true;
     }
     return false;
 }

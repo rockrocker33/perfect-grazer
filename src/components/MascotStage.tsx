@@ -6,7 +6,7 @@ import { gamepadManager } from '../game/managers/GamepadManager';
 import { SkillPreviewCanvas, type SkillPreviewKind } from './SkillPreviewCanvas';
 
 export type MascotMode = 'MUSIC_SELECT' | 'STARMAP' | 'GAME';
-type MascotAction = 'DANCE' | 'SNAP' | 'HYPE' | 'PLASMA' | 'FLASH' | 'FREEZE' | 'BUSTER' | 'EXHAUSTED' | 'EUREKA' | 'SLEEPY' | 'WAKE' | 'DEAD';
+type MascotAction = 'DANCE' | 'SNAP' | 'HYPE' | 'PLASMA' | 'FLASH' | 'FREEZE' | 'BUSTER' | 'EXHAUSTED' | 'EUREKA' | 'PANIC' | 'SLEEPY' | 'WAKE' | 'DEAD';
 
 const MASCOT_ASSETS = {
     dance: './mascot/dance.png',
@@ -18,6 +18,7 @@ const MASCOT_ASSETS = {
     buster: './mascot/buster.png',
     exhausted: './mascot/exhausted.png',
     eureka: './mascot/eureka.png',
+    panic: './mascot/panic.png',
     sleepy: './mascot/sleepy.png',
 } as const;
 
@@ -61,6 +62,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         celebrateUntil: number;
         eurekaStartedAt: number;
         eurekaUntil: number;
+        panicStartedAt: number;
+        panicUntil: number;
         isDead: boolean;
     }>({
         grazeUntil: 0,
@@ -71,6 +74,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         celebrateUntil: 0,
         eurekaStartedAt: 0,
         eurekaUntil: 0,
+        panicStartedAt: 0,
+        panicUntil: 0,
         isDead: false,
     });
 
@@ -265,6 +270,20 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 });
             }
         };
+        const onSecretReveal = (e: Event) => {
+            const detail = (e as CustomEvent).detail;
+            const dur = Math.max(2400, Number(detail?.durationMs) || 3900);
+            const t = performance.now();
+            setNowMs(t);
+            setSkillPreview(null);
+            setSpeechBubble(null);
+            setActiveTimed(prev => ({
+                ...prev,
+                eurekaUntil: 0,
+                panicStartedAt: t,
+                panicUntil: t + dur,
+            }));
+        };
         const onDeath = () => {
             setSpeechBubble(null);
             setActiveTimed({
@@ -276,6 +295,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 celebrateUntil: 0,
                 eurekaStartedAt: 0,
                 eurekaUntil: 0,
+                panicStartedAt: 0,
+                panicUntil: 0,
                 isDead: true,
             });
         };
@@ -290,6 +311,8 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 celebrateUntil: 0,
                 eurekaStartedAt: 0,
                 eurekaUntil: 0,
+                panicStartedAt: 0,
+                panicUntil: 0,
                 isDead: false,
             });
         };
@@ -302,6 +325,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         window.addEventListener('mascot:buster', onBuster);
         window.addEventListener('mascot:celebrate', onCelebrate);
         window.addEventListener('mascot:eureka', onEureka);
+        window.addEventListener('mascot:secret-reveal', onSecretReveal);
         window.addEventListener('mascot:speech', onSpeech);
         window.addEventListener('starmap:skill-preview', onSkillPreview);
         window.addEventListener('mascot:death', onDeath);
@@ -321,6 +345,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             window.removeEventListener('mascot:buster', onBuster);
             window.removeEventListener('mascot:celebrate', onCelebrate);
             window.removeEventListener('mascot:eureka', onEureka);
+            window.removeEventListener('mascot:secret-reveal', onSecretReveal);
             window.removeEventListener('mascot:speech', onSpeech);
             window.removeEventListener('starmap:skill-preview', onSkillPreview);
             window.removeEventListener('mascot:death', onDeath);
@@ -343,10 +368,12 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             return 'DANCE';
         }
         if (mode === 'STARMAP') {
+            if (tNow < s.panicUntil) return 'PANIC';
             if (tNow < s.eurekaUntil) return 'EUREKA';
             if (tNow < s.celebrateUntil) return 'HYPE';
             return 'EXHAUSTED';
         }
+        if (tNow < s.panicUntil) return 'PANIC';
         if (tNow < s.celebrateUntil) return 'HYPE';
         const sl = sleepStateRef.current;
         if (sl.phase === 'WAKING' && tNow < sl.wakeUntil) return 'WAKE';
@@ -414,6 +441,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                     s.busterUntil > 0 ||
                     s.celebrateUntil > 0 ||
                     s.eurekaUntil > 0 ||
+                    s.panicUntil > 0 ||
                     sleepStateRef.current.phase !== 'AWAKE';
                 if (hasPendingExpiry) {
                     setNowMs(perfNow);
@@ -436,6 +464,14 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         eurekaElapsed < 290 ? 1 :
         eurekaElapsed < 680 ? 2 : 3;
 
+    // - PANIC plays 4-frame Secret File decryption story synced to StarMap fracture phases:
+    //   0 (worried tremor on initial cracks) -> 1 (shocked jump & scream on light breach/shatter) -> 2 (holding head in dread) -> 3 (total panic flail)
+    const panicElapsed = Math.max(0, nowMs - activeTimed.panicStartedAt);
+    const panicFrameIdx =
+        panicElapsed < 520 ? 0 :
+        panicElapsed < 1750 ? 1 :
+        panicElapsed < 2550 ? 2 : 3;
+
     // - SLEEPY plays 0 (sigh) -> 1 (doze) <-> 2 (nodding off loop)
     // - WAKE plays 3 (startled awake!) before resuming normal beat dance
     const sleepElapsed = Math.max(0, nowMs - sleepState.startedAt);
@@ -445,7 +481,9 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
             : (1 + (Math.floor((sleepElapsed - SLEEP_FRAME0_DURATION_MS) / SLEEP_LOOP_STEP_MS) % 2));
 
     const frameIdx =
-        action === 'EUREKA'
+        action === 'PANIC'
+            ? panicFrameIdx
+            : action === 'EUREKA'
             ? eurekaFrameIdx
             : action === 'SLEEPY'
                 ? sleepyFrameIdx
@@ -459,6 +497,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
         action === 'SNAP' ||
         action === 'HYPE' ||
         action === 'EUREKA' ||
+        action === 'PANIC' ||
         action === 'SLEEPY' ||
         action === 'WAKE' ||
         action === 'DEAD';
@@ -527,6 +566,21 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                     eqTo: 'to-cyan-500/25',
                     badge: 'text-emerald-300',
                     statusText: mode === 'GAME' ? 'GRAZE SNAP // SYNC' : `BEAT SYNC // ${liveBpm} BPM`,
+                };
+            case 'PANIC':
+                return {
+                    border: panicFrameIdx === 1
+                        ? 'border-red-400 shadow-[0_0_32px_rgba(244,63,94,0.65)]'
+                        : 'border-rose-400/85 shadow-[0_0_24px_rgba(244,63,94,0.45)]',
+                    bg: 'from-red-950/75 via-[#1a0710] to-black',
+                    pedestal: 'border-red-400 bg-rose-500/25 shadow-[0_0_24px_rgba(244,63,94,0.55)]',
+                    eqFrom: 'from-lime-300',
+                    eqTo: 'to-red-600/35',
+                    badge: panicFrameIdx === 1 ? 'text-lime-300' : 'text-red-300',
+                    statusText:
+                        panicFrameIdx === 0 ? 'WARNING // ANOMALY!!' :
+                        panicFrameIdx === 1 ? 'CRITICAL BREACH!!' :
+                        panicFrameIdx === 2 ? 'NO WAY... STAGE 20?!' : 'THE END OF THE WORLD!!',
                 };
             case 'EUREKA':
                 return {
@@ -613,11 +667,13 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                                 ? MASCOT_ASSETS.freeze
                                 : action === 'SLEEPY' || action === 'WAKE'
                                     ? MASCOT_ASSETS.sleepy
-                                    : action === 'EUREKA'
-                                        ? MASCOT_ASSETS.eureka
-                                        : action === 'EXHAUSTED'
-                                            ? MASCOT_ASSETS.exhausted
-                                            : MASCOT_ASSETS.buster;
+                                    : action === 'PANIC'
+                                        ? MASCOT_ASSETS.panic
+                                        : action === 'EUREKA'
+                                            ? MASCOT_ASSETS.eureka
+                                            : action === 'EXHAUSTED'
+                                                ? MASCOT_ASSETS.exhausted
+                                                : MASCOT_ASSETS.buster;
 
     // Continuous GPU-composited micro squash-and-stretch synced to track BPM
     const beatDurationSec = 60 / Math.max(60, liveBpm);
@@ -628,7 +684,9 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 ? 'mascot-breathe'
                 : action === 'EUREKA' || action === 'WAKE'
                     ? ''
-                    : action === 'FREEZE'
+                    : action === 'PANIC'
+                        ? 'mascot-freeze-shiver'
+                        : action === 'FREEZE'
                     ? 'mascot-freeze-shiver'
                     : action === 'BUSTER'
                         ? 'mascot-hype-pulse'
@@ -648,14 +706,18 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
     const wrapperTransformStyle: React.CSSProperties | undefined =
         action === 'FLASH'
             ? { transform: `translateX(${beatTick % 2 === 0 ? -4 : 4}px) skewX(${beatTick % 2 === 0 ? -4 : 4}deg)` }
-            : action === 'WAKE'
-                ? { transform: 'translateY(-7px) scale(1.05)', transformOrigin: 'center bottom', transition: 'transform 120ms ease-out' }
+            : action === 'PANIC'
+                ? (panicFrameIdx === 1
+                    ? { transform: 'translateY(-8px) scale(1.06)', transformOrigin: 'center bottom', transition: 'transform 110ms ease-out' }
+                    : { transform: 'scale(1.02)', transformOrigin: 'center bottom', transition: 'transform 140ms ease-out' })
+                : action === 'WAKE'
+                    ? { transform: 'translateY(-7px) scale(1.05)', transformOrigin: 'center bottom', transition: 'transform 120ms ease-out' }
                 : action === 'PLASMA'
                     ? { transform: 'scale(1.28) translateY(4px)', transformOrigin: 'center bottom' }
                     : undefined;
 
     // StarMap Live Future-Skill Preview Mode (replaces spotlight mascot while hovering key skill nodes!)
-    if (mode === 'STARMAP' && skillPreview && action !== 'EUREKA') {
+    if (mode === 'STARMAP' && skillPreview && action !== 'EUREKA' && action !== 'PANIC') {
         return (
             <div className="relative w-full h-full min-h-[210px] rounded-xl border border-cyan-400/55 bg-slate-950/95 overflow-hidden flex flex-col justify-between p-2.5 select-none shadow-[0_0_24px_rgba(34,211,238,0.22)]">
                 <div className="relative z-10 flex items-center justify-between gap-2 text-[10px] font-mono font-bold tracking-wider mb-1.5">
@@ -773,7 +835,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 <>
                     {/* HEAT-Reactive Ambient Backdrop Wash (subtly tints stage atmosphere while preserving mascot face clarity) */}
                     {(() => {
-                        const isOverheat = action === 'BUSTER' || heat >= 300;
+                        const isOverheat = action === 'BUSTER' || action === 'PANIC' || heat >= 300;
                         const isWarm = !isOverheat && (action === 'HYPE' || heat >= 100);
                         const isFrozen = action === 'FREEZE';
                         const isDown = action === 'DEAD' || action === 'SLEEPY';
@@ -876,7 +938,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                             ? 'drop-shadow(0 6px 14px rgba(0,0,0,0.8))'
                             : action === 'FREEZE'
                                 ? 'drop-shadow(0 0 8px rgba(125,211,252,0.42)) drop-shadow(0 6px 14px rgba(0,0,0,0.8))'
-                                : action === 'BUSTER' || heat >= 300
+                                : action === 'BUSTER' || action === 'PANIC' || heat >= 300
                                     ? 'drop-shadow(0 0 10px rgba(251,146,60,0.48)) drop-shadow(0 6px 14px rgba(0,0,0,0.8))'
                                     : action === 'HYPE' || heat >= 100
                                         ? 'drop-shadow(0 0 8px rgba(253,224,71,0.38)) drop-shadow(0 6px 14px rgba(0,0,0,0.8))'

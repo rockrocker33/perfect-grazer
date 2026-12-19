@@ -225,16 +225,53 @@ export default class HeatManager {
     }
 
     getSplitScores() {
-        return {
-            survival: Math.floor(this.survivalScore),
-            timeThunder: Math.floor(this.timeThunderScore),
-            thunderstorm: Math.floor(this.thunderstormScore),
-            graze: Math.floor(this.grazeScore),
-            freezeGraze: Math.floor(this.freezeGrazeScore),
-            flashGraze: Math.floor(this.flashGrazeScore),
-            plasma: Math.floor(this.plasmaScore),
-            overloadBuster: Math.floor(this.overloadBusterScore)
+        const rawEntries: Array<[
+            'survival' | 'timeThunder' | 'thunderstorm' | 'graze' | 'freezeGraze' | 'flashGraze' | 'plasma' | 'overloadBuster',
+            number
+        ]> = [
+            ['survival', Math.max(0, this.survivalScore)],
+            ['timeThunder', Math.max(0, this.timeThunderScore)],
+            ['thunderstorm', Math.max(0, this.thunderstormScore)],
+            ['graze', Math.max(0, this.grazeScore)],
+            ['freezeGraze', Math.max(0, this.freezeGrazeScore)],
+            ['flashGraze', Math.max(0, this.flashGrazeScore)],
+            ['plasma', Math.max(0, this.plasmaScore)],
+            ['overloadBuster', Math.max(0, this.overloadBusterScore)],
+        ];
+
+        const buckets = rawEntries.map(([key, val]) => {
+            const floor = Math.floor(val);
+            return { key, floor, remainder: val - floor };
+        });
+
+        // Largest Remainder Method: distribute fractional flooring deficit back to highest-remainder buckets
+        // so sum(getSplitScores()) === getScore() with zero discrepancy across gear multipliers.
+        const targetTotal = Math.floor(this.score);
+        const floorSum = buckets.reduce((acc, b) => acc + b.floor, 0);
+        const deficit = Math.max(0, targetTotal - floorSum);
+        if (deficit > 0) {
+            const byRemainder = [...buckets]
+                .filter(b => b.remainder > 0 || b.floor > 0)
+                .sort((a, b) => b.remainder - a.remainder);
+            for (let i = 0; i < deficit && i < byRemainder.length; i++) {
+                byRemainder[i].floor += 1;
+            }
+        }
+
+        const out = {
+            survival: 0,
+            timeThunder: 0,
+            thunderstorm: 0,
+            graze: 0,
+            freezeGraze: 0,
+            flashGraze: 0,
+            plasma: 0,
+            overloadBuster: 0,
         };
+        for (const b of buckets) {
+            out[b.key] = b.floor;
+        }
+        return out;
     }
 
     update(_time: number, delta: number) {

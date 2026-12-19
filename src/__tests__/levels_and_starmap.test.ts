@@ -16,6 +16,7 @@ import {
 } from '../game/patterns/GeometricChoreographyTypes';
 import { starMapNodes, starMapEdges, countAffordableStarNodes, findNextStarMapGoal, isStage19Cleared } from '../game/data/StarMapData';
 import { formatCompactNumber } from '../game/utils/formatNumber';
+import HeatManager from '../game/managers/HeatManager';
 import { ACHIEVEMENTS } from '../game/managers/AchievementManager';
 import { zh } from '../game/data/locales/zh';
 import { en } from '../game/data/locales/en';
@@ -438,11 +439,13 @@ describe('Post-Clear Challenge Mode & Tokkun 999 Integrity', () => {
         }
     });
 
-    it('gates unlock_stage_20 behind clearing Stage 19 and compacts large resource numbers cleanly', () => {
+    it('gates unlock_stage_20 behind clearing Stage 19 (ScoreData.isCleared) and compacts large resource numbers cleanly', () => {
         expect(isStage19Cleared({})).toBe(false);
-        expect(isStage19Cleared({ '18_ Track_mp3': { cleared: true } })).toBe(false);
-        expect(isStage19Cleared({ '19_ Final_mp3': { cleared: false } })).toBe(false);
-        expect(isStage19Cleared({ '19_ Final_mp3': { cleared: true } })).toBe(true);
+        expect(isStage19Cleared({ '18_ Track_mp3': { isCleared: true } })).toBe(false);
+        expect(isStage19Cleared({ '19_ Final_mp3': { isCleared: false } })).toBe(false);
+        expect(isStage19Cleared({ '19_ Final_mp3': { isCleared: true } })).toBe(true);
+        // Existing saves that already cleared Stage 20 remain unlocked without re-clearing Stage 19
+        expect(isStage19Cleared({ '20_ Secret_mp3': { isCleared: true } })).toBe(true);
 
         // Unlock all finite nodes EXCEPT unlock_stage_20 and infinite nodes
         const preStage20Nodes = starMapNodes.map(n =>
@@ -460,5 +463,34 @@ describe('Post-Clear Challenge Mode & Tokkun 999 Integrity', () => {
         expect(formatCompactNumber(142_600_000)).toBe('142.6M');
         expect(formatCompactNumber(57_011_363_500)).toBe('57.01B');
         expect(formatCompactNumber(1_450_000_000_000)).toBe('1.45T');
+    });
+
+    it('uses largest-remainder rounding in HeatManager.getSplitScores so sum(splitScores) === getScore() with zero drift', () => {
+        const hm = new HeatManager();
+        // Trigger a fractional mid-ramp gear multiplier (spooling from Gear 1 -> Gear 5)
+        hm.setGear(1);
+        hm.setGear(5);
+        hm.update(0, 370); // Partial spool -> fractional multiplier
+
+        const types = [
+            'SURVIVAL',
+            'TIME_THUNDER',
+            'THUNDER_STORM',
+            'GRAZE',
+            'FREEZE_GRAZE',
+            'FLASH_GRAZE',
+            'PLASMA',
+            'OVERLOAD_BUSTER',
+        ] as const;
+
+        for (let i = 0; i < 20; i++) {
+            hm.update(i * 40, 41);
+            for (const t of types) {
+                hm.addScore(13 + i, t);
+            }
+            const split = hm.getSplitScores();
+            const splitSum = Object.values(split).reduce((a, b) => a + b, 0);
+            expect(splitSum).toBe(hm.getScore());
+        }
     });
 });
