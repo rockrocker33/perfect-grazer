@@ -44,13 +44,24 @@ interface SettlementScreenProps {
     resourcesAlreadyClaimed?: boolean;
 }
 
-// Helper for Time Formatting
+// Unified Time Formatting Helpers (both strictly truncate to centiseconds so 00:09.80 === 9.80s)
 const formatTime = (ms: number) => {
-    const mins = Math.floor(ms / 60000);
-    const secs = Math.floor((ms % 60000) / 1000);
-    const msecs = Math.floor((ms % 1000) / 10);
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${msecs.toString().padStart(2, '0')}`;
+    const totalCentis = Math.max(0, Math.floor(ms / 10));
+    const mins = Math.floor(totalCentis / 6000);
+    const secs = Math.floor((totalCentis % 6000) / 100);
+    const centis = totalCentis % 100;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${centis.toString().padStart(2, '0')}`;
 };
+
+const formatSecondsTrunc = (ms: number) => {
+    const totalCentis = Math.max(0, Math.floor(ms / 10));
+    const secs = Math.floor(totalCentis / 100);
+    const centis = totalCentis % 100;
+    return `${secs}.${centis.toString().padStart(2, '0')}s`;
+};
+
+// Subtle 6-8% data-rain columns for seamless battle -> settlement visual continuity
+const SETTLEMENT_RAIN_COLS = [6, 14, 23, 33, 44, 56, 67, 77, 86, 94];
 
 export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     scoreDetails,
@@ -425,34 +436,37 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         };
     }, [phase, onNextLevel, onSelectTrack, showUpgradeButton, validNavIndices, navIndex]);
 
-    // SETTLEMENT TUTORIAL POPUP
+    // SETTLEMENT TUTORIAL POPUP (Never overrides smart default button selection!)
     const [showGuide, setShowGuide] = useState(false);
 
     useEffect(() => {
         if (phase === 'DONE') {
             const { tutorials, markTutorialSeen } = useGameSaveStore.getState();
             if (!tutorials.settlementGuideSeen) {
-                // Delay slightly to let animations finish visually
-                setTimeout(() => {
-                    setShowGuide(true);
+                // Only show the Upgrade System guide when player did NOT clear to a next track
+                if (!onNextLevel && showUpgradeButton) {
+                    const timer = window.setTimeout(() => {
+                        setShowGuide(true);
+                        markTutorialSeen('settlementGuideSeen');
+                    }, 500);
+                    return () => window.clearTimeout(timer);
+                } else {
                     markTutorialSeen('settlementGuideSeen');
-                    // Force focus on Upgrade
-                    setNavIndex(1);
-                }, 500);
+                }
             }
         }
-    }, [phase]);
+    }, [phase, onNextLevel, showUpgradeButton]);
 
-    // Focus Effect
+    // Focus Effect — always keeps browser DOM focus 1:1 synchronized with visual navIndex
     useEffect(() => {
-        if (phase === 'DONE' && !showGuide) {
-            if (navIndex === 0) nextTrackRef.current?.focus();
-            if (navIndex === 1 && showUpgradeButton) upgradeRef.current?.focus();
-            if (navIndex === 2) retryRef.current?.focus();
-            if (navIndex === 3 && onSelectTrack) selectTrackRef.current?.focus();
-            if (navIndex === 4) menuRef.current?.focus();
+        if (phase === 'DONE') {
+            if (navIndex === 0 && onNextLevel) nextTrackRef.current?.focus();
+            else if (navIndex === 1 && showUpgradeButton) upgradeRef.current?.focus();
+            else if (navIndex === 2) retryRef.current?.focus();
+            else if (navIndex === 3 && onSelectTrack) selectTrackRef.current?.focus();
+            else if (navIndex === 4) menuRef.current?.focus();
         }
-    }, [navIndex, phase, showGuide, onSelectTrack, showUpgradeButton]);
+    }, [navIndex, phase, onNextLevel, onSelectTrack, showUpgradeButton]);
 
     // One-time atomic Resource Claim + Previous-Run Snapshot Recording
     const resourcesAddedRef = useRef(resourcesAlreadyClaimed);
@@ -534,8 +548,35 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
     return (
         <div
             onClick={handleSkip}
-            className="absolute inset-0 z-[100] flex bg-black/95 backdrop-blur-md overflow-hidden animate-in fade-in duration-300"
+            className="absolute inset-0 z-[100] flex bg-slate-950/[0.86] backdrop-blur-[5px] overflow-hidden animate-in fade-in duration-300"
         >
+            {/* Subtle 7-9% Ambient Continuity Backdrop (soft battle-arena bleed + ultra-low-opacity cyber data rain) */}
+            <style>{`
+                @keyframes settlementDataDrift {
+                    0%   { transform: translateY(-35%); }
+                    100% { transform: translateY(115%); }
+                }
+            `}</style>
+            <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                    background: isCleared && !isManualExit
+                        ? 'radial-gradient(ellipse 68% 54% at 50% 24%, rgba(34,211,238,0.11) 0%, rgba(251,191,36,0.04) 42%, rgba(2,6,23,0.45) 100%)'
+                        : 'radial-gradient(ellipse 64% 50% at 50% 26%, rgba(56,189,248,0.08) 0%, rgba(15,23,42,0.18) 46%, rgba(2,6,23,0.52) 100%)',
+                }}
+            />
+            <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.075]">
+                {SETTLEMENT_RAIN_COLS.map((leftPct, idx) => (
+                    <div
+                        key={leftPct}
+                        className="absolute top-0 w-px h-36 bg-gradient-to-b from-transparent via-cyan-300 to-transparent"
+                        style={{
+                            left: `${leftPct}%`,
+                            animation: `settlementDataDrift ${5.5 + (idx % 4) * 1.4}s linear -${(idx * 1.1).toFixed(1)}s infinite`,
+                        }}
+                    />
+                ))}
+            </div>
             <div className="absolute top-10 left-1/2 -translate-x-1/2 z-10 text-center pointer-events-none flex flex-col items-center">
                 <h1 className="text-8xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-white via-cyan-100 to-gray-400 drop-shadow-[0_0_20px_rgba(255,255,255,0.4)] tracking-tighter">
                     RESULT
@@ -595,50 +636,50 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                             {t.settlement.newRecord}
                         </span>
                     )}
-                    <span className="text-gray-500 font-mono tracking-widest text-sm">{t.settlement.survivalTime}</span>
-                    <span className="text-3xl font-mono text-gray-300">
+                    <span className="text-slate-300 font-mono tracking-widest text-sm">{t.settlement.survivalTime}</span>
+                    <span className="text-3xl font-mono text-slate-100">
                         {formatTime(displayTime)}
                     </span>
                 </div>
 
                 {/* PREVIOUS RUN COMPARISON STRIP (本次 vs 上次) */}
                 {prevRunSnapshot && (phase === 'SCORE' || phase === 'RESOURCE' || phase === 'DONE') && (
-                    <div className="mb-5 mr-8 rounded-lg border border-cyan-500/20 bg-slate-900/60 px-4 py-2.5 text-xs font-mono">
+                    <div className="mb-5 mr-8 rounded-lg border border-cyan-500/25 bg-slate-900/70 px-4 py-3 text-[13px] font-mono">
                         <div className="grid grid-cols-3 gap-3">
                             <div>
-                                <div className="text-[10px] text-slate-400 uppercase tracking-wider mb-0.5">
+                                <div className="text-[11px] text-slate-300 uppercase tracking-wider mb-0.5">
                                     {t.settlement.survivalTime}
                                 </div>
-                                <div className="flex items-baseline gap-2">
-                                    <span className="text-slate-100 font-bold">{(survivalTimeMs / 1000).toFixed(2)}s</span>
-                                    <span className="text-[11px] text-slate-500">
-                                        {currentLanguage === 'zh' ? '上次' : currentLanguage === 'zh-CN' ? '上次' : currentLanguage === 'ja' ? '前回' : 'Prev'} {(prevRunSnapshot.survivalTime / 1000).toFixed(2)}s
+                                <div className="flex items-baseline gap-2 flex-wrap">
+                                    <span className="text-white font-bold">{formatSecondsTrunc(survivalTimeMs)}</span>
+                                    <span className="text-xs text-slate-300">
+                                        {currentLanguage === 'zh' ? '上次' : currentLanguage === 'zh-CN' ? '上次' : currentLanguage === 'ja' ? '前回' : 'Prev'} {formatSecondsTrunc(prevRunSnapshot.survivalTime)}
                                     </span>
                                 </div>
                             </div>
                             <div>
-                                <div className="text-[10px] text-slate-400 uppercase tracking-wider mb-0.5">
+                                <div className="text-[11px] text-slate-300 uppercase tracking-wider mb-0.5">
                                     {t.settlement.grazeScore}
                                 </div>
-                                <div className="flex items-baseline gap-2">
-                                    <span className={clsx("font-bold", totalGrazeThisRun >= prevRunSnapshot.grazeScore ? "text-pink-300" : "text-slate-200")}>
+                                <div className="flex items-baseline gap-2 flex-wrap">
+                                    <span className={clsx("font-bold", totalGrazeThisRun >= prevRunSnapshot.grazeScore ? "text-pink-300" : "text-slate-100")}>
                                         {totalGrazeThisRun.toLocaleString()}
                                     </span>
-                                    <span className="text-[11px] text-slate-500">
+                                    <span className="text-xs text-slate-300">
                                         {prevRunSnapshot.grazeScore.toLocaleString()}
                                     </span>
                                 </div>
                             </div>
                             <div>
-                                <div className="text-[10px] text-slate-400 uppercase tracking-wider mb-0.5">
+                                <div className="text-[11px] text-slate-300 uppercase tracking-wider mb-0.5">
                                     {t.settlement.totalScore}
                                 </div>
-                                <div className="flex items-baseline gap-2">
-                                    <span className={clsx("font-bold", totalScore >= prevRunSnapshot.totalScore ? "text-emerald-300" : "text-slate-200")}>
+                                <div className="flex items-baseline gap-2 flex-wrap">
+                                    <span className={clsx("font-bold", totalScore >= prevRunSnapshot.totalScore ? "text-emerald-300" : "text-slate-100")}>
                                         {totalScore.toLocaleString()}
                                     </span>
                                     {scorePctDelta !== null && (
-                                        <span className={clsx("text-[11px] font-bold", scorePctDelta >= 0 ? "text-emerald-400" : "text-slate-500")}>
+                                        <span className={clsx("text-xs font-bold", scorePctDelta >= 0 ? "text-emerald-300" : "text-slate-300")}>
                                             {scorePctDelta >= 0 ? `+${scorePctDelta}%` : `${scorePctDelta}%`}
                                         </span>
                                     )}
@@ -817,7 +858,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     <div className="relative">
                                         <Pentagon size={20} className="fill-red-500/20 text-red-500" />
                                     </div>
-                                    <span className="font-mono text-white/65 text-xs">{getCurrencyName('red')} ({redRate}:1)</span>
+                                    <span className="font-mono text-slate-200 text-[13px]">{getCurrencyName('red')} ({redRate}:1)</span>
                                 </div>
                                 {redAllowed ? (
                                     <span className="text-xl font-black font-mono">{displayResourcesRed}</span>
@@ -836,7 +877,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     <div className="relative">
                                         <Square size={20} className="fill-yellow-500/20 text-yellow-500 rotate-45" />
                                     </div>
-                                    <span className="font-mono text-white/65 text-xs">{getCurrencyName('yellow')} ({yellowRate}:1)</span>
+                                    <span className="font-mono text-slate-200 text-[13px]">{getCurrencyName('yellow')} ({yellowRate}:1)</span>
                                 </div>
                                 {yellowAllowed ? (
                                     <span className="text-xl font-black font-mono">{displayResourcesYellow}</span>
@@ -855,14 +896,14 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                     <Triangle size={24} className="fill-cyan-400/20 text-cyan-400" />
                                 </div>
                                 <div className="flex flex-col">
-                                    <span className="font-mono text-white/70 text-sm">{t.settlement.blueData} ({conversionRate}:1)</span>
+                                    <span className="font-mono text-slate-100 text-sm">{t.settlement.blueData} ({conversionRate}:1)</span>
                                     {starterBoostApplied && (
-                                        <span className="text-[10px] font-mono text-amber-300/90">
+                                        <span className="text-[11px] font-mono text-amber-300">
                                             {currentLanguage === 'zh' ? '★ 首次戰鬥保底補給' : currentLanguage === 'zh-CN' ? '★ 首次战斗保底补给' : currentLanguage === 'ja' ? '★ 初回出撃ボーナス適用' : '★ First-Run Starter Boost'}
                                         </span>
                                     )}
                                     {firstClearBonusApplied && (
-                                        <span className="text-[10px] font-mono text-emerald-300 font-bold">
+                                        <span className="text-[11px] font-mono text-emerald-300 font-bold">
                                             {currentLanguage === 'zh' ? '🏆 首次擊破唱片獎勵 +50' : currentLanguage === 'zh-CN' ? '🏆 首次击破唱片奖励 +50' : currentLanguage === 'ja' ? '🏆 初回クリア報酬 +50' : '🏆 First Clear Bonus +50'}
                                         </span>
                                     )}
@@ -891,9 +932,9 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                             )}
 
                             {nextGoal && (
-                                <div className="space-y-1 text-xs font-mono">
+                                <div className="space-y-1.5 text-[13px] font-mono">
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-slate-300 truncate">
+                                        <span className="text-slate-200 truncate">
                                             {currentLanguage === 'zh' ? '下一個目標：' : currentLanguage === 'zh-CN' ? '下一个目标：' : currentLanguage === 'ja' ? '次の目標：' : 'Next Goal: '}
                                             <strong className="text-white">{getNodeDisplayName(nextGoal.node.id, nextGoal.node.label)}</strong>
                                         </span>
@@ -904,7 +945,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                             {nextGoal.current.toLocaleString()} / {nextGoal.cost.toLocaleString()} ({nextGoal.pct}%)
                                         </span>
                                     </div>
-                                    <div className="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
+                                    <div className="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden border border-white/15">
                                         <div
                                             className={clsx(
                                                 "h-full rounded-full transition-all duration-700",
@@ -919,7 +960,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                                             style={{ width: `${Math.max(4, nextGoal.pct)}%` }}
                                         />
                                     </div>
-                                    <div className={clsx("text-[11px]", nextGoal.remaining === 0 ? "text-emerald-300 font-bold" : "text-slate-400")}>
+                                    <div className={clsx("text-xs", nextGoal.remaining === 0 ? "text-emerald-300 font-bold" : "text-slate-200")}>
                                         {nextGoal.remaining === 0
                                             ? (currentLanguage === 'zh'
                                                 ? '✨ 已達成解鎖條件！前往升級系統解鎖！'

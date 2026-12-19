@@ -90,10 +90,10 @@ export const CyberDeckShell: React.FC<CyberDeckShellProps> = ({
                     </aside>
                 </div>
 
-                {/* Bottom Monitor Hardware Status Strip */}
-                <div className="h-6 px-4 flex items-center justify-between border-t border-white/5 bg-black/30 text-[10px] font-mono text-slate-400/80 shrink-0">
+                {/* Bottom Monitor Hardware Status Strip (elevated 11-12px contrast for 720p / Steam Deck legibility) */}
+                <div className="h-7 px-4 flex items-center justify-between border-t border-white/10 bg-black/35 text-[11px] sm:text-xs font-mono text-slate-300/95 shrink-0">
                     <span className="truncate">{statusHint || 'CRT-SYNC ACTIVE  |  [ESC] BACK / PAUSE'}</span>
-                    <span className="hidden sm:inline text-slate-500">DUAL-CRT // 72:28 DECK</span>
+                    <span className="hidden sm:inline text-slate-400">DUAL-CRT // 72:28 DECK</span>
                 </div>
             </div>
         </div>

@@ -1385,7 +1385,7 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
                     <h2 className="text-2xl font-black tracking-widest text-cyan-400/90 font-mono drop-shadow-[0_0_10px_rgba(34,211,238,0.4)]">
                         NEURAL NETWORK
                     </h2>
-                    <div className="text-[10px] font-mono text-slate-400 tracking-widest">
+                    <div className="text-xs font-mono text-slate-300 tracking-widest mt-0.5">
                         {currentLanguage === 'zh'
                             ? '黃色＝可升級  •  青色＝已滿級'
                             : currentLanguage === 'zh-CN'
@@ -1609,13 +1609,13 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
 
                                         return (
                                             <div className={clsx(
-                                                "absolute pointer-events-none whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide border shadow-md",
+                                                "absolute pointer-events-none whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide border shadow-md",
                                                 labelOffset,
                                                 isRecommendedStarter
                                                     ? "bg-yellow-500/95 text-black border-yellow-200 shadow-[0_0_10px_rgba(250,204,21,0.6)]"
                                                     : isMaxed
-                                                        ? "bg-slate-950/90 text-cyan-300 border-cyan-500/60"
-                                                        : "bg-slate-950/90 text-yellow-200 border-yellow-500/60"
+                                                        ? "bg-slate-950/92 text-cyan-200 border-cyan-400/65"
+                                                        : "bg-slate-950/92 text-yellow-100 border-yellow-400/65"
                                             )}>
                                                 {isRecommendedStarter ? `★ ${shortTitle}` : shortTitle}
                                             </div>

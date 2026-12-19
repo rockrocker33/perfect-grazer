@@ -91,6 +91,30 @@ export const GameCanvas: React.FC<{
         };
         const handleResetBanner = () => setShowEndlessClearBanner(false);
 
+        // Consume & display recently purchased upgrades STRICTLY when combat actually starts (`game:start`).
+        // Returning from StarMap to Settlement will NEVER consume `recentUpgrades` prematurely!
+        const handleCombatStartUpgradeBanner = () => {
+            if (!isVisible) return;
+            const mode = useGameStore.getState().gameMode;
+            if (mode === 'TOKKUN99') return;
+            const pending = useGameSaveStore.getState().recentUpgrades || [];
+            if (pending.length === 0) return;
+
+            clearActiveUpgradeBanner();
+            setActiveUpgradeBanner(pending);
+            useGameSaveStore.getState().clearRecentUpgrades();
+
+            upgradeFadeTimerRef.current = window.setTimeout(() => {
+                setUpgradeBannerFading(true);
+            }, 2100);
+            upgradeHideTimerRef.current = window.setTimeout(() => {
+                setActiveUpgradeBanner([]);
+                setUpgradeBannerFading(false);
+                upgradeFadeTimerRef.current = null;
+                upgradeHideTimerRef.current = null;
+            }, 2500);
+        };
+
         window.addEventListener('game:dash-start', handleDashStart as EventListener);
         window.addEventListener('game:dash-end', handleDashEnd as EventListener);
         window.addEventListener('game:endless-clear', handleEndlessClear as EventListener);
@@ -98,6 +122,7 @@ export const GameCanvas: React.FC<{
         window.addEventListener('game:trigger-restart', handleResetBanner as EventListener);
         window.addEventListener('game:start', handleDashEnd as EventListener);
         window.addEventListener('game:start', handleResetBanner as EventListener);
+        window.addEventListener('game:start', handleCombatStartUpgradeBanner as EventListener);
         window.addEventListener('game:over', clearActiveUpgradeBanner as EventListener);
         window.addEventListener('game:trigger-restart', clearActiveUpgradeBanner as EventListener);
         window.addEventListener('game:waiting-start', clearActiveUpgradeBanner as EventListener);
@@ -110,11 +135,12 @@ export const GameCanvas: React.FC<{
             window.removeEventListener('game:trigger-restart', handleResetBanner as EventListener);
             window.removeEventListener('game:start', handleDashEnd as EventListener);
             window.removeEventListener('game:start', handleResetBanner as EventListener);
+            window.removeEventListener('game:start', handleCombatStartUpgradeBanner as EventListener);
             window.removeEventListener('game:over', clearActiveUpgradeBanner as EventListener);
             window.removeEventListener('game:trigger-restart', clearActiveUpgradeBanner as EventListener);
             window.removeEventListener('game:waiting-start', clearActiveUpgradeBanner as EventListener);
         };
-    }, [clearActiveUpgradeBanner]);
+    }, [isVisible, clearActiveUpgradeBanner]);
 
     useEffect(() => {
         console.log(`[GameCanvas] waitingForStart changed: ${waitingForStart}, musicLoading: ${musicLoading}`);
@@ -151,30 +177,6 @@ export const GameCanvas: React.FC<{
         resourcesClaimed?: boolean;
     } | null>(null);
     const [restoredSettlement, setRestoredSettlement] = React.useState(false);
-
-    // Surface recently purchased upgrades strictly ONCE for 2.5s (0.4s fade-out) at run start — never stuck across runs!
-    React.useEffect(() => {
-        if (!isVisible || waitingForStart || settlementData) return;
-        const mode = useGameStore.getState().gameMode;
-        if (mode === 'TOKKUN99') return;
-        const pending = useGameSaveStore.getState().recentUpgrades || [];
-        if (pending.length === 0) return;
-
-        clearActiveUpgradeBanner();
-        setActiveUpgradeBanner(pending);
-        useGameSaveStore.getState().clearRecentUpgrades();
-
-        upgradeFadeTimerRef.current = window.setTimeout(() => {
-            setUpgradeBannerFading(true);
-        }, 2100);
-        upgradeHideTimerRef.current = window.setTimeout(() => {
-            setActiveUpgradeBanner([]);
-            setUpgradeBannerFading(false);
-            upgradeFadeTimerRef.current = null;
-            upgradeHideTimerRef.current = null;
-        }, 2500);
-    }, [isVisible, waitingForStart, settlementData, clearActiveUpgradeBanner]);
-
 
     const { t } = useLanguageStore();
     const { tutorials, markTutorialSeen, setLastSettlementResult, lastSettlementResult, settings } = useGameSaveStore();
@@ -792,23 +794,23 @@ export const GameCanvas: React.FC<{
                         </div>
                     )}
 
-                    {/* In-Combat Brief Upgrade Notification (bottom-center so Boss Vinyl is NEVER obscured; 2.5s with 0.4s fade) */}
+                    {/* In-Combat Brief Upgrade Notification (bottom-center so Boss Vinyl is NEVER obscured; 2.1s solid + 0.4s fade) */}
                     {!waitingForStart && !settlementData && activeUpgradeBanner.length > 0 && (
                         <div
-                            className={`pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-[45] rounded-lg border border-amber-400/55 bg-slate-950/88 px-4 py-2 shadow-[0_0_24px_rgba(251,191,36,0.28)] backdrop-blur-sm transition-opacity duration-[400ms] ${
+                            className={`pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-[45] rounded-lg border border-amber-400/60 bg-slate-950/90 px-4 py-2.5 shadow-[0_0_24px_rgba(251,191,36,0.3)] backdrop-blur-sm transition-opacity duration-[400ms] ${
                                 upgradeBannerFading ? 'opacity-0' : 'opacity-100'
                             }`}
                         >
-                            <div className="text-[10px] font-mono font-black tracking-[0.2em] text-amber-300 text-center uppercase mb-0.5">
+                            <div className="text-xs font-mono font-black tracking-[0.2em] text-amber-300 text-center uppercase mb-1">
                                 {settings.language === 'zh' ? '⚡ 新強化已生效' : settings.language === 'zh-CN' ? '⚡ 新强化已生效' : settings.language === 'ja' ? '⚡ 新規強化が有効' : '⚡ NEW UPGRADE'}
                             </div>
-                            <div className="flex flex-col gap-0.5">
+                            <div className="flex flex-col gap-1">
                                 {activeUpgradeBanner.map((u) => (
-                                    <div key={u.nodeId} className="flex items-center justify-center gap-2 text-xs font-mono whitespace-nowrap">
+                                    <div key={u.nodeId} className="flex items-center justify-center gap-2 text-[13px] font-mono whitespace-nowrap">
                                         <span className="text-white font-bold">{u.title}</span>
                                         <span className="text-cyan-200">{u.statLine}</span>
                                         {u.deltaBadge && (
-                                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-bold text-[10px]">
+                                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-bold text-[11px]">
                                                 {u.deltaBadge}
                                             </span>
                                         )}
@@ -898,16 +900,16 @@ export const GameCanvas: React.FC<{
 
                                 {/* NEW UPGRADE CALLOUT (Links StarMap investment directly to this run!) */}
                                 {gameMode !== 'TOKKUN99' && recentUpgrades.length > 0 && (
-                                    <div className="mb-4 w-full max-w-md rounded-lg border border-amber-400/50 bg-amber-950/35 px-4 py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.2)]">
-                                        <div className="text-[10px] font-mono font-black tracking-[0.2em] text-amber-300 uppercase mb-1">
+                                    <div className="mb-4 w-full max-w-md rounded-lg border border-amber-400/55 bg-amber-950/40 px-4 py-2.5 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)]">
+                                        <div className="text-xs font-mono font-black tracking-[0.2em] text-amber-300 uppercase mb-1">
                                             {settings.language === 'zh' ? '⚡ 本局新強化已上線' : settings.language === 'zh-CN' ? '⚡ 本局新强化已上线' : settings.language === 'ja' ? '⚡ 新規強化オンライン' : '⚡ NEW UPGRADE ONLINE'}
                                         </div>
                                         <div className="space-y-1">
                                             {recentUpgrades.map((u) => (
-                                                <div key={u.nodeId} className="flex items-center justify-between gap-2 text-xs font-mono">
+                                                <div key={u.nodeId} className="flex items-center justify-between gap-2 text-[13px] font-mono">
                                                     <span className="text-white truncate">{u.title} · <span className="text-cyan-200">{u.statLine}</span></span>
                                                     {u.deltaBadge && (
-                                                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-bold text-[10px]">
+                                                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 font-bold text-[11px]">
                                                             {u.deltaBadge}
                                                         </span>
                                                     )}

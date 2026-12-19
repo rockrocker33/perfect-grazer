@@ -752,6 +752,50 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                 </>
             ) : (
                 <>
+                    {/* HEAT-Reactive Ambient Backdrop Wash (subtly tints stage atmosphere while preserving mascot face clarity) */}
+                    {(() => {
+                        const isOverheat = action === 'BUSTER' || heat >= 300;
+                        const isWarm = !isOverheat && (action === 'HYPE' || heat >= 100);
+                        const isFrozen = action === 'FREEZE';
+                        const isDown = action === 'DEAD' || action === 'SLEEPY';
+                        const ambientColor = isDown
+                            ? 'rgba(100,116,139,0.10)'
+                            : isFrozen
+                                ? 'rgba(56,189,248,0.24)'
+                                : isOverheat
+                                    ? 'rgba(249,115,22,0.28)'
+                                    : isWarm
+                                        ? 'rgba(250,204,21,0.22)'
+                                        : 'rgba(34,211,238,0.20)';
+                        const uplightColor = isDown
+                            ? 'rgba(100,116,139,0.08)'
+                            : isFrozen
+                                ? 'rgba(125,211,252,0.34)'
+                                : isOverheat
+                                    ? 'rgba(244,63,94,0.34)'
+                                    : isWarm
+                                        ? 'rgba(251,191,36,0.30)'
+                                        : 'rgba(34,211,238,0.28)';
+                        return (
+                            <>
+                                <div
+                                    className="pointer-events-none absolute inset-0 transition-all duration-500"
+                                    style={{
+                                        background: `radial-gradient(ellipse 85% 65% at 50% 82%, ${ambientColor} 0%, transparent 74%)`,
+                                    }}
+                                />
+                                {/* EQ-Reactive Bottom Uplight Bounce illuminating the mascot's lower silhouette */}
+                                <div
+                                    className="pointer-events-none absolute inset-x-4 bottom-4 h-[44%] rounded-full blur-xl mix-blend-screen transition-all duration-200"
+                                    style={{
+                                        opacity: isDown ? 0.25 : beatTick % 2 === 0 ? 0.85 : 0.62,
+                                        background: `radial-gradient(ellipse at 50% 90%, ${uplightColor} 0%, transparent 72%)`,
+                                    }}
+                                />
+                            </>
+                        );
+                    })()}
+
                     {/* Background Sound-Reactive EQ Bars */}
                     <div className="absolute inset-x-3 bottom-5 h-[52%] flex items-end gap-1 pointer-events-none opacity-65">
                         {EQ_BASE_HEIGHTS.map((baseH, idx) => {
@@ -792,10 +836,34 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                         <div className={clsx('w-full h-full rounded-[50%] border-2 transition-all duration-200', theme.pedestal)} />
                         <div className="absolute inset-x-6 inset-y-1.5 rounded-[50%] border border-cyan-300/35" />
                     </div>
+
+                    {/* Soft Grounded Contact Shadow right beneath the mascot's feet */}
+                    <div
+                        className="pointer-events-none absolute bottom-3.5 left-1/2 -translate-x-1/2 w-[54%] h-4 rounded-[50%] z-[8] blur-[2px]"
+                        style={{
+                            background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.34) 55%, rgba(0,0,0,0) 82%)',
+                        }}
+                    />
                 </>
             )}
 
             {/* Mascot Character Viewport */}
+            {(() => {
+                // Subtle stage rim-glow matching HEAT/EQ state — illuminates outer contour ONLY while preserving 100% face/eye clarity
+                const rimFilter =
+                    action === 'EXHAUSTED' || action === 'EUREKA'
+                        ? 'drop-shadow(0 6px 14px rgba(0,0,0,0.82))'
+                        : action === 'DEAD' || action === 'SLEEPY'
+                            ? 'drop-shadow(0 6px 14px rgba(0,0,0,0.8))'
+                            : action === 'FREEZE'
+                                ? 'drop-shadow(0 0 8px rgba(125,211,252,0.42)) drop-shadow(0 6px 14px rgba(0,0,0,0.8))'
+                                : action === 'BUSTER' || heat >= 300
+                                    ? 'drop-shadow(0 0 10px rgba(251,146,60,0.48)) drop-shadow(0 6px 14px rgba(0,0,0,0.8))'
+                                    : action === 'HYPE' || heat >= 100
+                                        ? 'drop-shadow(0 0 8px rgba(253,224,71,0.38)) drop-shadow(0 6px 14px rgba(0,0,0,0.8))'
+                                        : 'drop-shadow(0 0 7px rgba(34,211,238,0.30)) drop-shadow(0 6px 14px rgba(0,0,0,0.8))';
+
+                return (
             <div className="relative z-10 flex-1 min-h-0 flex items-end justify-center pb-2 pointer-events-none">
                 <div
                     className={clsx(
@@ -807,7 +875,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                     {isSpriteSheet ? (
                         <div
                             className={clsx(
-                                'h-full max-h-[285px] aspect-square drop-shadow-[0_6px_14px_rgba(0,0,0,0.75)]',
+                                'h-full max-h-[285px] aspect-square',
                                 pulseAnimClass
                             )}
                             style={{
@@ -816,6 +884,7 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                                 backgroundPosition: bgPos,
                                 backgroundRepeat: 'no-repeat',
                                 animationDuration: pulseDuration,
+                                filter: rimFilter,
                             }}
                         />
                     ) : (
@@ -824,15 +893,17 @@ export const MascotStage: React.FC<MascotStageProps> = ({ mode, overrideBpm }) =
                             alt={action}
                             draggable={false}
                             className={clsx(
-                                'h-full w-auto object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.8)]',
+                                'h-full w-auto object-contain',
                                 action === 'PLASMA' ? 'max-h-[360px]' : 'max-h-[295px]',
                                 pulseAnimClass
                             )}
-                            style={{ animationDuration: pulseDuration }}
+                            style={{ animationDuration: pulseDuration, filter: rimFilter }}
                         />
                     )}
                 </div>
             </div>
+                );
+            })()}
         </div>
     );
 };

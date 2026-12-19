@@ -1673,7 +1673,8 @@ export default class MainScene extends Phaser.Scene {
             this.player.pulseGrazeRing(contactAngle, Boolean(bullet.isBonus));
 
             // FIRST-EVER GRAZE HIGHLIGHT (Once per save: 0.15s slow-mo + golden ring + big popup + Mascot hype speech!)
-            if (!useGameSaveStore.getState().tutorials?.grazeSeen) {
+            const isFirstEverGraze = !useGameSaveStore.getState().tutorials?.grazeSeen;
+            if (isFirstEverGraze) {
                 this.triggerFirstGrazeHighlight(contactX, contactY, scoreReward);
             }
 
@@ -1709,8 +1710,8 @@ export default class MainScene extends Phaser.Scene {
                 this.lastGrazeVfxTime = now;
             }
 
-            // Crisp micro score popup right outside the grazed arc (short 22px upward float, rapid 330ms fade)
-            if (!bullet.isBonus && now - this.lastGrazePopupTime > 85 && this.activeGrazePopups < 6) {
+            // Crisp micro score popup right outside the grazed arc (suppressed on first-ever graze so the hero golden popup stands alone!)
+            if (!bullet.isBonus && !isFirstEverGraze && now - this.lastGrazePopupTime > 85 && this.activeGrazePopups < 6) {
                 this.lastGrazePopupTime = now;
                 const popX = contactX + Math.cos(contactAngle) * 10;
                 const popY = contactY + Math.sin(contactAngle) * 10 - 6;
