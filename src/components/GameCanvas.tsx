@@ -61,20 +61,6 @@ export const GameCanvas: React.FC<{
         return () => window.removeEventListener('game:first-clear-banner', onFirstClear);
     }, []);
 
-    // Surface recently purchased upgrades briefly at the start of the next run so players feel the link!
-    React.useEffect(() => {
-        if (!isVisible || waitingForStart || settlementData) return;
-        const mode = useGameStore.getState().gameMode;
-        if (mode === 'TOKKUN99') return;
-        const pending = useGameSaveStore.getState().recentUpgrades || [];
-        if (pending.length === 0) return;
-
-        setActiveUpgradeBanner(pending);
-        useGameSaveStore.getState().clearRecentUpgrades();
-        const timer = window.setTimeout(() => setActiveUpgradeBanner([]), 3200);
-        return () => window.clearTimeout(timer);
-    }, [isVisible, waitingForStart, settlementData]);
-
     const firstLoad = useRef(true);
     const [isDashing, setIsDashing] = React.useState(false);
     const [showEndlessClearBanner, setShowEndlessClearBanner] = React.useState(false);
@@ -142,6 +128,20 @@ export const GameCanvas: React.FC<{
         resourcesClaimed?: boolean;
     } | null>(null);
     const [restoredSettlement, setRestoredSettlement] = React.useState(false);
+
+    // Surface recently purchased upgrades briefly at the start of the next run so players feel the link!
+    React.useEffect(() => {
+        if (!isVisible || waitingForStart || settlementData) return;
+        const mode = useGameStore.getState().gameMode;
+        if (mode === 'TOKKUN99') return;
+        const pending = useGameSaveStore.getState().recentUpgrades || [];
+        if (pending.length === 0) return;
+
+        setActiveUpgradeBanner(pending);
+        useGameSaveStore.getState().clearRecentUpgrades();
+        const timer = window.setTimeout(() => setActiveUpgradeBanner([]), 3200);
+        return () => window.clearTimeout(timer);
+    }, [isVisible, waitingForStart, settlementData]);
 
 
     const { t } = useLanguageStore();
