@@ -870,10 +870,10 @@ export const StarMap: React.FC<{ onClose: () => void; onRevealStage20?: () => vo
             });
 
             // Onboarding Telemetry Milestones
-            onboardingTelemetry.recordMilestone('firstUpgradeSec');
-            if (node.id === 'heat_unlock') onboardingTelemetry.recordMilestone('firstHeatUnlockSec');
+            onboardingTelemetry.recordMilestone('firstUpgrade');
+            if (node.id === 'heat_unlock') onboardingTelemetry.recordMilestone('firstHeatUnlock');
             if (node.id === 'flash_unlock' || node.id === 'burst_unlock' || node.id === 'freeze_unlock') {
-                onboardingTelemetry.recordMilestone('firstActiveSkillSec');
+                onboardingTelemetry.recordMilestone('firstActiveSkill');
             }
 
             // ACHIEVEMENT TRIGGERS (StarMap milestones)

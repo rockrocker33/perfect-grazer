@@ -123,28 +123,48 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         return `STAGE ${minStage}+ ONLY`;
     };
 
+    // Reuse frozen settlement snapshot when returning from StarMap via ESC so displayed rewards,
+    // first-clear bonuses (+50), and previous-run comparison never mutate or compare against self!
+    const frozenSnapshot = React.useMemo(() => {
+        if (!resourcesAlreadyClaimed) return null;
+        return useGameSaveStore.getState().lastSettlementResult?.settlementSnapshot || null;
+    }, [resourcesAlreadyClaimed]);
+
     // Snapshot previous run for this track BEFORE recording the current run
     const prevRunSnapshot = React.useMemo(() => {
+        if (frozenSnapshot) return frozenSnapshot.prevRunSnapshot;
+        if (resourcesAlreadyClaimed) return null;
         return useGameSaveStore.getState().lastRunByTrack?.[currentTrackId] || null;
-    }, [currentTrackId]);
+    }, [frozenSnapshot, resourcesAlreadyClaimed, currentTrackId]);
 
     // Hidden New-Player First-Run Guarantee: first normal combat settlement always grants >= 10 Blue Data
     const firstRunPityEligible = React.useMemo(() => {
+        if (frozenSnapshot) return frozenSnapshot.starterBoostApplied;
         const save = useGameSaveStore.getState();
         const mode = useGameStore.getState().gameMode;
         return !isManualExit && isDataUnlocked && !save.firstRunPityUsed && !resourcesAlreadyClaimed && mode !== 'TOKKUN99';
-    }, [isManualExit, isDataUnlocked, resourcesAlreadyClaimed]);
+    }, [frozenSnapshot, isManualExit, isDataUnlocked, resourcesAlreadyClaimed]);
 
     // First Stage 1 Clear Bonus (+50 Blue Data once per save to celebrate first vinyl shatter!)
     const firstClearBonusEligible = React.useMemo(() => {
+        if (frozenSnapshot) return frozenSnapshot.firstClearBonusApplied;
         const save = useGameSaveStore.getState();
         const mode = useGameStore.getState().gameMode;
         return isCleared && !isManualExit && !resourcesAlreadyClaimed && mode === 'NORMAL'
             && getStageNumberFromTrackId(currentTrackId) === 1
             && !save.firstStage1ClearBonusClaimed;
-    }, [isCleared, isManualExit, resourcesAlreadyClaimed, currentTrackId]);
+    }, [frozenSnapshot, isCleared, isManualExit, resourcesAlreadyClaimed, currentTrackId]);
 
     const { redGained, yellowGained, blueGained, starterBoostApplied, firstClearBonusApplied } = React.useMemo(() => {
+        if (frozenSnapshot) {
+            return {
+                redGained: frozenSnapshot.redGained,
+                yellowGained: frozenSnapshot.yellowGained,
+                blueGained: frozenSnapshot.blueGained,
+                starterBoostApplied: frozenSnapshot.starterBoostApplied,
+                firstClearBonusApplied: frozenSnapshot.firstClearBonusApplied,
+            };
+        }
         const res = calculateResources({
             totalScore,
             isDataUnlocked,
@@ -168,7 +188,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             clearBonus = true;
         }
         return { ...res, blueGained: blue, starterBoostApplied: starterBoost, firstClearBonusApplied: clearBonus };
-    }, [isDataUnlocked, isSynchro, isYellowUnlocked, isRedUnlocked, conversionRate, yellowRate, redRate, totalScore, allowed, firstRunPityEligible, firstClearBonusEligible]);
+    }, [frozenSnapshot, isDataUnlocked, isSynchro, isYellowUnlocked, isRedUnlocked, conversionRate, yellowRate, redRate, totalScore, allowed, firstRunPityEligible, firstClearBonusEligible]);
 
     // Derived Display Values
     const displayTime = isSkipped ? survivalTimeMs : Math.floor(survivalTimeMs * timeProgress);
@@ -436,6 +456,14 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
         if (phase === 'DONE' && !resourcesAddedRef.current) {
             const store = useGameSaveStore.getState();
             if (!isTokkun99 && !resourcesAlreadyClaimed) {
+                store.saveSettlementSnapshot({
+                    blueGained,
+                    yellowGained,
+                    redGained,
+                    starterBoostApplied,
+                    firstClearBonusApplied,
+                    prevRunSnapshot,
+                });
                 const claimed = store.claimSettlementResources(blueGained, yellowGained, redGained);
                 if (claimed) {
                     console.log(`[Settlement] Claimed B:${blueGained} Y:${yellowGained} R:${redGained}`);
@@ -443,12 +471,12 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
                         store.markFirstStage1ClearClaimed();
                     }
                     if (blueGained > 0 || yellowGained > 0 || redGained > 0) {
-                        onboardingTelemetry.recordMilestone('firstResourceSec');
+                        onboardingTelemetry.recordMilestone('firstResource');
                     }
                 }
             }
             if (!isManualExit && !resourcesAlreadyClaimed) {
-                onboardingTelemetry.recordRunCompleted(survivalTimeMs);
+                onboardingTelemetry.recordRunCompleted();
                 store.recordTrackRunSnapshot(currentTrackId, {
                     totalScore,
                     survivalTime: survivalTimeMs,
@@ -457,7 +485,7 @@ export const SettlementScreen: React.FC<SettlementScreenProps> = ({
             }
             resourcesAddedRef.current = true;
         }
-    }, [phase, blueGained, yellowGained, redGained, isTokkun99, resourcesAlreadyClaimed, firstClearBonusApplied, isManualExit, currentTrackId, totalScore, survivalTimeMs, grazeScore, freezeGrazeScore, flashGrazeScore]);
+    }, [phase, blueGained, yellowGained, redGained, starterBoostApplied, firstClearBonusApplied, prevRunSnapshot, isTokkun99, resourcesAlreadyClaimed, isManualExit, currentTrackId, totalScore, survivalTimeMs, grazeScore, freezeGrazeScore, flashGrazeScore]);
 
     // Check affordable StarMap upgrades & next motivating unlock goal (updates reactively once resources are credited)
     const savedResources = useGameSaveStore(state => state.resources);

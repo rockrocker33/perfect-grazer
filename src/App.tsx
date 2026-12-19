@@ -12,6 +12,7 @@ import { musicManager } from './game/audio/MusicManager';
 import { gamepadManager } from './game/managers/GamepadManager';
 import BulletManager from './game/managers/BulletManager';
 import { SteamBridge } from './game/managers/SteamBridge';
+import { onboardingTelemetry } from './game/managers/OnboardingTelemetry';
 import { AchievementToast } from './components/AchievementToast';
 import { ConfirmationModal } from './components/common/ConfirmationModal';
 import './App.css';
@@ -90,9 +91,10 @@ function App() {
     }
   }, [heat]);
 
-  // Init Store
+  // Init Store & Onboarding Telemetry immediately on boot
   React.useEffect(() => {
     useGameSaveStore.getState().syncWithDefinitions();
+    onboardingTelemetry.initSession();
   }, []);
 
   // Boot Splash: Press Any Key -> Unlock Audio + Retro CRT Power-On Animation

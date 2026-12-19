@@ -804,6 +804,14 @@ export function getStageDurationSec(trackId: string): number {
     return 90;
 }
 
+/** Unified M:SS track duration formatter used across Music Select, Start Overlay, and Combat HUD. */
+export function formatTrackDurationSec(sec: number): string {
+    const totalSec = Math.max(0, Math.round(sec));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
 /**
  * Pure-skill clear scores for Tokkun 999 Mode (No superpowers: base Graze 200 + Survival 100/s
  * + 3-bar base Heat 1.0x..1.3x + Gear 1..5 1.0x..1.35x -> max multiplier 1.755x).

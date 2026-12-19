@@ -579,14 +579,16 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({ onClose }) => {
                             </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-[11px] font-mono bg-black/45 p-3 rounded border border-gray-800 text-slate-300">
-                            <div>首次擦彈：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstGrazeSec !== null ? `${telemetrySnap.milestones.firstGrazeSec}s` : '—'}</span> <span className="text-gray-500">(≤15s)</span></div>
-                            <div>首次資源：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstResourceSec !== null ? `${telemetrySnap.milestones.firstResourceSec}s` : '—'}</span> <span className="text-gray-500">(≤60s)</span></div>
-                            <div>首次升級：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstUpgradeSec !== null ? `${telemetrySnap.milestones.firstUpgradeSec}s` : '—'}</span> <span className="text-gray-500">(≤90s)</span></div>
-                            <div>解鎖熱能：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstHeatUnlockSec !== null ? `${telemetrySnap.milestones.firstHeatUnlockSec}s` : '—'}</span> <span className="text-gray-500">(≤180s)</span></div>
-                            <div>首通第1關：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstStage1ClearSec !== null ? `${telemetrySnap.milestones.firstStage1ClearSec}s` : '—'}</span> <span className="text-gray-500">(≤300s)</span></div>
-                            <div>主動技能：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstActiveSkillSec !== null ? `${telemetrySnap.milestones.firstActiveSkillSec}s` : '—'}</span> <span className="text-gray-500">(≤420s)</span></div>
-                            <div>總場次 / 重試：<span className="text-amber-300 font-bold">{telemetrySnap.totalRuns} 場</span> / <span className="text-emerald-300">{telemetrySnap.retriedAfterRun1 ? '已重試' : '—'}</span></div>
-                            <div>累計戰鬥時間：<span className="text-white font-bold">{telemetrySnap.totalPlaytimeSec.toFixed(1)}s</span></div>
+                            <div>首次擦彈：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstGraze ? `${telemetrySnap.milestones.firstGraze.combatSec}s` : '—'}</span> <span className="text-gray-500">(≤15s)</span></div>
+                            <div>首次死亡：<span className="text-rose-300 font-bold">{telemetrySnap.milestones.firstDeath ? `${telemetrySnap.milestones.firstDeath.combatSec}s` : '—'}</span></div>
+                            <div>擦彈後存活：<span className="text-emerald-300 font-bold">{telemetrySnap.survivalAfterFirstGrazeSec !== null ? `${telemetrySnap.survivalAfterFirstGrazeSec}s` : '—'}</span></div>
+                            <div>首次資源：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstResource ? `${telemetrySnap.milestones.firstResource.sessionSec}s` : '—'}</span> <span className="text-gray-500">(≤60s)</span></div>
+                            <div>首次升級：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstUpgrade ? `${telemetrySnap.milestones.firstUpgrade.sessionSec}s` : '—'}</span> <span className="text-gray-500">(≤90s)</span></div>
+                            <div>解鎖熱能：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstHeatUnlock ? `${telemetrySnap.milestones.firstHeatUnlock.sessionSec}s` : '—'}</span> <span className="text-gray-500">(≤180s)</span></div>
+                            <div>首通第1關：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstStage1Clear ? `${telemetrySnap.milestones.firstStage1Clear.sessionSec}s` : '—'}</span> <span className="text-gray-500">(≤300s)</span></div>
+                            <div>主動技能：<span className="text-cyan-300 font-bold">{telemetrySnap.milestones.firstActiveSkill ? `${telemetrySnap.milestones.firstActiveSkill.sessionSec}s` : '—'}</span> <span className="text-gray-500">(≤420s)</span></div>
+                            <div>場次 / 重試：<span className="text-amber-300 font-bold">{telemetrySnap.totalRuns} 場</span> / <span className="text-emerald-300">{telemetrySnap.retriedAfterRun1 ? '已重試' : '—'}</span></div>
+                            <div>戰鬥 / 總時：<span className="text-white font-bold">{telemetrySnap.activeCombatSec.toFixed(1)}s</span> <span className="text-gray-400">/ {telemetrySnap.activeSessionSec.toFixed(1)}s</span></div>
                         </div>
                     </div>
 

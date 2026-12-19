@@ -12,7 +12,7 @@ import { gamepadManager } from '../game/managers/GamepadManager';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useGameSaveStore } from '../game/managers/GameSaveStore';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
-import { getBuiltInLevelConfig, getStageDurationSec, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
+import { formatTrackDurationSec, getBuiltInLevelConfig, getStageDurationSec, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
 import { StatsHelper } from '../game/data/StatsHelper';
 
 import { SettlementScreen } from './SettlementScreen';
@@ -633,10 +633,7 @@ export const GameCanvas: React.FC<{
     const isEndlessStage = gameMode === 'NORMAL' ? (builtInLevel?.isEndless ?? false) : false;
     const stageBpm = builtInLevel?.bpm ?? musicManager.getBPM();
     const challengeTrackDurationSec = getStageDurationSec(currentTrackId);
-    const formatDurationLabel = (sec: number) => {
-        const s = Math.max(1, Math.round(sec));
-        return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
-    };
+    const formatDurationLabel = (sec: number) => formatTrackDurationSec(Math.max(1, sec));
     const progress = gameMode === 'CHALLENGE'
         ? Math.min(1.0, challengeDurationMs > 0 ? challengeElapsedMs / challengeDurationMs : 0)
         : Math.min(1.0, score / clearScore);

@@ -205,6 +205,7 @@ export default class MainScene extends Phaser.Scene {
     private firstRunIntroActive = false;
     private firstRunIntroStep = 0;
     private firstGrazeSlowMoTimer: number | null = null;
+    private firstGrazeAtGameplayMs: number | null = null;
 
     // Unified Monotonic Active-Gameplay Clock (ms)
     // Incremented strictly in active gameplay frames so pauses, tutorials,
@@ -293,6 +294,7 @@ export default class MainScene extends Phaser.Scene {
             this.isOverloadImpactFrozen = false;
             this.firstRunIntroActive = false;
             this.firstRunIntroStep = 0;
+            this.firstGrazeAtGameplayMs = null;
             if (this.firstGrazeSlowMoTimer !== null) {
                 window.clearTimeout(this.firstGrazeSlowMoTimer);
                 this.firstGrazeSlowMoTimer = null;
@@ -1219,7 +1221,9 @@ export default class MainScene extends Phaser.Scene {
         }
 
         // Advance unified active-gameplay clock (clamped against tab-resume frame spikes)
-        this.gameplayElapsedMs += Math.min(Math.max(delta, 0), 100);
+        const clampedDelta = Math.min(Math.max(delta, 0), 100);
+        this.gameplayElapsedMs += clampedDelta;
+        onboardingTelemetry.tickCombat(clampedDelta);
 
         // Unbreakable Safety Release: strictly after 1000ms of real active gameplay
         if (this.isSafetyActive && this.gameplayElapsedMs >= 1000) {
@@ -1932,8 +1936,15 @@ export default class MainScene extends Phaser.Scene {
 
         console.log("Player Hit! Game Over.");
 
-        // Record Death Time (Game Clock)
+        // Record Death Time (Game Clock) & Onboarding Telemetry
         this.deathTime = this.time.now;
+        onboardingTelemetry.recordMilestone('firstDeath');
+        if (this.firstGrazeAtGameplayMs !== null) {
+            onboardingTelemetry.recordSurvivalAfterFirstGraze(
+                Math.max(0, (this.gameplayElapsedMs - this.firstGrazeAtGameplayMs) / 1000)
+            );
+            this.firstGrazeAtGameplayMs = null;
+        }
 
         // Kill Player
         this.player.setActive(false).setVisible(false);
@@ -2188,7 +2199,13 @@ export default class MainScene extends Phaser.Scene {
         if (mode === 'NORMAL') {
             useGameSaveStore.getState().unlockAchievement('ACH_FIRST_CLEAR');
             if (stageNum === 1) {
-                onboardingTelemetry.recordMilestone('firstStage1ClearSec');
+                onboardingTelemetry.recordMilestone('firstStage1Clear');
+            }
+            if (this.firstGrazeAtGameplayMs !== null) {
+                onboardingTelemetry.recordSurvivalAfterFirstGraze(
+                    Math.max(0, (this.gameplayElapsedMs - this.firstGrazeAtGameplayMs) / 1000)
+                );
+                this.firstGrazeAtGameplayMs = null;
             }
             if (trackId.startsWith('10')) {
                 useGameSaveStore.getState().unlockAchievement('ACH_STAGE_10_CLEAR');
@@ -6684,15 +6701,16 @@ export default class MainScene extends Phaser.Scene {
             }));
         } else if (this.firstRunIntroStep === 1 && ms >= 3000) {
             this.firstRunIntroStep = 2;
-            const baseAng = Phaser.Math.Angle.Between(ox, oy, this.player.x, this.player.y);
-            for (const off of [-0.34, 0, 0.34]) {
-                this.bulletManager.fireBullet(ox, oy, baseAng + off, 140, 'bullet', 0xfef08a, 'NORMAL', null, { energyKind: 'NORMAL' });
+            // Convert radians -> degrees (BulletManager.fireBullet expects degrees!) and omit center-aimed shot so standing still is safe
+            const baseDeg = Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(ox, oy, this.player.x, this.player.y));
+            for (const offDeg of [-20, 20]) {
+                this.bulletManager.fireBullet(ox, oy, baseDeg + offDeg, 140, 'bullet', 0xfef08a, 'NORMAL', null, { energyKind: 'NORMAL' });
             }
         } else if (this.firstRunIntroStep === 2 && ms >= 5200) {
             this.firstRunIntroStep = 3;
-            const baseAng = Phaser.Math.Angle.Between(ox, oy, this.player.x, this.player.y);
-            for (const off of [-0.26, 0.26]) {
-                this.bulletManager.fireBullet(ox, oy, baseAng + off, 148, 'bullet', 0xfef08a, 'NORMAL', null, { energyKind: 'NORMAL' });
+            const baseDeg = Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(ox, oy, this.player.x, this.player.y));
+            for (const offDeg of [-15, 15]) {
+                this.bulletManager.fireBullet(ox, oy, baseDeg + offDeg, 148, 'bullet', 0xfef08a, 'NORMAL', null, { energyKind: 'NORMAL' });
             }
             if (!useGameSaveStore.getState().tutorials?.grazeSeen) {
                 const hintMsg = lang === 'zh'
@@ -6708,17 +6726,17 @@ export default class MainScene extends Phaser.Scene {
             }
         } else if (this.firstRunIntroStep === 3 && ms >= 6800) {
             this.firstRunIntroStep = 4;
-            // Deliberately aim 30px to the left & right of player center so bullets invite an effortless first Graze!
-            for (const dxOff of [-30, 30]) {
-                const ang = Phaser.Math.Angle.Between(ox, oy, this.player.x + dxOff, this.player.y);
-                this.bulletManager.fireBullet(ox, oy, ang, 145, 'bullet', 0xfde047, 'NORMAL', null, { energyKind: 'NORMAL' });
+            // Deliberately aim 28px to the left & right of player center (in DEGREES!) to invite an effortless first Graze!
+            for (const dxOff of [-28, 28]) {
+                const deg = Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(ox, oy, this.player.x + dxOff, this.player.y));
+                this.bulletManager.fireBullet(ox, oy, deg, 145, 'bullet', 0xfde047, 'NORMAL', null, { energyKind: 'NORMAL' });
             }
         } else if (this.firstRunIntroStep === 4 && ms >= 8600) {
             this.firstRunIntroStep = 5;
             if (!useGameSaveStore.getState().tutorials?.grazeSeen) {
-                for (const dxOff of [-26, 26]) {
-                    const ang = Phaser.Math.Angle.Between(ox, oy, this.player.x + dxOff, this.player.y);
-                    this.bulletManager.fireBullet(ox, oy, ang, 152, 'bullet', 0xfde047, 'NORMAL', null, { energyKind: 'NORMAL' });
+                for (const dxOff of [-25, 25]) {
+                    const deg = Phaser.Math.RadToDeg(Phaser.Math.Angle.Between(ox, oy, this.player.x + dxOff, this.player.y));
+                    this.bulletManager.fireBullet(ox, oy, deg, 152, 'bullet', 0xfde047, 'NORMAL', null, { energyKind: 'NORMAL' });
                 }
             }
         }
@@ -6731,7 +6749,8 @@ export default class MainScene extends Phaser.Scene {
      */
     private triggerFirstGrazeHighlight(bulletX: number, bulletY: number, scoreReward: number) {
         useGameSaveStore.getState().markTutorialSeen('grazeSeen');
-        onboardingTelemetry.recordMilestone('firstGrazeSec');
+        this.firstGrazeAtGameplayMs = this.gameplayElapsedMs;
+        onboardingTelemetry.recordMilestone('firstGraze');
         musicManager.playFirstGrazeHighlightSound();
 
         const lang = useGameSaveStore.getState().settings?.language || 'zh';

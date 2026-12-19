@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import clsx from 'clsx';
 import { useGameStore } from '../game/managers/HeatManager';
 import { useLevelConfigStore } from '../game/managers/LevelConfigStore';
-import { getBuiltInLevelConfig, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
+import { formatTrackDurationSec, getBuiltInLevelConfig, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
 
 const MAX_FLOATING_TEXTS = 16;
 
@@ -129,10 +129,11 @@ export const BossWidget: React.FC = React.memo(() => {
         ? Math.min(1.0, challengeDurationMs > 0 ? challengeElapsedMs / challengeDurationMs : 0)
         : Math.min(1.0, score / clearScore);
 
-    const formatClock = (ms: number) => {
-        const totalSec = Math.max(0, Math.floor(ms / 1000));
-        const m = Math.floor(totalSec / 60);
-        const s = totalSec % 60;
+    const formatElapsedClock = (elapsedMs: number, totalDurationMs: number) => {
+        const maxSec = Math.max(0, Math.round(totalDurationMs / 1000));
+        const elapsedSec = Math.min(maxSec, Math.max(0, Math.floor(elapsedMs / 1000)));
+        const m = Math.floor(elapsedSec / 60);
+        const s = elapsedSec % 60;
         return `${m}:${s.toString().padStart(2, '0')}`;
     };
 
@@ -368,7 +369,7 @@ export const BossWidget: React.FC = React.memo(() => {
                 barExpanded ? "opacity-100" : "opacity-0"
             )}>
                 {gameMode === 'CHALLENGE'
-                    ? `CHALLENGE • ${formatClock(challengeElapsedMs)} / ${formatClock(challengeDurationMs)}  (${score.toLocaleString()})`
+                    ? `CHALLENGE • ${formatElapsedClock(challengeElapsedMs, challengeDurationMs)} / ${formatTrackDurationSec(challengeDurationMs / 1000)}  (${score.toLocaleString()})`
                     : isEndless && progress >= 1.0
                         ? `CLEARED • ENDLESS OVERDRIVE (${score.toLocaleString()})`
                         : `${(progress * 100).toFixed(1)}%`}

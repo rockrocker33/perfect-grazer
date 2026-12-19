@@ -84,7 +84,7 @@ export const AchievementToast: React.FC = () => {
 
     return (
         <div
-            className="fixed top-12 right-0 z-[120] pointer-events-none select-none overflow-hidden pr-3 py-1"
+            className="fixed bottom-12 left-0 z-[120] pointer-events-none select-none overflow-hidden pl-3 py-1"
             aria-live="polite"
         >
             <div
@@ -94,10 +94,10 @@ export const AchievementToast: React.FC = () => {
                     transitionTimingFunction: isShown
                         ? 'cubic-bezier(0.16, 1, 0.3, 1)'
                         : 'cubic-bezier(0.4, 0, 1, 1)',
-                    transform: isShown ? 'translateX(0)' : 'translateX(115%)',
+                    transform: isShown ? 'translateX(0)' : 'translateX(-115%)',
                     opacity: isShown ? 1 : 0,
                 }}
-                className="relative overflow-hidden bg-gray-950/95 border border-yellow-400/55 border-l-4 border-l-yellow-400 rounded-l-xl rounded-r-md shadow-[0_0_28px_rgba(234,179,8,0.35),0_8px_24px_rgba(0,0,0,0.75)] px-4 py-3.5 flex items-center gap-3.5 w-[330px] max-w-[90vw] backdrop-blur-md"
+                className="relative overflow-hidden bg-gray-950/95 border border-yellow-400/55 border-r-4 border-r-yellow-400 rounded-r-xl rounded-l-md shadow-[0_0_28px_rgba(234,179,8,0.35),0_8px_24px_rgba(0,0,0,0.75)] px-4 py-3.5 flex items-center gap-3.5 w-[330px] max-w-[90vw] backdrop-blur-md"
             >
                 <div className="bg-yellow-500/20 border border-yellow-400/40 p-2.5 rounded-full text-yellow-400 shrink-0 shadow-[0_0_12px_rgba(250,204,21,0.35)]">
                     <Trophy size={22} />

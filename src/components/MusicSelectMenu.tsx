@@ -10,7 +10,7 @@ import { gamepadManager } from '../game/managers/GamepadManager';
 import { useLanguageStore } from '../game/managers/LanguageManager';
 import { useGameSaveStore, isChallengeModeUnlocked } from '../game/managers/GameSaveStore';
 import { StatsHelper } from '../game/data/StatsHelper';
-import { getBuiltInLevelConfig, getStageDurationSec, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
+import { formatTrackDurationSec, getBuiltInLevelConfig, getStageDurationSec, getTokkun99LevelConfig } from '../game/data/BuiltInLevels';
 
 // Define available tracks
 interface Track {
@@ -281,7 +281,7 @@ export const MusicSelectMenu: React.FC<MusicSelectMenuProps> = ({
         ? (getBuiltInLevelConfig(currentTrack.id)?.allowedResources ?? ['blue', 'yellow', 'red'])
         : ['blue'];
     const trackDurationSec = currentTrack ? getStageDurationSec(currentTrack.id) : 60;
-    const trackDurationLabel = `${Math.floor(Math.round(trackDurationSec) / 60)}:${(Math.round(trackDurationSec) % 60).toString().padStart(2, '0')}`;
+    const trackDurationLabel = formatTrackDurationSec(trackDurationSec);
     const tokkunClearScore = currentTrack ? (getTokkun99LevelConfig(currentTrack.id)?.clearScore ?? 50000) : 50000;
 
     const challengeLabel = currentLanguage === 'zh'

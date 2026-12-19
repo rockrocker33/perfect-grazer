@@ -91,11 +91,20 @@ export interface GameSaveState {
         isNewRecord: boolean; // Score Record
         isNewTimeRecord: boolean; // Time Record
         resourcesClaimed?: boolean; // Prevents re-granting resources when returning from StarMap via ESC
+        settlementSnapshot?: {
+            blueGained: number;
+            yellowGained: number;
+            redGained: number;
+            starterBoostApplied: boolean;
+            firstClearBonusApplied: boolean;
+            prevRunSnapshot: { totalScore: number; survivalTime: number; grazeScore: number } | null;
+        };
     } | null;
 
     // Actions
     setSettings: (settings: Partial<GameSaveState['settings']>) => void;
     setLastSettlementResult: (result: GameSaveState['lastSettlementResult']) => void;
+    saveSettlementSnapshot: (snapshot: NonNullable<NonNullable<GameSaveState['lastSettlementResult']>['settlementSnapshot']>) => void;
     claimSettlementResources: (blue: number, yellow: number, red: number) => boolean;
     saveScore: (trackId: string, score: number, time: number, isCleared: boolean) => void;
     saveModeScore: (mode: SaveGameMode, trackId: string, score: number, time: number, isCleared: boolean) => void;
@@ -157,6 +166,16 @@ export const useGameSaveStore = create<GameSaveState>()(
             })),
 
             setLastSettlementResult: (result) => set({ lastSettlementResult: result }),
+
+            saveSettlementSnapshot: (snapshot) => set((state) => {
+                if (!state.lastSettlementResult) return state;
+                return {
+                    lastSettlementResult: {
+                        ...state.lastSettlementResult,
+                        settlementSnapshot: snapshot,
+                    },
+                };
+            }),
 
             claimSettlementResources: (blue, yellow, red) => {
                 let claimedNow = false;

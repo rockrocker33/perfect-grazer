@@ -1011,22 +1011,22 @@
     {
       "id": "graze_score_1",
       "type": "stat_graze_score",
-      "x": 560,
-      "y": -294,
+      "x": 224,
+      "y": -147,
       "label": "Data Miner",
       "description": "Base Graze Score +100",
-      "cost": 50,
+      "cost": 15,
       "currencyType": "blue",
       "unlocked": false,
       "level": 0,
       "maxLevel": 5,
       "scalingCost": false,
       "levelCosts": [
-        50,
-        90,
-        150,
-        240,
-        380
+        15,
+        35,
+        75,
+        140,
+        250
       ]
     },
     {
@@ -2602,7 +2602,7 @@
       "to": "flash_unlock"
     },
     {
-      "from": "flash_unlock",
+      "from": "Grazer",
       "to": "graze_score_1"
     },
     {
